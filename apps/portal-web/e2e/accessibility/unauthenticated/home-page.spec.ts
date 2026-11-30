@@ -2,7 +2,7 @@ import { AxeBuilder } from '@axe-core/playwright';
 import { expect } from '@playwright/test';
 import { test } from '@repo/playwright-config';
 
-import { expectTabOrderAtBreakpoints } from './utils';
+import { expectTabOrderAtBreakpoints, serviceBcContactLinks } from './utils';
 
 test.describe('Home Page Accessibility Testing', () => {
   test('Should have no axe violations on home page', async ({ page, clientURL }) => {
@@ -36,13 +36,7 @@ test.describe('Home Page Accessibility Testing', () => {
       main.getByRole('link', { name: 'Find Courthouse locations' }),
     ];
 
-    const contactControls = [
-      main.getByRole('link', { name: '1-888-356-2741' }),
-      main.getByRole('link', { name: '604-660-2355' }).first(),
-      main.getByRole('link', { name: '1-800-663-7867' }),
-      main.getByRole('link', { name: '604-660-2355' }).nth(1),
-      main.getByRole('link', { name: '711' }),
-    ];
+    const contactControls = serviceBcContactLinks(main);
 
     await expectTabOrderAtBreakpoints(
       page,

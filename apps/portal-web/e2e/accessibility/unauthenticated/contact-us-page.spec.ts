@@ -2,7 +2,7 @@ import { AxeBuilder } from '@axe-core/playwright';
 import { expect } from '@playwright/test';
 import { test } from '@repo/playwright-config';
 
-import { expectTabOrderAtBreakpoints } from './utils';
+import { expectTabOrderAtBreakpoints, newTabLinks, serviceBcContactLinks } from './utils';
 
 test.describe('Contact Us Page Accessibility Testing', () => {
   test('Should have no axe violations on contact-us page', async ({ page, clientURL }) => {
@@ -16,6 +16,22 @@ test.describe('Contact Us Page Accessibility Testing', () => {
     clientURL,
     browserName,
   }) => {
-    await expectTabOrderAtBreakpoints(page, browserName, `${clientURL}/contact-us`);
+    const main = page.getByRole('main');
+
+    const supportGuideControls = newTabLinks(main, [
+      'How to set up the BC Services Card app',
+      'How to log in from a computer',
+      'How to get a BC Token',
+    ]);
+
+    await expectTabOrderAtBreakpoints(
+      page,
+      browserName,
+      `${clientURL}/contact-us`,
+      [],
+      [],
+      supportGuideControls,
+      serviceBcContactLinks(main),
+    );
   });
 });

@@ -20,6 +20,22 @@ export const FOOTER_LINKS = [
   'Copyright',
 ];
 
+/** Service BC's phone links (`ContactInformation` with `SERVICE_BC_CONTACTS`), in tab order. */
+export function serviceBcContactLinks(main: Locator): Locator[] {
+  return [
+    main.getByRole('link', { name: '1-888-356-2741' }),
+    main.getByRole('link', { name: '604-660-2355' }).first(),
+    main.getByRole('link', { name: '1-800-663-7867' }),
+    main.getByRole('link', { name: '604-660-2355' }).nth(1),
+    main.getByRole('link', { name: '711' }),
+  ];
+}
+
+/** Links built with `NewTabLink`, whose accessible name ends in "(opens in a new tab)". */
+export function newTabLinks(scope: Locator, labels: readonly string[]): Locator[] {
+  return labels.map((label) => scope.getByRole('link', { name: `${label} (opens in a new tab)`, exact: true }));
+}
+
 export async function expectTabOrderAtBreakpoints(
   page: Page,
   browserName: string,
