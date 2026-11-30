@@ -390,6 +390,12 @@ same_origin_only "/api/auth/me" "$TMP/api.headers"
 same_origin_only "portal-web's /" "$TMP/index.headers"
 same_origin_only "the console host's /" "$TMP/console.headers"
 same_origin_only "the gateway host's /api" "$TMP/gateway.headers"
+# Only the header's real files are cross-origin: directories, missing files and loader.json are not (ZAP 40040).
+"${CURL[@]}" -D "$TMP/shared-ui-dir.headers" -o /dev/null "$EDGE/shared-ui/header/v1"
+same_origin_only "the /shared-ui/header/v1 directory (404)" "$TMP/shared-ui-dir.headers"
+"${CURL[@]}" -D "$TMP/missing-bundle.headers" -o /dev/null "$EDGE/shared-ui/header/v1/bundles/missing.js"
+same_origin_only "a missing bundle (404)" "$TMP/missing-bundle.headers"
+same_origin_only "the edge's same-origin loader.json" "$TMP/loader-config.headers"
 "$ENGINE" run -d --name "$PREFIX-edge-bare" "${OCP[@]}" -p 127.0.0.1::3000 \
   -e "PORTAL_API_URL=http://$PREFIX-api:3000" -e "PORTAL_WEB_URL=http://$PREFIX-web:8080" \
   "$(image edge)" >/dev/null

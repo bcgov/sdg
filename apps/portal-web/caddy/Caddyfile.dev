@@ -34,16 +34,11 @@ sdg.localhost {
 	import api_proxy {$PORTAL_API_URL}
 	import shared_ui_loader_config
 	# The header's loader, manifest and bundles from shared-ui's dev server (compose's shared-ui service), prefix
-	# stripped, with the same cross-origin headers as the production edge (Caddyfile): deferred and path-matched, they win
-	# for this path alone.
+	# stripped, with the same cross-origin headers as the production edge (Caddyfile).
 	handle_path /shared-ui/* {
 		reverse_proxy {$SHARED_UI_URL}
 	}
-	header /shared-ui/* {
-		Access-Control-Allow-Origin "*"
-		Cross-Origin-Resource-Policy "cross-origin"
-		defer
-	}
+	import shared_ui_cross_origin
 	# Everything else goes to Vite, HMR websocket included. The original Host is kept: Vite allows *.localhost.
 	reverse_proxy {$PORTAL_WEB_URL}
 	import security_headers "'unsafe-inline'" "'unsafe-inline'"
