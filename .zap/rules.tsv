@@ -2,3 +2,5 @@
 10049	IGNORE	(Storable and Cacheable Content: by design; hashed /assets/* are public immutable and HTML is no-cache)
 10015	IGNORE	(Re-examine Cache-control Directives: by design; the SPA shell is no-cache so it revalidates and holds nothing user-specific)
 40025	IGNORE	(Proxy Disclosure: the edge is a reverse proxy by design; TRACE, OPTIONS and TRACK get a bare 405 with no Server or Via for every Max-Forwards, so ZAP finds a proxy but no product or version)
+40040	IGNORE	(CORS Misconfiguration: by design on the shared header's loader, manifest and bundles, which are public, credential-free and answer Access-Control-Allow-Origin: * so any site can load them with SRI; the edge sends it on nothing else, which images-smoke.sh and reusable-tests.yml check)
+10098	IGNORE	(Cross-Domain Misconfiguration: the same Access-Control-Allow-Origin: * on the shared header's public, unauthenticated loader, manifest and bundles; see 40040)

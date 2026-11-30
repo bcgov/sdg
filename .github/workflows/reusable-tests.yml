@@ -99,7 +99,7 @@ jobs:
 
       # The signed header through the edge (U6): the loader is the committed one for this keyset and revalidated on every
       # load; the manifest verifies with the keyset's public keys; the bundle it names has the manifest's hash and is
-      # immutable; the old unsigned script is gone (KTD12). /shared-ui/* is the only path other origins may read.
+      # immutable; the old unsigned script is gone (KTD12). These files are the only ones other origins may read.
       # Everything else, /api/auth/me included, stays same-origin with no CORS header.
       - name: Header loader, manifest and bundle
         env:
@@ -148,6 +148,10 @@ jobs:
             failed=1
           fi
           expect "old unsigned /shared-ui/header/v1/sdg-header.js status" "$(fetch "${base}/sdg-header.js" old.js)" 404
+          # Only the real files are cross-origin: a 404 or a directory keeps same-origin (ZAP 40040)
+          expect "404 Access-Control-Allow-Origin" "$(header Access-Control-Allow-Origin old.js)" ''
+          expect "${base} directory status" "$(fetch "${base}" dir)" 404
+          expect "${base} directory Access-Control-Allow-Origin" "$(header Access-Control-Allow-Origin dir)" ''
           fetch "${BASE_URL}/api/auth/me" api > /dev/null
           expect "/api/auth/me Cross-Origin-Resource-Policy" "$(header Cross-Origin-Resource-Policy api)" same-origin
           expect "/api/auth/me Access-Control-Allow-Origin" "$(header Access-Control-Allow-Origin api)" ''
