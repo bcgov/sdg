@@ -75,12 +75,18 @@ describe('services page', () => {
     expect(screen.getByRole('textbox', { name: 'Search for services' })).toHaveValue('fishing');
   });
 
-  it('searches again from the field, like the home page', async () => {
+  it('searches again from the field, like the home page, and syncs when the URL query changes externally', async () => {
     const router = await renderServices('/services?q=fishing');
     const field = screen.getByRole('textbox', { name: 'Search for services' });
     await userEvent.clear(field);
     await userEvent.type(field, ' parks {Enter}');
     expect(router.state.location.searchStr).toBe('?q=parks');
+    expect(field).toHaveValue('parks');
+
+    await act(async () => {
+      await router.navigate({ to: '/services', search: {} });
+    });
+    expect(field).toHaveValue('');
   });
 
   it('has a Search tools sidebar with a Type filter set to All', async () => {
@@ -266,6 +272,21 @@ describe('services page', () => {
     await waitFor(() => expect(router.state.location.searchStr).toBe('?q=health'));
   });
 
+  it('preserves an active search query across pagination transitions', async () => {
+    const router = await renderServices('/services?q=service');
+    expect(screen.getByRole('navigation', { name: 'Pagination' })).toHaveTextContent(
+      'Showing results 1 - 10 of 12 services',
+    );
+    await userEvent.click(screen.getByRole('button', { name: 'Page 2' }));
+    await waitFor(() => expect(router.state.location.searchStr).toBe('?q=service&page=2'));
+    expect(within(screen.getByTestId('service-cards')).getAllByRole('article')).toHaveLength(2);
+    expect(screen.getByRole('navigation', { name: 'Pagination' })).toHaveTextContent(
+      'Showing results 11 - 12 of 12 services',
+    );
+    await userEvent.click(screen.getByRole('button', { name: 'Page 1' }));
+    await waitFor(() => expect(router.state.location.searchStr).toBe('?q=service'));
+  });
+
   it('filters by name and description case-insensitively and uses singular wording for one result', async () => {
     await renderServices('/services?q=immunizations');
     const articles = within(screen.getByTestId('service-cards')).getAllByRole('article');
@@ -394,11 +415,22 @@ describe('AllServicesResults states', () => {
     expect(screen.queryByText('Loading services…')).toBeNull();
   });
 
-  it('renders the loading status message when pending with no data', () => {
-    render(<AllServicesResults isWide={false} isLoading />);
+  it('renders the loading status message when pending with no data, and keeps cards when data exists', () => {
+    const { rerender } = render(<AllServicesResults isWide={false} isLoading />);
 
     expect(screen.getByRole('status')).toHaveTextContent('Loading services…');
     expect(screen.queryByRole('navigation', { name: 'Pagination' })).toBeNull();
+
+    rerender(<AllServicesResults isWide={false} isLoading services={SERVICES} />);
+    expect(screen.queryByText('Loading services…')).toBeNull();
+    expect(within(screen.getByTestId('service-cards')).getAllByRole('article')).toHaveLength(10);
+  });
+
+  it('does not call onPageChange when clicking the already-active page button', async () => {
+    const onPageChange = vi.fn<(page: number) => void>();
+    render(<AllServicesResults isWide={false} services={SERVICES} page={1} onPageChange={onPageChange} />);
+    await userEvent.click(screen.getByRole('button', { name: 'Page 1' }));
+    expect(onPageChange).not.toHaveBeenCalled();
   });
 
   it('renders the empty-catalogue message without pagination when no services are published', () => {

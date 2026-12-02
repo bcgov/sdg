@@ -3,7 +3,7 @@ import { InlineAlert } from '@repo/design-system/components/inline-alert';
 import { Tab, TabList, TabPanel, Tabs } from '@repo/design-system/components/tabs';
 import { faMagnifyingGlass, FontAwesomeIcon } from '@repo/design-system/icons';
 import { useNavigate } from '@tanstack/react-router';
-import { useCallback, useMemo } from 'react';
+import { type ReactNode, useCallback, useMemo } from 'react';
 
 import { filterServices, paginateServices, type PublishedService } from '../../api/services';
 import { ServiceCard } from '../service-card';
@@ -149,26 +149,19 @@ const TAB_PATHS = { all: '/services', bookmarks: '/services/bookmarks' } as cons
 
 const isServicesTab = (key: unknown): key is ServicesTab => key === 'all' || key === 'bookmarks';
 
-interface ServicesTabsProps extends AllServicesResultsProps {
+interface ServicesTabsProps {
+  isWide: boolean;
   /** The tab the URL names; choosing the other one navigates to its path. */
   selected: ServicesTab;
+  /** Content for the All Services tab panel. */
+  children: ReactNode;
 }
 
 /**
  * Signed-in residents switch between All Services (`/services`) and their Bookmarks (`/services/bookmarks`); the URL
  * holds the choice, so either can be linked to. The tab row's rule is the page's separator.
  */
-export function ServicesTabs({
-  isWide,
-  selected,
-  query,
-  page,
-  onPageChange,
-  services,
-  isLoading,
-  error,
-  onRetry,
-}: Readonly<ServicesTabsProps>) {
+export function ServicesTabs({ isWide, selected, children }: Readonly<ServicesTabsProps>) {
   const navigate = useNavigate();
   const select = useCallback(
     (key: unknown) => {
@@ -182,18 +175,7 @@ export function ServicesTabs({
         <Tab id="all">All Services</Tab>
         <Tab id="bookmarks">Bookmarks</Tab>
       </TabList>
-      <TabPanel id="all">
-        <AllServicesResults
-          isWide={isWide}
-          query={query}
-          page={page}
-          onPageChange={onPageChange}
-          services={services}
-          isLoading={isLoading}
-          error={error}
-          onRetry={onRetry}
-        />
-      </TabPanel>
+      <TabPanel id="all">{children}</TabPanel>
       <TabPanel id="bookmarks">
         <BookmarkResults isWide={isWide} />
       </TabPanel>

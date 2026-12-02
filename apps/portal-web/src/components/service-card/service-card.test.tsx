@@ -13,11 +13,11 @@ const VALID_SERVICE: PublishedService = {
 
 const PADDED_SERVICE: PublishedService = { ...VALID_SERVICE, url: '  https://ess.gov.bc.ca  ' };
 const INVALID_URL_SERVICES: readonly PublishedService[] = [
-  '',
-  'http://example.com',
-  'javascript:alert(1)',
-  'not-a-url',
-].map((url) => ({ ...VALID_SERVICE, url }));
+  { ...VALID_SERVICE, url: '' },
+  { ...VALID_SERVICE, url: 'http://example.com' },
+  { ...VALID_SERVICE, url: 'javascript:alert(1)' },
+  { ...VALID_SERVICE, url: 'not-a-url' },
+];
 
 describe('ServiceCard', () => {
   it('renders an article with h2 link, description, and Get started button when URL is valid HTTPS', () => {

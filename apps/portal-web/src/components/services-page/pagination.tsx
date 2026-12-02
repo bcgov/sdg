@@ -76,7 +76,7 @@ function PageButton({ page, isCurrent, onPageChange }: Readonly<PageButtonProps>
 
   return (
     <Button
-      variant="tertiary"
+      variant={isCurrent ? 'primary' : 'tertiary'}
       aria-label={`Page ${page}`}
       aria-current={isCurrent ? 'page' : undefined}
       onPress={handlePress}

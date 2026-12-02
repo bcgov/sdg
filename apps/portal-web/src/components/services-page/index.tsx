@@ -95,14 +95,15 @@ export function ServicesPage({ query, page = 1, tab }: Readonly<ServicesPageProp
           </ServiceSearch>
         </header>
         {isSignedIn ? (
-          <ServicesTabs
-            isWide={isWide}
-            selected={tab}
-            query={query}
-            page={page}
-            onPageChange={handlePageChange}
-            services={SERVICES}
-          />
+          <ServicesTabs isWide={isWide} selected={tab}>
+            <AllServicesResults
+              isWide={isWide}
+              query={query}
+              page={page}
+              onPageChange={handlePageChange}
+              services={SERVICES}
+            />
+          </ServicesTabs>
         ) : (
           <AllServicesResults
             isWide={isWide}

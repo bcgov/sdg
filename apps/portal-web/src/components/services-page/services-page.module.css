@@ -97,8 +97,6 @@
 }
 
 .pages button[aria-current='page'] {
-  background-color: var(--surface-color-primary-button-default);
-  color: var(--typography-color-primary-invert);
   font: var(--typography-bold-body);
 }
 
