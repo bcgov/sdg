@@ -23,7 +23,7 @@
 
 .titleLink:hover {
   color: var(--typography-color-link);
-  text-decoration: none;
+  text-decoration: underline;
 }
 
 .titleLink:focus-visible {
