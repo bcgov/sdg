@@ -115,6 +115,21 @@ describe('portal-web app shell', () => {
       expect(await screen.findByRole('heading', { level: 1 })).toHaveTextContent('Services');
       expect(servicesSearch(router)).toEqual({});
     });
+
+    it('parses a positive page number above 1 from "?page="', async () => {
+      const { router } = renderAt('/services?page=2');
+      expect(await screen.findByRole('heading', { level: 1 })).toHaveTextContent('Services');
+      expect(servicesSearch(router)).toEqual({ page: 2 });
+    });
+
+    it.each(['/services?page=1', '/services?page=0', '/services?page=-2', '/services?page=abc', '/services?page=2.5'])(
+      'omits page when "%s" is 1 or invalid',
+      async (path) => {
+        const { router } = renderAt(path);
+        expect(await screen.findByRole('heading', { level: 1 })).toHaveTextContent('Services');
+        expect(servicesSearch(router)).toEqual({});
+      },
+    );
   });
 
   describe('help route', () => {

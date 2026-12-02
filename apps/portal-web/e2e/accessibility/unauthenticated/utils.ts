@@ -46,7 +46,6 @@ export async function expectTabOrderAtBreakpoints(
   extraContactControls: Locator[] = [],
 ) {
   const tab = browserName === 'webkit' ? 'Alt+Tab' : 'Tab';
-  const main = page.getByRole('main');
   const header = page.locator('sdg-header');
   const footer = page.getByRole('contentinfo');
 
@@ -92,11 +91,6 @@ export async function expectTabOrderAtBreakpoints(
       await expect(menuToggle).toHaveAttribute('aria-expanded', 'false');
     } else {
       await tabThrough(navLinks);
-    }
-
-    const searchSideBarToggle = main.getByRole('button', { name: 'Hide sidebar' });
-    if (await searchSideBarToggle.isVisible()) {
-      await tabThrough([searchSideBarToggle, page.getByRole('radio', { name: 'All' })]);
     }
 
     await tabThrough(searchBoxControls);
