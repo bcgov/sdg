@@ -146,18 +146,18 @@ test.describe('portal-web layout', () => {
   });
 });
 
-/** Viewport-relative geometry of the home page's hero, search control and placeholder grid. */
+/** Viewport-relative geometry of the home page's hero, search control and service card grid. */
 async function measureHome(page: Page) {
   return page.evaluate(() => {
     const heading = document.querySelector('main h1')!;
     const section = document.querySelector('main section[aria-labelledby]')!;
-    const [header, hero, lede, search, sectionBox, ...placeholders] = [
+    const [header, hero, lede, search, sectionBox, ...cards] = [
       document.querySelector('sdg-header')!,
       heading.parentElement!.parentElement!,
       heading.nextElementSibling!,
       document.querySelector('main search')!,
       section,
-      ...section.querySelectorAll('div[aria-hidden="true"] > div'),
+      ...section.querySelectorAll('article'),
     ].map((element) => {
       const { top, bottom, left, right, height } = element.getBoundingClientRect();
       return { top, bottom, left, right, height };
@@ -174,7 +174,7 @@ async function measureHome(page: Page) {
       lede: lede!,
       search: search!,
       section: sectionBox!,
-      placeholders,
+      cards,
     };
   });
 }
@@ -202,25 +202,25 @@ test.describe('portal-web home page layout', () => {
     });
   }
 
-  test('lays the placeholders out 3 × 2 on desktop, 2 × 3 at medium width and in one column on a phone', async ({
+  test('lays the service cards out 3 × 2 on desktop, 2 × 3 at medium width and in one column on a phone', async ({
     page,
   }) => {
     await page.setViewportSize({ width: 1280, height: 900 });
     await page.goto('/');
     await expect(page.getByRole('region', { name: 'Find a service' })).toBeVisible();
     let m = await measureHome(page);
-    expect(m.placeholders).toHaveLength(6);
-    expect(new Set(m.placeholders.map((p) => Math.round(p.top))).size).toBe(2);
-    expect(new Set(m.placeholders.map((p) => Math.round(p.left))).size).toBe(3);
+    expect(m.cards).toHaveLength(6);
+    expect(new Set(m.cards.map((c) => Math.round(c.top))).size).toBe(2);
+    expect(new Set(m.cards.map((c) => Math.round(c.left))).size).toBe(3);
 
     await page.setViewportSize({ width: 900, height: 900 });
     m = await measureHome(page);
-    expect(new Set(m.placeholders.map((p) => Math.round(p.top))).size).toBe(3);
-    expect(new Set(m.placeholders.map((p) => Math.round(p.left))).size).toBe(2);
+    expect(new Set(m.cards.map((c) => Math.round(c.top))).size).toBe(3);
+    expect(new Set(m.cards.map((c) => Math.round(c.left))).size).toBe(2);
 
     await page.setViewportSize({ width: 375, height: 900 });
     m = await measureHome(page);
-    expect(new Set(m.placeholders.map((p) => Math.round(p.left))).size).toBe(1);
+    expect(new Set(m.cards.map((c) => Math.round(c.left))).size).toBe(1);
   });
 
   test('shows View all services without an underline', async ({ page }) => {

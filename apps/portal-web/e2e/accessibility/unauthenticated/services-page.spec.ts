@@ -2,7 +2,10 @@ import { AxeBuilder } from '@axe-core/playwright';
 import { expect, type Locator, type Page } from '@playwright/test';
 import { test } from '@repo/playwright-config';
 
+import { SERVICES, SERVICES_PAGE_SIZE } from '../../../src/api/services';
 import { BREAKPOINTS, FOOTER_LINKS, NAV_LINKS } from './utils';
+
+const FIRST_PAGE_SERVICES = SERVICES.slice(0, SERVICES_PAGE_SIZE);
 
 async function expectNavigationAtBreakpoints(page: Page, browserName: string, url: string) {
   const tab = browserName === 'webkit' ? 'Alt+Tab' : 'Tab';
@@ -24,6 +27,11 @@ async function expectNavigationAtBreakpoints(page: Page, browserName: string, ur
     main.getByRole('textbox', { name: 'Search for services' }),
     main.getByRole('button', { name: 'Search', exact: true }),
   ];
+
+  const serviceCardControls = FIRST_PAGE_SERVICES.flatMap((service) => [
+    main.getByRole('link', { name: `${service.name} (opens in a new tab)`, exact: true }),
+    main.getByRole('link', { name: `Get started with ${service.name} (opens in a new tab)`, exact: true }),
+  ]);
 
   const paginationControls = [
     main.getByRole('button', { name: '1' }),
@@ -87,6 +95,8 @@ async function expectNavigationAtBreakpoints(page: Page, browserName: string, ur
       await expect(searchToolsToggle).toBeFocused();
     }
 
+    await tabThrough(serviceCardControls);
+
     await tabThrough(paginationControls);
 
     await tabThrough(footerLinks);
@@ -95,7 +105,7 @@ async function expectNavigationAtBreakpoints(page: Page, browserName: string, ur
 
 test.describe('Services Page Accessibility Testing', () => {
   test('Should have no axe violations on services page', async ({ page, clientURL }) => {
-    await page.goto(`${clientURL}/#services`);
+    await page.goto(`${clientURL}/services`);
     const results = await new AxeBuilder({ page }).withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa']).analyze();
     expect(results.violations).toEqual([]);
   });
