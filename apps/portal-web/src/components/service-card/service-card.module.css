@@ -16,9 +16,6 @@
 }
 
 .titleLink {
-  display: inline-flex;
-  align-items: center;
-  gap: var(--layout-margin-xsmall);
   color: var(--typography-color-link);
   text-decoration: underline;
   text-underline-offset: var(--layout-margin-hair);
@@ -35,8 +32,13 @@
   outline-offset: var(--layout-margin-hair);
 }
 
+/* Keeps the last word and the icon together, so the icon trails the title's final line and never wraps alone. */
+.lastWord {
+  white-space: nowrap;
+}
+
 .externalIcon {
-  flex: none;
+  margin-inline-start: var(--layout-margin-xsmall);
   font-size: 0.75em;
 }
 
