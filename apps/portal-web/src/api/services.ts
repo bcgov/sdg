@@ -1,4 +1,4 @@
-import serviceRecords from './services.json';
+import serviceRecords from './services.json' with { type: 'json' };
 
 export interface PublishedService {
   readonly id: string;
