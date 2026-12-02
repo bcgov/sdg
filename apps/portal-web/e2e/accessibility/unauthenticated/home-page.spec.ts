@@ -21,9 +21,10 @@ test.describe('Home Page Accessibility Testing', () => {
   }) => {
     const main = page.getByRole('main');
 
-    const featuredServiceControls = FEATURED_SERVICES.map((service) =>
-      main.getByRole('link', { name: `${service.name} (opens in a new tab)`, exact: true }),
-    );
+    const featuredServiceControls = FEATURED_SERVICES.flatMap((service) => {
+      const title = main.getByRole('link', { name: `${service.name} (opens in a new tab)`, exact: true });
+      return service.links.apply ? [title, main.getByRole('link', { name: `Apply: ${service.name}` })] : [title];
+    });
 
     const searchToolsControls = [
       main.getByRole('textbox', { name: 'Search for services' }),

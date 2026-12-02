@@ -1,10 +1,17 @@
 import serviceRecords from './services.json' with { type: 'json' };
 
+export interface PublishedServiceLinks {
+  /** The service's information page; the card title links here. */
+  readonly homepage: string;
+  /** Where to start an application; when present, the card shows an Apply button. */
+  readonly apply?: string;
+}
+
 export interface PublishedService {
   readonly id: string;
   readonly name: string;
   readonly description: string;
-  readonly url: string;
+  readonly links: PublishedServiceLinks;
 }
 
 export const HOME_FEATURED_SERVICES_COUNT = 6;

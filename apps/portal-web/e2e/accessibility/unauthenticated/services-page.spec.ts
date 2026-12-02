@@ -20,9 +20,10 @@ async function expectNavigationAtBreakpoints(page: Page, browserName: string, ur
     main.getByRole('button', { name: 'Search', exact: true }),
   ];
 
-  const serviceCardControls = FIRST_PAGE_SERVICES.map((service) =>
-    main.getByRole('link', { name: `${service.name} (opens in a new tab)`, exact: true }),
-  );
+  const serviceCardControls = FIRST_PAGE_SERVICES.flatMap((service) => {
+    const title = main.getByRole('link', { name: `${service.name} (opens in a new tab)`, exact: true });
+    return service.links.apply ? [title, main.getByRole('link', { name: `Apply: ${service.name}` })] : [title];
+  });
 
   const paginationControls = [
     main.getByRole('button', { name: '1' }),

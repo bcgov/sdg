@@ -52,3 +52,35 @@
   -webkit-line-clamp: 3;
   line-clamp: 3;
 }
+
+/* Holds the Apply link at the start, pinned to the card's bottom when cards in a row stretch to equal height. */
+.actions {
+  display: flex;
+  margin-block-start: auto;
+}
+
+/* Apply is a button-styled link, which reads as a button, so no underline in any state. */
+.actions > a,
+.actions > a:hover,
+.actions > a:focus-visible {
+  text-decoration: none;
+}
+
+/* Figma: 32px tall including the border, 12px from each outer edge to the label and the icon box, 4px between them.
+   The attribute selector outranks BCDS's `.bcds-react-aria-Button.small` sizing. */
+.actions > a[href] {
+  box-sizing: border-box;
+  gap: var(--layout-margin-xsmall);
+  padding-inline: calc(0.75rem - var(--layout-border-width-small));
+}
+
+/* BCDS wraps the icon in a span with 4px side margins; the design's spacing is the gap alone. */
+.actions > a[href] > span {
+  margin-inline: 0;
+}
+
+.applyIcon {
+  flex-shrink: 0;
+  width: var(--icons-size-small);
+  height: var(--icons-size-small);
+}

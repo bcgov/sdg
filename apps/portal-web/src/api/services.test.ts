@@ -25,8 +25,21 @@ describe('SERVICES catalogue', () => {
     for (const service of SERVICES) {
       expect(service.name.trim().length).toBeGreaterThan(0);
       expect(service.description.trim().length).toBeGreaterThan(0);
-      expect(isHttpsUrl(service.url)).toBe(true);
+      expect(isHttpsUrl(service.links.homepage)).toBe(true);
     }
+    const applyLinks = SERVICES.flatMap((service) => (service.links.apply === undefined ? [] : [service.links.apply]));
+    expect(applyLinks.filter((link) => !isHttpsUrl(link))).toEqual([]);
+  });
+
+  it('gives Change your address its information page and an apply link', () => {
+    expect(SERVICES.find((service) => service.name === 'Change your address')?.links).toEqual({
+      homepage:
+        'https://www2.gov.bc.ca/gov/content/governments/government-id/bc-services-card/your-card/change-personal-information#address',
+      apply: 'https://addresschange.gov.bc.ca/',
+    });
+    expect(SERVICES.filter((service) => service.links.apply !== undefined).map((service) => service.name)).toEqual([
+      'Change your address',
+    ]);
   });
 
   it('keeps the first six A-Z services for the home page, including Change your address', () => {
