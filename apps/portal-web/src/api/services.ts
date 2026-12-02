@@ -15,7 +15,7 @@ export interface PublishedService {
 }
 
 export const HOME_FEATURED_SERVICES_COUNT = 6;
-export const SERVICES_PAGE_SIZE = 10;
+export const SERVICES_PAGE_SIZE = 12;
 
 /** Canonical list of published B.C. online services, sorted A–Z by name and shared by Home and Services pages. */
 export const SERVICES: readonly PublishedService[] = serviceRecords.toSorted((a, b) =>

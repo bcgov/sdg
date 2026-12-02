@@ -14,7 +14,7 @@ describe('SERVICES catalogue', () => {
   it('contains all 29 published services sorted A-Z with unique IDs and valid HTTPS URLs', () => {
     expect(SERVICES).toHaveLength(29);
     expect(HOME_FEATURED_SERVICES_COUNT).toBe(6);
-    expect(SERVICES_PAGE_SIZE).toBe(10);
+    expect(SERVICES_PAGE_SIZE).toBe(12);
 
     const ids = new Set(SERVICES.map((service) => service.id));
     expect(ids.size).toBe(29);
@@ -102,27 +102,27 @@ describe('filterServices', () => {
 });
 
 describe('paginateServices', () => {
-  it('splits 29 services into pages of 10 with accurate ranges', () => {
+  it('splits 29 services into pages of 12 with accurate ranges', () => {
     const page1 = paginateServices(SERVICES, 1);
-    expect(page1).toMatchObject({ total: 29, page: 1, pageCount: 3, start: 1, end: 10 });
-    expect(page1.items).toHaveLength(10);
+    expect(page1).toMatchObject({ total: 29, page: 1, pageCount: 3, start: 1, end: 12 });
+    expect(page1.items).toHaveLength(12);
     expect(page1.items[0]?.id).toBe(SERVICES[0]?.id);
 
     const page2 = paginateServices(SERVICES, 2);
-    expect(page2).toMatchObject({ total: 29, page: 2, pageCount: 3, start: 11, end: 20 });
-    expect(page2.items).toHaveLength(10);
-    expect(page2.items[0]?.id).toBe(SERVICES[10]?.id);
+    expect(page2).toMatchObject({ total: 29, page: 2, pageCount: 3, start: 13, end: 24 });
+    expect(page2.items).toHaveLength(12);
+    expect(page2.items[0]?.id).toBe(SERVICES[12]?.id);
 
     const page3 = paginateServices(SERVICES, 3);
-    expect(page3).toMatchObject({ total: 29, page: 3, pageCount: 3, start: 21, end: 29 });
-    expect(page3.items).toHaveLength(9);
-    expect(page3.items[0]?.id).toBe(SERVICES[20]?.id);
+    expect(page3).toMatchObject({ total: 29, page: 3, pageCount: 3, start: 25, end: 29 });
+    expect(page3.items).toHaveLength(5);
+    expect(page3.items[0]?.id).toBe(SERVICES[24]?.id);
   });
 
   it('clamps low and past-the-end page numbers to valid bounds', () => {
-    expect(paginateServices(SERVICES, 0)).toMatchObject({ page: 1, start: 1, end: 10 });
-    expect(paginateServices(SERVICES, -5)).toMatchObject({ page: 1, start: 1, end: 10 });
-    expect(paginateServices(SERVICES, 99)).toMatchObject({ page: 3, start: 21, end: 29 });
+    expect(paginateServices(SERVICES, 0)).toMatchObject({ page: 1, start: 1, end: 12 });
+    expect(paginateServices(SERVICES, -5)).toMatchObject({ page: 1, start: 1, end: 12 });
+    expect(paginateServices(SERVICES, 99)).toMatchObject({ page: 3, start: 25, end: 29 });
   });
 
   it('handles an empty list cleanly', () => {
