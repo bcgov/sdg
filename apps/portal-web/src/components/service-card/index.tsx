@@ -42,7 +42,7 @@ export function ServiceCard({ service, headingLevel = 2 }: Readonly<ServiceCardP
       </HeadingTag>
       <p className={styles['description']}>{service.description}</p>
       {validUrl && (
-        <footer className={styles['actions']}>
+        <div className={styles['actions']}>
           <Link
             href={validUrl}
             target="_blank"
@@ -55,7 +55,7 @@ export function ServiceCard({ service, headingLevel = 2 }: Readonly<ServiceCardP
           >
             Get started
           </Link>
-        </footer>
+        </div>
       )}
     </article>
   );

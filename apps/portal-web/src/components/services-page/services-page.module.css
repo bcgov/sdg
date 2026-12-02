@@ -96,9 +96,49 @@
   gap: var(--layout-margin-small);
 }
 
+.pages button[aria-current='page'] {
+  background-color: var(--surface-color-primary-button-default);
+  color: var(--typography-color-primary-invert);
+  font: var(--typography-bold-body);
+}
+
 .count {
   margin: 0;
   color: var(--typography-color-primary);
+  font: var(--typography-regular-body);
+}
+
+.emptyState {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: var(--layout-margin-small);
+  padding-block: var(--layout-margin-xlarge);
+  padding-inline: var(--layout-padding-medium);
+  text-align: center;
+}
+
+.emptyIcon {
+  color: var(--icons-color-secondary);
+  font-size: 2rem;
+}
+
+.emptyTitle {
+  margin: 0;
+  color: var(--typography-color-primary);
+  font: var(--typography-bold-h5);
+}
+
+.emptyDescription {
+  max-width: 32rem;
+  margin: 0;
+  color: var(--typography-color-secondary);
+  font: var(--typography-regular-body);
+}
+
+.statusMessage {
+  margin: 0;
+  color: var(--typography-color-secondary);
   font: var(--typography-regular-body);
 }
 

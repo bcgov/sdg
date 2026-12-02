@@ -11,6 +11,14 @@ const VALID_SERVICE: PublishedService = {
   url: 'https://ess.gov.bc.ca',
 };
 
+const PADDED_SERVICE: PublishedService = { ...VALID_SERVICE, url: '  https://ess.gov.bc.ca  ' };
+const INVALID_URL_SERVICES: readonly PublishedService[] = [
+  '',
+  'http://example.com',
+  'javascript:alert(1)',
+  'not-a-url',
+].map((url) => ({ ...VALID_SERVICE, url }));
+
 describe('ServiceCard', () => {
   it('renders an article with h2 link, description, and Get started button when URL is valid HTTPS', () => {
     render(<ServiceCard service={VALID_SERVICE} />);
@@ -34,7 +42,7 @@ describe('ServiceCard', () => {
     expect(getStarted).toHaveAttribute('target', '_blank');
     expect(getStarted).toHaveAttribute('rel', 'noopener noreferrer');
     expect(getStarted).toHaveTextContent('Get started');
-    expect(article.querySelector('footer')).not.toBeNull();
+    expect(screen.queryByRole('contentinfo')).toBeNull();
   });
 
   it('supports headingLevel={3} for use inside titled sections', () => {
@@ -45,7 +53,7 @@ describe('ServiceCard', () => {
   });
 
   it('trims surrounding whitespace on valid HTTPS URLs', () => {
-    render(<ServiceCard service={{ ...VALID_SERVICE, url: '  https://ess.gov.bc.ca  ' }} />);
+    render(<ServiceCard service={PADDED_SERVICE} />);
 
     for (const link of screen.getAllByRole('link')) {
       expect(link).toHaveAttribute('href', 'https://ess.gov.bc.ca');
@@ -53,13 +61,13 @@ describe('ServiceCard', () => {
   });
 
   it('renders plain heading text and omits the footer when URL is invalid', () => {
-    for (const invalidUrl of ['', 'http://example.com', 'javascript:alert(1)', 'not-a-url']) {
-      const { unmount } = render(<ServiceCard service={{ ...VALID_SERVICE, url: invalidUrl }} />);
+    for (const invalidService of INVALID_URL_SERVICES) {
+      const { unmount } = render(<ServiceCard service={invalidService} />);
       const article = screen.getByRole('article');
       const heading = within(article).getByRole('heading', { level: 2, name: VALID_SERVICE.name });
       expect(within(heading).queryByRole('link')).toBeNull();
       expect(within(article).queryByRole('link')).toBeNull();
-      expect(article.querySelector('footer')).toBeNull();
+      expect(article.children).toHaveLength(2);
       unmount();
     }
   });
