@@ -21,10 +21,9 @@ test.describe('Home Page Accessibility Testing', () => {
   }) => {
     const main = page.getByRole('main');
 
-    const featuredServiceControls = FEATURED_SERVICES.flatMap((service) => [
+    const featuredServiceControls = FEATURED_SERVICES.map((service) =>
       main.getByRole('link', { name: `${service.name} (opens in a new tab)`, exact: true }),
-      main.getByRole('link', { name: `Get started with ${service.name} (opens in a new tab)`, exact: true }),
-    ]);
+    );
 
     const searchToolsControls = [
       main.getByRole('textbox', { name: 'Search for services' }),

@@ -1,12 +1,12 @@
-import { Link } from '@repo/design-system/components/link';
-import { faArrowUpRightFromSquare, faChevronRight, FontAwesomeIcon } from '@repo/design-system/icons';
+import { faArrowUpRightFromSquare, FontAwesomeIcon } from '@repo/design-system/icons';
 
 import { type PublishedService, trimHttpsUrl } from '../../api/services';
 
 import styles from './service-card.module.css';
 
-const CHEVRON_ICON = <FontAwesomeIcon icon={faChevronRight} className={styles['chevron']} aria-hidden="true" />;
-const EXTERNAL_ICON = <FontAwesomeIcon icon={faArrowUpRightFromSquare} aria-hidden="true" />;
+const EXTERNAL_ICON = (
+  <FontAwesomeIcon icon={faArrowUpRightFromSquare} className={styles['externalIcon']} aria-hidden="true" />
+);
 
 export interface ServiceCardProps {
   service: PublishedService;
@@ -15,8 +15,8 @@ export interface ServiceCardProps {
 }
 
 /**
- * Displays a published service as an `<article>` card with a linked title (when its HTTPS URL is valid), a three-line
- * clamped description, and a bottom-aligned "Get started" button link.
+ * Displays a published service as an `<article>` card with a linked title (when its HTTPS URL is valid) and a
+ * three-line clamped description.
  */
 export function ServiceCard({ service, headingLevel = 2 }: Readonly<ServiceCardProps>) {
   const validUrl = trimHttpsUrl(service.url);
@@ -34,29 +34,13 @@ export function ServiceCard({ service, headingLevel = 2 }: Readonly<ServiceCardP
             aria-label={`${service.name} (opens in a new tab)`}
           >
             <span>{service.name}</span>
-            {CHEVRON_ICON}
+            {EXTERNAL_ICON}
           </a>
         ) : (
           service.name
         )}
       </HeadingTag>
       <p className={styles['description']}>{service.description}</p>
-      {validUrl && (
-        <div className={styles['actions']}>
-          <Link
-            href={validUrl}
-            target="_blank"
-            rel="noopener noreferrer"
-            isButton
-            buttonVariant="secondary"
-            size="small"
-            iconRight={EXTERNAL_ICON}
-            ariaLabel={`Get started with ${service.name} (opens in a new tab)`}
-          >
-            Get started
-          </Link>
-        </div>
-      )}
     </article>
   );
 }

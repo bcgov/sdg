@@ -8,13 +8,19 @@ export interface PublishedService {
 export const HOME_FEATURED_SERVICES_COUNT = 6;
 export const SERVICES_PAGE_SIZE = 10;
 
-/** Canonical list of published B.C. online services shared by the Home and Services pages. */
+/** Canonical list of published B.C. online services, sorted A–Z by name and shared by Home and Services pages. */
 export const SERVICES: readonly PublishedService[] = [
   {
     id: '91bf0155-6bc6-47d9-9b01-6c0139b287a3',
     name: 'Evacuee Registration and Assistance',
     description: 'Register for support in the event of an emergency or evacuation.',
     url: 'https://ess.gov.bc.ca',
+  },
+  {
+    id: 'b8c4e1f0-7a2d-4e9b-8c3f-5a1d9e2b4c6f',
+    name: 'Change your address',
+    description: "Tell us once and we'll update your address with the B.C. programs that have it.",
+    url: 'https://www.addresschange.gov.bc.ca/',
   },
   {
     id: 'be7bd825-aaae-49b4-8f45-80d1edfdfd7e',
@@ -188,7 +194,7 @@ export const SERVICES: readonly PublishedService[] = [
     description: 'Online way to get your Personal Education Number (PEN).',
     url: 'https://getmypen.gov.bc.ca',
   },
-];
+].toSorted((a, b) => a.name.localeCompare(b.name, 'en', { sensitivity: 'base' }));
 
 /** Returns the trimmed URL when it parses as an `https:` URL with a non-empty hostname, otherwise `undefined`. */
 export function trimHttpsUrl(value: string | undefined): string | undefined {

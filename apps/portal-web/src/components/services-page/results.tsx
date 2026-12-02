@@ -19,15 +19,13 @@ const EMPTY_SEARCH_ICON = (
 
 interface PlaceholderCardsProps {
   count: number;
-  /** Three a row on wide screens, for when the sidebar is collapsed. */
-  isWide: boolean;
   testId: string;
 }
 
 /** Holds the space for bookmark cards; decorative until bookmarking exists. */
-function PlaceholderCards({ count, isWide, testId }: Readonly<PlaceholderCardsProps>) {
+function PlaceholderCards({ count, testId }: Readonly<PlaceholderCardsProps>) {
   return (
-    <div className={`${styles['cards']} ${isWide ? styles['cardsWide'] : ''}`} data-testid={testId} aria-hidden="true">
+    <div className={styles['cards']} data-testid={testId} aria-hidden="true">
       {Array.from({ length: count }, (_, index) => (
         <div key={index} className={styles['placeholder']} />
       ))}
@@ -36,7 +34,6 @@ function PlaceholderCards({ count, isWide, testId }: Readonly<PlaceholderCardsPr
 }
 
 export interface AllServicesResultsProps {
-  isWide: boolean;
   query?: string;
   page?: number;
   onPageChange?: (page: number) => void;
@@ -50,7 +47,6 @@ export interface AllServicesResultsProps {
  * Every service: evaluates error, loading, empty (search vs empty catalogue), and paginated card grid in strict order.
  */
 export function AllServicesResults({
-  isWide,
   query,
   page = 1,
   onPageChange,
@@ -118,7 +114,7 @@ export function AllServicesResults({
 
   return (
     <div className={styles['results']}>
-      <div className={`${styles['cards']} ${isWide ? styles['cardsWide'] : ''}`} data-testid="service-cards">
+      <div className={styles['cards']} data-testid="service-cards">
         {items.map((service) => (
           <ServiceCard key={service.id} service={service} />
         ))}
@@ -134,10 +130,10 @@ export function AllServicesResults({
 }
 
 /** The resident's bookmarked services, in the same layout. Placeholders only: bookmarking isn't built yet. */
-function BookmarkResults({ isWide }: Readonly<{ isWide: boolean }>) {
+function BookmarkResults() {
   return (
     <div className={styles['results']}>
-      <PlaceholderCards count={BOOKMARK_PLACEHOLDER_COUNT} isWide={isWide} testId="bookmark-placeholders" />
+      <PlaceholderCards count={BOOKMARK_PLACEHOLDER_COUNT} testId="bookmark-placeholders" />
       <ServicesPagination pageCount={1} summary="Showing results 1 - 3 of 3 bookmarks" />
     </div>
   );
@@ -150,7 +146,6 @@ const TAB_PATHS = { all: '/services', bookmarks: '/services/bookmarks' } as cons
 const isServicesTab = (key: unknown): key is ServicesTab => key === 'all' || key === 'bookmarks';
 
 interface ServicesTabsProps {
-  isWide: boolean;
   /** The tab the URL names; choosing the other one navigates to its path. */
   selected: ServicesTab;
   /** Content for the All Services tab panel. */
@@ -161,7 +156,7 @@ interface ServicesTabsProps {
  * Signed-in residents switch between All Services (`/services`) and their Bookmarks (`/services/bookmarks`); the URL
  * holds the choice, so either can be linked to. The tab row's rule is the page's separator.
  */
-export function ServicesTabs({ isWide, selected, children }: Readonly<ServicesTabsProps>) {
+export function ServicesTabs({ selected, children }: Readonly<ServicesTabsProps>) {
   const navigate = useNavigate();
   const select = useCallback(
     (key: unknown) => {
@@ -177,7 +172,7 @@ export function ServicesTabs({ isWide, selected, children }: Readonly<ServicesTa
       </TabList>
       <TabPanel id="all">{children}</TabPanel>
       <TabPanel id="bookmarks">
-        <BookmarkResults isWide={isWide} />
+        <BookmarkResults />
       </TabPanel>
     </Tabs>
   );

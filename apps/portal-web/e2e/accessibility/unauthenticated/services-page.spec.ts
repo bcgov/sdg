@@ -9,29 +9,20 @@ const FIRST_PAGE_SERVICES = SERVICES.slice(0, SERVICES_PAGE_SIZE);
 
 async function expectNavigationAtBreakpoints(page: Page, browserName: string, url: string) {
   const tab = browserName === 'webkit' ? 'Alt+Tab' : 'Tab';
-  const down = browserName === 'webkit' ? 'Alt+ArrowDown' : 'ArrowDown';
   const main = page.getByRole('main');
   const header = page.locator('sdg-header');
   const footer = page.getByRole('contentinfo');
 
   const navLinks = NAV_LINKS.map((link) => header.getByRole('link', { name: link }));
 
-  const searchToolsControls = [
-    page.getByRole('button', { name: 'Close search tools' }),
-    page.getByRole('radio', { name: 'All' }),
-    page.getByRole('button', { name: 'Clear all' }),
-    page.getByRole('button', { name: 'Show results' }),
-  ];
-
   const searchBoxControls = [
     main.getByRole('textbox', { name: 'Search for services' }),
     main.getByRole('button', { name: 'Search', exact: true }),
   ];
 
-  const serviceCardControls = FIRST_PAGE_SERVICES.flatMap((service) => [
+  const serviceCardControls = FIRST_PAGE_SERVICES.map((service) =>
     main.getByRole('link', { name: `${service.name} (opens in a new tab)`, exact: true }),
-    main.getByRole('link', { name: `Get started with ${service.name} (opens in a new tab)`, exact: true }),
-  ]);
+  );
 
   const paginationControls = [
     main.getByRole('button', { name: '1' }),
@@ -74,26 +65,7 @@ async function expectNavigationAtBreakpoints(page: Page, browserName: string, ur
       await tabThrough(navLinks);
     }
 
-    const searchSideBarToggle = main.getByRole('button', { name: 'Hide sidebar' });
-    if (await searchSideBarToggle.isVisible()) {
-      await tabThrough([searchSideBarToggle, page.getByRole('radio', { name: 'All' })]);
-      await page.keyboard.press(down);
-      await expect(page.getByRole('radio', { name: 'Service' })).toBeFocused();
-      await page.keyboard.press(down);
-      await expect(page.getByRole('radio', { name: 'Platform' })).toBeFocused();
-    }
-
     await tabThrough(searchBoxControls);
-
-    const searchToolsToggle = main.getByRole('button', { name: 'Search tools' });
-    if (await searchToolsToggle.isVisible()) {
-      await tabThrough([searchToolsToggle]);
-      await page.keyboard.press('Enter');
-      await tabThrough(searchToolsControls);
-      await page.keyboard.press('Escape');
-      await expect(page.getByRole('dialog', { name: 'Search tools' })).toHaveCount(0);
-      await expect(searchToolsToggle).toBeFocused();
-    }
 
     await tabThrough(serviceCardControls);
 

@@ -11,13 +11,16 @@ import {
 } from './services';
 
 describe('SERVICES catalogue', () => {
-  it('contains all 28 published services with unique IDs and valid HTTPS URLs', () => {
-    expect(SERVICES).toHaveLength(28);
+  it('contains all 29 published services sorted A-Z with unique IDs and valid HTTPS URLs', () => {
+    expect(SERVICES).toHaveLength(29);
     expect(HOME_FEATURED_SERVICES_COUNT).toBe(6);
     expect(SERVICES_PAGE_SIZE).toBe(10);
 
     const ids = new Set(SERVICES.map((service) => service.id));
-    expect(ids.size).toBe(28);
+    expect(ids.size).toBe(29);
+
+    const names = SERVICES.map((service) => service.name);
+    expect(names).toEqual(names.toSorted((a, b) => a.localeCompare(b, 'en', { sensitivity: 'base' })));
 
     for (const service of SERVICES) {
       expect(service.name.trim().length).toBeGreaterThan(0);
@@ -26,14 +29,14 @@ describe('SERVICES catalogue', () => {
     }
   });
 
-  it('keeps the first six services in catalogue order for the home page', () => {
+  it('keeps the first six A-Z services for the home page, including Change your address', () => {
     expect(SERVICES.slice(0, HOME_FEATURED_SERVICES_COUNT).map((service) => service.name)).toEqual([
-      'Evacuee Registration and Assistance',
-      'Health Gateway',
       'AccessMyHealth',
+      'BC Parks Day-Use Pass',
+      'BC Registries',
+      'Billing & Payment Services',
       'Canada Revenue Agency - CRA Account',
-      'My Service Canada Account',
-      'StudentAid BC',
+      'Change your address',
     ]);
   });
 });
@@ -64,9 +67,9 @@ describe('isHttpsUrl / trimHttpsUrl', () => {
 
 describe('filterServices', () => {
   it('returns the full list when the query is undefined or blank', () => {
-    expect(filterServices(SERVICES, undefined)).toHaveLength(28);
-    expect(filterServices(SERVICES, '')).toHaveLength(28);
-    expect(filterServices(SERVICES, '   ')).toHaveLength(28);
+    expect(filterServices(SERVICES, undefined)).toHaveLength(29);
+    expect(filterServices(SERVICES, '')).toHaveLength(29);
+    expect(filterServices(SERVICES, '   ')).toHaveLength(29);
   });
 
   it('matches case-insensitively on service name and description', () => {
@@ -86,27 +89,27 @@ describe('filterServices', () => {
 });
 
 describe('paginateServices', () => {
-  it('splits 28 services into pages of 10 with accurate ranges', () => {
+  it('splits 29 services into pages of 10 with accurate ranges', () => {
     const page1 = paginateServices(SERVICES, 1);
-    expect(page1).toMatchObject({ total: 28, page: 1, pageCount: 3, start: 1, end: 10 });
+    expect(page1).toMatchObject({ total: 29, page: 1, pageCount: 3, start: 1, end: 10 });
     expect(page1.items).toHaveLength(10);
     expect(page1.items[0]?.id).toBe(SERVICES[0]?.id);
 
     const page2 = paginateServices(SERVICES, 2);
-    expect(page2).toMatchObject({ total: 28, page: 2, pageCount: 3, start: 11, end: 20 });
+    expect(page2).toMatchObject({ total: 29, page: 2, pageCount: 3, start: 11, end: 20 });
     expect(page2.items).toHaveLength(10);
     expect(page2.items[0]?.id).toBe(SERVICES[10]?.id);
 
     const page3 = paginateServices(SERVICES, 3);
-    expect(page3).toMatchObject({ total: 28, page: 3, pageCount: 3, start: 21, end: 28 });
-    expect(page3.items).toHaveLength(8);
+    expect(page3).toMatchObject({ total: 29, page: 3, pageCount: 3, start: 21, end: 29 });
+    expect(page3.items).toHaveLength(9);
     expect(page3.items[0]?.id).toBe(SERVICES[20]?.id);
   });
 
   it('clamps low and past-the-end page numbers to valid bounds', () => {
     expect(paginateServices(SERVICES, 0)).toMatchObject({ page: 1, start: 1, end: 10 });
     expect(paginateServices(SERVICES, -5)).toMatchObject({ page: 1, start: 1, end: 10 });
-    expect(paginateServices(SERVICES, 99)).toMatchObject({ page: 3, start: 21, end: 28 });
+    expect(paginateServices(SERVICES, 99)).toMatchObject({ page: 3, start: 21, end: 29 });
   });
 
   it('handles an empty list cleanly', () => {

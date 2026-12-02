@@ -20,7 +20,7 @@ const INVALID_URL_SERVICES: readonly PublishedService[] = [
 ];
 
 describe('ServiceCard', () => {
-  it('renders an article with h2 link, description, and Get started button when URL is valid HTTPS', () => {
+  it('renders an article with h2 external link and description without a Get started button', () => {
     render(<ServiceCard service={VALID_SERVICE} />);
 
     const article = screen.getByRole('article');
@@ -31,17 +31,13 @@ describe('ServiceCard', () => {
     expect(titleLink).toHaveAttribute('href', 'https://ess.gov.bc.ca');
     expect(titleLink).toHaveAttribute('target', '_blank');
     expect(titleLink).toHaveAttribute('rel', 'noopener noreferrer');
-    expect(titleLink.querySelector('svg[aria-hidden="true"]')).not.toBeNull();
+    const icon = titleLink.querySelector('svg[aria-hidden="true"]');
+    expect(icon).not.toBeNull();
+    expect(icon).toHaveAttribute('data-icon', 'arrow-up-right-from-square');
 
     expect(within(article).getByText(VALID_SERVICE.description)).toBeInTheDocument();
-
-    const getStarted = within(article).getByRole('link', {
-      name: 'Get started with Evacuee Registration and Assistance (opens in a new tab)',
-    });
-    expect(getStarted).toHaveAttribute('href', 'https://ess.gov.bc.ca');
-    expect(getStarted).toHaveAttribute('target', '_blank');
-    expect(getStarted).toHaveAttribute('rel', 'noopener noreferrer');
-    expect(getStarted).toHaveTextContent('Get started');
+    expect(within(article).getAllByRole('link')).toHaveLength(1);
+    expect(within(article).queryByText('Get started')).toBeNull();
     expect(screen.queryByRole('contentinfo')).toBeNull();
   });
 
@@ -55,19 +51,16 @@ describe('ServiceCard', () => {
   it('trims surrounding whitespace on valid HTTPS URLs', () => {
     render(<ServiceCard service={PADDED_SERVICE} />);
 
-    for (const link of screen.getAllByRole('link')) {
-      expect(link).toHaveAttribute('href', 'https://ess.gov.bc.ca');
-    }
+    expect(screen.getByRole('link')).toHaveAttribute('href', 'https://ess.gov.bc.ca');
   });
 
-  it('renders plain heading text and omits the footer when URL is invalid', () => {
+  it('renders plain heading text with no links when URL is invalid', () => {
     for (const invalidService of INVALID_URL_SERVICES) {
       const { unmount } = render(<ServiceCard service={invalidService} />);
       const article = screen.getByRole('article');
       const heading = within(article).getByRole('heading', { level: 2, name: VALID_SERVICE.name });
       expect(within(heading).queryByRole('link')).toBeNull();
       expect(within(article).queryByRole('link')).toBeNull();
-      expect(article.children).toHaveLength(2);
       unmount();
     }
   });

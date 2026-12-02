@@ -35,7 +35,7 @@
   outline-offset: var(--layout-margin-hair);
 }
 
-.chevron {
+.externalIcon {
   flex: none;
   font-size: 0.75em;
 }
@@ -49,18 +49,4 @@
   -webkit-box-orient: vertical;
   -webkit-line-clamp: 3;
   line-clamp: 3;
-}
-
-.actions {
-  display: flex;
-  justify-content: space-between;
-  gap: var(--layout-margin-small);
-  margin-top: auto;
-  padding-top: var(--layout-margin-small);
-}
-
-.actions > a,
-.actions > a:hover,
-.actions > a:focus-visible {
-  text-decoration: none;
 }
