@@ -1,0 +1,116 @@
+import { describe, expect, it } from 'vitest';
+
+import {
+  filterServices,
+  HOME_FEATURED_SERVICES_COUNT,
+  isHttpsUrl,
+  paginateServices,
+  SERVICES,
+  SERVICES_PAGE_SIZE,
+  trimHttpsUrl,
+} from './services';
+
+describe('SERVICES catalogue', () => {
+  it('contains all 28 published services with unique IDs and valid HTTPS URLs', () => {
+    expect(SERVICES).toHaveLength(28);
+    expect(HOME_FEATURED_SERVICES_COUNT).toBe(6);
+    expect(SERVICES_PAGE_SIZE).toBe(10);
+
+    const ids = new Set(SERVICES.map((service) => service.id));
+    expect(ids.size).toBe(28);
+
+    for (const service of SERVICES) {
+      expect(service.name.trim().length).toBeGreaterThan(0);
+      expect(service.description.trim().length).toBeGreaterThan(0);
+      expect(isHttpsUrl(service.url)).toBe(true);
+    }
+  });
+
+  it('keeps the first six services in catalogue order for the home page', () => {
+    expect(SERVICES.slice(0, HOME_FEATURED_SERVICES_COUNT).map((service) => service.name)).toEqual([
+      'Evacuee Registration and Assistance',
+      'Health Gateway',
+      'AccessMyHealth',
+      'Canada Revenue Agency - CRA Account',
+      'My Service Canada Account',
+      'StudentAid BC',
+    ]);
+  });
+});
+
+describe('isHttpsUrl / trimHttpsUrl', () => {
+  it('accepts valid https URLs and trims surrounding whitespace', () => {
+    expect(isHttpsUrl('https://ess.gov.bc.ca')).toBe(true);
+    expect(isHttpsUrl('  https://www.healthgateway.gov.bc.ca/path?x=1  ')).toBe(true);
+    expect(trimHttpsUrl('  https://ess.gov.bc.ca  ')).toBe('https://ess.gov.bc.ca');
+  });
+
+  it('rejects non-https, empty, relative, or malformed URLs', () => {
+    for (const invalid of [
+      undefined,
+      '',
+      '   ',
+      'http://example.com',
+      'javascript:alert(1)',
+      '/services',
+      'https://',
+      'not a url',
+    ]) {
+      expect(isHttpsUrl(invalid)).toBe(false);
+      expect(trimHttpsUrl(invalid)).toBeUndefined();
+    }
+  });
+});
+
+describe('filterServices', () => {
+  it('returns the full list when the query is undefined or blank', () => {
+    expect(filterServices(SERVICES, undefined)).toHaveLength(28);
+    expect(filterServices(SERVICES, '')).toHaveLength(28);
+    expect(filterServices(SERVICES, '   ')).toHaveLength(28);
+  });
+
+  it('matches case-insensitively on service name and description', () => {
+    const byName = filterServices(SERVICES, 'health gateway');
+    expect(byName.map((service) => service.name)).toEqual(['Health Gateway']);
+
+    const byDescription = filterServices(SERVICES, 'immunizations');
+    expect(byDescription.map((service) => service.name)).toEqual(['Health Gateway']);
+
+    const multiple = filterServices(SERVICES, 'Public Guardian and Trustee');
+    expect(multiple).toHaveLength(2);
+  });
+
+  it('returns an empty list when nothing matches', () => {
+    expect(filterServices(SERVICES, 'zzznomatch')).toEqual([]);
+  });
+});
+
+describe('paginateServices', () => {
+  it('splits 28 services into pages of 10 with accurate ranges', () => {
+    const page1 = paginateServices(SERVICES, 1);
+    expect(page1).toMatchObject({ total: 28, page: 1, pageCount: 3, start: 1, end: 10 });
+    expect(page1.items).toHaveLength(10);
+    expect(page1.items[0]?.id).toBe(SERVICES[0]?.id);
+
+    const page2 = paginateServices(SERVICES, 2);
+    expect(page2).toMatchObject({ total: 28, page: 2, pageCount: 3, start: 11, end: 20 });
+    expect(page2.items).toHaveLength(10);
+    expect(page2.items[0]?.id).toBe(SERVICES[10]?.id);
+
+    const page3 = paginateServices(SERVICES, 3);
+    expect(page3).toMatchObject({ total: 28, page: 3, pageCount: 3, start: 21, end: 28 });
+    expect(page3.items).toHaveLength(8);
+    expect(page3.items[0]?.id).toBe(SERVICES[20]?.id);
+  });
+
+  it('clamps low and past-the-end page numbers to valid bounds', () => {
+    expect(paginateServices(SERVICES, 0)).toMatchObject({ page: 1, start: 1, end: 10 });
+    expect(paginateServices(SERVICES, -5)).toMatchObject({ page: 1, start: 1, end: 10 });
+    expect(paginateServices(SERVICES, 99)).toMatchObject({ page: 3, start: 21, end: 28 });
+  });
+
+  it('handles an empty list cleanly', () => {
+    const empty = paginateServices([], 1);
+    expect(empty).toEqual({ items: [], total: 0, page: 1, pageCount: 0, start: 0, end: 0 });
+  });
+});
