@@ -30,7 +30,6 @@ describe('Help page', () => {
     expect(links.map((link) => link.textContent)).toEqual([
       'BC Services Card Account setup',
       'About Single Digital Gateway',
-      'Services and Platforms',
       'Data & Privacy',
       'Contact information',
     ]);
@@ -72,26 +71,6 @@ describe('Help page', () => {
       'How to set up a username and password - if you already have a BC Token',
     );
     expect(within(section).getByText('A BC Token').tagName).toBe('FIGCAPTION');
-  });
-
-  it('explains each service tag in a table and links to all services', async () => {
-    await renderHelp();
-    const section = screen.getByRole('region', { name: 'Services and Platforms' });
-    const table = within(section).getByRole('table');
-    expect(
-      within(table)
-        .getAllByRole('columnheader')
-        .map((cell) => cell.textContent),
-    ).toEqual(['Tag', 'Description']);
-    // The table's own rows: each tag is a react-aria grid with rows of its own.
-    const rows = [...table.querySelectorAll<HTMLTableRowElement>(':scope > tbody > tr')];
-    expect(rows.map((row) => row.cells[1]?.textContent)).toEqual([
-      'An online form or application you complete, like Change your address.',
-      'A website or app where you can do several things, like Health Gateway. It opens in its own site.',
-      'A platform run by the Government of Canada, like Canada Revenue Agency - CRA Account.',
-    ]);
-    expect(rows.map((row) => row.cells[0]?.textContent)).toEqual(['Service', 'Platform', 'Platform']);
-    expect(within(section).getByRole('link', { name: 'Browse all services' })).toHaveAttribute('href', '/services');
   });
 
   it('links to the B.C. government’s disclaimer, privacy, accessibility and copyright pages', async () => {
