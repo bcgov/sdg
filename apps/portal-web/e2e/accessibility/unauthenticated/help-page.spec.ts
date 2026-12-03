@@ -21,7 +21,6 @@ test.describe('Help Page Accessibility Testing', () => {
     const onThisPageControls = [
       'BC Services Card Account setup',
       'About Single Digital Gateway',
-      'Services and Platforms',
       'Data & Privacy',
       'Contact information',
     ].map((name) => main.getByRole('navigation', { name: 'On this page' }).getByRole('link', { name, exact: true }));
@@ -61,15 +60,6 @@ test.describe('Help Page Accessibility Testing', () => {
       'Lost or stolen mobile device',
     ]);
 
-    // Each row of the service-types table holds a one-tag TagGroup, and react-aria makes each group a tab stop.
-    const serviceTypeTags = main.getByRole('grid', { name: 'Tag' });
-    const servicesAndPlatformsControls = [
-      serviceTypeTags.nth(0).getByRole('row', { name: 'Service', exact: true }),
-      serviceTypeTags.nth(1).getByRole('row', { name: 'Platform', exact: true }),
-      serviceTypeTags.nth(2).getByRole('row', { name: 'Platform', exact: true }),
-      main.getByRole('link', { name: 'Browse all services' }),
-    ];
-
     const learnMoreControls = newTabLinks(main, ['Disclaimer', 'Privacy', 'Accessibility', 'Copyright']);
 
     await expectTabOrderAtBreakpoints(
@@ -78,7 +68,7 @@ test.describe('Help Page Accessibility Testing', () => {
       `${clientURL}/help`,
       onThisPageControls,
       helpTopicControls,
-      [...servicesAndPlatformsControls, ...learnMoreControls],
+      learnMoreControls,
       serviceBcContactLinks(main),
     );
   });

@@ -1,25 +1,19 @@
 import { Link as DesignSystemLink } from '@repo/design-system/components/link';
 import { Section } from '@repo/design-system/components/section';
-import { faChevronRight, FontAwesomeIcon } from '@repo/design-system/icons';
 import { useId } from 'react';
 
 import { ContactInformation } from '../contact-information';
 import { SERVICE_BC_CONTACTS, SERVICE_BC_HOURS } from '../contact-information/service-bc';
-import { Link } from '../link';
 import { NewTabLink } from '../new-tab-link';
 import { PageLayout } from '../page-layout';
 import { HelpTopics } from './help-topics';
-import { ServiceTypes } from './service-types';
 
 import styles from './help-page.module.css';
-
-const CHEVRON = <FontAwesomeIcon icon={faChevronRight} aria-hidden="true" />;
 
 /** The page's sections, in order: the "On this page" links jump to them by these ids. */
 const CONTENTS = [
   { id: 'account-setup', label: 'BC Services Card Account setup' },
   { id: 'about', label: 'About Single Digital Gateway' },
-  { id: 'services-and-platforms', label: 'Services and Platforms' },
   { id: 'data-and-privacy', label: 'Data & Privacy' },
   { id: 'contact-information', label: 'Contact information' },
 ] as const;
@@ -80,19 +74,6 @@ export function HelpPage() {
               You log in with your BC Services Card Account. The same login works on many other government websites and
               apps, so you don’t need a different account for each one.
             </p>
-          </Section>
-        </div>
-        <div id="services-and-platforms">
-          <Section
-            title="Services and Platforms"
-            description="Each service listed on BC Services has a tag that says what kind it is."
-          >
-            <ServiceTypes />
-            <div className={styles['actions']}>
-              <Link to="/services" isButton buttonVariant="secondary" size="small" iconRight={CHEVRON}>
-                Browse all services
-              </Link>
-            </div>
           </Section>
         </div>
         <div id="data-and-privacy">
