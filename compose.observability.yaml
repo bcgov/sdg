@@ -58,7 +58,7 @@ services:
       - prometheus-data:/prometheus
 
   loki:
-    image: docker.io/grafana/loki:3.7.10
+    image: docker.io/grafana/loki:3.7.11
     command: [-config.file=/etc/loki/loki.yaml, -config.expand-env=true]
     environment:
       LOKI_RETENTION: 168h
