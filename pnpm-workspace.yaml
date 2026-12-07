@@ -72,12 +72,12 @@ catalog:
   express-session: ^1.19.0
   helmet: ^8.3.0
   import-in-the-middle: ^3.5.3
-  jose: 6.2.18
+  jose: 6.2.19
   jsdom: ^31.0.0
   lefthook: ^2.2.2
   nestjs-pino: ^5.3.1
   openid-client: ^6.8.8
-  oxfmt: ^0.80.0
+  oxfmt: ^0.81.0
   oxlint: ^1.89.0
   oxlint-tsgolint: ^7.0.2004
   pg: ^8.23.1
