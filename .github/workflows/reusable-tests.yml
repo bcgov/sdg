@@ -45,11 +45,14 @@ jobs:
       - uses: actions/setup-node@v7
         with:
           node-version-file: .node-version
+      # No --with-deps: the runner image already has Chromium's libraries (it ships Google Chrome), and the fonts and
+      # upgrades apt would fetch from the Ubuntu mirror aren't needed for load-setup's sign-in, yet once took the E2E
+      # jobs' whole timeout (PR 125); every E2E job waits on this one. A missing library fails the launch by name.
       - name: Install dependencies
         run: |
           npm install -g "pnpm@$(node -p "require('./package.json').devEngines.packageManager.version")"
           pnpm install --frozen-lockfile
-          pnpm --filter tests-load exec playwright install --with-deps chromium
+          pnpm --filter tests-load exec playwright install chromium
       - name: Wait for portal-web and portal-api
         env:
           BASE_URL: ${{ inputs.url }}
@@ -85,7 +88,7 @@ jobs:
           if-no-files-found: ignore
           retention-days: 7
       - name: Install k6
-        uses: grafana/setup-k6-action@v1
+        uses: grafana/setup-k6-action@c47136d33d365efbeb9ae7266908b5dcf98cdece # v1.3.0
         with:
           flags: --version
       - name: Run Load Tests
