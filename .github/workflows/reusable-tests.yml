@@ -90,7 +90,7 @@ jobs:
       - name: Install k6
         uses: grafana/setup-k6-action@c47136d33d365efbeb9ae7266908b5dcf98cdece # v1.3.0
         with:
-          flags: --version
+          k6-version: '2.3.0'
       - name: Run Load Tests
         env:
           BASE_URL: ${{ inputs.url }}
