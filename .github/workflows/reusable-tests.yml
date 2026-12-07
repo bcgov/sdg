@@ -45,11 +45,14 @@ jobs:
       - uses: actions/setup-node@v7
         with:
           node-version-file: .node-version
+      # No --with-deps: the runner image already has Chromium's libraries (it ships Google Chrome), and the fonts and
+      # upgrades apt would fetch from the Ubuntu mirror aren't needed for load-setup's sign-in, yet once took the E2E
+      # jobs' whole timeout (PR 125); every E2E job waits on this one. A missing library fails the launch by name.
       - name: Install dependencies
         run: |
           npm install -g "pnpm@$(node -p "require('./package.json').devEngines.packageManager.version")"
           pnpm install --frozen-lockfile
-          pnpm --filter tests-load exec playwright install --with-deps chromium
+          pnpm --filter tests-load exec playwright install chromium
       - name: Wait for portal-web and portal-api
         env:
           BASE_URL: ${{ inputs.url }}
@@ -85,7 +88,7 @@ jobs:
           if-no-files-found: ignore
           retention-days: 7
       - name: Install k6
-        uses: grafana/setup-k6-action@v1
+        uses: grafana/setup-k6-action@c47136d33d365efbeb9ae7266908b5dcf98cdece # v1.3.0
         with:
           flags: --version
       - name: Run Load Tests
@@ -248,6 +251,12 @@ jobs:
     needs: smoke
     runs-on: ubuntu-26.04
     timeout-minutes: 10
+    # Playwright's image ships Chromium and its system packages, so the job skips `playwright install --with-deps`,
+    # whose apt downloads from the runner's Ubuntu mirror sometimes took the whole timeout (PR 125). Its tag must match
+    # the catalog's @playwright/test (renovate.json updates them together). --ipc=host as Playwright advises for Chromium.
+    container:
+      image: mcr.microsoft.com/playwright:v1.65.2-resolute
+      options: --ipc=host
     strategy:
       fail-fast: false
       matrix:
@@ -303,12 +312,9 @@ jobs:
           node-version-file: .node-version
       - name: Install dependencies
         if: matrix.url != ''
-        env:
-          APP: ${{ matrix.app }}
         run: |
           npm install -g "pnpm@$(node -p "require('./package.json').devEngines.packageManager.version")"
           pnpm install --frozen-lockfile
-          pnpm --filter "$APP" exec playwright install --with-deps chromium
 
       - name: Run Tests
         if: matrix.url != '' && matrix.run_unauthenticated
@@ -319,11 +325,12 @@ jobs:
           CI: 'true'
           PORTAL_URL: ${{ inputs.url }}
           CONSOLE_URL: ${{ inputs.console_url }}
-          DIAGNOSTICS: ${{ runner.temp }}/e2e-diagnostics
         # Diagnosing the Gold cluster's refused connections: Playwright logs every new connection and failed request
         # (E2E_CONNECTION_LOG), while scripts/e2e-probe.sh polls both PR hosts and a non-Gold control from the same runner
-        # every 15s (slow, since its own connections count against the runner's allowance).
+        # every 15s (slow, since its own connections count against the runner's allowance). The logs go in
+        # the workspace because, in a container job, the runner.temp context names the host's path, not the container's.
         run: |
+          DIAGNOSTICS="$GITHUB_WORKSPACE/e2e-diagnostics"
           mkdir -p "$DIAGNOSTICS"
           export E2E_CONNECTION_LOG="$DIAGNOSTICS/connections.ndjson"
           urls=("$PORTAL_URL/")
@@ -370,7 +377,7 @@ jobs:
         name: upload diagnostics
         with:
           name: e2e-diagnostics-${{ matrix.report }}
-          path: ${{ runner.temp }}/e2e-diagnostics
+          path: e2e-diagnostics
           retention-days: 7
 
       - uses: actions/upload-artifact@v7
