@@ -93,7 +93,7 @@ jobs:
       # PR environments never withdraw a release
       header_floor: '0'
       header_version: pr-${{ github.event.number }}
-      triggers: ('apps/' 'packages/' 'tooling/' 'charts/' 'package.json' 'pnpm-lock.yaml' 'pnpm-workspace.yaml' '.node-version' 'scripts/deploy-values.sh' '.github/workflows/pr-open.yml' '.github/workflows/reusable-deploy.yml')
+      triggers: ('apps/' 'packages/' 'tooling/' 'charts/' 'package.json' 'pnpm-lock.yaml' 'pnpm-workspace.yaml' '.node-version' 'scripts/deploy-values.sh' '.github/workflows/pr-open.yml' '.github/workflows/reusable-deploy.yml' '.github/workflows/reusable-tests.yml')
 
   tests:
     name: Tests
