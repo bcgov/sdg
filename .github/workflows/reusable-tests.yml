@@ -257,6 +257,10 @@ jobs:
     container:
       image: mcr.microsoft.com/playwright:v1.65.2-resolute
       options: --ipc=host
+    # A container job runs `run:` steps with sh unless told otherwise; Run Tests uses bash arrays.
+    defaults:
+      run:
+        shell: bash
     strategy:
       fail-fast: false
       matrix:
