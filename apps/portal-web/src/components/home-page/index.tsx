@@ -3,17 +3,19 @@ import { Section } from '@repo/design-system/components/section';
 import { faChevronRight, FontAwesomeIcon } from '@repo/design-system/icons';
 import type { ReactNode } from 'react';
 
+import { HOME_FEATURED_SERVICES_COUNT, SERVICES } from '../../api/services';
 import { ContactInformation } from '../contact-information';
 import { SERVICE_BC_CONTACTS, SERVICE_BC_HOURS } from '../contact-information/service-bc';
 import { FindMoreServices } from '../find-more-services';
 import { Link } from '../link';
+import { ServiceCard } from '../service-card';
 import { ServiceSearch } from '../service-search';
 import { AccountSection } from './account-section';
 
 import styles from './home-page.module.css';
 
 const CHEVRON = <FontAwesomeIcon icon={faChevronRight} aria-hidden="true" />;
-const PLACEHOLDER_COUNT = 6;
+const FEATURED_SERVICES = SERVICES.slice(0, HOME_FEATURED_SERVICES_COUNT);
 
 interface HomePageProps {
   children?: ReactNode;
@@ -32,15 +34,10 @@ export function HomePage({ children }: Readonly<HomePageProps>) {
           <ServiceSearch className={styles['search']} />
         </div>
       </div>
-      <Section
-        className="container-services"
-        title="Find a service"
-        description="Choose from popular options or browse the full list."
-      >
-        {/* Holds the space for popular-service cards; decorative until they exist (R13). */}
-        <div className={styles['grid']} aria-hidden="true">
-          {Array.from({ length: PLACEHOLDER_COUNT }, (_, index) => (
-            <div key={index} className={styles['placeholder']} />
+      <Section title="Find a service" description="Choose from popular options or browse the full list.">
+        <div className={styles['grid']}>
+          {FEATURED_SERVICES.map((service) => (
+            <ServiceCard key={service.id} service={service} headingLevel={3} />
           ))}
         </div>
         <div className={styles['actions']}>

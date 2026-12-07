@@ -1,10 +1,3 @@
-/* Figma: Developer Handoff, node 26:21014. */
-.layout {
-  display: flex;
-  align-items: stretch;
-  gap: var(--layout-margin-large);
-}
-
 .primary {
   display: flex;
   flex: 1 1 0;
@@ -34,17 +27,6 @@
   gap: var(--layout-margin-large);
 }
 
-/* Medium and small screens: the Search tools icon button, after the Search button. */
-.toolsTrigger {
-  flex: none;
-}
-
-@media (min-width: 1025px) {
-  .toolsTrigger {
-    display: none;
-  }
-}
-
 /* No design token is exactly 28px/42px bold (bold-h3 is 28px/48px), so the type is set explicitly. */
 .title {
   margin: 0;
@@ -63,15 +45,8 @@
 
 .cards {
   display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
+  grid-template-columns: repeat(3, minmax(0, 1fr));
   gap: var(--layout-margin-large);
-}
-
-/* Wide screens with the sidebar collapsed have the room for three a row. */
-@media (min-width: 1025px) {
-  .cardsWide {
-    grid-template-columns: repeat(3, minmax(0, 1fr));
-  }
 }
 
 .placeholder {
@@ -96,9 +71,47 @@
   gap: var(--layout-margin-small);
 }
 
+.pages button[aria-current='page'] {
+  font: var(--typography-bold-body);
+}
+
 .count {
   margin: 0;
   color: var(--typography-color-primary);
+  font: var(--typography-regular-body);
+}
+
+.emptyState {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: var(--layout-margin-small);
+  padding-block: var(--layout-margin-xlarge);
+  padding-inline: var(--layout-padding-medium);
+  text-align: center;
+}
+
+.emptyIcon {
+  color: var(--icons-color-secondary);
+  font-size: 2rem;
+}
+
+.emptyTitle {
+  margin: 0;
+  color: var(--typography-color-primary);
+  font: var(--typography-bold-h5);
+}
+
+.emptyDescription {
+  max-width: 32rem;
+  margin: 0;
+  color: var(--typography-color-secondary);
+  font: var(--typography-regular-body);
+}
+
+.statusMessage {
+  margin: 0;
+  color: var(--typography-color-secondary);
   font: var(--typography-regular-body);
 }
 
@@ -107,6 +120,12 @@
 .helpActions > a:hover,
 .helpActions > a:focus-visible {
   text-decoration: none;
+}
+
+@media (max-width: 1024px) {
+  .cards {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
 }
 
 @media (max-width: 768px) {

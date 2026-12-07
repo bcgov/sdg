@@ -2,7 +2,10 @@ import { AxeBuilder } from '@axe-core/playwright';
 import { expect, type Locator } from '@playwright/test';
 import { test } from '@repo/playwright-config';
 
+import { HOME_FEATURED_SERVICES_COUNT, SERVICES } from '../../../src/api/services';
 import { expectTabOrder, serviceBcContactLinks, ZOOM_LEVELS } from './utils';
+
+const FEATURED_SERVICES = SERVICES.slice(0, HOME_FEATURED_SERVICES_COUNT);
 
 test.describe('Home Page Accessibility Testing', () => {
   let main: Locator;
@@ -14,9 +17,15 @@ test.describe('Home Page Accessibility Testing', () => {
     await page.goto(clientURL);
     main = page.getByRole('main');
 
+    const featuredServiceControls = FEATURED_SERVICES.flatMap((service) => {
+      const title = main.getByRole('link', { name: `${service.name} (opens in a new tab)`, exact: true });
+      return service.links.apply ? [title, main.getByRole('link', { name: `Apply: ${service.name}` })] : [title];
+    });
+
     searchToolsControls = [
       main.getByRole('textbox', { name: 'Search for services' }),
       main.getByRole('button', { name: 'Search' }),
+      ...featuredServiceControls,
       main.getByRole('link', { name: 'View all services' }),
     ];
 

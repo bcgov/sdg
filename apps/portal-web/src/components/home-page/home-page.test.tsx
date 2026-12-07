@@ -4,6 +4,7 @@ import { render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { describe, expect, it, vi } from 'vitest';
 
+import { HOME_FEATURED_SERVICES_COUNT, SERVICES } from '../../api/services';
 import { App } from '../../app';
 import { currentUserQueryKey } from '../../auth/use-current-user';
 import { createAppRouter } from '../../router';
@@ -96,17 +97,19 @@ describe('home page', () => {
   });
 
   describe('find a service', () => {
-    it('has its description, six hidden placeholders, then a View all services link', async () => {
+    it('has its description, the first six service cards as h3s, then a View all services link', async () => {
       await renderHome();
       const region = screen.getByRole('region', { name: 'Find a service' });
       expect(within(region).getByText('Choose from popular options or browse the full list.')).toBeInTheDocument();
       const link = within(region).getByRole('link', { name: 'View all services' });
       expect(link).toHaveAttribute('href', '/services');
 
-      // The section's yellow accent bar is an aria-hidden <span>; the placeholder grid is the aria-hidden <div>.
-      const grid = region.querySelector('div[aria-hidden="true"]')!;
-      expect(grid.children).toHaveLength(6);
-      expect(grid.compareDocumentPosition(link)).toBe(Node.DOCUMENT_POSITION_FOLLOWING);
+      const articles = within(region).getAllByRole('article');
+      expect(articles).toHaveLength(HOME_FEATURED_SERVICES_COUNT);
+      expect(articles.map((article) => within(article).getByRole('heading', { level: 3 }).textContent)).toEqual(
+        SERVICES.slice(0, HOME_FEATURED_SERVICES_COUNT).map((service) => service.name),
+      );
+      expect(articles.at(-1)!.compareDocumentPosition(link)).toBe(Node.DOCUMENT_POSITION_FOLLOWING);
     });
 
     it('navigates to /services from View all services', async () => {

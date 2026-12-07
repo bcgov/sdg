@@ -32,11 +32,11 @@
   font: var(--typography-bold-body);
 }
 
-/* Two columns of links, three in the first, filled top to bottom, 16px apart. */
+/* Two columns of links, two in each, filled top to bottom, 16px apart. */
 .contentsList {
   display: grid;
   grid-auto-flow: column;
-  grid-template-rows: repeat(3, auto);
+  grid-template-rows: repeat(2, auto);
   justify-content: start;
   column-gap: var(--layout-margin-medium);
   margin: 0;
@@ -46,13 +46,6 @@
 /* Each item keeps room for its own bullet, so the second column's bullets clear the first column's links. */
 .contentsList > li {
   margin-inline-start: var(--layout-padding-large);
-}
-
-/* A button-styled link reads as a button, so no underline in any state. */
-.actions > a,
-.actions > a:hover,
-.actions > a:focus-visible {
-  text-decoration: none;
 }
 
 /* "Learn more about BC Services:" then its links on one line, wrapping on narrow screens. */

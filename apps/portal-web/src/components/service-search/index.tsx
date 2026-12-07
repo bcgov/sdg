@@ -21,6 +21,8 @@ interface ServiceSearchProps {
   className?: string;
   /** The query to start with, e.g. the Services page's current `q`. */
   defaultQuery?: string;
+  /** Optional callback invoked when the Clear button empties the field (e.g. to reset `/services?q=`). */
+  onClear?: () => void;
   /** Extra controls after the Search button, e.g. the Services page's Search tools button. */
   children?: ReactNode;
   /** The field's and Search button's size. Defaults to `large`. */
@@ -34,18 +36,25 @@ interface ServiceSearchProps {
 export function ServiceSearch({
   className,
   defaultQuery = '',
+  onClear,
   children,
   size = 'large',
 }: Readonly<ServiceSearchProps>) {
   const [query, setQuery] = useState(defaultQuery);
+  const [syncedDefault, setSyncedDefault] = useState(defaultQuery);
+  if (defaultQuery !== syncedDefault) {
+    setSyncedDefault(defaultQuery);
+    setQuery(defaultQuery);
+  }
   const navigate = useNavigate();
   const formRef = useRef<HTMLFormElement>(null);
 
   // Empties the field and puts the focus back in it (the clear button disappears with the text).
   const clear = useCallback(() => {
     setQuery('');
+    onClear?.();
     formRef.current?.querySelector('input')?.focus();
-  }, []);
+  }, [onClear]);
 
   const hasQuery = query !== '';
   const clearButton = useMemo(

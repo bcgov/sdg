@@ -81,11 +81,12 @@ export async function expectTabOrder(
   viewports: readonly { width: number; height: number }[] = BREAKPOINTS,
 ) {
   const tab = browserName === 'webkit' ? 'Alt+Tab' : 'Tab';
-  const main = page.getByRole('main');
   const header = page.locator('sdg-header');
   const footer = page.getByRole('contentinfo');
 
   const navLinks = NAV_LINKS.map((name) => header.getByRole('link', { name }));
+
+  const footerLinks = FOOTER_LINKS.map((link) => footer.getByRole('link', { name: link }));
 
   // Expects the page to be in the tab order
   const expectPageTabOrder = async () => {
@@ -107,13 +108,6 @@ export async function expectTabOrder(
     } else {
       await tabThrough(page, tab, navLinks);
     }
-
-    const searchSideBarToggle = main.getByRole('button', { name: 'Hide sidebar' });
-    if (await searchSideBarToggle.isVisible()) {
-      await tabThrough(page, tab, [searchSideBarToggle, page.getByRole('radio', { name: 'All' })]);
-    }
-
-    const footerLinks = FOOTER_LINKS.map((name) => footer.getByRole('link', { name }));
 
     await tabThrough(page, tab, [...mainControls, ...footerLinks]);
   };
