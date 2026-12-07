@@ -78,6 +78,7 @@ export function FindMoreServices() {
       tone="light"
       spacing="large"
       headingInset="large"
+      className="container-find-more-services"
       description="Looking for a service that isn't available here yet? These resources can help you find and access other B.C. government services."
     >
       <ul className={styles['services']}>

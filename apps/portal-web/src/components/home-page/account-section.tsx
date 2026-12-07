@@ -62,7 +62,7 @@ export function AccountSection() {
   const signedOut = !isPending && !user;
   return (
     <Section
-      className={styles['band']}
+      className={`${styles['band']} container-account`}
       title="Do more with a BC Services Card Account"
       description="You can use your BC Services Card Account to securely access and manage government services online."
     >

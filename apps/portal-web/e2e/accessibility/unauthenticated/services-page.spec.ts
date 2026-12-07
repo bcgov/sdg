@@ -1,10 +1,15 @@
 import { AxeBuilder } from '@axe-core/playwright';
-import { expect, type Locator, type Page } from '@playwright/test';
+import { expect, type Page } from '@playwright/test';
 import { test } from '@repo/playwright-config';
 
-import { BREAKPOINTS, FOOTER_LINKS, NAV_LINKS } from './utils';
+import { BREAKPOINTS, FOOTER_LINKS, NAV_LINKS, tabThrough, ZOOM_LEVELS } from './utils';
 
-async function expectNavigationAtBreakpoints(page: Page, browserName: string, url: string) {
+async function expectNavigation(
+  page: Page,
+  browserName: string,
+  url: string,
+  viewports: readonly { width: number; height: number }[] = BREAKPOINTS,
+) {
   const tab = browserName === 'webkit' ? 'Alt+Tab' : 'Tab';
   const down = browserName === 'webkit' ? 'Alt+ArrowDown' : 'ArrowDown';
   const main = page.getByRole('main');
@@ -34,20 +39,8 @@ async function expectNavigationAtBreakpoints(page: Page, browserName: string, ur
   ];
   const footerLinks = FOOTER_LINKS.map((link) => footer.getByRole('link', { name: link }));
 
-  const tabThrough = (locators: Locator[]) =>
-    locators.reduce(async (chain, locator) => {
-      await chain;
-      await page.keyboard.press(tab);
-      await expect(locator).toBeFocused();
-    }, Promise.resolve());
-
-  await BREAKPOINTS.reduce(async (chain, viewport) => {
-    await chain;
-    await page.setViewportSize(viewport);
-    await page.goto(url);
-    await expect(header.getByRole('link', { name: 'Log In' })).toBeVisible();
-
-    await tabThrough([
+  const expectPageTabOrder = async () => {
+    await tabThrough(page, tab, [
       page.getByRole('link', { name: 'Skip to main content' }),
       header.getByRole('link', { name: 'Set up' }),
       header.getByRole('link', { name: 'Log In' }),
@@ -56,40 +49,48 @@ async function expectNavigationAtBreakpoints(page: Page, browserName: string, ur
 
     const menuToggle = header.getByRole('button', { name: 'Menu' });
     if (await menuToggle.isVisible()) {
-      await tabThrough([menuToggle]);
+      await tabThrough(page, tab, [menuToggle]);
       await page.keyboard.press('Enter');
       await expect(menuToggle).toHaveAttribute('aria-expanded', 'true');
-      await tabThrough(navLinks);
+      await tabThrough(page, tab, navLinks);
       await page.keyboard.press('Escape');
       await expect(menuToggle).toHaveAttribute('aria-expanded', 'false');
     } else {
-      await tabThrough(navLinks);
+      await tabThrough(page, tab, navLinks);
     }
 
     const searchSideBarToggle = main.getByRole('button', { name: 'Hide sidebar' });
     if (await searchSideBarToggle.isVisible()) {
-      await tabThrough([searchSideBarToggle, page.getByRole('radio', { name: 'All' })]);
+      await tabThrough(page, tab, [searchSideBarToggle, page.getByRole('radio', { name: 'All' })]);
       await page.keyboard.press(down);
       await expect(page.getByRole('radio', { name: 'Service' })).toBeFocused();
       await page.keyboard.press(down);
       await expect(page.getByRole('radio', { name: 'Platform' })).toBeFocused();
     }
 
-    await tabThrough(searchBoxControls);
+    await tabThrough(page, tab, searchBoxControls);
 
     const searchToolsToggle = main.getByRole('button', { name: 'Search tools' });
     if (await searchToolsToggle.isVisible()) {
-      await tabThrough([searchToolsToggle]);
+      await tabThrough(page, tab, [searchToolsToggle]);
       await page.keyboard.press('Enter');
-      await tabThrough(searchToolsControls);
+      await tabThrough(page, tab, searchToolsControls);
       await page.keyboard.press('Escape');
       await expect(page.getByRole('dialog', { name: 'Search tools' })).toHaveCount(0);
       await expect(searchToolsToggle).toBeFocused();
     }
 
-    await tabThrough(paginationControls);
+    await tabThrough(page, tab, paginationControls);
 
-    await tabThrough(footerLinks);
+    await tabThrough(page, tab, footerLinks);
+  };
+
+  await viewports.reduce(async (chain, viewport) => {
+    await chain;
+    await page.setViewportSize(viewport);
+    await page.goto(url);
+    await expect(header.getByRole('link', { name: 'Log In' })).toBeVisible();
+    await expectPageTabOrder();
   }, Promise.resolve());
 }
 
@@ -105,6 +106,14 @@ test.describe('Services Page Accessibility Testing', () => {
     clientURL,
     browserName,
   }) => {
-    await expectNavigationAtBreakpoints(page, browserName, `${clientURL}/services`);
+    await expectNavigation(page, browserName, `${clientURL}/services`);
+  });
+
+  test('Should have logical tab order and reach every control at each zoom level on the services page when search button is not clicked', async ({
+    page,
+    clientURL,
+    browserName,
+  }) => {
+    await expectNavigation(page, browserName, `${clientURL}/services`, ZOOM_LEVELS);
   });
 });

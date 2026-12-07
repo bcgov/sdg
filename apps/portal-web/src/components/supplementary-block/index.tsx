@@ -14,6 +14,8 @@ interface SupplementaryBlockProps {
   headingInset?: 'medium' | 'large';
   /** A paragraph above the content. */
   description?: string;
+  /** Optional class name to override or extend the default styles. */
+  className?: string;
   children: ReactNode;
 }
 
@@ -37,13 +39,14 @@ export function SupplementaryBlock({
   gap = spacing,
   headingInset = 'medium',
   description,
+  className = '',
   children,
 }: Readonly<SupplementaryBlockProps>) {
   const headingId = useId();
   const headingClass = [styles['heading'], styles[tone], HEADING_INSETS[headingInset]].join(' ');
   const bodyClass = [styles['body'], BODY_PADDING[spacing], BODY_GAPS[gap]].join(' ');
   return (
-    <section className={styles['panel']} aria-labelledby={headingId}>
+    <section className={`${styles['panel']} ${className}`} aria-labelledby={headingId}>
       <h2 id={headingId} className={headingClass}>
         {title}
       </h2>

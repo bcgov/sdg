@@ -58,8 +58,30 @@ export function definePlaywrightConfig({
       reuseContext: true,
     },
     projects: [
-      { name: 'firefox', use: { ...devices['Desktop Firefox'] } },
-      { name: 'webkit', use: { ...devices['Desktop Safari'] } },
+      {
+        name: 'edge',
+        testDir: './e2e/browsers',
+        testMatch: 'edge.spec.ts',
+        use: { ...devices['Desktop Edge'], channel: 'msedge' },
+      },
+      {
+        name: 'mobile-chrome',
+        testDir: './e2e/browsers',
+        testMatch: 'mobile-chrome.spec.ts',
+        use: { ...devices['Pixel 7'] },
+      },
+      {
+        name: 'mobile-safari',
+        testDir: './e2e/browsers',
+        testMatch: 'mobile-safari.spec.ts',
+        use: { ...devices['iPhone 14'] },
+      },
+      {
+        name: 'safari',
+        testDir: './e2e/browsers',
+        testMatch: 'safari.spec.ts',
+        use: { ...devices['Desktop Safari'] },
+      },
       {
         name: 'chromium',
         testDir: './e2e',
@@ -67,6 +89,7 @@ export function definePlaywrightConfig({
         use: { ...devices['Desktop Chrome'] },
       },
       { name: 'accessibility', testDir: './e2e/accessibility', use: { ...devices['Desktop Chrome'] } },
+      { name: 'layout', testDir: './e2e/layout', use: { ...devices['Desktop Chrome'] } },
       {
         name: 'client-setup',
         testMatch: 'client.setup.ts',

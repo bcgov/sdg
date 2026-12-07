@@ -1,10 +1,38 @@
 import { AxeBuilder } from '@axe-core/playwright';
-import { expect } from '@playwright/test';
+import { expect, type Locator } from '@playwright/test';
 import { test } from '@repo/playwright-config';
 
-import { expectTabOrderAtBreakpoints, serviceBcContactLinks } from './utils';
+import { expectTabOrder, serviceBcContactLinks, ZOOM_LEVELS } from './utils';
 
 test.describe('Home Page Accessibility Testing', () => {
+  let main: Locator;
+  let searchToolsControls: Locator[];
+  let accountControls: Locator[];
+  let moreServicesControls: Locator[];
+
+  test.beforeAll(async ({ page, clientURL }) => {
+    await page.goto(clientURL);
+    main = page.getByRole('main');
+
+    searchToolsControls = [
+      main.getByRole('textbox', { name: 'Search for services' }),
+      main.getByRole('button', { name: 'Search' }),
+      main.getByRole('link', { name: 'View all services' }),
+    ];
+
+    accountControls = [
+      main.getByRole('link', { name: 'Log in with BC Services Card Account' }),
+      main.getByRole('link', { name: 'Set up a BC Services Card Account' }),
+    ];
+
+    moreServicesControls = [
+      'Learn more about Service BC',
+      'Book an appointment',
+      'Learn more about FrontCounter BC',
+      'Find Courthouse locations',
+    ].map((name) => main.getByRole('link', { name }));
+  });
+
   test('Should have no axe violations on home page', async ({ page, clientURL }) => {
     await page.goto(clientURL);
     const results = await new AxeBuilder({ page }).withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa']).analyze();
@@ -16,36 +44,25 @@ test.describe('Home Page Accessibility Testing', () => {
     clientURL,
     browserName,
   }) => {
-    const main = page.getByRole('main');
+    await expectTabOrder(page, browserName, clientURL, [
+      ...searchToolsControls,
+      ...accountControls,
+      ...moreServicesControls,
+      ...serviceBcContactLinks(main),
+    ]);
+  });
 
-    const searchToolsControls = [
-      main.getByRole('textbox', { name: 'Search for services' }),
-      main.getByRole('button', { name: 'Search' }),
-      main.getByRole('link', { name: 'View all services' }),
-    ];
-
-    const accountControls = [
-      main.getByRole('link', { name: 'Log in with BC Services Card Account' }),
-      main.getByRole('link', { name: 'Set up a BC Services Card Account' }),
-    ];
-
-    const moreServicesControls = [
-      main.getByRole('link', { name: 'Learn more about Service BC' }),
-      main.getByRole('link', { name: 'Book an appointment' }),
-      main.getByRole('link', { name: 'Learn more about FrontCounter BC' }),
-      main.getByRole('link', { name: 'Find Courthouse locations' }),
-    ];
-
-    const contactControls = serviceBcContactLinks(main);
-
-    await expectTabOrderAtBreakpoints(
+  test('Should have logical tab order and reach every control at each zoom level on the home page', async ({
+    page,
+    clientURL,
+    browserName,
+  }) => {
+    await expectTabOrder(
       page,
       browserName,
       clientURL,
-      searchToolsControls,
-      accountControls,
-      moreServicesControls,
-      contactControls,
+      [...searchToolsControls, ...accountControls, ...moreServicesControls, ...serviceBcContactLinks(main)],
+      ZOOM_LEVELS,
     );
   });
 });

@@ -44,7 +44,13 @@ function hrefFor(type: ContactType, value: string): string {
 /** A "Contact information" panel: an optional description, then each way to get in touch with its icon. */
 export function ContactInformation({ description, items }: Readonly<ContactInformationProps>) {
   return (
-    <SupplementaryBlock title="Contact information" tone="dark" spacing="medium" description={description}>
+    <SupplementaryBlock
+      title="Contact information"
+      tone="dark"
+      spacing="medium"
+      description={description}
+      className="container-contact-information"
+    >
       <ul className={styles['items']}>
         {items.map((item) => (
           <li key={`${item.type}:${item.label}`} className={styles['item']}>

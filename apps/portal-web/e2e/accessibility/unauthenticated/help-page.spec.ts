@@ -1,24 +1,22 @@
 import { AxeBuilder } from '@axe-core/playwright';
-import { expect } from '@playwright/test';
+import { expect, type Locator } from '@playwright/test';
 import { test } from '@repo/playwright-config';
 
-import { expectTabOrderAtBreakpoints, newTabLinks, serviceBcContactLinks } from './utils';
+import { expectTabOrder, newTabLinks, serviceBcContactLinks, ZOOM_LEVELS } from './utils';
 
 test.describe('Help Page Accessibility Testing', () => {
-  test('Should have no axe violations on help page', async ({ page, clientURL }) => {
+  let main: Locator;
+  let onThisPageControls: Locator[];
+  let helpTopicControls: Locator[];
+  let servicesAndPlatformsControls: Locator[];
+  let learnMoreControls: Locator[];
+
+  test.beforeAll(async ({ page, clientURL }) => {
     await page.goto(`${clientURL}/help`);
-    const results = await new AxeBuilder({ page }).withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa']).analyze();
-    expect(results.violations).toEqual([]);
-  });
 
-  test('Should have logical tab order and reach every control at each breakpoint on the help page', async ({
-    page,
-    clientURL,
-    browserName,
-  }) => {
-    const main = page.getByRole('main');
+    main = page.getByRole('main');
 
-    const onThisPageControls = [
+    onThisPageControls = [
       'BC Services Card Account setup',
       'About Single Digital Gateway',
       'Services and Platforms',
@@ -26,7 +24,7 @@ test.describe('Help Page Accessibility Testing', () => {
       'Contact information',
     ].map((name) => main.getByRole('navigation', { name: 'On this page' }).getByRole('link', { name, exact: true }));
 
-    const helpTopicControls = newTabLinks(main, [
+    helpTopicControls = newTabLinks(main, [
       // Mobile app
       'How to set up the BC Services Card app',
       'How to set up the app on additional mobile devices using a QR code',
@@ -63,23 +61,53 @@ test.describe('Help Page Accessibility Testing', () => {
 
     // Each row of the service-types table holds a one-tag TagGroup, and react-aria makes each group a tab stop.
     const serviceTypeTags = main.getByRole('grid', { name: 'Tag' });
-    const servicesAndPlatformsControls = [
+    servicesAndPlatformsControls = [
       serviceTypeTags.nth(0).getByRole('row', { name: 'Service', exact: true }),
       serviceTypeTags.nth(1).getByRole('row', { name: 'Platform', exact: true }),
       serviceTypeTags.nth(2).getByRole('row', { name: 'Platform', exact: true }),
       main.getByRole('link', { name: 'Browse all services' }),
     ];
 
-    const learnMoreControls = newTabLinks(main, ['Disclaimer', 'Privacy', 'Accessibility', 'Copyright']);
+    learnMoreControls = newTabLinks(main, ['Disclaimer', 'Privacy', 'Accessibility', 'Copyright']);
+  });
 
-    await expectTabOrderAtBreakpoints(
+  test('Should have no axe violations on help page', async ({ page, clientURL }) => {
+    await page.goto(`${clientURL}/help`);
+    const results = await new AxeBuilder({ page }).withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa']).analyze();
+    expect(results.violations).toEqual([]);
+  });
+
+  test('Should have logical tab order and reach every control at each breakpoint on the help page', async ({
+    page,
+    clientURL,
+    browserName,
+  }) => {
+    await expectTabOrder(page, browserName, `${clientURL}/help`, [
+      ...onThisPageControls,
+      ...helpTopicControls,
+      ...servicesAndPlatformsControls,
+      ...learnMoreControls,
+      ...serviceBcContactLinks(main),
+    ]);
+  });
+
+  test('Should have logical tab order and reach every control at each zoom level on the help page', async ({
+    page,
+    clientURL,
+    browserName,
+  }) => {
+    await expectTabOrder(
       page,
       browserName,
       `${clientURL}/help`,
-      onThisPageControls,
-      helpTopicControls,
-      [...servicesAndPlatformsControls, ...learnMoreControls],
-      serviceBcContactLinks(main),
+      [
+        ...onThisPageControls,
+        ...helpTopicControls,
+        ...servicesAndPlatformsControls,
+        ...learnMoreControls,
+        ...serviceBcContactLinks(main),
+      ],
+      ZOOM_LEVELS,
     );
   });
 });

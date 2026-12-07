@@ -23,7 +23,7 @@ export function HomePage({ children }: Readonly<HomePageProps>) {
   return (
     <div className={styles['page']}>
       {children}
-      <div className={styles['hero']}>
+      <div className={`${styles['hero']} container-title`}>
         <div className={styles['heroInner']}>
           <Heading level={1} className={styles['title']}>
             Access services online
@@ -32,7 +32,11 @@ export function HomePage({ children }: Readonly<HomePageProps>) {
           <ServiceSearch className={styles['search']} />
         </div>
       </div>
-      <Section title="Find a service" description="Choose from popular options or browse the full list.">
+      <Section
+        className="container-services"
+        title="Find a service"
+        description="Choose from popular options or browse the full list."
+      >
         {/* Holds the space for popular-service cards; decorative until they exist (R13). */}
         <div className={styles['grid']} aria-hidden="true">
           {Array.from({ length: PLACEHOLDER_COUNT }, (_, index) => (

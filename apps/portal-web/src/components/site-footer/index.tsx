@@ -1,5 +1,7 @@
 import { Footer, FooterLinks } from '@repo/design-system/components/footer';
 
+import styles from './site-footer.module.css';
+
 interface FooterLink {
   label: string;
   href: string;
@@ -26,5 +28,9 @@ const FOOTER_LINKS = (
 
 /** The BCDS footer with the portal's own link list; the acknowledgement, logo, contact and copyright stay BCDS's. */
 export function SiteFooter() {
-  return <Footer links={FOOTER_LINKS} />;
+  return (
+    <div className={styles['footer']}>
+      <Footer links={FOOTER_LINKS} />
+    </div>
+  );
 }
