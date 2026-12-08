@@ -93,7 +93,7 @@ jobs:
       # PR environments never withdraw a release
       header_floor: '0'
       header_version: pr-${{ github.event.number }}
-      triggers: ('apps/' 'packages/' 'tooling/' 'charts/' 'package.json' 'pnpm-lock.yaml' 'pnpm-workspace.yaml' '.node-version' 'scripts/deploy-values.sh' '.github/workflows/pr-open.yml' '.github/workflows/reusable-deploy.yml')
+      triggers: ('apps/' 'packages/' 'tooling/' 'charts/' 'package.json' 'pnpm-lock.yaml' 'pnpm-workspace.yaml' '.node-version' 'scripts/deploy-values.sh' '.github/workflows/pr-open.yml' '.github/workflows/reusable-deploy.yml' '.github/workflows/reusable-tests.yml')
 
   tests:
     name: Tests
@@ -138,6 +138,6 @@ jobs:
     runs-on: ubuntu-slim
     timeout-minutes: 1
     steps:
-      - uses: bcgov/actions/workflow-results@acc058abf85bb183dad21b839a92a40a4ff47af3 # v0.14.0
+      - uses: bcgov/actions/workflow-results@01c3fa1c94c8ccea526ce718b40d8a93bb0a2279 # v0.16.0
         with:
           needs: ${{ toJson(needs) }}

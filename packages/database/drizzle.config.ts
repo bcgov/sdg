@@ -4,9 +4,11 @@ import { defineConfig } from 'drizzle-kit';
 
 if (existsSync('.env')) process.loadEnvFile('.env');
 
-const url = process.env['DATABASE_URL'];
+// Don't throw when DATABASE_URL is unset: tools that only import this file (Knip in CI) must load it.
+// drizzle-kit itself still fails on the empty URL when a command needs the database.
+const url = process.env['DATABASE_URL'] ?? '';
 if (!url) {
-  throw new Error('DATABASE_URL is not set. Copy packages/database/.env.example to .env, or export it.');
+  console.warn('DATABASE_URL is not set. Copy packages/database/.env.example to .env, or export it.');
 }
 
 export default defineConfig({
