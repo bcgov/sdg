@@ -9,3 +9,7 @@
   flex: 1 1 auto;
   min-width: 0;
 }
+
+.searchForm input {
+  min-width: 0;
+}

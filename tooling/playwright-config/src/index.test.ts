@@ -27,10 +27,13 @@ describe('definePlaywrightConfig', () => {
   it('defines chromium, firefox and webkit projects', () => {
     const config = definePlaywrightConfig({ baseURL: 'http://localhost:5173' });
     expect(config.projects?.map((p) => p.name)).toEqual([
-      'firefox',
-      'webkit',
+      'edge',
+      'mobile-chrome',
+      'mobile-safari',
+      'safari',
       'chromium',
       'accessibility',
+      'layout',
       'client-setup',
       'client-tests',
       'load-setup',

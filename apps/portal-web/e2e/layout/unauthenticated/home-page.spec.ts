@@ -27,25 +27,25 @@ test.describe('Home Page Layout Testing Suite', () => {
       });
     }
 
-    test('Should lay the placeholders out 3 x 2 on desktop, 2 x 3 at medium width and in one column on a phone', async ({
+    test('Should lay the service cards out 3 x 2 on desktop, 2 x 3 at medium width and in one column on a phone', async ({
       page,
     }) => {
       await page.setViewportSize({ width: 1280, height: 900 });
       await page.goto('/');
       await expect(page.getByRole('region', { name: 'Find a service' })).toBeVisible();
       let m = await measureHome(page);
-      expect(m.placeholders).toHaveLength(6);
-      expect(new Set(m.placeholders.map((p) => Math.round(p.top))).size).toBe(2);
-      expect(new Set(m.placeholders.map((p) => Math.round(p.left))).size).toBe(3);
+      expect(m.cards).toHaveLength(6);
+      expect(new Set(m.cards.map((c) => Math.round(c.top))).size).toBe(2);
+      expect(new Set(m.cards.map((c) => Math.round(c.left))).size).toBe(3);
 
       await page.setViewportSize({ width: 900, height: 900 });
       m = await measureHome(page);
-      expect(new Set(m.placeholders.map((p) => Math.round(p.top))).size).toBe(3);
-      expect(new Set(m.placeholders.map((p) => Math.round(p.left))).size).toBe(2);
+      expect(new Set(m.cards.map((c) => Math.round(c.top))).size).toBe(3);
+      expect(new Set(m.cards.map((c) => Math.round(c.left))).size).toBe(2);
 
       await page.setViewportSize({ width: 375, height: 900 });
       m = await measureHome(page);
-      expect(new Set(m.placeholders.map((p) => Math.round(p.left))).size).toBe(1);
+      expect(new Set(m.cards.map((c) => Math.round(c.left))).size).toBe(1);
     });
 
     test('Should show View all services without an underline', async ({ page }) => {
@@ -167,17 +167,17 @@ test.describe('Home Page Layout Testing Suite', () => {
     test('Should have expected margin, padding, and background colors', async ({ page }) => {
       await page.setViewportSize({ width: 1280, height: 800 });
       await page.goto('/');
-      const containerServices = page.locator('.container-services');
+      const containerServices = page.getByRole('region', { name: 'Find a service' });
       await expect(containerServices).toBeVisible();
 
       const expectedBarBg = await resolveCssColor(page, '--theme-primary-gold');
-      const expectedPlaceholderBg = await resolveCssColor(page, '--surface-color-background-light-gray');
+      const expectedCardBg = await resolveCssColor(page, '--surface-color-background-white');
       const styles = await measureStyles(containerServices, {
         bar: 'span[aria-hidden="true"]',
-        placeholder: 'div[aria-hidden="true"] > div',
+        card: 'article',
       });
       const bar = styles.children['bar']!;
-      const placeholder = styles.children['placeholder']!;
+      const card = styles.children['card']!;
 
       expect(styles.margin).toEqual({ top: 0, right: 0, bottom: 0, left: 0 });
       expect(styles.padding).toEqual({ top: 0, right: 0, bottom: 0, left: 0 });
@@ -187,14 +187,14 @@ test.describe('Home Page Layout Testing Suite', () => {
       expect(bar.height).toBe(4);
       expect(bar.margin.bottom).toBeGreaterThan(0);
       expect(bar.backgroundColor).toBe(expectedBarBg);
-      expect(placeholder.backgroundColor).not.toBe('rgba(0, 0, 0, 0)');
-      expect(placeholder.backgroundColor).toBe(expectedPlaceholderBg);
+      expect(card.backgroundColor).toBe(expectedCardBg);
+      expect(card.padding).toEqual({ top: 16, right: 16, bottom: 16, left: 16 });
     });
 
     test('Should apply BC Sans font properties and hierarchy to section title and description', async ({ page }) => {
       await page.setViewportSize({ width: 1280, height: 800 });
       await page.goto('/');
-      const containerServices = page.locator('.container-services');
+      const containerServices = page.getByRole('region', { name: 'Find a service' });
       await expect(containerServices).toBeVisible();
 
       const typography = await measureTypography(containerServices, { h2: 'h2', description: 'p' });
@@ -218,12 +218,12 @@ test.describe('Home Page Layout Testing Suite', () => {
       }) => {
         await page.setViewportSize(viewport);
         await page.goto('/');
-        const containerServices = page.locator('.container-services');
+        const containerServices = page.getByRole('region', { name: 'Find a service' });
         await expect(containerServices).toBeVisible();
 
         const layout = await measureLayout(containerServices, {
-          childSelectors: { h2: 'h2', description: 'p', cta: 'a' },
-          listSelector: 'div[aria-hidden="true"]',
+          childSelectors: { h2: 'h2', description: 'p', cta: 'div:has(> article) + div a' },
+          listSelector: 'div:has(> article)',
         });
         const h2 = layout.children['h2']!;
         const description = layout.children['description']!;
@@ -243,11 +243,11 @@ test.describe('Home Page Layout Testing Suite', () => {
         expect(grid.right).toBeCloseTo(layout.section.right, 0);
         expect(layout.items).toHaveLength(6);
         for (const card of layout.items) {
-          expect(card.rect.height).toBeCloseTo(160, 0);
+          expect(card.rect.height).toBeGreaterThan(0);
         }
 
-        const expectedColumns = viewport.width <= 768 ? 1 : 3;
-        const expectedRows = viewport.width <= 768 ? 6 : 2;
+        const expectedColumns = viewport.width <= 768 ? 1 : viewport.width <= 1024 ? 2 : 3;
+        const expectedRows = viewport.width <= 768 ? 6 : viewport.width <= 1024 ? 3 : 2;
         expect(new Set(layout.items.map((c) => Math.round(c.rect.left))).size).toBe(expectedColumns);
         expect(new Set(layout.items.map((c) => Math.round(c.rect.top))).size).toBe(expectedRows);
 

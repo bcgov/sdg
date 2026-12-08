@@ -5,7 +5,7 @@ import { VIEWPORTS, measureLayout, measureStyles, measureTypography, resolveCssC
 
 test.describe('Contact Us Page Layout Testing Suite', () => {
   test.describe('Contact Us Page Layout', () => {
-    test('has expected page padding, section spacing, and Contact us heading typography', async ({ page }) => {
+    test('Should have expected page padding, section spacing, and Contact us heading typography', async ({ page }) => {
       await page.setViewportSize({ width: 1280, height: 800 });
       await page.goto('/contact-us');
       const main = page.getByRole('main');
@@ -45,7 +45,7 @@ test.describe('Contact Us Page Layout Testing Suite', () => {
     });
 
     for (const viewport of VIEWPORTS) {
-      test(`aligns intro block and avoids horizontal overflow at ${viewport.width}x${viewport.height}`, async ({
+      test(`Should align intro block and avoid horizontal overflow at ${viewport.width}x${viewport.height}`, async ({
         page,
       }) => {
         await page.setViewportSize(viewport);
@@ -63,7 +63,7 @@ test.describe('Contact Us Page Layout Testing Suite', () => {
   });
 
   test.describe('Contact Us Before You Call Section Layout', () => {
-    test('has expected margin, padding, and step badge background color', async ({ page }) => {
+    test('Should have expected margin, padding, and step badge background color', async ({ page }) => {
       await page.setViewportSize({ width: 1280, height: 800 });
       await page.goto('/contact-us');
       const section = page.locator('main section', { hasText: 'Before you call' });
@@ -96,7 +96,9 @@ test.describe('Contact Us Page Layout Testing Suite', () => {
       expect(entry.padding.top).toBeCloseTo(8, 0);
     });
 
-    test('applies BC Sans font properties to section heading, step badges, titles, and entries', async ({ page }) => {
+    test('Should apply BC Sans font properties to section heading, step badges, titles, and entries', async ({
+      page,
+    }) => {
       await page.setViewportSize({ width: 1280, height: 800 });
       await page.goto('/contact-us');
       const section = page.locator('main section', { hasText: 'Before you call' });
@@ -129,7 +131,9 @@ test.describe('Contact Us Page Layout Testing Suite', () => {
     });
 
     for (const viewport of VIEWPORTS) {
-      test(`aligns edges and responsive 2-step grid at ${viewport.width}x${viewport.height}`, async ({ page }) => {
+      test(`Should align edges and responsive 2-step grid at ${viewport.width}x${viewport.height}`, async ({
+        page,
+      }) => {
         await page.setViewportSize(viewport);
         await page.goto('/contact-us');
         const section = page.locator('main section', { hasText: 'Before you call' });
@@ -156,7 +160,7 @@ test.describe('Contact Us Page Layout Testing Suite', () => {
   });
 
   test.describe('Contact Us Contact Information Section Layout', () => {
-    test('has expected margin, padding, and background colors', async ({ page }) => {
+    test('Should have expected margin, padding, and background colors', async ({ page }) => {
       await page.setViewportSize({ width: 1280, height: 800 });
       await page.goto('/contact-us');
       const container = page.locator('.container-contact-information');
@@ -198,7 +202,9 @@ test.describe('Contact Us Page Layout Testing Suite', () => {
       expect(badge.backgroundColor).toBe(expectedBlue);
     });
 
-    test('applies BC Sans font properties to heading, description, labels, and contact entries', async ({ page }) => {
+    test('Should apply BC Sans font properties to heading, description, labels, and contact entries', async ({
+      page,
+    }) => {
       await page.setViewportSize({ width: 1280, height: 800 });
       await page.goto('/contact-us');
       const container = page.locator('.container-contact-information');
@@ -236,7 +242,7 @@ test.describe('Contact Us Page Layout Testing Suite', () => {
     });
 
     for (const viewport of VIEWPORTS) {
-      test(`aligns panel edges, 16px inset, and responsive 3-column grid at ${viewport.width}x${viewport.height}`, async ({
+      test(`Should align panel edges, 16px inset, and responsive 3-column grid at ${viewport.width}x${viewport.height}`, async ({
         page,
       }) => {
         await page.setViewportSize(viewport);

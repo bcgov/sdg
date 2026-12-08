@@ -55,24 +55,13 @@ test.describe('Help Page Layout Testing Suite', () => {
         expect(layout.section.left).toBeCloseTo(layout.rootLeft, 0);
         expect(layout.section.right).toBeCloseTo(layout.rootRight, 0);
         expect(layout.listDisplay).toBe('grid');
-        expect(layout.items).toHaveLength(5);
+        expect(layout.items).toHaveLength(4);
 
         const isNarrow = viewport.width <= 768;
         expect(new Set(layout.items.map((item) => Math.round(item.rect.left))).size).toBe(isNarrow ? 1 : 2);
-        expect(new Set(layout.items.map((item) => Math.round(item.rect.top))).size).toBe(isNarrow ? 5 : 3);
+        expect(new Set(layout.items.map((item) => Math.round(item.rect.top))).size).toBe(isNarrow ? 4 : 2);
       });
     }
-
-    test('Should render Browse all services without an underline and navigates to /services', async ({ page }) => {
-      await page.goto('/help');
-      const link = page.getByRole('link', { name: 'Browse all services' });
-      await expect(link).toHaveCSS('text-decoration-line', 'none');
-      await link.hover();
-      await expect(link).toHaveCSS('text-decoration-line', 'none');
-      await link.click();
-      await expect(page).toHaveURL(/\/services$/);
-      await expect(page.getByRole('main').getByRole('heading', { level: 1 })).toHaveText('Services');
-    });
   });
 
   test.describe('Help Page Account Setup Section Layout', () => {
@@ -168,73 +157,58 @@ test.describe('Help Page Layout Testing Suite', () => {
     }
   });
 
-  test.describe('Help Page Services and Platforms Section Layout', () => {
-    test('Should have expected margin, padding, and table background colors', async ({ page }) => {
+  test.describe('Help Page About Section Layout', () => {
+    test('Should have expected spacing and paragraph margins', async ({ page }) => {
       await page.setViewportSize({ width: 1280, height: 800 });
       await page.goto('/help');
-      const section = page.locator('#services-and-platforms section');
+      const section = page.locator('#about section');
       await expect(section).toBeVisible();
 
-      const expectedWhite = await resolveCssColor(page, '--surface-color-background-white');
       const styles = await measureStyles(section, {
-        table: 'table',
-        th: 'th',
-        td: 'td',
+        paragraph: 'p',
       });
-      const table = styles.children['table']!;
-      const th = styles.children['th']!;
-      const td = styles.children['td']!;
+      const paragraph = styles.children['paragraph']!;
 
       expect(styles.rowGap).toBeCloseTo(16, 0);
-      expect(table.backgroundColor).toBe(expectedWhite);
-      expect(th.height).toBe(64);
-      expect(th.padding.top).toBeCloseTo(16, 0);
-      expect(td.padding).toEqual({ top: 16, right: 16, bottom: 16, left: 16 });
+      expect(paragraph.margin).toEqual({ top: 0, right: 0, bottom: 0, left: 0 });
     });
 
-    test('Should apply BC Sans font properties to section heading, table headers, and cells', async ({ page }) => {
+    test('Should apply BC Sans font properties to section heading and paragraphs', async ({ page }) => {
       await page.setViewportSize({ width: 1280, height: 800 });
       await page.goto('/help');
-      const section = page.locator('#services-and-platforms section');
+      const section = page.locator('#about section');
       await expect(section).toBeVisible();
 
       const typography = await measureTypography(section, {
         h2: 'h2',
-        th: 'th',
-        td: 'tbody td:nth-child(2)',
+        paragraph: 'p',
       });
       expect(typography.children['h2']!.fontFamily).toMatch(/BC Sans/i);
       expect(typography.children['h2']!.fontWeight).toBe('700');
-      expect(typography.children['th']!.fontFamily).toMatch(/BC Sans/i);
-      expect(typography.children['th']!.fontWeight).toBe('700');
-      expect(typography.children['td']!.fontFamily).toMatch(/BC Sans/i);
-      expect(typography.children['td']!.fontWeight).toBe('400');
+      expect(typography.children['paragraph']!.fontFamily).toMatch(/BC Sans/i);
+      expect(typography.children['paragraph']!.fontWeight).toBe('400');
     });
 
     for (const viewport of VIEWPORTS) {
-      test(`Should align table width, tag column, and Browse CTA at ${viewport.width}x${viewport.height}`, async ({
+      test(`Should align heading and paragraph without horizontal overflow at ${viewport.width}x${viewport.height}`, async ({
         page,
       }) => {
         await page.setViewportSize(viewport);
         await page.goto('/help');
-        const section = page.locator('#services-and-platforms section');
+        const section = page.locator('#about section');
         await expect(section).toBeVisible();
 
         const layout = await measureLayout(section, {
-          childSelectors: { table: 'table', tagCol: 'th:first-child', cta: 'a' },
+          childSelectors: { h2: 'h2', paragraph: 'p' },
         });
-        const table = layout.children['table']!;
-        const tagCol = layout.children['tagCol']!;
-        const cta = layout.children['cta']!;
+        const h2 = layout.children['h2']!;
+        const paragraph = layout.children['paragraph']!;
 
         expect(layout.scrollWidth).toBe(layout.clientWidth);
-        expect(table.rect.left).toBeCloseTo(layout.rootLeft, 0);
-        expect(table.rect.right).toBeCloseTo(layout.rootRight, 0);
-        if (viewport.width > 768) {
-          expect(tagCol.rect.width).toBeCloseTo(240, 0);
-        }
-        expect(cta.rect.top).toBeGreaterThanOrEqual(table.rect.bottom);
-        expect(cta.rect.left).toBeCloseTo(layout.rootLeft, 0);
+        expect(h2.rect.left).toBeCloseTo(layout.rootLeft, 0);
+        expect(paragraph.rect.left).toBeCloseTo(layout.rootLeft, 0);
+        expect(paragraph.rect.top).toBeGreaterThanOrEqual(h2.rect.bottom);
+        expect(paragraph.rect.right).toBeLessThanOrEqual(layout.rootRight + 1);
       });
     }
   });

@@ -13,7 +13,7 @@ export const ZOOM_LEVELS = [
 
 export const VIEWPORTS = [...BREAKPOINTS, ...ZOOM_LEVELS];
 
-/** Viewport-relative geometry of the home page's hero, search control and placeholder grid.
+/** Viewport-relative geometry of the home page's hero, search control and service card grid.
  * @param page - The page to measure.
  * @returns An object containing the geometry of the home page.
  */
@@ -21,13 +21,13 @@ export async function measureHome(page: Page) {
   return page.evaluate(() => {
     const heading = document.querySelector('main h1')!;
     const section = document.querySelector('main section[aria-labelledby]')!;
-    const [header, hero, lede, search, sectionBox, ...placeholders] = [
+    const [header, hero, lede, search, sectionBox, ...cards] = [
       document.querySelector('sdg-header')!,
       heading.parentElement!.parentElement!,
       heading.nextElementSibling!,
       document.querySelector('main search')!,
       section,
-      ...section.querySelectorAll('div[aria-hidden="true"] > div'),
+      ...section.querySelectorAll('article'),
     ].map((element) => {
       const { top, bottom, left, right, height } = element.getBoundingClientRect();
       return { top, bottom, left, right, height };
@@ -44,7 +44,7 @@ export async function measureHome(page: Page) {
       lede: lede!,
       search: search!,
       section: sectionBox!,
-      placeholders,
+      cards,
     };
   });
 }
