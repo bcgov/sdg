@@ -2,13 +2,14 @@ import { AxeBuilder } from '@axe-core/playwright';
 import { expect } from '@playwright/test';
 import { test } from '@repo/playwright-config';
 
-import { VIEWPORTS } from '../layout/unauthenticated/utils';
+import { AXE_TAGS } from '../setup/utils-accessibility';
+import { VIEWPORTS } from '../setup/utils-layout';
 import { testHomePage } from './utils';
 
 test.describe('Microsoft Edge Browser Testing', () => {
   test('Should have no axe violations on home page', async ({ page, clientURL }) => {
     await page.goto(clientURL);
-    const results = await new AxeBuilder({ page }).withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa']).analyze();
+    const results = await new AxeBuilder({ page }).withTags(AXE_TAGS).analyze();
     expect(results.violations).toEqual([]);
   });
 

@@ -30,6 +30,8 @@ export interface PlaywrightOptions {
   clientUsername?: string;
   /** Optional password for the client account to be used in tests. */
   clientPassword?: string;
+  /** Optional path to the saved auth state for `client-tests`. */
+  storageState?: string;
   overrides?: PlaywrightTestConfig;
 }
 
@@ -39,6 +41,7 @@ export function definePlaywrightConfig({
   webServer,
   clientUsername,
   clientPassword,
+  storageState = './e2e/setup/client-auth.json',
   overrides = {},
 }: PlaywrightOptions): PlaywrightTestConfig {
   const ci = Boolean(process.env['CI']);
@@ -89,21 +92,44 @@ export function definePlaywrightConfig({
         use: { ...devices['Desktop Chrome'] },
       },
       { name: 'accessibility', testDir: './e2e/accessibility', use: { ...devices['Desktop Chrome'] } },
+      {
+        name: 'accessibility-authenticated',
+        testDir: './e2e/authenticated/accessibility',
+        use: {
+          ...devices['Desktop Chrome'],
+          storageState,
+        },
+      },
       { name: 'layout', testDir: './e2e/layout', use: { ...devices['Desktop Chrome'] } },
+      {
+        name: 'layout-authenticated',
+        testDir: './e2e/authenticated/layout',
+        use: {
+          ...devices['Desktop Chrome'],
+          storageState,
+        },
+      },
       {
         name: 'client-setup',
         testMatch: 'client.setup.ts',
         testDir: './e2e/setup',
         use: {
           clientURL: baseURL,
-          clientUsername: clientUsername,
-          clientPassword: clientPassword,
+          clientUsername,
+          clientPassword,
         },
       },
       {
         name: 'client-tests',
         testDir: './e2e/authenticated',
-        use: { ...devices['Desktop Chrome'], clientURL: baseURL, storageState: './e2e/setup/client-auth.json' },
+        testIgnore: '**/e2e/authenticated/layout/**',
+        use: {
+          ...devices['Desktop Chrome'],
+          clientURL: baseURL,
+          clientUsername,
+          clientPassword,
+          storageState,
+        },
       },
       {
         name: 'load-setup',
@@ -112,8 +138,8 @@ export function definePlaywrightConfig({
         use: {
           ...devices['Desktop Chrome'],
           clientURL: baseURL,
-          clientUsername: clientUsername,
-          clientPassword: clientPassword,
+          clientUsername,
+          clientPassword,
         },
       },
     ],

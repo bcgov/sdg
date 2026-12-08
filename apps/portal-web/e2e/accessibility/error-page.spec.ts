@@ -2,7 +2,8 @@ import { AxeBuilder } from '@axe-core/playwright';
 import { expect, type Locator } from '@playwright/test';
 import { test } from '@repo/playwright-config';
 
-import { expectTabOrder, serviceBcContactLinks, ZOOM_LEVELS } from './utils';
+import { expectTabOrder, serviceBcContactLinks } from '../setup/utils-accessibility';
+import { ZOOM_LEVELS } from '../setup/utils-layout';
 
 test.describe('Error Page Accessibility Testing', () => {
   let main: Locator;

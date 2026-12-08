@@ -1,7 +1,14 @@
 import { expect } from '@playwright/test';
 import { test } from '@repo/playwright-config';
 
-import { VIEWPORTS, resolveCssColor, measureStyles, measureTypography, measureLayout, measureHome } from './utils';
+import {
+  VIEWPORTS,
+  resolveCssColor,
+  measureStyles,
+  measureTypography,
+  measureLayout,
+  measureHome,
+} from '../setup/utils-layout';
 
 test.describe('Home Page Layout Testing Suite', () => {
   test.describe('Home Page Layout', () => {

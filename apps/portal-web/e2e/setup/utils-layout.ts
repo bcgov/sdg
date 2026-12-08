@@ -1,17 +1,28 @@
 import { type Locator, type Page } from '@playwright/test';
 
-export const BREAKPOINTS = [
+export const BREAKPOINTS_LAYOUT = [
   { width: 375, height: 800 },
   { width: 768, height: 1024 },
   { width: 1280, height: 800 },
 ];
 
+export const BREAKPOINTS = [
+  ...BREAKPOINTS_LAYOUT,
+  { width: 1920, height: 1080 },
+  { width: 2560, height: 1440 },
+  { width: 3840, height: 2160 },
+];
+
+// This is the recommended way to test 400% zoom level in Playwright.
+// For WCAG 1.4.10 Reflow, 400% browser zoom on a 1280×1024 desktop screen shrinks the CSS layout
+// viewport by 4× to 320px (1280 / 4), triggering the exact same @media breakpoints and reflow,
+// and { width: 320, height: 600 } (or 320×256) works headless across Chromium and WebKit in CI.
 export const ZOOM_LEVELS = [
   { width: 640, height: 600 }, // Zoomed in 200%
   { width: 320, height: 600 }, // Zoomed in 400%
 ];
 
-export const VIEWPORTS = [...BREAKPOINTS, ...ZOOM_LEVELS];
+export const VIEWPORTS = [...BREAKPOINTS_LAYOUT, ...ZOOM_LEVELS];
 
 /** Viewport-relative geometry of the home page's hero, search control and service card grid.
  * @param page - The page to measure.

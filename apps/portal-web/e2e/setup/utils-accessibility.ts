@@ -1,22 +1,8 @@
 import { expect, type Locator, type Page } from '@playwright/test';
 
-export const BREAKPOINTS = [
-  { width: 375, height: 800 },
-  { width: 768, height: 1024 },
-  { width: 1280, height: 800 },
-  { width: 1920, height: 1080 },
-  { width: 2560, height: 1440 },
-  { width: 3840, height: 2160 },
-];
+import { BREAKPOINTS } from './utils-layout';
 
-// This is the recommended way to test 400% zoom level in Playwright.
-// For WCAG 1.4.10 Reflow, 400% browser zoom on a 1280×1024 desktop screen shrinks the CSS layout
-// viewport by 4× to 320px (1280 / 4), triggering the exact same @media breakpoints and reflow,
-// and { width: 320, height: 600 } (or 320×256) works headless across Chromium and WebKit in CI.
-export const ZOOM_LEVELS = [
-  { width: 640, height: 600 }, // Zoomed in 200%
-  { width: 320, height: 600 }, // Zoomed in 400%
-];
+export const AXE_TAGS = ['wcag2a', 'wcag2aa', 'wcag22aa', 'wcag21a', 'wcag21aa'];
 
 export const NAV_LINKS = ['Home', 'Services', 'Help', 'Contact us'];
 
@@ -79,6 +65,7 @@ export async function expectTabOrder(
   url: string,
   mainControls: Locator[] = [],
   viewports: readonly { width: number; height: number }[] = BREAKPOINTS,
+  isAuthenticated: boolean = false,
 ) {
   const tab = browserName === 'webkit' ? 'Alt+Tab' : 'Tab';
   const header = page.locator('sdg-header');
@@ -88,12 +75,15 @@ export async function expectTabOrder(
 
   const footerLinks = FOOTER_LINKS.map((link) => footer.getByRole('link', { name: link }));
 
+  const authControls = isAuthenticated
+    ? [header.locator('#user-menu-button')]
+    : [header.getByRole('link', { name: 'Set up' }), header.getByRole('link', { name: 'Log In' })];
+
   // Expects the page to be in the tab order
   const expectPageTabOrder = async () => {
     await tabThrough(page, tab, [
       page.getByRole('link', { name: 'Skip to main content' }),
-      header.getByRole('link', { name: 'Set up' }),
-      header.getByRole('link', { name: 'Log In' }),
+      ...authControls,
       page.locator('[data-part="lockup"]'),
     ]);
 
@@ -112,11 +102,15 @@ export async function expectTabOrder(
     await tabThrough(page, tab, [...mainControls, ...footerLinks]);
   };
 
+  const authReadyLocator = isAuthenticated
+    ? header.getByRole('button', { name: 'CHASE SAUCEDA' })
+    : header.getByRole('link', { name: 'Log In' });
+
   await viewports.reduce(async (chain, viewport) => {
     await chain;
     await page.setViewportSize(viewport);
     await page.goto(url);
-    await expect(header.getByRole('link', { name: 'Log In' })).toBeVisible();
+    await expect(authReadyLocator).toBeVisible();
     await expectPageTabOrder();
   }, Promise.resolve());
 }

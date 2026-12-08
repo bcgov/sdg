@@ -3,7 +3,8 @@ import { expect, type Locator } from '@playwright/test';
 import { test } from '@repo/playwright-config';
 
 import { HOME_FEATURED_SERVICES_COUNT, SERVICES } from '../../../src/api/services';
-import { expectTabOrder, serviceBcContactLinks, ZOOM_LEVELS } from './utils';
+import { expectTabOrder, serviceBcContactLinks } from '../../setup/utils-accessibility';
+import { BREAKPOINTS, ZOOM_LEVELS } from '../../setup/utils-layout';
 
 const FEATURED_SERVICES = SERVICES.slice(0, HOME_FEATURED_SERVICES_COUNT);
 
@@ -30,8 +31,9 @@ test.describe('Home Page Accessibility Testing', () => {
     ];
 
     accountControls = [
-      main.getByRole('link', { name: 'Log in with BC Services Card Account' }),
-      main.getByRole('link', { name: 'Set up a BC Services Card Account' }),
+      main.getByRole('link', { name: 'Discover Services' }),
+      main.getByRole('link', { name: 'Apply and track your requests' }),
+      main.getByRole('link', { name: 'Manage your information' }),
     ];
 
     moreServicesControls = [
@@ -53,12 +55,14 @@ test.describe('Home Page Accessibility Testing', () => {
     clientURL,
     browserName,
   }) => {
-    await expectTabOrder(page, browserName, clientURL, [
-      ...searchToolsControls,
-      ...accountControls,
-      ...moreServicesControls,
-      ...serviceBcContactLinks(main),
-    ]);
+    await expectTabOrder(
+      page,
+      browserName,
+      clientURL,
+      [...searchToolsControls, ...accountControls, ...moreServicesControls, ...serviceBcContactLinks(main)],
+      BREAKPOINTS,
+      true,
+    );
   });
 
   test('Should have logical tab order and reach every control at each zoom level on the home page', async ({
@@ -72,6 +76,7 @@ test.describe('Home Page Accessibility Testing', () => {
       clientURL,
       [...searchToolsControls, ...accountControls, ...moreServicesControls, ...serviceBcContactLinks(main)],
       ZOOM_LEVELS,
+      true,
     );
   });
 });

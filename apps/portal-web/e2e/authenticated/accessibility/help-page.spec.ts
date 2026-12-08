@@ -2,7 +2,8 @@ import { AxeBuilder } from '@axe-core/playwright';
 import { expect, type Locator } from '@playwright/test';
 import { test } from '@repo/playwright-config';
 
-import { expectTabOrder, newTabLinks, serviceBcContactLinks, ZOOM_LEVELS } from './utils';
+import { expectTabOrder, newTabLinks, serviceBcContactLinks } from '../../setup/utils-accessibility';
+import { BREAKPOINTS, ZOOM_LEVELS } from '../../setup/utils-layout';
 
 test.describe('Help Page Accessibility Testing', () => {
   let main: Locator;
@@ -71,12 +72,14 @@ test.describe('Help Page Accessibility Testing', () => {
     clientURL,
     browserName,
   }) => {
-    await expectTabOrder(page, browserName, `${clientURL}/help`, [
-      ...onThisPageControls,
-      ...helpTopicControls,
-      ...learnMoreControls,
-      ...serviceBcContactLinks(main),
-    ]);
+    await expectTabOrder(
+      page,
+      browserName,
+      `${clientURL}/help`,
+      [...onThisPageControls, ...helpTopicControls, ...learnMoreControls, ...serviceBcContactLinks(main)],
+      BREAKPOINTS,
+      true,
+    );
   });
 
   test('Should have logical tab order and reach every control at each zoom level on the help page', async ({
@@ -90,6 +93,7 @@ test.describe('Help Page Accessibility Testing', () => {
       `${clientURL}/help`,
       [...onThisPageControls, ...helpTopicControls, ...learnMoreControls, ...serviceBcContactLinks(main)],
       ZOOM_LEVELS,
+      true,
     );
   });
 });

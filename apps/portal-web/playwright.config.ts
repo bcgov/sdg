@@ -11,6 +11,7 @@ dotenv.config({ path: path.resolve(import.meta.dirname, '.env') });
 const deployedURL = process.env['E2E_BASE_URL'];
 const clientUsername = process.env['PLAYWRIGHT_CLIENT_USERNAME'];
 const clientPassword = process.env['PLAYWRIGHT_CLIENT_PASSWORD'];
+const storageState = path.resolve(import.meta.dirname, 'e2e/setup/client-auth.json');
 
 function localConfig(): PlaywrightTestConfig {
   const local = definePlaywrightConfig({
@@ -18,6 +19,7 @@ function localConfig(): PlaywrightTestConfig {
     webServer: { command: 'pnpm dev' },
     clientUsername,
     clientPassword,
+    storageState,
   });
   const headerServer = {
     command: 'pnpm --filter @repo/shared-ui dev',
@@ -33,6 +35,7 @@ const config = deployedURL
       baseURL: deployedURL,
       clientUsername,
       clientPassword,
+      storageState,
     })
   : localConfig();
 

@@ -2,8 +2,9 @@ import { AxeBuilder } from '@axe-core/playwright';
 import { expect, type Page } from '@playwright/test';
 import { test } from '@repo/playwright-config';
 
-import { SERVICES, SERVICES_PAGE_SIZE } from '../../../src/api/services';
-import { BREAKPOINTS, FOOTER_LINKS, NAV_LINKS, ZOOM_LEVELS, tabThrough } from './utils';
+import { SERVICES, SERVICES_PAGE_SIZE } from '../../src/api/services';
+import { FOOTER_LINKS, NAV_LINKS, tabThrough } from '../setup/utils-accessibility';
+import { BREAKPOINTS, ZOOM_LEVELS } from '../setup/utils-layout';
 
 const FIRST_PAGE_SERVICES = SERVICES.slice(0, SERVICES_PAGE_SIZE);
 

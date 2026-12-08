@@ -1,7 +1,7 @@
 import { expect } from '@playwright/test';
 import { test } from '@repo/playwright-config';
 
-import { measureLayout, measureStyles, measureTypography, resolveCssColor, VIEWPORTS } from './utils';
+import { measureLayout, measureStyles, measureTypography, resolveCssColor, VIEWPORTS } from '../../setup/utils-layout';
 
 test.describe('Services Page Layout Testing Suite', () => {
   test.describe('Services Page Layout', () => {
@@ -10,6 +10,7 @@ test.describe('Services Page Layout Testing Suite', () => {
       await page.goto('/services');
       const main = page.getByRole('main');
       await expect(main.getByRole('heading', { level: 1, name: 'Services' })).toBeVisible();
+      await expect(main.getByRole('tab', { name: 'All Services' })).toBeVisible();
 
       const primary = main.locator('> div > div');
       const styles = await measureStyles(primary, {
@@ -26,7 +27,7 @@ test.describe('Services Page Layout Testing Suite', () => {
       expect(styles.padding.bottom).toBeCloseTo(24, 0);
       expect(styles.rowGap).toBeCloseTo(24, 0);
       expect(header.rowGap).toBeCloseTo(16, 0);
-      expect(header.padding.bottom).toBeCloseTo(24, 0);
+      expect(header.padding.bottom).toBe(0);
       expect(h1.margin).toEqual({ top: 0, right: 0, bottom: 0, left: 0 });
       expect(description.margin).toEqual({ top: 0, right: 0, bottom: 0, left: 0 });
       expect(description.padding.top).toBeCloseTo(4, 0);
@@ -72,6 +73,7 @@ test.describe('Services Page Layout Testing Suite', () => {
     }) => {
       await page.setViewportSize({ width: 1280, height: 800 });
       await page.goto('/services');
+      await expect(page.getByRole('tab', { name: 'All Services' })).toBeVisible();
       const results = page.locator('[data-testid="service-cards"]').locator('..');
       await expect(results).toBeVisible();
 
@@ -105,6 +107,7 @@ test.describe('Services Page Layout Testing Suite', () => {
       }) => {
         await page.setViewportSize(viewport);
         await page.goto('/services');
+        await expect(page.getByRole('tab', { name: 'All Services' })).toBeVisible();
         const results = page.locator('[data-testid="service-cards"]').locator('..');
         await expect(results).toBeVisible();
 
