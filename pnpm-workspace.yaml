@@ -123,8 +123,11 @@ engineStrict: true
 # drizzle-kit (0.31.11, the latest) still loads its config through the deprecated @esbuild-kit/esm-loader, whose
 # core-utils pins esbuild 0.18 (GHSA-67mh-4wv8-2f99, the esbuild dev server's CORS; drizzle-kit never starts it). Raise
 # it to the esbuild 0.25 line drizzle-kit itself uses. Drop this once drizzle-kit stops depending on @esbuild-kit.
+# @nestjs/cli (12.0.15, the latest) pins minimatch 11.0.9 exactly (GHSA-3924-r96c-gp9w; build-time only, not in the
+# images), so Dependabot can't raise it. Drop this once @nestjs/cli pins 11.0.10 or later.
 overrides:
   '@esbuild-kit/core-utils>esbuild': ^0.25.12
+  '@nestjs/cli>minimatch': ^11.0.10
 
 # Grafana Faro (portal-web) still ships OpenTelemetry JS 2.x packages whose peer ranges stop below
 # @opentelemetry/api 1.10, which portal-api's SDK 3.x needs. 1.10 is a backward-compatible minor, and one API version
