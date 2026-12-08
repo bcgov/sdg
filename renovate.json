@@ -13,6 +13,11 @@
       "description": "OpenTelemetry's experimental (0.x) packages pin its stable ones exactly and the contrib instrumentations track the experimental line, so update them together",
       "matchPackageNames": ["@opentelemetry/**"],
       "groupName": "OpenTelemetry"
+    },
+    {
+      "description": "The E2E jobs run in Playwright's image, whose tag must match @playwright/test (reusable-tests.yml)",
+      "matchPackageNames": ["@playwright/test", "mcr.microsoft.com/playwright"],
+      "groupName": "Playwright"
     }
   ]
 }
