@@ -85,7 +85,7 @@ export function definePlaywrightConfig({
       {
         name: 'chromium',
         testDir: './e2e',
-        testIgnore: ['**/authenticated/**', '**/accessibility/**'],
+        testIgnore: ['**/accessibility/**', '**/authenticated/**', '**/browsers/**', '**/layout/**'],
         use: { ...devices['Desktop Chrome'] },
       },
       { name: 'accessibility', testDir: './e2e/accessibility', use: { ...devices['Desktop Chrome'] } },
