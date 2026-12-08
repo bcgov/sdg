@@ -309,6 +309,36 @@ jobs:
             run_client: false
             run_layout: true
             report: playwright-report-layout
+          - name: portal-web (safari)
+            app: portal-web
+            url: ${{ inputs.url }}
+            shard: ''
+            run_unauthenticated: false
+            run_accessibility: false
+            run_client: false
+            run_layout: false
+            browser_project: safari
+            report: playwright-report-safari
+          - name: portal-web (mobile-safari)
+            app: portal-web
+            url: ${{ inputs.url }}
+            shard: ''
+            run_unauthenticated: false
+            run_accessibility: false
+            run_client: false
+            run_layout: false
+            browser_project: mobile-safari
+            report: playwright-report-mobile-safari
+          - name: portal-web (mobile-chrome)
+            app: portal-web
+            url: ${{ inputs.url }}
+            shard: ''
+            run_unauthenticated: false
+            run_accessibility: false
+            run_client: false
+            run_layout: false
+            browser_project: mobile-chrome
+            report: playwright-report-mobile-chrome
           # console-web's signed-out specs against the console host (the authenticated ones need an admin test account and
           # skip). Without console_url the job runs no steps.
           - name: console-web
@@ -377,6 +407,13 @@ jobs:
           PLAYWRIGHT_HTML_REPORT: playwright-report/layout
           CI: 'true'
         run: pnpm --filter portal-web exec playwright test --project=layout --reporter=html
+      - name: Run Browser Tests
+        if: matrix.url != '' && matrix.browser_project
+        env:
+          E2E_BASE_URL: ${{ matrix.url }}/
+          PLAYWRIGHT_HTML_REPORT: playwright-report/${{ matrix.browser_project }}
+          CI: 'true'
+        run: pnpm --filter portal-web exec playwright test --project=${{ matrix.browser_project }} --reporter=html
       - name: Run Client Setup Script
         if: matrix.url != '' && matrix.run_client
         env:
