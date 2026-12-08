@@ -272,6 +272,7 @@ jobs:
             run_unauthenticated: true
             run_accessibility: false
             run_client: false
+            run_layout: false
             report: playwright-report-chromium-1
           - name: portal-web (2/2)
             app: portal-web
@@ -280,6 +281,7 @@ jobs:
             run_unauthenticated: true
             run_accessibility: false
             run_client: false
+            run_layout: false
             report: playwright-report-chromium-2
           - name: portal-web (authenticated)
             app: portal-web
@@ -287,6 +289,7 @@ jobs:
             shard: ''
             run_unauthenticated: false
             run_client: true
+            run_layout: false
             report: playwright-report-chromium-authenticated
           - name: portal-web (accessibility)
             app: portal-web
@@ -295,7 +298,17 @@ jobs:
             run_unauthenticated: false
             run_accessibility: true
             run_client: false
+            run_layout: false
             report: playwright-report-accessibility
+          - name: portal-web (layout)
+            app: portal-web
+            url: ${{ inputs.url }}
+            shard: ''
+            run_unauthenticated: false
+            run_accessibility: false
+            run_client: false
+            run_layout: true
+            report: playwright-report-layout
           # console-web's signed-out specs against the console host (the authenticated ones need an admin test account and
           # skip). Without console_url the job runs no steps.
           - name: console-web
@@ -357,6 +370,13 @@ jobs:
           PLAYWRIGHT_HTML_REPORT: playwright-report/accessibility
           CI: 'true'
         run: pnpm --filter portal-web exec playwright test --project=accessibility --reporter=html
+      - name: Run Layout Tests
+        if: matrix.url != '' && matrix.run_layout
+        env:
+          E2E_BASE_URL: ${{ matrix.url }}/
+          PLAYWRIGHT_HTML_REPORT: playwright-report/layout
+          CI: 'true'
+        run: pnpm --filter portal-web exec playwright test --project=layout --reporter=html
       - name: Run Client Setup Script
         if: matrix.url != '' && matrix.run_client
         env:
