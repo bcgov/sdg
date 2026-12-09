@@ -3,7 +3,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 type Loader = typeof import('./load-script.js');
 
 const INTEGRITY = `sha384-${'A'.repeat(64)}`;
-const CONFIG = { src: '/shared-ui/header/v1/loader.js', integrity: INTEGRITY };
+const CONFIG = { src: '/shared-ui/v1/loader.js', integrity: INTEGRITY };
 
 // A fresh module per test: the loader keeps its promises at module level for the page's lifetime.
 async function freshLoader(): Promise<Loader> {
@@ -46,16 +46,16 @@ describe('loadSdgHeader', () => {
   it('fetches the same-origin loader.json uncached and injects the loader with its integrity', async () => {
     const fetchMock = stubFetch(() => json(CONFIG));
     const { DEFAULT_LOADER_CONFIG_URL, loadSdgHeader } = await freshLoader();
-    expect(DEFAULT_LOADER_CONFIG_URL).toBe('/shared-ui/header/v1/loader.json');
+    expect(DEFAULT_LOADER_CONFIG_URL).toBe('/shared-ui/v1/loader.json');
 
     void loadSdgHeader();
     const script = await injected();
 
-    expect(fetchMock).toHaveBeenCalledWith('/shared-ui/header/v1/loader.json', {
+    expect(fetchMock).toHaveBeenCalledWith('/shared-ui/v1/loader.json', {
       cache: 'no-store',
       credentials: 'same-origin',
     });
-    expect(script.getAttribute('src')).toBe('/shared-ui/header/v1/loader.js');
+    expect(script.getAttribute('src')).toBe('/shared-ui/v1/loader.js');
     expect(script.getAttribute('integrity')).toBe(INTEGRITY);
     expect(script.getAttribute('crossorigin')).toBe('anonymous');
   });
@@ -115,7 +115,7 @@ describe('loadSdgHeader', () => {
     expect(consoleError).toHaveBeenCalledOnce();
     expect(consoleError).toHaveBeenCalledWith(
       expect.stringMatching(/^shared-ui: /),
-      expect.objectContaining({ configUrl: '/shared-ui/header/v1/loader.json' }),
+      expect.objectContaining({ configUrl: '/shared-ui/v1/loader.json' }),
     );
   });
 
@@ -142,11 +142,11 @@ describe('loadSdgHeader', () => {
     const load = loadSdgHeader();
 
     (await injected()).dispatchEvent(new Event('error'));
-    await expect(load).rejects.toThrow('Failed to load the sdg-header loader from /shared-ui/header/v1/loader.js');
+    await expect(load).rejects.toThrow('Failed to load the sdg-header loader from /shared-ui/v1/loader.js');
     expect(consoleError).toHaveBeenCalledOnce();
     expect(consoleError).toHaveBeenCalledWith(
       'shared-ui: header loader failed to load; the page shows no header',
-      expect.objectContaining({ src: '/shared-ui/header/v1/loader.js' }),
+      expect.objectContaining({ src: '/shared-ui/v1/loader.js' }),
     );
 
     await expect(loadSdgHeader()).rejects.toThrow('Failed to load the sdg-header loader');

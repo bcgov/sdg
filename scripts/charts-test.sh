@@ -134,12 +134,17 @@ for env in pr test prod; do
   expect_rendered "$env" "$manifests" "image: ghcr.io/example/sdg/gateway-api:0123abc" "deploys gateway-api"
   expect_rendered "$env" "$manifests" "image: ghcr.io/example/sdg/shared-ui:0123abc" "deploys shared-ui"
   expect_rendered "$env" "$manifests" "value: \"?http://${release}-shared-ui:8080\"?$" "sends the portal host's /shared-ui/ to shared-ui"
-  expect_rendered "$env" "$(grep -A1 'name: HEADER_KEYSET$' <<< "$manifests")" "value: \"?${env}\"?$" \
-    "serves the ${env} keyset's loader (HEADER_KEYSET)"
+  expect_rendered "$env" "$(grep -A1 'name: SHARED_UI_KEYSET$' <<< "$manifests")" "value: \"?${env}\"?$" \
+    "serves the ${env} keyset's loader (SHARED_UI_KEYSET)"
   integrity="$(jq -r --arg k "$env" '.[$k].integrity' "$LOADERS_LOCK")"
-  expect_rendered "$env" "$(grep -A1 'name: HEADER_LOADER_INTEGRITY$' <<< "$manifests")" "value: \"?${integrity}\"?$" \
+  expect_rendered "$env" "$(grep -A1 'name: SHARED_UI_LOADER_INTEGRITY$' <<< "$manifests")" "value: \"?${integrity}\"?$" \
     "gives the edge the ${env} loader's integrity"
   expect_rendered "$env" "$manifests" "name: ${release}-shared-ui-manifest" "mounts the release's manifest ConfigMap"
+  if grep -Eq 'HEADER_KEYSET|HEADER_LOADER_INTEGRITY|/header/v[0-9]' <<< "$manifests"; then
+    echo "FAIL: ${env} renders a pre-SDG-774 header name or path" >&2
+    exit 1
+  fi
+  echo "PASS: ${env} renders no pre-SDG-774 header name or path"
   expect_rendered "$env" "$manifests" "value: \"?http://${release}-gateway-api:3000\"?$" "sends the gateway host's /api to gateway-api"
   expect_rendered "$env" "$manifests" "host: \"?${release}\.apps\.gold\.devops\.gov\.bc\.ca" "routes <release>.<apps domain>"
   expect_rendered "$env" "$manifests" "host: \"?${release}-console\.apps\.gold\.devops\.gov\.bc\.ca" "routes <release>-console.<apps domain>"

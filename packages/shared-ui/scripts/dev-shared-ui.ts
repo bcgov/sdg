@@ -1,13 +1,13 @@
 // The dev server's stand-ins for what deployed environments get from the chart and the edge: the
-// committed dev loader at /header/v1/loader.js, a manifest signed with the committed dev key (re-signed after every
-// rebuild) at /header/v1/manifest.json, and the loader's { src, integrity } at /header/v1/loader.json.
+// committed dev loader at /v1/loader.js, a manifest signed with the committed dev key (re-signed after every
+// rebuild) at /v1/manifest.json, and the loader's { src, integrity } at /v1/loader.json.
 import { createPrivateKey } from 'node:crypto';
 import { readFileSync } from 'node:fs';
 import type { ServerResponse } from 'node:http';
 
 import type { Plugin } from 'vite';
 
-import { HEADER_PATHS } from '../src/header/contract.ts';
+import { SHARED_UI_PATHS } from '../src/contract.ts';
 import type { ManifestEnvelope } from '../src/signing/envelope.ts';
 import { MANIFEST_SCHEMA } from '../src/signing/manifest.ts';
 import { signManifest, type SigningKey } from '../src/signing/sign.ts';
@@ -58,16 +58,16 @@ function send(res: ServerResponse, contentType: string, body: string): void {
 }
 
 /** Preview-server routes for the loader, the current dev manifest and loader.json. */
-export function devHeaderRoutes(currentManifest: () => ManifestEnvelope | undefined): Plugin {
+export function devSharedUiRoutes(currentManifest: () => ManifestEnvelope | undefined): Plugin {
   const routes: Record<string, (res: ServerResponse) => void> = {
-    [`/${HEADER_PATHS.loader}`]: (res) =>
+    [`/${SHARED_UI_PATHS.loader}`]: (res) =>
       send(res, 'text/javascript', readFileSync(`${LOADERS_DIR}${DEV_KEYSET}/loader.js`, 'utf8')),
-    [`/${HEADER_PATHS.loaderConfig}`]: (res) => {
+    [`/${SHARED_UI_PATHS.loaderConfig}`]: (res) => {
       const lock: LoadersLock = JSON.parse(readFileSync(LOADERS_LOCK, 'utf8'));
-      const config = { src: `/shared-ui/${HEADER_PATHS.loader}`, integrity: lock[DEV_KEYSET]?.integrity };
+      const config = { src: `/shared-ui/${SHARED_UI_PATHS.loader}`, integrity: lock[DEV_KEYSET]?.integrity };
       send(res, 'application/json', JSON.stringify(config));
     },
-    [`/${HEADER_PATHS.manifest}`]: (res) => {
+    [`/${SHARED_UI_PATHS.manifest}`]: (res) => {
       const manifest = currentManifest();
       if (manifest) send(res, 'application/json', JSON.stringify(manifest));
       else {
@@ -77,7 +77,7 @@ export function devHeaderRoutes(currentManifest: () => ManifestEnvelope | undefi
     },
   };
   return {
-    name: 'shared-ui:dev-header-routes',
+    name: 'shared-ui:dev-routes',
     configurePreviewServer(server) {
       server.middlewares.use((req, res, next) => {
         const route = routes[new URL(req.url ?? '/', 'http://localhost').pathname];

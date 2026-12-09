@@ -22,7 +22,7 @@ afterEach(() => {
 
 describe('SETTINGS_HREF', () => {
   it("links to /settings on the origin that served the header's script", async () => {
-    serveFrom('https://sdg-test.apps.example.gov.bc.ca/shared-ui/header/v1/sdg-header.js');
+    serveFrom('https://sdg-test.apps.example.gov.bc.ca/shared-ui/v1/sdg-header.js');
 
     expect(await freshSettingsHref()).toBe('https://sdg-test.apps.example.gov.bc.ca/settings');
   });
@@ -34,7 +34,7 @@ describe('SETTINGS_HREF', () => {
 
 describe('HOME_HREF', () => {
   it("links to the home page of the origin that served the header's script", async () => {
-    serveFrom('https://sdg-test.apps.example.gov.bc.ca/shared-ui/header/v1/bundles/sdg-header.abc123.js');
+    serveFrom('https://sdg-test.apps.example.gov.bc.ca/shared-ui/v1/bundles/shared-ui.abc123.js');
 
     expect((await freshOrigin()).HOME_HREF).toBe('https://sdg-test.apps.example.gov.bc.ca/');
   });

@@ -64,8 +64,6 @@ describe('portal-web entry point', () => {
 
   it('preloads the header loader script in index.html', () => {
     const html = readFileSync(resolve(import.meta.dirname, '../index.html'), 'utf8');
-    expect(html).toContain(
-      '<link rel="preload" href="/shared-ui/header/v1/loader.js" as="script" crossorigin="anonymous" />',
-    );
+    expect(html).toContain('<link rel="preload" href="/shared-ui/v1/loader.js" as="script" crossorigin="anonymous" />');
   });
 });

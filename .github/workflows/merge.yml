@@ -37,14 +37,14 @@ jobs:
       actions: read
       contents: read
     uses: ./.github/workflows/reusable-deploy.yml
-    # Inherit so the test environment supplies OC_TOKEN and HEADER_SIGNING_KEY (explicit `secrets:` hides unpassed env secrets)
+    # Inherit so the test environment supplies OC_TOKEN and SHARED_UI_SIGNING_KEY (explicit `secrets:` hides unpassed env secrets)
     secrets: inherit
     with:
       environment: test
       target: test
       tag: ${{ needs.init.outputs.pr }}
-      header_floor: ${{ vars.HEADER_FLOOR_TEST }}
-      header_version: pr-${{ needs.init.outputs.pr }}
+      shared_ui_floor: ${{ vars.SHARED_UI_FLOOR_TEST }}
+      shared_ui_version: pr-${{ needs.init.outputs.pr }}
 
   tests:
     name: Tests
@@ -75,8 +75,8 @@ jobs:
   #     environment: prod
   #     target: prod
   #     tag: ${{ needs.init.outputs.pr }}
-  #     header_floor: ${{ vars.HEADER_FLOOR_PROD }}
-  #     header_version: pr-${{ needs.init.outputs.pr }}
+  #     shared_ui_floor: ${{ vars.SHARED_UI_FLOOR_PROD }}
+  #     shared_ui_version: pr-${{ needs.init.outputs.pr }}
 
   # # Sync Sysdig email alerts for PROD. No-ops cleanly if SYSDIG_API_TOKEN is
   # # unset or monitoring/alerts/ is empty — adoption is gradual. Alert

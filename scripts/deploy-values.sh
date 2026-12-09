@@ -61,7 +61,7 @@ case "${1:-}" in
     check OBSERVABILITY '^(true|false)?$'
     plate="${OC_NAMESPACE%-*}"
     vault_role="${plate}-$([ "$ENVIRONMENT" = prod ] && echo prod || echo nonprod)"
-    # The loader the edge's /shared-ui/header/v1/loader.json pins (KTD11): the keyset values-<env>.yaml gives shared-ui.
+    # The loader the edge's /shared-ui/v1/loader.json pins (KTD11): the keyset values-<env>.yaml gives shared-ui.
     keyset="${ENVIRONMENT:-pr}"
     lock="${LOADERS_LOCK:-$(dirname "$0")/../packages/shared-ui/loaders.lock.json}"
     loader_integrity="$(jq -r --arg keyset "$keyset" '.[$keyset].integrity // ""' "$lock")" \
@@ -111,7 +111,7 @@ core-api:
     portalClientId: "${KEYCLOAK_CLIENT_ID}"
     consoleClientId: "${KEYCLOAK_CONSOLE_CLIENT_ID}"
 edge:
-  headerLoaderIntegrity: "${loader_integrity}"
+  sharedUiLoaderIntegrity: "${loader_integrity}"
 EOF
     ;;
   outputs)

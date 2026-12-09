@@ -18,7 +18,7 @@ on:
         default: ''
         type: string
       keyset:
-        description: The header keyset the deployment's loader trusts (pr, test or prod)
+        description: The shared-ui keyset the deployment's loader trusts (pr, test or prod)
         default: pr
         type: string
       playwright-client-username:
@@ -100,11 +100,11 @@ jobs:
         if: always()
         run: rm -f tests/load/utils/client-auth.json
 
-      # The signed header through the edge (U6): the loader is the committed one for this keyset and revalidated on every
+      # Signed shared-ui through the edge (U6): the loader is the committed one for this keyset and revalidated on every
       # load; the manifest verifies with the keyset's public keys; the bundle it names has the manifest's hash and is
-      # immutable; the old unsigned script is gone (KTD12). These files are the only ones other origins may read.
-      # Everything else, /api/auth/me included, stays same-origin with no CORS header.
-      - name: Header loader, manifest and bundle
+      # immutable; the pre-SDG-774 /shared-ui/header/v1/ loader is gone. These files are the only ones other origins may
+      # read. Everything else, /api/auth/me included, stays same-origin with no CORS header.
+      - name: Shared UI loader, manifest and bundle
         env:
           BASE_URL: ${{ inputs.url }}
           KEYSET: ${{ inputs.keyset }}
@@ -123,7 +123,7 @@ jobs:
             expect "$1 Access-Control-Allow-Origin" "$(header Access-Control-Allow-Origin "$2")" '*'
             expect "$1 Cross-Origin-Resource-Policy" "$(header Cross-Origin-Resource-Policy "$2")" cross-origin
           }
-          base="${BASE_URL}/shared-ui/header/v1"
+          base="${BASE_URL}/shared-ui/v1"
           for i in {1..30}; do
             loader=$(fetch "${base}/loader.js" loader.js)
             manifest=$(fetch "${base}/manifest.json" manifest.json)
@@ -139,7 +139,7 @@ jobs:
           expect "manifest status" "$manifest" 200
           expect "manifest Cache-Control" "$(header Cache-Control manifest.json)" no-cache
           cross_origin manifest manifest.json
-          if payload="$("${ws}/scripts/header-manifest.sh" verify "$KEYSET" manifest.json)"; then
+          if payload="$("${ws}/scripts/shared-ui-manifest.sh" verify "$KEYSET" manifest.json)"; then
             echo "OK: manifest verifies with keyset ${KEYSET}: ${payload}"
             bundle=$(fetch "${BASE_URL}$(jq -r .bundle.path <<< "$payload")" bundle.js)
             expect "bundle status" "$bundle" 200
@@ -150,9 +150,11 @@ jobs:
             echo "::error::${base}/manifest.json does not verify with keyset ${KEYSET}"
             failed=1
           fi
-          expect "old unsigned /shared-ui/header/v1/sdg-header.js status" "$(fetch "${base}/sdg-header.js" old.js)" 404
+          expect "old /shared-ui/header/v1/loader.js status" "$(fetch "${BASE_URL}/shared-ui/header/v1/loader.js" old.js)" 404
           # Only the real files are cross-origin: a 404 or a directory keeps same-origin (ZAP 40040)
           expect "404 Access-Control-Allow-Origin" "$(header Access-Control-Allow-Origin old.js)" ''
+          expect "${base}/missing.js status" "$(fetch "${base}/missing.js" missing.js)" 404
+          expect "${base}/missing.js Access-Control-Allow-Origin" "$(header Access-Control-Allow-Origin missing.js)" ''
           expect "${base} directory status" "$(fetch "${base}" dir)" 404
           expect "${base} directory Access-Control-Allow-Origin" "$(header Access-Control-Allow-Origin dir)" ''
           fetch "${BASE_URL}/api/auth/me" api > /dev/null
@@ -192,11 +194,11 @@ jobs:
           echo "ERROR: the console and gateway hosts did not answer as expected in time."
           exit 1
 
-  # TEST's and PROD's live header manifests (KTD10): each must verify with its keyset and expire in 30 days or more, so
-  # a stalled re-signer (header-resign.yml) fails every PR and merge long before the header goes dark. The portal base
+  # TEST's and PROD's live shared-ui manifests (KTD10): each must verify with its keyset and expire in 30 days or more,
+  # so a stalled re-signer (shared-ui-resign.yml) fails every PR and merge long before shared-ui goes dark. The portal base
   # URLs come from the repository variables TEST_URL and PROD_URL; an unset one is skipped.
-  header-expiry:
-    name: Live header manifests
+  shared-ui-expiry:
+    name: Live shared-ui manifests
     runs-on: ubuntu-26.04
     timeout-minutes: 5
     steps:
@@ -218,22 +220,22 @@ jobs:
           for keyset in test prod; do
             var="${keyset^^}_URL"
             if [ -z "${!var}" ]; then
-              echo "::notice::${var} is not set; not checking the ${keyset} header manifest"
+              echo "::notice::${var} is not set; not checking the ${keyset} shared-ui manifest"
               continue
             fi
-            url="${!var}/shared-ui/header/v1/manifest.json"
+            url="${!var}/shared-ui/v1/manifest.json"
             code=$(curl --connect-timeout 5 --max-time 10 -s -o "${keyset}.json" -w "%{http_code}" "$url" || true)
             if [ "$code" != 200 ]; then
               echo "::error::${url}: HTTP ${code}"; failed=1; continue
             fi
-            if ! payload="$("${ws}/scripts/header-manifest.sh" verify "$keyset" "${keyset}.json")"; then
+            if ! payload="$("${ws}/scripts/shared-ui-manifest.sh" verify "$keyset" "${keyset}.json")"; then
               echo "::error::${url} does not verify with keyset ${keyset} (expired, or not signed by a trusted key)"
               failed=1; continue
             fi
             days=$(jq --argjson now "$(date +%s%3N)" '((.expires - $now) / 86400000) | floor' <<< "$payload")
             expires=$(jq -r '.expires / 1000 | todate' <<< "$payload")
             if [ "$days" -lt "$MIN_DAYS" ]; then
-              echo "::error::${url} expires ${expires}, in ${days} days (under ${MIN_DAYS}): check the Header Re-sign workflow"
+              echo "::error::${url} expires ${expires}, in ${days} days (under ${MIN_DAYS}): check the Shared UI Re-sign workflow"
               failed=1
             else
               echo "OK: ${keyset} manifest $(jq -r '"\(.version) (sequence \(.sequence))"' <<< "$payload") expires ${expires}, in ${days} days"

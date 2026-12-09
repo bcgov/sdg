@@ -20,12 +20,12 @@ on:
         description: Paths that trigger a deployment; omit to always deploy
         default: ''
         type: string
-      header_floor:
-        description: The header manifest's floor, a build sequence (KTD8); '0' for PRs, HEADER_FLOOR_TEST or HEADER_FLOOR_PROD
+      shared_ui_floor:
+        description: The shared-ui manifest's floor, a build sequence (KTD8); '0' for PRs, SHARED_UI_FLOOR_TEST or SHARED_UI_FLOOR_PROD
         required: true
         type: string
-      header_version:
-        description: The header release's display label in the signed manifest, e.g. pr-123 or a release tag
+      shared_ui_version:
+        description: The shared-ui release's display label in the signed manifest, e.g. pr-123 or a release tag
         required: true
         type: string
 
@@ -33,10 +33,10 @@ on:
       oc_token:
         description: OpenShift token
         required: true
-      header_signing_key:
-        # TEST and PROD callers use `secrets: inherit` so the job's environment supplies HEADER_SIGNING_KEY and OC_TOKEN
-        # (explicit `secrets:` hides unpassed environment secrets); PR callers pass HEADER_SIGNING_KEY_PR explicitly (R6).
-        description: The pr keyset's private signing key (HEADER_SIGNING_KEY_PR); PRs only
+      shared_ui_signing_key:
+        # TEST and PROD callers use `secrets: inherit` so the job's environment supplies SHARED_UI_SIGNING_KEY and OC_TOKEN
+        # (explicit `secrets:` hides unpassed environment secrets); PR callers pass SHARED_UI_SIGNING_KEY_PR explicitly (R6).
+        description: The pr keyset's private signing key (SHARED_UI_SIGNING_KEY_PR); PRs only
         required: false
     outputs:
       triggered:
@@ -59,7 +59,7 @@ jobs:
     name: Helm (${{ inputs.target }})
     environment: ${{ inputs.environment }}
     permissions:
-      # actions: read finds the previous signing record after a failed upgrade (scripts/header-manifest.sh record)
+      # actions: read finds the previous signing record after a failed upgrade (scripts/shared-ui-manifest.sh record)
       actions: read
       contents: read
     outputs:
@@ -86,8 +86,8 @@ jobs:
       # Optional: "true" reports to the observability stack (doc 20; scripts/deploy-values.sh)
       OBSERVABILITY: ${{ vars.OBSERVABILITY }}
       # The keyset whose loader the environment serves (KTD5) and whose key signs its manifest
-      HEADER_KEYSET: ${{ inputs.environment || 'pr' }}
-      HEADER_FLOOR: ${{ inputs.header_floor }}
+      SHARED_UI_KEYSET: ${{ inputs.environment || 'pr' }}
+      SHARED_UI_FLOOR: ${{ inputs.shared_ui_floor }}
     steps:
       - uses: actions/checkout@v7
         with:
@@ -102,7 +102,7 @@ jobs:
           scripts/deploy-values.sh values > "${RUNNER_TEMP}/deploy-values.yaml"
           echo "DEPLOY_VALUES=${RUNNER_TEMP}/deploy-values.yaml" >> "$GITHUB_ENV"
           # Outside the workspace: action-oc-runner checks the repository out again, which cleans it
-          echo "HEADER_DIR=${RUNNER_TEMP}/header" >> "$GITHUB_ENV"
+          echo "SHARED_UI_DIR=${RUNNER_TEMP}/shared-ui" >> "$GITHUB_ENV"
 
       # The same diff action-oc-runner runs below, so an untriggered PR signs nothing. Skipped without triggers (TEST
       # and PROD): the action checks out github.ref, which can be newer than the commit this run deploys.
@@ -114,55 +114,55 @@ jobs:
           triggers: ${{ inputs.triggers }}
           ref: ${{ github.event.repository.default_branch }}
 
-      - name: Header signing needed
-        id: header
+      - name: Shared UI signing needed
+        id: shared_ui
         env:
           SIGN: ${{ inputs.triggers == '' || steps.triggers.outputs.triggered == 'true' }}
         run: echo "sign=${SIGN}" >> "$GITHUB_OUTPUT"
 
       - uses: actions/setup-node@v7
-        if: steps.header.outputs.sign == 'true'
+        if: steps.shared_ui.outputs.sign == 'true'
         with:
           node-version-file: .node-version
 
       # What to sign comes from the shared-ui image this deploy runs (KTD7): bundle path, integrity and build sequence
-      - name: Header release
-        if: steps.header.outputs.sign == 'true'
+      - name: Shared UI release
+        if: steps.shared_ui.outputs.sign == 'true'
         run: |
-          mkdir -p "$HEADER_DIR"
+          mkdir -p "$SHARED_UI_DIR"
           image="ghcr.io/${REPOSITORY,,}/shared-ui:${TAG}"
           docker pull --quiet "$image"
           container="$(docker create "$image")"
-          docker cp "${container}:/release/release.json" "${HEADER_DIR}/release.json"
+          docker cp "${container}:/release/release.json" "${SHARED_UI_DIR}/release.json"
           docker rm "$container" > /dev/null
-          echo "${image}: $(jq -c . "${HEADER_DIR}/release.json")"
+          echo "${image}: $(jq -c . "${SHARED_UI_DIR}/release.json")"
 
       # A PR can overwrite its PR-number image tag, so TEST and PROD trust the tag's release.json only when the deployed
       # commit rebuilds the same bundle (KTD7). The image's sequence is reused so only the bundle can differ.
-      - name: Rebuild header bundle
-        if: steps.header.outputs.sign == 'true' && inputs.environment != ''
+      - name: Rebuild shared-ui bundle
+        if: steps.shared_ui.outputs.sign == 'true' && inputs.environment != ''
         run: |
           npm install -g "pnpm@$(node -p "require('./package.json').devEngines.packageManager.version")"
           pnpm install --frozen-lockfile --filter "@repo/shared-ui..."
-          HEADER_BUILD_SEQUENCE="$(jq -r .sequence "${HEADER_DIR}/release.json")" \
+          SHARED_UI_BUILD_SEQUENCE="$(jq -r .sequence "${SHARED_UI_DIR}/release.json")" \
             pnpm --filter @repo/shared-ui exec vite build --mode cdn
           built="$(jq -c .bundle packages/shared-ui/dist/release.json)"
-          deployed="$(jq -c .bundle "${HEADER_DIR}/release.json")"
+          deployed="$(jq -c .bundle "${SHARED_UI_DIR}/release.json")"
           if [ "$built" != "$deployed" ]; then
             echo "::error::shared-ui:${TAG} is not ${GITHUB_SHA}'s build: image bundle ${deployed}, rebuilt ${built}. Not signing."
             exit 1
           fi
           echo "Rebuilt ${GITHUB_SHA}: ${built} matches the image"
 
-      - name: Sign header manifest
-        if: steps.header.outputs.sign == 'true'
+      - name: Sign shared-ui manifest
+        if: steps.shared_ui.outputs.sign == 'true'
         env:
-          HEADER_SIGNING_KEY: ${{ secrets.header_signing_key }}
-          HEADER_SIGNING_KEY_ID: ${{ inputs.environment == '' && vars.HEADER_SIGNING_KEY_ID_PR || vars.HEADER_SIGNING_KEY_ID }}
-          VERSION: ${{ inputs.header_version }}
+          SHARED_UI_SIGNING_KEY: ${{ secrets.shared_ui_signing_key }}
+          SHARED_UI_SIGNING_KEY_ID: ${{ inputs.environment == '' && vars.SHARED_UI_SIGNING_KEY_ID_PR || vars.SHARED_UI_SIGNING_KEY_ID }}
+          VERSION: ${{ inputs.shared_ui_version }}
         run: |
-          node packages/shared-ui/scripts/sign-manifest.ts release --release "${HEADER_DIR}/release.json" \
-            --version "$VERSION" --out "${HEADER_DIR}/manifest.json"
+          node packages/shared-ui/scripts/sign-manifest.ts release --release "${SHARED_UI_DIR}/release.json" \
+            --version "$VERSION" --out "${SHARED_UI_DIR}/manifest.json"
 
       # The charts are verified with Helm 4; the runner image ships Helm 3
       - uses: azure/setup-helm@2f5e7bc67f1f9972ab16657bb795f36d8f04de0e # v5.1.0
@@ -195,16 +195,16 @@ jobs:
             # rolls out the new pods so old pods never serve a manifest pointing at a bundle hash they don't ship (nor
             # break for up to 15m if the new pod fails to become Ready). Once helm upgrade succeeds, patch the ConfigMap
             # with the newly signed manifest.
-            helm_manifest="${HEADER_DIR}/manifest.json"
+            helm_manifest="${SHARED_UI_DIR}/manifest.json"
             defer_manifest_patch=false
-            if oc get configmap "${release}-shared-ui-manifest" -o jsonpath='{.data.manifest\.json}' > "${HEADER_DIR}/live-manifest.json" 2>/dev/null \
-              && [ -s "${HEADER_DIR}/live-manifest.json" ]; then
-              helm_manifest="${HEADER_DIR}/live-manifest.json"
+            if oc get configmap "${release}-shared-ui-manifest" -o jsonpath='{.data.manifest\.json}' > "${SHARED_UI_DIR}/live-manifest.json" 2>/dev/null \
+              && [ -s "${SHARED_UI_DIR}/live-manifest.json" ]; then
+              helm_manifest="${SHARED_UI_DIR}/live-manifest.json"
               defer_manifest_patch=true
             fi
 
             # A first install waits for PGO's cluster and the migrator's retries. Server-side apply with forced
-            # conflicts: the re-signer patches the manifest ConfigMap under its own field manager (header-resign.yml),
+            # conflicts: the re-signer patches the manifest ConfigMap under its own field manager (shared-ui-resign.yml),
             # and the chart's values must win again here, as with client-side apply. A failed upgrade's rollback
             # inherits both flags.
             helm upgrade --install "$release" charts/sdg \
@@ -214,20 +214,20 @@ jobs:
               --rollback-on-failure --timeout 15m
 
             if [ "$defer_manifest_patch" = true ]; then
-              jq -n --rawfile manifest "${HEADER_DIR}/manifest.json" '{data: {"manifest.json": $manifest}}' \
-                > "${HEADER_DIR}/deploy-patch.json"
-              oc patch configmap "${release}-shared-ui-manifest" --type=merge --field-manager=header-deploy \
-                --patch-file "${HEADER_DIR}/deploy-patch.json"
+              jq -n --rawfile manifest "${SHARED_UI_DIR}/manifest.json" '{data: {"manifest.json": $manifest}}' \
+                > "${SHARED_UI_DIR}/deploy-patch.json"
+              oc patch configmap "${release}-shared-ui-manifest" --type=merge --field-manager=shared-ui-deploy \
+                --patch-file "${SHARED_UI_DIR}/deploy-patch.json"
             fi
             helm status "$release"
 
-      # CI's record of this signature, which the re-signer (header-resign.yml) and a later failed deploy re-sign from
-      - name: Upload header record
+      # CI's record of this signature, which the re-signer (shared-ui-resign.yml) and a later failed deploy re-sign from
+      - name: Upload shared-ui record
         if: steps.deploy.outputs.triggered == 'true'
         uses: actions/upload-artifact@v7
         with:
-          name: header-manifest-${{ inputs.target }}
-          path: ${{ env.HEADER_DIR }}/manifest.json
+          name: shared-ui-manifest-${{ inputs.target }}
+          path: ${{ env.SHARED_UI_DIR }}/manifest.json
           if-no-files-found: error
 
       # A failed upgrade was rolled back (--rollback-on-failure, after any pending-* recovery), or never replaced the
@@ -240,34 +240,34 @@ jobs:
         if: failure() && steps.deploy.outcome == 'failure' && inputs.environment != ''
         env:
           GH_TOKEN: ${{ github.token }}
-          HEADER_SIGNING_KEY: ${{ secrets.header_signing_key }}
-          HEADER_SIGNING_KEY_ID: ${{ vars.HEADER_SIGNING_KEY_ID }}
+          SHARED_UI_SIGNING_KEY: ${{ secrets.shared_ui_signing_key }}
+          SHARED_UI_SIGNING_KEY_ID: ${{ vars.SHARED_UI_SIGNING_KEY_ID }}
         run: |
-          scripts/header-manifest.sh record "$TARGET" "${HEADER_DIR}/previous"
-          mkdir -p "${HEADER_DIR}/restored"
+          scripts/shared-ui-manifest.sh record "$TARGET" "${SHARED_UI_DIR}/previous"
+          mkdir -p "${SHARED_UI_DIR}/restored"
           # Confirm the restored ConfigMap carries the same release sequence as CI's record before patching, and guard
           # the patch with its resourceVersion (still logged in as action-oc-runner left it; its token lasts 25 minutes).
-          oc get configmap "${release}-shared-ui-manifest" -o json > "${HEADER_DIR}/restored/cm.json"
-          rv="$(jq -r '.metadata.resourceVersion' "${HEADER_DIR}/restored/cm.json")"
-          jq -r '.data["manifest.json"] // empty' "${HEADER_DIR}/restored/cm.json" > "${HEADER_DIR}/restored/cm-manifest.json"
-          live_seq="$(scripts/header-manifest.sh verify "$HEADER_KEYSET" "${HEADER_DIR}/restored/cm-manifest.json" --accept-expired | jq -r .sequence)"
-          rec_seq="$(scripts/header-manifest.sh verify "$HEADER_KEYSET" "${HEADER_DIR}/previous/manifest.json" --accept-expired | jq -r .sequence)"
+          oc get configmap "${release}-shared-ui-manifest" -o json > "${SHARED_UI_DIR}/restored/cm.json"
+          rv="$(jq -r '.metadata.resourceVersion' "${SHARED_UI_DIR}/restored/cm.json")"
+          jq -r '.data["manifest.json"] // empty' "${SHARED_UI_DIR}/restored/cm.json" > "${SHARED_UI_DIR}/restored/cm-manifest.json"
+          live_seq="$(scripts/shared-ui-manifest.sh verify "$SHARED_UI_KEYSET" "${SHARED_UI_DIR}/restored/cm-manifest.json" --accept-expired | jq -r .sequence)"
+          rec_seq="$(scripts/shared-ui-manifest.sh verify "$SHARED_UI_KEYSET" "${SHARED_UI_DIR}/previous/manifest.json" --accept-expired | jq -r .sequence)"
           if [ "$live_seq" != "$rec_seq" ]; then
             echo "::error::Restored ConfigMap sequence ${live_seq} differs from CI record ${rec_seq}; not patching or uploading record"
             exit 1
           fi
-          node packages/shared-ui/scripts/sign-manifest.ts resign --record "${HEADER_DIR}/previous/manifest.json" \
-            --out "${HEADER_DIR}/restored/manifest.json"
-          jq -n --arg rv "$rv" --rawfile manifest "${HEADER_DIR}/restored/manifest.json" \
+          node packages/shared-ui/scripts/sign-manifest.ts resign --record "${SHARED_UI_DIR}/previous/manifest.json" \
+            --out "${SHARED_UI_DIR}/restored/manifest.json"
+          jq -n --arg rv "$rv" --rawfile manifest "${SHARED_UI_DIR}/restored/manifest.json" \
             '{metadata: {resourceVersion: $rv}, data: {"manifest.json": $manifest}}' \
-            > "${HEADER_DIR}/restored/patch.json"
-          oc patch configmap "${release}-shared-ui-manifest" --type=merge --field-manager=header-resign \
-            --patch-file "${HEADER_DIR}/restored/patch.json"
+            > "${SHARED_UI_DIR}/restored/patch.json"
+          oc patch configmap "${release}-shared-ui-manifest" --type=merge --field-manager=shared-ui-resign \
+            --patch-file "${SHARED_UI_DIR}/restored/patch.json"
 
-      - name: Upload restored header record
+      - name: Upload restored shared-ui record
         if: failure() && steps.resign.outcome == 'success'
         uses: actions/upload-artifact@v7
         with:
-          name: header-manifest-${{ inputs.target }}
-          path: ${{ env.HEADER_DIR }}/restored/manifest.json
+          name: shared-ui-manifest-${{ inputs.target }}
+          path: ${{ env.SHARED_UI_DIR }}/restored/manifest.json
           if-no-files-found: error
