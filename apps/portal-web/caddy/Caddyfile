@@ -1,5 +1,5 @@
 # Production edge: routes the portal, console and gateway hosts to their apps (/api to each host's API, everything else
-# to its web app; portal-web is its own static-file image). The portal host also serves the shared header script from
+# to its web app; portal-web is its own static-file image). The portal host also serves the shared-ui loader and bundle from
 # shared-ui at /shared-ui/.
 # TLS terminates at the OpenShift route.
 {
@@ -60,7 +60,7 @@ import common.caddy
 		import collect_{$TELEMETRY:off}
 		import api_proxy {$PORTAL_API_URL}
 		import shared_ui_loader_config
-		# The header's loader, manifest and bundles any site loads (packages/shared-ui), prefix stripped. Unset
+		# shared-ui's loader, manifest and bundles any site loads (packages/shared-ui), prefix stripped. Unset
 		# SHARED_UI_URL: 503, like the other upstreams.
 		handle_path /shared-ui/* {
 			reverse_proxy {$SHARED_UI_URL}

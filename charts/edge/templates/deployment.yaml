@@ -47,9 +47,9 @@ spec:
               value: {{ include "common.tplvalue" (dict "value" . "context" $) | quote }}
             {{- end }}
             {{- end }}
-            {{- with .Values.headerLoaderIntegrity }}
-            # /shared-ui/header/v1/loader.json for in-repo apps (common.caddy shared_ui_loader_config). Unset: 404.
-            - name: HEADER_LOADER_INTEGRITY
+            {{- with .Values.sharedUiLoaderIntegrity }}
+            # /shared-ui/v1/loader.json for in-repo apps (common.caddy shared_ui_loader_config). Unset: 404.
+            - name: SHARED_UI_LOADER_INTEGRITY
               value: {{ . | quote }}
             {{- end }}
             - name: LOG_LEVEL

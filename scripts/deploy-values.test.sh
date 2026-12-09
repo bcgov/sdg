@@ -158,13 +158,13 @@ expect "prod is scraped from <plate>-prod" "$values" "    scraperNamespace: \"d6
 base_env
 values="$("$SCRIPT" values)"
 expect "PR edge gets the pr keyset's loader integrity" "$(sed -n '/^edge:/,/^[a-z]/p' <<< "$values")" \
-  "  headerLoaderIntegrity: \"${INTEGRITY_PR}\""
+  "  sharedUiLoaderIntegrity: \"${INTEGRITY_PR}\""
 base_env
 export TARGET=test ENVIRONMENT=test OC_NAMESPACE=d62e77-test
-expect "test edge gets the test keyset's loader integrity" "$("$SCRIPT" values)" "  headerLoaderIntegrity: \"${INTEGRITY_TEST}\""
+expect "test edge gets the test keyset's loader integrity" "$("$SCRIPT" values)" "  sharedUiLoaderIntegrity: \"${INTEGRITY_TEST}\""
 base_env
 export TARGET=prod ENVIRONMENT=prod OC_NAMESPACE=d62e77-prod
-expect "prod edge gets the prod keyset's loader integrity" "$("$SCRIPT" values)" "  headerLoaderIntegrity: \"${INTEGRITY_PROD}\""
+expect "prod edge gets the prod keyset's loader integrity" "$("$SCRIPT" values)" "  sharedUiLoaderIntegrity: \"${INTEGRITY_PROD}\""
 
 # rejects_lock <name> <pr integrity>: a lock whose pr entry is that value must fail, naming the keyset
 rejects_lock() {

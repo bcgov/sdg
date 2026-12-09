@@ -35,8 +35,8 @@ image:
 logLevel: INFO
 
 # The shared-ui loader's SRI hash for this environment's keyset (packages/shared-ui/loaders.lock.json), served to
-# in-repo apps at /shared-ui/header/v1/loader.json. scripts/deploy-values.sh sets it. Empty: that URL is a 404.
-headerLoaderIntegrity: ''
+# in-repo apps at /shared-ui/v1/loader.json. scripts/deploy-values.sh sets it. Empty: that URL is a 404.
+sharedUiLoaderIntegrity: ''
 
 # Rendered with tpl, so they can reference the release.
 upstreams:

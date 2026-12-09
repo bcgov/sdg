@@ -274,10 +274,10 @@ tests:
       - contains:
           path: spec.template.spec.containers[0].env
           content:
-            name: HEADER_KEYSET
+            name: SHARED_UI_KEYSET
             value: test
 
-  - it: leaves HEADER_KEYSET unset without a keyset, so the loader is a 404
+  - it: leaves SHARED_UI_KEYSET unset without a keyset, so the loader is a 404
     template: templates/deployment.yaml
     asserts:
       - notExists:

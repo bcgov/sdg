@@ -19,18 +19,18 @@
 
 	# The loader and manifest keep one URL each: browsers revalidate with the ETag on every load, so a release or
 	# rollback (a new manifest) reaches visitors on their next page load. Bundle names change with their content.
-	header /header/v1/loader.js Cache-Control "no-cache"
-	header /header/v1/manifest.json Cache-Control "no-cache"
-	header /header/v1/bundles/* Cache-Control "public, max-age=31536000, immutable"
+	header /v1/loader.js Cache-Control "no-cache"
+	header /v1/manifest.json Cache-Control "no-cache"
+	header /v1/bundles/* Cache-Control "public, max-age=31536000, immutable"
 
-	handle /header/v1/loader.js {
+	handle /v1/loader.js {
 		# One promoted image serves every environment; the chart picks the keyset.
-		rewrite * /{$HEADER_KEYSET}/loader.js
+		rewrite * /{$SHARED_UI_KEYSET}/loader.js
 		root * /loaders
 		file_server
 	}
 
-	handle /header/v1/manifest.json {
+	handle /v1/manifest.json {
 		# A directory mount (never subPath), so a patched ConfigMap reaches running pods.
 		rewrite * /manifest.json
 		root * /manifest

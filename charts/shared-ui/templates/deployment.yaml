@@ -29,9 +29,9 @@ spec:
           image: {{ include "common.image" (dict "image" .Values.image "context" $) }}
           imagePullPolicy: {{ .Values.image.pullPolicy }}
           {{- with .Values.keyset }}
-          # Picks the committed loader Caddy serves at /header/v1/loader.js (KTD5). Unset, that URL is a 404.
+          # Picks the committed loader Caddy serves at /v1/loader.js (KTD5). Unset, that URL is a 404.
           env:
-            - name: HEADER_KEYSET
+            - name: SHARED_UI_KEYSET
               value: {{ . | quote }}
           {{- end }}
           ports:
