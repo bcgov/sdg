@@ -75,6 +75,25 @@ test.describe('shared footer', () => {
     expect(m.main.bottom - m.copyright.bottom).toBeCloseTo(32, 0);
   });
 
+  test('keeps the scroll position at the bottom of the page across a reload', async ({ page }) => {
+    await page.setViewportSize({ width: 1280, height: 800 });
+    await page.goto('/');
+    await expect(page.locator('sdg-footer footer')).toBeVisible();
+    // The router records the position from the scroll event, so wait for it before reloading.
+    const bottom = await page.evaluate(
+      () =>
+        new Promise<number>((resolve) => {
+          addEventListener('scroll', () => resolve(window.scrollY), { once: true });
+          window.scrollTo(0, document.documentElement.scrollHeight);
+        }),
+    );
+    expect(bottom).toBeGreaterThan(0);
+
+    await page.reload();
+    await expect(page.locator('sdg-footer footer')).toBeVisible();
+    await expect.poll(() => page.evaluate(() => window.scrollY)).toBe(bottom);
+  });
+
   test('hides the slotted links until the bundle defines the element (AE6)', async ({ page }) => {
     // Hold the loader script so the bundle never runs.
     await page.route(`**${LOADER_PATH}`, () => undefined);
