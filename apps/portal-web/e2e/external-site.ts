@@ -2,8 +2,8 @@ import { readFileSync } from 'node:fs';
 
 import type { APIRequestContext, Page } from '@playwright/test';
 
-export const LOADER_PATH = '/shared-ui/header/v1/loader.js';
-export const LOADER_CONFIG_PATH = '/shared-ui/header/v1/loader.json';
+export const LOADER_PATH = '/shared-ui/v1/loader.js';
+export const LOADER_CONFIG_PATH = '/shared-ui/v1/loader.json';
 
 /** The pre-load rule the package ships, which every embedding site copies (README, step 2). */
 const PRELOAD_CSS = readFileSync(
