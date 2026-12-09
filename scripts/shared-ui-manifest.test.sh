@@ -1,10 +1,10 @@
 #!/usr/bin/env bash
-# Tests scripts/header-manifest.sh: manifest verification and CI record lookup filtering.
+# Tests scripts/shared-ui-manifest.sh: manifest verification and CI record lookup filtering.
 #
-# Usage: scripts/header-manifest.test.sh
+# Usage: scripts/shared-ui-manifest.test.sh
 set -uo pipefail
 
-SCRIPT="$(cd "$(dirname "$0")" && pwd)/header-manifest.sh"
+SCRIPT="$(cd "$(dirname "$0")" && pwd)/shared-ui-manifest.sh"
 ROOT="$(cd "$(dirname "$0")/.." && pwd)"
 FAILED=0
 
@@ -23,13 +23,13 @@ cat > "$TMP/release.json" <<EOF
   "schema": 1,
   "sequence": 1795000000000,
   "bundle": {
-    "path": "/shared-ui/header/v1/bundles/sdg-header-test1234.js",
+    "path": "/shared-ui/v1/bundles/shared-ui-test1234.js",
     "integrity": "sha384-$(printf 'A%.0s' {1..64})"
   }
 }
 EOF
 
-HEADER_SIGNING_KEY="$DEV_KEY" HEADER_SIGNING_KEY_ID="$DEV_KEY_ID" HEADER_KEYSET=dev HEADER_FLOOR=0 \
+SHARED_UI_SIGNING_KEY="$DEV_KEY" SHARED_UI_SIGNING_KEY_ID="$DEV_KEY_ID" SHARED_UI_KEYSET=dev SHARED_UI_FLOOR=0 \
   node "${ROOT}/packages/shared-ui/scripts/sign-manifest.ts" release \
     --release "$TMP/release.json" --version test-1 --out "$TMP/valid.json" >/dev/null
 
@@ -41,10 +41,12 @@ fi
 
 # Tampered manifest
 jq '.sig = "AAAA"' "$TMP/valid.json" > "$TMP/tampered.json"
-if "$SCRIPT" verify dev "$TMP/tampered.json" >/dev/null 2>&1; then
+if out="$("$SCRIPT" verify dev "$TMP/tampered.json" 2>&1)"; then
   fail "verify accepted a tampered manifest"
+elif [[ "$out" == *bad-signature* ]]; then
+  pass "verify rejects a tampered manifest, naming bad-signature"
 else
-  pass "verify rejects a tampered manifest"
+  fail "verify rejected a tampered manifest without naming the reason: $out"
 fi
 
 # Expired manifest
@@ -66,7 +68,7 @@ const env = signManifest(
     floor: 0,
     issuedAt: 1000,
     expires: 2000,
-    bundle: { path: '/shared-ui/header/v1/bundles/sdg-header-test1234.js', integrity: `sha384-${'A'.repeat(64)}` },
+    bundle: { path: '/shared-ui/v1/bundles/shared-ui-test1234.js', integrity: `sha384-${'A'.repeat(64)}` },
   },
   { keyId, privateKey: createPrivateKey({ key: jwk, format: 'jwk' }) },
 );
@@ -93,7 +95,11 @@ cat > "$STUB_BIN/gh" <<'STUB'
 set -euo pipefail
 if [ "$1" = api ]; then
   case "$2" in
-    *"/actions/artifacts"*)
+    *"/actions/artifacts?name=header-manifest-"*)
+      # The pre-SDG-774 artifact name: a valid merge.yml run the script must never ask for
+      printf '400\n'
+      ;;
+    *"/actions/artifacts?name=shared-ui-manifest-"*)
       # Run 300 is newest (pull_request -> skip), 200 is non-signing workflow (pr-open.yml -> skip),
       # 100 is valid merge.yml push run -> download.
       printf '300\n200\n100\n'
@@ -103,6 +109,9 @@ if [ "$1" = api ]; then
       ;;
     *"/actions/runs/200")
       printf '.github/workflows/pr-open.yml workflow_dispatch\n'
+      ;;
+    *"/actions/runs/400")
+      printf '.github/workflows/merge.yml push\n'
       ;;
     *"/actions/runs/100")
       printf '.github/workflows/merge.yml push\n'
@@ -127,7 +136,7 @@ chmod +x "$STUB_BIN/gh"
 
 if out="$(PATH="$STUB_BIN:$PATH" GITHUB_REPOSITORY="acme/sdg" "$SCRIPT" record test "$TMP/dl" 2>&1)" \
   && [ "$(jq -r .downloaded_from "$TMP/dl/manifest.json")" = "100" ]; then
-  pass "record skips pull_request and non-signing workflows and downloads from merge.yml"
+  pass "record reads only shared-ui-manifest-test, skips pull_request and non-signing workflows, and downloads from merge.yml"
 else
   fail "record did not select run 100: $out"
 fi
@@ -135,7 +144,7 @@ fi
 if PATH="$STUB_BIN:$PATH" GITHUB_REPOSITORY="acme/sdg" "$SCRIPT" record prod "$TMP/dl-prod" >/dev/null 2>&1; then
   fail "record prod accepted merge.yml artifact"
 else
-  pass "record prod refuses merge.yml artifact when no release.yml/header-resign.yml run matches"
+  pass "record prod refuses merge.yml artifact when no release.yml/shared-ui-resign.yml run matches"
 fi
 
 exit "$FAILED"

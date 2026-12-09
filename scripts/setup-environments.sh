@@ -5,14 +5,14 @@
 #   prod: variable OC_NAMESPACE=<plate>-prod; secret OC_TOKEN; required reviewers from --reviewers
 #   tools (--observability): variable OC_NAMESPACE=<plate>-tools; secret OC_TOKEN, for the
 #     Observability workflow (ADR 0001); KEYCLOAK_ISSUER_URL and GRAFANA_OIDC_CLIENT_ID are checked
-#   prod-resign: no reviewers; variable OC_NAMESPACE=<plate>-prod; secret OC_TOKEN_HEADER, for the
-#     Header Re-sign workflow (KTD9)
+#   prod-resign: no reviewers; variable OC_NAMESPACE=<plate>-prod; secret OC_TOKEN_SHARED_UI, for the
+#     Shared UI Re-sign workflow (KTD9)
 # Deployment branches and tags: test and prod-resign deploy from main only, prod from main and v* tags.
-# OC_TOKEN and OC_TOKEN_HEADER are piped from the `github-actions-token` and `header-resign-token`
+# OC_TOKEN and OC_TOKEN_SHARED_UI are piped from the `github-actions-token` and `shared-ui-resign-token`
 # Secrets made by setup-openshift.sh straight into `gh secret set`; secret values are never printed or saved.
-# Header signing (docs/runbooks/shared-ui-header-signing.md) is only checked: HEADER_SIGNING_KEY and
-# HEADER_SIGNING_KEY_ID (test, prod, prod-resign), HEADER_SIGNING_KEY_PR and HEADER_SIGNING_KEY_ID_PR
-# (repository).  HEADER_FLOOR_TEST and HEADER_FLOOR_PROD are set to 0 when unset and never changed.
+# Shared UI signing (docs/runbooks/shared-ui-header-signing.md) is only checked: SHARED_UI_SIGNING_KEY and
+# SHARED_UI_SIGNING_KEY_ID (test, prod, prod-resign), SHARED_UI_SIGNING_KEY_PR and SHARED_UI_SIGNING_KEY_ID_PR
+# (repository).  SHARED_UI_FLOOR_TEST and SHARED_UI_FLOOR_PROD are set to 0 when unset and never changed.
 # KEYCLOAK_ISSUER_URL, KEYCLOAK_CLIENT_ID and KEYCLOAK_CONSOLE_CLIENT_ID (per scope) are only checked: they are
 # the team's to choose, so a missing one is reported with the command that sets it.
 #
@@ -106,9 +106,9 @@ has_secret() { # <scope> <name>
   gh secret list -R "$REPO" ${args[@]+"${args[@]}"} --json name --jq '.[].name' 2>/dev/null | grep -qx "$2"
 }
 namespace() { if [ "$1" = repo ]; then echo "${PLATE}-dev"; else echo "${PLATE}-$1"; fi; }
-# deployment_refs, prod_resign and header_signing
-# shellcheck source=scripts/setup-environments-header.sh
-. "$(dirname "$0")/setup-environments-header.sh"
+# deployment_refs, prod_resign and shared_ui_signing
+# shellcheck source=scripts/setup-environments-shared-ui.sh
+. "$(dirname "$0")/setup-environments-shared-ui.sh"
 SCOPES=(repo test prod)
 ENVIRONMENTS=(test prod prod-resign)
 if [ "$OBSERVABILITY" = true ]; then SCOPES+=(tools); ENVIRONMENTS+=(tools); fi
@@ -121,8 +121,8 @@ for scope in "${SCOPES[@]}"; do
     [ "$APPLY" = false ] || exit 1
   fi
 done
-if ! has_secret prod-resign OC_TOKEN_HEADER && ! oc get secret header-resign-token -n "${PLATE}-prod" >/dev/null 2>&1; then
-  echo "No header-resign-token Secret in ${PLATE}-prod (or no access to it); run scripts/setup-openshift.sh --apply first." >&2
+if ! has_secret prod-resign OC_TOKEN_SHARED_UI && ! oc get secret shared-ui-resign-token -n "${PLATE}-prod" >/dev/null 2>&1; then
+  echo "No shared-ui-resign-token Secret in ${PLATE}-prod (or no access to it); run scripts/setup-openshift.sh --apply first." >&2
   [ "$APPLY" = false ] || exit 1
 fi
 
@@ -178,7 +178,7 @@ deployment_refs
 # Secret values are never printed, kept in variables or written to disk: each
 # one is piped from its source (oc) straight into `gh secret set` on
 # stdin, which stops on any failure (pipefail).  Previews name the secret only.  Don't add `set -x` here.
-# secret <scope: repo|test|prod|tools|prod-resign> <name: OC_TOKEN|OC_TOKEN_HEADER> <namespace> [token Secret]
+# secret <scope: repo|test|prod|tools|prod-resign> <name: OC_TOKEN|OC_TOKEN_SHARED_UI> <namespace> [token Secret]
 secret() {
   local scope="$1" name="$2" ns="$3" from="${4:-github-actions-token}" args=()
   [ "$scope" = repo ] || args=(--env "$scope")
@@ -242,7 +242,7 @@ else
   [ "$APPLY" = false ] || gh variable set OC_SERVER -R "$REPO" --body "$SERVER" >/dev/null
 fi
 
-# 4. prod-resign, then 5. the header signing keys and floors (KTD8, KTD9)
+# 4. prod-resign, then 5. the shared-ui signing keys and floors (KTD8, KTD9)
 prod_resign
-header_signing
+shared_ui_signing
 summary

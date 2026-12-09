@@ -3,13 +3,13 @@ name: Release
 # Publishing a GitHub release deploys that release to PROD. It reuses the
 # images merge.yml deployed for the release's commit (tagged with the merged
 # PR number by pr-open.yml) and does not rebuild anything; the deploy signs the
-# header manifest with PROD's key (KTD7).
+# shared-ui manifest with PROD's key (KTD7).
 #
 # Rollback (KTD13): dispatch this workflow on an earlier release's tag,
 #   gh workflow run release.yml --ref <tag>
-# It redeploys that release's images with a freshly signed header manifest (new
+# It redeploys that release's images with a freshly signed shared-ui manifest (new
 # expiry, current floor). Never `helm rollback` by hand. Releases cut before the
-# signed header (no /release/release.json in their shared-ui image) can't be
+# signed shared-ui (no /release/release.json in their shared-ui image) can't be
 # rolled back to.
 
 on:
@@ -79,14 +79,14 @@ jobs:
       actions: read
       contents: read
     uses: ./.github/workflows/reusable-deploy.yml
-    # Inherit so the prod environment supplies OC_TOKEN and HEADER_SIGNING_KEY (explicit `secrets:` hides unpassed env secrets)
+    # Inherit so the prod environment supplies OC_TOKEN and SHARED_UI_SIGNING_KEY (explicit `secrets:` hides unpassed env secrets)
     secrets: inherit
     with:
       environment: prod
       target: prod
       tag: ${{ needs.init.outputs.pr }}
-      header_floor: ${{ vars.HEADER_FLOOR_PROD }}
-      header_version: ${{ needs.init.outputs.tag }}
+      shared_ui_floor: ${{ vars.SHARED_UI_FLOOR_PROD }}
+      shared_ui_version: ${{ needs.init.outputs.tag }}
 
   # Same as merge.yml's monitor-prod; no-ops if SYSDIG_API_TOKEN is unset
   monitor-prod:
