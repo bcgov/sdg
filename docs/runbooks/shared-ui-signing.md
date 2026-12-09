@@ -1,23 +1,23 @@
-# Shared UI header signing
+# Shared UI signing
 
-Operator runbook for the signed header manifest: first-time setup, rollback, withdrawing a release, re-signing by hand,
+Operator runbook for the signed shared-ui manifest: first-time setup, rollback, withdrawing a release, re-signing by hand,
 monitoring and key rotation. Background: [`packages/shared-ui/README.md`](../../packages/shared-ui/README.md) (Trust)
-and [DEVELOPER.md](../../DEVELOPER.md#header-signing-keys).
+and [DEVELOPER.md](../../DEVELOPER.md#shared-ui-signing-keys).
 
-Embedding sites load an SRI-pinned loader (`/shared-ui/header/v1/loader.js`). The loader fetches
-`/shared-ui/header/v1/manifest.json`, accepts it only when it is signed by one of its keyset's two keys, unexpired and
+Embedding sites load an SRI-pinned loader (`/shared-ui/v1/loader.js`). The loader fetches
+`/shared-ui/v1/manifest.json`, accepts it only when it is signed by one of its keyset's two keys, unexpired and
 not below the floor, then loads the bundle the manifest names with the manifest's hash as its `integrity`. CI signs
 every manifest:
 
-| Signer                                     | Keyset | Key from                                  | Floor from          |
-| ------------------------------------------ | ------ | ----------------------------------------- | ------------------- |
-| `pr-open.yml` deploys                      | `pr`   | repository secret `HEADER_SIGNING_KEY_PR` | always `0`          |
-| `merge.yml` deploys, Header Re-sign (TEST) | `test` | `test` environment                        | `HEADER_FLOOR_TEST` |
-| `release.yml` deploys and rollbacks        | `prod` | `prod` environment (reviewers)            | `HEADER_FLOOR_PROD` |
-| Header Re-sign (PROD)                      | `prod` | `prod-resign` environment (no reviewers)  | `HEADER_FLOOR_PROD` |
+| Signer                                        | Keyset | Key from                                     | Floor from             |
+| --------------------------------------------- | ------ | -------------------------------------------- | ---------------------- |
+| `pr-open.yml` deploys                         | `pr`   | repository secret `SHARED_UI_SIGNING_KEY_PR` | always `0`             |
+| `merge.yml` deploys, Shared UI Re-sign (TEST) | `test` | `test` environment                           | `SHARED_UI_FLOOR_TEST` |
+| `release.yml` deploys and rollbacks           | `prod` | `prod` environment (reviewers)               | `SHARED_UI_FLOOR_PROD` |
+| Shared UI Re-sign (PROD)                      | `prod` | `prod-resign` environment (no reviewers)     | `SHARED_UI_FLOOR_PROD` |
 
-A manifest expires 90 days after it is signed. The Header Re-sign workflow (`header-resign.yml`) re-signs TEST and PROD
-daily from CI's own record of the current release (the newest `header-manifest-<env>` artifact), never from what the
+A manifest expires 90 days after it is signed. The Shared UI Re-sign workflow (`shared-ui-resign.yml`) re-signs TEST and PROD
+daily from CI's own record of the current release (the newest `shared-ui-manifest-<env>` artifact), never from what the
 edge serves.
 
 Everything below that changes a setting is done by a person with admin rights on the repository. Automated agents only
@@ -30,7 +30,7 @@ edit the setup scripts and run them without `--apply`.
   own automatic Helm rollbacks (a stuck `pending-*` release, `--rollback-on-failure`) re-sign the restored release from
   the previous signing record before the job ends, so they need nothing from you.
 - **Never store a `test` or `prod` private key as a repository secret.** Pull request workflows can read repository
-  secrets. `scripts/setup-environments.sh` reports a repository-level `HEADER_SIGNING_KEY`.
+  secrets. `scripts/setup-environments.sh` reports a repository-level `SHARED_UI_SIGNING_KEY`.
 - **Backup private keys never go into GitHub or the cluster.** They are used only to rotate.
 - **Raise a floor only to withdraw a release**, and never above the sequence of the release currently deployed: the
   signer refuses that (KTD8), so the next deploy and re-sign would fail.
@@ -48,12 +48,12 @@ any `test` or `prod` private key is stored, so no pull request or unreviewed bra
 
    Expect, among the other lines:
    - `ruleset: would change (change pull_request)` (approval of the last push, stale approvals dismissed)
-   - `abc123-prod serviceaccount/header-resign`, `role/header-resign`, `rolebinding/header-resign` and
-     `secret/header-resign-token`: `would change (create)`
+   - `abc123-prod serviceaccount/shared-ui-resign`, `role/shared-ui-resign`, `rolebinding/shared-ui-resign` and
+     `secret/shared-ui-resign-token`: `would change (create)`
    - `environment prod-resign: would change (create)` and the `deployment refs` lines for `test` (branch `main`),
      `prod` (branch `main`, tag `v*`) and `prod-resign` (branch `main`)
-   - `OC_NAMESPACE variable for prod-resign`, `OC_TOKEN_HEADER for prod-resign`, `HEADER_FLOOR_TEST` and
-     `HEADER_FLOOR_PROD` (`unset -> 0`)
+   - `OC_NAMESPACE variable for prod-resign`, `OC_TOKEN_SHARED_UI for prod-resign`, `SHARED_UI_FLOOR_TEST` and
+     `SHARED_UI_FLOOR_PROD` (`unset -> 0`)
    - the signing keys and key ids as `missing` (stored in step 5)
 
 2. **Apply the policies first**:
@@ -73,7 +73,7 @@ any `test` or `prod` private key is stored, so no pull request or unreviewed bra
 
    ```bash
    for keyset in pr test prod; do
-     pnpm --filter @repo/shared-ui generate-keys "$keyset" --out ~/sdg-header-keys/"$keyset"
+     pnpm --filter @repo/shared-ui generate-keys "$keyset" --out ~/sdg-shared-ui-keys/"$keyset"
    done
    pnpm --filter @repo/shared-ui build:loaders
    ```
@@ -89,27 +89,62 @@ any `test` or `prod` private key is stored, so no pull request or unreviewed bra
 5. **Store the primary keys** (secret values go on stdin, never on the command line):
 
    ```bash
-   gh secret set HEADER_SIGNING_KEY_PR < ~/sdg-header-keys/pr/pr-primary-<date>.private.jwk.json
-   gh variable set HEADER_SIGNING_KEY_ID_PR --body pr-primary-<date>
-   gh secret set HEADER_SIGNING_KEY --env test < ~/sdg-header-keys/test/test-primary-<date>.private.jwk.json
-   gh variable set HEADER_SIGNING_KEY_ID --env test --body test-primary-<date>
+   gh secret set SHARED_UI_SIGNING_KEY_PR < ~/sdg-shared-ui-keys/pr/pr-primary-<date>.private.jwk.json
+   gh variable set SHARED_UI_SIGNING_KEY_ID_PR --body pr-primary-<date>
+   gh secret set SHARED_UI_SIGNING_KEY --env test < ~/sdg-shared-ui-keys/test/test-primary-<date>.private.jwk.json
+   gh variable set SHARED_UI_SIGNING_KEY_ID --env test --body test-primary-<date>
    for env in prod prod-resign; do
-     gh secret set HEADER_SIGNING_KEY --env "$env" < ~/sdg-header-keys/prod/prod-primary-<date>.private.jwk.json
-     gh variable set HEADER_SIGNING_KEY_ID --env "$env" --body prod-primary-<date>
+     gh secret set SHARED_UI_SIGNING_KEY --env "$env" < ~/sdg-shared-ui-keys/prod/prod-primary-<date>.private.jwk.json
+     gh variable set SHARED_UI_SIGNING_KEY_ID --env "$env" --body prod-primary-<date>
    done
    ```
 
-6. **Floors**: step 2 set `HEADER_FLOOR_TEST` and `HEADER_FLOOR_PROD` to `0`. Leave them there.
+6. **Floors**: step 2 set `SHARED_UI_FLOOR_TEST` and `SHARED_UI_FLOOR_PROD` to `0`. Leave them there.
 
 7. **Optional**: set `TEST_URL` and `PROD_URL` (repository variables, the portal URLs; `scripts/setup-environments.sh`
    prints the commands). The Tests workflow then fails when a live manifest has 30 days or less left.
 
 8. **Custody**: move each `*-backup-*.private.jwk.json` to offline storage or a second custodian, then delete the whole
-   `~/sdg-header-keys` working directory.
+   `~/sdg-shared-ui-keys` working directory.
 
 9. **Check**: `scripts/setup-environments.sh` ends with `All set: nothing to change.` After the pull request merges and
-   TEST deploys, run `gh workflow run header-resign.yml` and confirm the TEST job succeeds. Set up the uptime check
+   TEST deploys, run `gh workflow run shared-ui-resign.yml` and confirm the TEST job succeeds. Set up the uptime check
    (below).
+
+## SDG-774 cutover (one time)
+
+SDG-774 moved shared-ui from `/shared-ui/header/v1/` to `/shared-ui/v1/`, renamed every `HEADER_*` secret and variable
+to `SHARED_UI_*`, changed the signature domain and replaced all four keysets. Nothing carries over: the new loaders
+trust only the new keys, and the old names are no longer read. Run these steps in order, around the SDG-774 pull
+request. Run both setup scripts **from a checkout of that pull request's branch** (after its keyset commit): the copies
+on `main` before the merge still check and set the old `HEADER_*` names.
+
+1. **Generate the `pr`, `test` and `prod` keysets** as in setup step 3, commit the public keys, loaders, lock and
+   README table to the pull request branch (step 4), and run `scripts/setup.sh --plate <plate>` (no `--apply`) to
+   preview.
+2. **Before the pull request deploys**: store `SHARED_UI_SIGNING_KEY_PR` and `SHARED_UI_SIGNING_KEY_ID_PR` (step 5),
+   and unset `TEST_URL` (`gh variable delete TEST_URL`). Until the merge, TEST still serves the old path with the old
+   key, so the Tests workflow's live-manifest check would fail every run.
+3. **Before merging**: store `SHARED_UI_SIGNING_KEY` and `SHARED_UI_SIGNING_KEY_ID` in `test`, `prod` and `prod-resign`
+   (step 5), then from the pull request branch run `scripts/setup-openshift.sh --plate <plate> --apply` (creates
+   `shared-ui-resign` and `shared-ui-resign-token`) and `scripts/setup-environments.sh --plate <plate> --apply` (sets
+   `SHARED_UI_FLOOR_TEST` and `SHARED_UI_FLOOR_PROD` to `0` and copies the token into `OC_TOKEN_SHARED_UI`). It must
+   end with `All set: nothing to change.` The signer refuses an unset floor, so without this step the merge deploy
+   fails closed.
+4. **Merge.** The merge deploy signs TEST's first `shared-ui-manifest-test` record.
+5. **Once TEST serves the new manifest** (`scripts/shared-ui-manifest.sh verify test manifest.json` accepts
+   `https://<test portal host>/shared-ui/v1/manifest.json`): restore `TEST_URL`, then run
+   `gh workflow run shared-ui-resign.yml` and confirm its TEST job passes.
+6. **Delete the old names**: the secrets `HEADER_SIGNING_KEY_PR` (repository), `HEADER_SIGNING_KEY` (`test`, `prod`,
+   `prod-resign`) and `OC_TOKEN_HEADER` (`prod-resign`); the variables `HEADER_SIGNING_KEY_ID_PR`, `HEADER_FLOOR_TEST`,
+   `HEADER_FLOOR_PROD` (repository) and `HEADER_SIGNING_KEY_ID` (`test`, `prod`, `prod-resign`); and in
+   `<plate>-prod` the service account, Role and RoleBinding `header-resign` and the Secret `header-resign-token`. Then
+   move the new backups to offline custody (step 8).
+7. **Rebase open pull requests** on `main`: ones based on the old `main` still deploy with the old names, and fail once
+   step 6 deletes them.
+
+Every embedding site must change its loader tag to the new URL and `integrity` (README). Before SDG-774 no production
+site embedded the header; if one does, stop and plan its switch first.
 
 ## Rolling back PROD
 
@@ -120,11 +155,11 @@ gh workflow run release.yml --ref v1.4.2
 ```
 
 It runs in the `prod` environment (reviewers approve it as for a release), redeploys that release's images and signs
-the target build with a new expiry and the current `HEADER_FLOOR_PROD`, never the manifest built with that release.
+the target build with a new expiry and the current `SHARED_UI_FLOOR_PROD`, never the manifest built with that release.
 Visitors get it on their next page load. Limits:
 
-- The signer refuses a target whose build sequence is below `HEADER_FLOOR_PROD`: withdrawn code can't come back.
-- Releases cut before the signed header (their `shared-ui` image has no `/release/release.json`) can't be rolled back
+- The signer refuses a target whose build sequence is below `SHARED_UI_FLOOR_PROD`: withdrawn code can't come back.
+- Releases cut before signed shared-ui (their `shared-ui` image has no `/release/release.json`) can't be rolled back
   to.
 - A rollback withdraws nothing: anyone replaying the newer release's manifest still gets it until it expires. To take a
   release out of circulation, withdraw it.
@@ -142,20 +177,20 @@ only rise to a release that is deployed, so the good code has to come back as a 
 2. **Read the new build's sequence** from what is now live, verified against the keyset:
 
    ```bash
-   curl -fsS https://<prod portal host>/shared-ui/header/v1/manifest.json -o manifest.json
-   scripts/header-manifest.sh verify prod manifest.json | jq '{version, sequence, floor}'
+   curl -fsS https://<prod portal host>/shared-ui/v1/manifest.json -o manifest.json
+   scripts/shared-ui-manifest.sh verify prod manifest.json | jq '{version, sequence, floor}'
    ```
 
    The deploy's Sign step log prints the same `version`, `sequence` and `floor`, and the run's
-   `header-manifest-prod` artifact holds the signed record. The `version` must be the roll-forward release.
+   `shared-ui-manifest-prod` artifact holds the signed record. The `version` must be the roll-forward release.
 
 3. **Raise the floor** to exactly that sequence:
 
    ```bash
-   gh variable set HEADER_FLOOR_PROD --body <sequence>   # HEADER_FLOOR_TEST for TEST
+   gh variable set SHARED_UI_FLOOR_PROD --body <sequence>   # SHARED_UI_FLOOR_TEST for TEST
    ```
 
-4. **Re-sign** so the live manifest carries the new floor: `gh workflow run header-resign.yml`, then check that its
+4. **Re-sign** so the live manifest carries the new floor: `gh workflow run shared-ui-resign.yml`, then check that its
    `Re-sign (prod)` job passed and that step 2's command now shows the new `floor`.
 
 From then on every signer refuses builds below the floor, and each visitor's browser remembers the new floor on each
@@ -166,8 +201,8 @@ after it was last signed.
 ## Re-signing by hand
 
 ```bash
-gh workflow run header-resign.yml
-gh run watch "$(gh run list --workflow header-resign.yml --limit 1 --json databaseId --jq '.[0].databaseId')"
+gh workflow run shared-ui-resign.yml
+gh run watch "$(gh run list --workflow shared-ui-resign.yml --limit 1 --json databaseId --jq '.[0].databaseId')"
 ```
 
 It re-signs both TEST and PROD and waits up to 3 minutes for the edge to serve each new signature.
@@ -175,11 +210,11 @@ It re-signs both TEST and PROD and waits up to 3 minutes for the edge to serve e
 - **Skipped because a deploy was active**: the `Merge group idle?` job skips the re-sign with a notice while a Merge,
   Release or Route TLS run is running or queued (including one waiting for approval). Nothing is lost: that deploy signs
   its own manifest, and the next daily run re-signs. Dispatch it again later if you need it sooner.
-- **Failed**: the workflow opens an issue for CODEOWNERS. Common causes: a missing or wrong `HEADER_SIGNING_KEY` /
-  `HEADER_SIGNING_KEY_ID`; a floor above the current release (lower it back, or roll forward first); the live
+- **Failed**: the workflow opens an issue for CODEOWNERS. Common causes: a missing or wrong `SHARED_UI_SIGNING_KEY` /
+  `SHARED_UI_SIGNING_KEY_ID`; a floor above the current release (lower it back, or roll forward first); the live
   manifest's sequence differs from CI's record (someone changed the release outside the workflows, for example a manual
-  `helm rollback`: redeploy through the workflows); or an expired `OC_TOKEN_HEADER` (below).
-- **No record found**: the re-signer needs the newest `header-manifest-<env>` artifact, which expires with the
+  `helm rollback`: redeploy through the workflows); or an expired `OC_TOKEN_SHARED_UI` (below).
+- **No record found**: the re-signer needs the newest `shared-ui-manifest-<env>` artifact, which expires with the
   repository's artifact retention. If re-signing has been broken for longer than that, redeploy to recreate it: for
   PROD, `gh workflow run release.yml --ref <current release tag>`; for TEST, merge a pull request.
 - There's no hurry while the live manifest has more than 30 days left. Check it with step 2 of _Withdrawing a release_
@@ -191,19 +226,19 @@ The re-signer and the Tests expiry check both run in GitHub Actions, so an Actio
 scheduled workflow paused by GitHub after a long quiet period would stop both at once. Add an uptime check outside
 GitHub, for example in the team's existing uptime monitor:
 
-- URL: `https://<prod portal host>/shared-ui/header/v1/manifest.json`, every 5 to 15 minutes
-- Alert when it doesn't answer `200` with a JSON body, so the header is never silently missing
+- URL: `https://<prod portal host>/shared-ui/v1/manifest.json`, every 5 to 15 minutes
+- Alert when it doesn't answer `200` with a JSON body, so shared-ui is never silently missing
 - If the monitor can run a script, also alert when the manifest's `expires` is less than 30 days away
-  (`scripts/header-manifest.sh verify prod manifest.json` prints it, in milliseconds)
+  (`scripts/shared-ui-manifest.sh verify prod manifest.json` prints it, in milliseconds)
 
 ## Rotating the re-signer's OpenShift token
 
-`OC_TOKEN_HEADER` is the long-lived token of the `header-resign` service account in `<plate>-prod`, which can only get
+`OC_TOKEN_SHARED_UI` is the long-lived token of the `shared-ui-resign` service account in `<plate>-prod`, which can only get
 and patch the ConfigMap `<repo>-prod-shared-ui-manifest`. To replace it:
 
 ```bash
-oc delete secret header-resign-token -n <plate>-prod
-gh secret delete OC_TOKEN_HEADER --env prod-resign
+oc delete secret shared-ui-resign-token -n <plate>-prod
+gh secret delete OC_TOKEN_SHARED_UI --env prod-resign
 scripts/setup-openshift.sh --plate <plate> --apply
 scripts/setup-environments.sh --plate <plate> --apply
 ```
@@ -217,9 +252,9 @@ embedding sites pin the loader's bytes with `integrity`. So:
   change and nothing for embedding sites to do.
 
   ```bash
-  gh secret set HEADER_SIGNING_KEY --env prod < <backup>.private.jwk.json        # and --env prod-resign for prod
-  gh variable set HEADER_SIGNING_KEY_ID --env prod --body prod-backup-<date>      # same environments
-  gh workflow run header-resign.yml
+  gh secret set SHARED_UI_SIGNING_KEY --env prod < <backup>.private.jwk.json        # and --env prod-resign for prod
+  gh variable set SHARED_UI_SIGNING_KEY_ID --env prod --body prod-backup-<date>      # same environments
+  gh workflow run shared-ui-resign.yml
   ```
 
   The keyset now has no spare, so plan a new keyset (below) soon.
@@ -231,7 +266,7 @@ embedding sites pin the loader's bytes with `integrity`. So:
   2. Store the new primary as in setup step 5 (both `prod` and `prod-resign` for PROD) and move the new backup to
      offline custody.
   3. Release it, then tell every embedding site the new `integrity` value. Until a site changes its tag, its visitors'
-     browsers either refuse the new loader (no header) or, if a compromised host keeps serving the old loader, accept
+     browsers either refuse the new loader (nothing loads) or, if a compromised host keeps serving the old loader, accept
      manifests signed with the leaked key.
   4. Replace the leaked secret everywhere it was stored, and look for runs that used it unexpectedly
      (`gh run list --workflow ...`, the environment's deployment history).

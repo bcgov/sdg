@@ -10,7 +10,7 @@
 # Deployment branches and tags: test and prod-resign deploy from main only, prod from main and v* tags.
 # OC_TOKEN and OC_TOKEN_SHARED_UI are piped from the `github-actions-token` and `shared-ui-resign-token`
 # Secrets made by setup-openshift.sh straight into `gh secret set`; secret values are never printed or saved.
-# Shared UI signing (docs/runbooks/shared-ui-header-signing.md) is only checked: SHARED_UI_SIGNING_KEY and
+# Shared UI signing (docs/runbooks/shared-ui-signing.md) is only checked: SHARED_UI_SIGNING_KEY and
 # SHARED_UI_SIGNING_KEY_ID (test, prod, prod-resign), SHARED_UI_SIGNING_KEY_PR and SHARED_UI_SIGNING_KEY_ID_PR
 # (repository).  SHARED_UI_FLOOR_TEST and SHARED_UI_FLOOR_PROD are set to 0 when unset and never changed.
 # KEYCLOAK_ISSUER_URL, KEYCLOAK_CLIENT_ID and KEYCLOAK_CONSOLE_CLIENT_ID (per scope) are only checked: they are

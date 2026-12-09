@@ -1,6 +1,6 @@
 # shellcheck shell=bash
 # Sourced by setup-environments.sh, not run on its own: the shared-ui signing setup (R6; KTD8, KTD9;
-# docs/runbooks/shared-ui-header-signing.md).  Uses that script's REPO, PLATE, SERVER, APPLY and MISSING and its
+# docs/runbooks/shared-ui-signing.md).  Uses that script's REPO, PLATE, SERVER, APPLY and MISSING and its
 # status, get_var, has_secret and secret functions.
 
 # Exactly these refs may deploy to each environment, and so reach its signing key; any other rule is removed.
