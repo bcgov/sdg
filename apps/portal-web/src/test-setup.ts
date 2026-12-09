@@ -6,12 +6,16 @@ import { setUpFontAwesome } from './font-awesome';
 
 setUpFontAwesome();
 
-// The header script comes from the edge in the browser; here the element module defines <sdg-header> directly, so the
-// SdgHeader wrapper finds it defined and injects no <script> (KTD13). Node-environment tests have no HTMLElement to
-// extend, so they skip it.
+// The shared-ui script comes from the edge in the browser; here the element modules define <sdg-header> and
+// <sdg-footer> directly, so the wrappers find them defined and inject no <script> (KTD13). Node-environment tests have
+// no HTMLElement to extend, so they skip it.
 if (typeof HTMLElement !== 'undefined') {
-  const { defineSdgHeader } = await import('@repo/shared-ui/header');
+  const [{ defineSdgHeader }, { defineSdgFooter }] = await Promise.all([
+    import('@repo/shared-ui/header'),
+    import('@repo/shared-ui/footer'),
+  ]);
   defineSdgHeader();
+  defineSdgFooter();
 }
 
 // Testing Library only auto-registers cleanup when Vitest globals are enabled.

@@ -7,6 +7,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 
 import { App } from './app';
 import { createAppRouter } from './router';
+import { footerQueries } from './test-support/footer';
 import { headerQueries } from './test-support/header';
 
 // Devtools render only in dev; keep them out of jsdom.
@@ -50,12 +51,15 @@ describe('portal-web app shell', () => {
       expect(main.firstElementChild).toContainElement(heading);
     });
 
-    it('renders the B.C. footer as the only contentinfo landmark', async () => {
+    it('renders the shared B.C. footer after <main> as the only footer landmark', async () => {
       renderAt('/');
-      const footers = await screen.findAllByRole('contentinfo');
+      const main = await screen.findByRole('main');
+      expect((await footerQueries()).getAllByRole('contentinfo')).toHaveLength(1);
+      // The <footer> lives in <sdg-footer>'s shadow root, which `screen` doesn't enter: no other one is on the page.
+      expect(screen.queryAllByRole('contentinfo')).toHaveLength(0);
+      const footers = document.querySelectorAll('sdg-footer');
       expect(footers).toHaveLength(1);
-      expect(footers[0]).toHaveClass('bcds-footer');
-      expect(footers[0]!.compareDocumentPosition(screen.getByRole('main'))).toBe(Node.DOCUMENT_POSITION_PRECEDING);
+      expect(footers[0]!.compareDocumentPosition(main)).toBe(Node.DOCUMENT_POSITION_PRECEDING);
     });
 
     it('provides a skip link to #main-content before the header', async () => {
@@ -215,7 +219,7 @@ describe('portal-web app shell', () => {
       expect(contact.previousElementSibling).toHaveTextContent('We suggest:');
       expect(within(contact).getByRole('link', { name: '711' })).toHaveAttribute('href', 'tel:711');
       expect((await headerQueries()).getByRole('banner')).toBeInTheDocument();
-      expect(screen.getByRole('contentinfo')).toBeInTheDocument();
+      expect((await footerQueries()).getByRole('contentinfo')).toBeInTheDocument();
     });
   });
 

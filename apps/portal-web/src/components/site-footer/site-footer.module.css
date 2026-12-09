@@ -1,7 +1,0 @@
-/* Fix the 320px footer overflow in 320px width viewport */
-@media (max-width: 320px) {
-  .footer :global(.bcds-footer--logo),
-  .footer :global(.bcds-footer--links) {
-    min-width: 0 !important;
-  }
-}
