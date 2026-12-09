@@ -131,15 +131,36 @@ branch**: the copies on `main` before the merge still check and set the old `HEA
    `shared-ui-resign` and `shared-ui-resign-token`) and `scripts/setup-environments.sh --plate <plate> --apply` (sets
    `SHARED_UI_FLOOR_TEST` and `SHARED_UI_FLOOR_PROD` to `0` and copies the token into `OC_TOKEN_SHARED_UI`). It must
    end with `All set: nothing to change.` The signer refuses an unset floor, so without this step the merge deploy
-   fails closed.
-4. **Merge.** The merge deploy signs TEST's first `shared-ui-manifest-test` record.
+   fails closed. If either old floor is above `0`, copy it first, before `setup-environments.sh --apply` (which only
+   sets a floor that is unset):
+
+   ```bash
+   for env in TEST PROD; do
+     gh variable set "SHARED_UI_FLOOR_${env}" --body "$(gh variable get "HEADER_FLOOR_${env}")"
+   done
+   ```
+
+   `scripts/setup-github.sh` needs no re-run: the ruleset and the environments' deployment refs are unchanged.
+
+4. **Merge.** The merge deploy signs TEST's first `shared-ui-manifest-test` record. During the rollout TEST shows no
+   header for a few minutes: the new pods first serve the old manifest, which the new loader refuses, until the deploy
+   patches in the new one. If that deploy fails, its `Re-sign restored` step fails too (there is no
+   `shared-ui-manifest-test` record yet); fix the cause and merge again.
 5. **Once TEST serves the new manifest** (`scripts/shared-ui-manifest.sh verify test manifest.json` accepts
    `https://<test portal host>/shared-ui/v1/manifest.json`): restore `TEST_URL`, then run
    `gh workflow run shared-ui-resign.yml` and confirm its TEST job passes.
-6. **Delete the old names**: the secrets `HEADER_SIGNING_KEY_PR` (repository), `HEADER_SIGNING_KEY` (`test`, `prod`,
+6. **Delete the old names**, after checking that step 5 restored `TEST_URL` (`gh variable get TEST_URL`; without it
+   the Tests workflow skips TEST's live-manifest check with only a notice): the secrets `HEADER_SIGNING_KEY_PR` (repository), `HEADER_SIGNING_KEY` (`test`, `prod`,
    `prod-resign`) and `OC_TOKEN_HEADER` (`prod-resign`); the variables `HEADER_SIGNING_KEY_ID_PR`, `HEADER_FLOOR_TEST`,
    `HEADER_FLOOR_PROD` (repository) and `HEADER_SIGNING_KEY_ID` (`test`, `prod`, `prod-resign`); and in
-   `<plate>-prod` the service account, Role and RoleBinding `header-resign` and the Secret `header-resign-token`.
+   `<plate>-prod` the service account, Role and RoleBinding `header-resign` and the Secret `header-resign-token`. Also
+   delete a repository-level `HEADER_SIGNING_KEY` if one exists: the setup check no longer looks for it, and pull
+   requests could read it.
+
+   ```bash
+   gh secret list --json name -q '.[].name' | grep -qx HEADER_SIGNING_KEY && gh secret delete HEADER_SIGNING_KEY
+   ```
+
 7. **Rebase open pull requests** on `main`: ones based on the old `main` still deploy with the old names, and fail once
    step 6 deletes them.
 
