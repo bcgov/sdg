@@ -1,8 +1,12 @@
-import { render, screen } from '@testing-library/react';
+import { act, fireEvent, render, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import { describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 
 import { CodeBlock } from '.';
+
+afterEach(() => {
+  vi.useRealTimers();
+});
 
 describe('CodeBlock', () => {
   it('shows the code', () => {
@@ -26,5 +30,24 @@ describe('CodeBlock', () => {
 
     expect(await navigator.clipboard.readText()).toBe('const a = 1;');
     expect(await screen.findByRole('button', { name: 'Usage code copied' })).toBeInTheDocument();
+  });
+
+  it('resets the copied state after 2 seconds', async () => {
+    vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });
+    const writeText = vi.fn<() => Promise<void>>().mockResolvedValue(undefined);
+    Object.defineProperty(navigator, 'clipboard', { value: { writeText }, configurable: true });
+    render(<CodeBlock code="const a = 1;" label="Usage" />);
+
+    fireEvent.click(screen.getByRole('button', { name: 'Copy Usage code' }));
+    await act(async () => {
+      await Promise.resolve();
+    });
+    expect(writeText).toHaveBeenCalledWith('const a = 1;');
+    expect(screen.getByRole('button', { name: 'Usage code copied' })).toBeInTheDocument();
+
+    act(() => {
+      vi.advanceTimersByTime(2000);
+    });
+    expect(screen.getByRole('button', { name: 'Copy Usage code' })).toBeInTheDocument();
   });
 });

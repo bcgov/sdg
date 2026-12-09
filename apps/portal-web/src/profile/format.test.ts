@@ -1,6 +1,10 @@
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 
 import { formatBirthdate, formatGender, NOT_PROVIDED, orNotProvided } from './format';
+
+function fakeExec(...parts: [string, ...string[]]): RegExpExecArray {
+  return Object.assign(parts, { 0: parts[0], index: 0, input: parts[0] });
+}
 
 describe('profile formatting (R13, KTD4)', () => {
   it('formats a full birthdate as a long date, never shifted by the time zone', () => {
@@ -35,5 +39,18 @@ describe('profile formatting (R13, KTD4)', () => {
     expect(NOT_PROVIDED).toBe('Not provided');
     expect(orNotProvided(null)).toBe(NOT_PROVIDED);
     expect(orNotProvided('ada@example.com')).toBe('ada@example.com');
+  });
+
+  it('returns birthdate as sent if regex capture groups are unexpectedly missing', () => {
+    const execSpy = vi.spyOn(RegExp.prototype, 'exec');
+    execSpy
+      .mockReturnValueOnce(fakeExec('1980-01-05'))
+      .mockReturnValueOnce(fakeExec('1980-01-05', '1980'))
+      .mockReturnValueOnce(fakeExec('1980-01-05', '1980', '01'));
+
+    expect(formatBirthdate('1980-01-05')).toBe('1980-01-05');
+    expect(formatBirthdate('1980-01-05')).toBe('1980-01-05');
+    expect(formatBirthdate('1980-01-05')).toBe('1980-01-05');
+    execSpy.mockRestore();
   });
 });
