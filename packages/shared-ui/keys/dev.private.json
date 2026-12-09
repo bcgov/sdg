@@ -1,21 +1,21 @@
 {
   "warning": "DEV ONLY. Local development keys, trusted only by loaders/dev/loader.js, which no deployed environment serves. Never use them to sign anything outside a workstation.",
   "keys": {
-    "dev-primary-20261123": {
+    "dev-primary-20261209": {
       "kty": "EC",
-      "x": "_Ckgf8-F2dSycGWUPj-cPmZvXtcLNF0xOvhMQDcXrFs",
-      "y": "Ze-6DoMihIRbkgCOGMMACci7lRCcy37cgqaa1zdC_FA",
+      "x": "XNtQrUYI76m-dEnmnYbFMaT68gxKUcXN2JgbVXnkmLU",
+      "y": "wR2q1uBp1mHieRo4AEIFCyf3flTYjmq9X85Fkjh_sU8",
       "crv": "P-256",
-      "d": "juO-o7BhvVNYQtPDjxRBrHlXqhSjELAE7nsOZ3z4hDA",
-      "kid": "dev-primary-20261123"
+      "d": "rOid8tJQmoWM4AaC0qH9foireUA6iy5vLFsc3UHERag",
+      "kid": "dev-primary-20261209"
     },
-    "dev-backup-20261123": {
+    "dev-backup-20261209": {
       "kty": "EC",
-      "x": "By3LnG5BxlqLwV11pJV3c4k4xs7V_nr3rcRxxLFSiEQ",
-      "y": "n1NUNQ7t_1nTpC-ThIiRf9ZQBfRFxDCdOCUjfSQ_0k4",
+      "x": "vZNH3nYvGR8aW38ikffLTDcVfRXtGtVcHNX4VSkE6EM",
+      "y": "fIpZncBeuVPUA5eCuB0d4UzFZefPjGaJVynxRHw20tY",
       "crv": "P-256",
-      "d": "FFWksLXaVDM-M5qHHNgc1cnE-OAF8O4b3HnZqN8ueWI",
-      "kid": "dev-backup-20261123"
+      "d": "oX8Zet7i2DbNVM0SBz-95CHhYDQu7rSvxbjff0Afd6o",
+      "kid": "dev-backup-20261209"
     }
   }
 }
