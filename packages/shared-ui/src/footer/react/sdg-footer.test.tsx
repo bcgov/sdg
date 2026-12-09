@@ -60,6 +60,33 @@ describe('SdgFooter', () => {
     expect(fetchMock).not.toHaveBeenCalled();
   });
 
+  it('logs an error when the served bundle defines sdg-header but not sdg-footer', async () => {
+    const [{ SdgFooter }] = await freshWrappers();
+    vi.spyOn(customElements, 'get').mockImplementation((name) =>
+      name === 'sdg-header' ? class extends HTMLElement {} : undefined,
+    );
+    const consoleError = vi.spyOn(console, 'error').mockImplementation(() => undefined);
+    render(<SdgFooter />);
+
+    await vi.waitFor(() =>
+      expect(consoleError).toHaveBeenCalledWith(
+        'shared-ui: the served bundle does not define sdg-footer; the page shows no footer',
+        { configUrl: '/shared-ui/v1/loader.json' },
+      ),
+    );
+  });
+
+  it('logs nothing about the footer when the bundle defines it', async () => {
+    const [{ SdgFooter }] = await freshWrappers();
+    vi.spyOn(customElements, 'get').mockImplementation(() => class extends HTMLElement {});
+    const consoleError = vi.spyOn(console, 'error').mockImplementation(() => undefined);
+    render(<SdgFooter />);
+
+    await Promise.resolve();
+    await Promise.resolve();
+    expect(consoleError).not.toHaveBeenCalled();
+  });
+
   it('sets an empty fluid attribute only when fluid is true', async () => {
     const [{ SdgFooter }] = await freshWrappers();
     const fluid = render(<SdgFooter fluid />);

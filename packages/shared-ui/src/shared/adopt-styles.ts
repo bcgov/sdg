@@ -5,7 +5,7 @@
 export function createStyleAdopter(cssParts: readonly string[]): (root: ShadowRoot) => void {
   let sheet: CSSStyleSheet | undefined;
   return (root) => {
-    // jsdom has no adoptedStyleSheets; tests assert DOM state only and e2e proves the styles.
+    // A browser without constructable stylesheets gets no styles rather than an error.
     if (!('adoptedStyleSheets' in root)) return;
     if (!sheet) {
       sheet = new CSSStyleSheet();
