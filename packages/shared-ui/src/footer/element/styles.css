@@ -98,7 +98,8 @@ p {
 
 .links {
   margin: var(--layout-margin-none, 0);
-  min-width: 0;
+  /* BCDS's 320px link box, capped at the space there is, so it still fits a 320px screen. */
+  min-width: min(320px, 100%);
 }
 
 .links-title {
@@ -113,7 +114,7 @@ p {
 /* The slot is display: contents, so each slotted link is a grid item. */
 .links-list {
   display: grid;
-  grid-template-columns: repeat(2, minmax(0, auto));
+  grid-template-columns: repeat(2, minmax(0, 1fr));
   gap: var(--layout-padding-small, 0.5rem) var(--layout-padding-xlarge, 2rem);
 }
 
@@ -144,6 +145,7 @@ hr {
 
 .copyright {
   color: var(--typography-color-secondary, #474543);
+  line-height: var(--typography-line-heights-xdense, 1.688rem);
 }
 
 /* Tablet: the links drop beneath the logo and contact. */

@@ -59,6 +59,22 @@ test.describe('shared footer', () => {
     });
   }
 
+  test("places More Info and the copyright as BCDS's footer does", async ({ page }) => {
+    await page.setViewportSize({ width: 1280, height: 800 });
+    await page.goto('/');
+    await expect(page.locator('sdg-footer footer')).toBeVisible();
+    const m = await page.evaluate(() => {
+      const root = document.querySelector('sdg-footer')!.shadowRoot!;
+      const rect = (selector: string) => root.querySelector(selector)!.getBoundingClientRect();
+      return { links: rect('.links'), copyright: rect('.copyright'), main: rect('.main') };
+    });
+    // BCDS: a 320px link box at the contents' right edge, and the copyright on a 27px line with 32px below it.
+    expect(m.links.width).toBeCloseTo(320, 0);
+    expect(m.links.right).toBeCloseTo(m.copyright.right, 0);
+    expect(m.copyright.height).toBeCloseTo(27, 0);
+    expect(m.main.bottom - m.copyright.bottom).toBeCloseTo(32, 0);
+  });
+
   test('hides the slotted links until the bundle defines the element (AE6)', async ({ page }) => {
     // Hold the loader script so the bundle never runs.
     await page.route(`**${LOADER_PATH}`, () => undefined);
