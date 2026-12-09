@@ -89,7 +89,7 @@ catalog:
   react-dom: ^19.3.1
   # Exactly the version @bcgov/design-system-react-components depends on: the two copies move together, since
   # apps/console-web/src/csp-hashes.test.ts checks this copy's fixed <style> texts against the edge CSP hashes.
-  react-aria-components: 1.22.1
+  react-aria-components: 1.23.0
   reflect-metadata: ^0.2.2
   rxjs: ^7.8.2
   supertest: ^7.3.1
