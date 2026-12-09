@@ -1,28 +1,10 @@
 import { describe, expect, it } from 'vitest';
 
-import {
-  HEADER_ATTRIBUTES,
-  HEADER_EVENTS,
-  HEADER_MAJOR,
-  HEADER_TAG,
-  HEADER_PATHS,
-  RETURN_TO_PARAM,
-  withReturnTo,
-} from './contract.js';
+import * as contract from './contract.js';
+import { HEADER_ATTRIBUTES, HEADER_EVENTS, HEADER_TAG, RETURN_TO_PARAM, withReturnTo } from './contract.js';
 
 // These names are the public contract external sites code against: renaming one is a breaking change (a new major).
 describe('header contract', () => {
-  it('pins the loader, manifest, loader-config and bundle paths to a positive integer major', () => {
-    expect(Number.isInteger(HEADER_MAJOR)).toBe(true);
-    expect(HEADER_MAJOR).toBeGreaterThan(0);
-    expect(HEADER_PATHS).toEqual({
-      loader: 'header/v1/loader.js',
-      manifest: 'header/v1/manifest.json',
-      loaderConfig: 'header/v1/loader.json',
-      bundles: 'header/v1/bundles/',
-    });
-  });
-
   it('keeps the documented tag, attribute and event names', () => {
     expect(HEADER_TAG).toBe('sdg-header');
     expect(HEADER_ATTRIBUTES).toEqual({
@@ -38,6 +20,11 @@ describe('header contract', () => {
       home: 'sdg-home',
     });
     expect(RETURN_TO_PARAM).toBe('return-to');
+  });
+
+  it('leaves the major and served paths to the package-level contract', () => {
+    expect(Object.keys(contract)).not.toContain('HEADER_MAJOR');
+    expect(Object.keys(contract)).not.toContain('HEADER_PATHS');
   });
 
   it('adds the SDG page to a link to another site, keeping its own query and hash', () => {

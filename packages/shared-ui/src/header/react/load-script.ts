@@ -1,10 +1,11 @@
-import { HEADER_PATHS, HEADER_TAG } from '../contract.js';
+import { SHARED_UI_PATHS } from '../../contract.js';
+import { HEADER_TAG } from '../contract.js';
 
 /**
  * The edge's `{ src, integrity }` for the environment's SRI-pinned loader, on the page's own origin (KTD11). It
  * resolves on every PR, TEST and PROD host with no per-environment config.
  */
-export const DEFAULT_LOADER_CONFIG_URL: string = `/shared-ui/${HEADER_PATHS.loaderConfig}`;
+export const DEFAULT_LOADER_CONFIG_URL: string = `/shared-ui/${SHARED_UI_PATHS.loaderConfig}`;
 
 interface LoaderConfig {
   src: string;

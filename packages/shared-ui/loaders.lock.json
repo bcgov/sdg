@@ -1,14 +1,14 @@
 {
   "dev": {
-    "integrity": "sha384-nGuWKS+1NAegEUEoiUVX48Sv19FqJvl5iEvJi5pMkIe5klJd67CwmdiTn3qCJopQ"
+    "integrity": "sha384-fPdC5pHD9UmmD5wQkhRmRISQ4nZtA03tlp+uJ87eUGsPguIximxKWlvunLJI3Llo"
   },
   "pr": {
-    "integrity": "sha384-EtvdKzJlc0HCxCgq996747aIkRDJug6AwBu0uPvGHXULriPd0871iMvD6QLpQuaF"
+    "integrity": "sha384-VD0vim5t5pwl3Q2eyWNNh8hytgQrLnVeTXclvltymb5DqUEgopSZS9ibgoksvS0y"
   },
   "prod": {
-    "integrity": "sha384-7h+W3F+UrCzZ0jOAtulVyF8Tchx5vdast7PH7/dDoD2rjPLjHQ2a2T/SgMgGwRh8"
+    "integrity": "sha384-A/cpi1eadSOeL5iCpuv41jVYSYQtL+x3z5dBN9Yqi3yY+bBEAZLafpH90uK1fQPK"
   },
   "test": {
-    "integrity": "sha384-gy7DZvVyoCBeHGEwI5mlqsC4xMtvIzicSFCvqgOntHN5yQVEiCnU/aa91laMuyWc"
+    "integrity": "sha384-fQNaO3WnogqicwRFqBOBtsuYC3KxJbXfYNVaimvVkjPeiUUcfNIeAyTxA9Bvyrfh"
   }
 }

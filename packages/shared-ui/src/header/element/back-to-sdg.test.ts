@@ -77,7 +77,7 @@ describe('resolveReturnHref', () => {
 async function freshBackToSdgHref(): Promise<() => string | null> {
   vi.resetModules();
   const script = document.createElement('script');
-  script.src = `${SDG}/shared-ui/header/v1/sdg-header.js`;
+  script.src = `${SDG}/shared-ui/v1/sdg-header.js`;
   Object.defineProperty(document, 'currentScript', { configurable: true, value: script });
   return (await import('./back-to-sdg.js')).backToSdgHref;
 }

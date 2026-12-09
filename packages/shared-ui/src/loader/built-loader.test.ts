@@ -52,7 +52,7 @@ function payload(overrides: Partial<ManifestPayload> = {}): ManifestPayload {
     floor: 0,
     issuedAt: now,
     expires: now + 90 * DAY,
-    bundle: { path: '/shared-ui/header/v1/bundles/sdg-header-a.js', integrity: INTEGRITY },
+    bundle: { path: '/shared-ui/v1/bundles/shared-ui-a.js', integrity: INTEGRITY },
     ...overrides,
   };
 }
@@ -65,7 +65,7 @@ beforeEach(() => {
   document.head.replaceChildren();
   window.localStorage.clear();
   const loaderScript = document.createElement('script');
-  loaderScript.src = `${ORIGIN}/shared-ui/header/v1/loader.js`;
+  loaderScript.src = `${ORIGIN}/shared-ui/v1/loader.js`;
   Object.defineProperty(document, 'currentScript', { value: loaderScript, configurable: true });
   errors = vi.spyOn(console, 'error').mockImplementation(() => undefined);
   vi.spyOn(console, 'info').mockImplementation(() => undefined);
@@ -94,11 +94,11 @@ describe('a loader built from source', () => {
   it('fetches the manifest from its own origin and injects the verified bundle with its integrity', async () => {
     const { fetchFn } = runLoader(signManifest(payload(), primary));
     await vi.waitFor(() => expect(bundles()).toHaveLength(1));
-    expect(fetchFn).toHaveBeenCalledExactlyOnceWith(`${ORIGIN}/shared-ui/header/v1/manifest.json`, {
+    expect(fetchFn).toHaveBeenCalledExactlyOnceWith(`${ORIGIN}/shared-ui/v1/manifest.json`, {
       credentials: 'omit',
       cache: 'no-cache',
     });
-    expect(bundles()[0]!.src).toBe(`${ORIGIN}/shared-ui/header/v1/bundles/sdg-header-a.js`);
+    expect(bundles()[0]!.src).toBe(`${ORIGIN}/shared-ui/v1/bundles/shared-ui-a.js`);
     expect(bundles()[0]!.integrity).toBe(INTEGRITY);
     expect(bundles()[0]!.crossOrigin).toBe('anonymous');
   });
@@ -116,10 +116,7 @@ describe('a loader built from source', () => {
   ])('refuses a manifest %s and injects nothing', async (_name, envelope, floor) => {
     runLoader(envelope(), floor);
     await vi.waitFor(() =>
-      expect(errors).toHaveBeenCalledWith(
-        'shared-ui: header manifest refused; the page shows no header',
-        expect.anything(),
-      ),
+      expect(errors).toHaveBeenCalledWith('shared-ui: manifest refused; nothing loaded', expect.anything()),
     );
     expect(bundles()).toHaveLength(0);
   });

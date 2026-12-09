@@ -27,7 +27,7 @@ describe('SdgHeader', () => {
   beforeEach(() => {
     document.head.replaceChildren();
     fetchMock = vi.fn<typeof fetch>(() =>
-      Promise.resolve(Response.json({ src: '/shared-ui/header/v1/loader.js', integrity: INTEGRITY })),
+      Promise.resolve(Response.json({ src: '/shared-ui/v1/loader.js', integrity: INTEGRITY })),
     );
     vi.stubGlobal('fetch', fetchMock);
   });
@@ -133,11 +133,11 @@ describe('SdgHeader', () => {
 
     await vi.waitFor(() => expect(document.querySelectorAll('script')).toHaveLength(1));
     const [script] = Array.from(document.querySelectorAll('script'));
-    expect(script?.getAttribute('src')).toBe('/shared-ui/header/v1/loader.js');
+    expect(script?.getAttribute('src')).toBe('/shared-ui/v1/loader.js');
     expect(script?.getAttribute('integrity')).toBe(INTEGRITY);
     expect(script?.getAttribute('crossorigin')).toBe('anonymous');
     expect(fetchMock).toHaveBeenCalledOnce();
-    expect(fetchMock).toHaveBeenCalledWith('/shared-ui/header/v1/loader.json', expect.anything());
+    expect(fetchMock).toHaveBeenCalledWith('/shared-ui/v1/loader.json', expect.anything());
   });
 
   it('reads the loader config from the configUrl prop when given', async () => {

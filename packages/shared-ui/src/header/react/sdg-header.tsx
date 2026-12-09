@@ -29,7 +29,7 @@ export interface SdgHeaderProps {
   onLogout?: (event: SdgLogoutEvent) => void;
   /**
    * The `{ src, integrity }` of the SRI-pinned header loader. Defaults to the edge's same-origin
-   * `/shared-ui/header/v1/loader.json`.
+   * `/shared-ui/v1/loader.json`.
    */
   configUrl?: string;
   className?: string;

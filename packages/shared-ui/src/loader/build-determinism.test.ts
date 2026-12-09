@@ -60,11 +60,11 @@ afterAll(() => {
 });
 
 describe('release build', () => {
-  it('serves only one content-hashed bundle, and no unsigned header/v1/sdg-header.js', () => {
+  it('serves only one content-hashed bundle, and no unsigned bundle outside v1/bundles/', () => {
     const paths = [...first.files.keys()];
     expect(paths).toHaveLength(1);
-    expect(paths[0]).toMatch(/^header\/v1\/bundles\/sdg-header-[\w-]+\.js$/);
-    expect(paths).not.toContain('header/v1/sdg-header.js');
+    expect(paths[0]).toMatch(/^v1\/bundles\/shared-ui-[\w-]+\.js$/);
+    expect(paths.every((path) => path.startsWith('v1/bundles/'))).toBe(true);
   });
 
   it('writes release.json naming the served bundle, its sha384 and the build sequence', () => {

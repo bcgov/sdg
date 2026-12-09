@@ -9,11 +9,11 @@ manifest signed by this team's CI, checks it, and loads that release's header bu
 `integrity`. Visitors get a new release (or a rolled-back one) on their next page load, and nobody redeploys to pick it
 up.
 
-| Environment | Loader URL                                                 | Loader `integrity`                                                        |
-| ----------- | ---------------------------------------------------------- | ------------------------------------------------------------------------- |
-| PROD        | `https://<portal-host>/shared-ui/header/v1/loader.js`      | `sha384-7h+W3F+UrCzZ0jOAtulVyF8Tchx5vdast7PH7/dDoD2rjPLjHQ2a2T/SgMgGwRh8` |
-| TEST        | `https://<test-portal-host>/shared-ui/header/v1/loader.js` | `sha384-gy7DZvVyoCBeHGEwI5mlqsC4xMtvIzicSFCvqgOntHN5yQVEiCnU/aa91laMuyWc` |
-| PR preview  | `https://<pr-portal-host>/shared-ui/header/v1/loader.js`   | `sha384-EtvdKzJlc0HCxCgq996747aIkRDJug6AwBu0uPvGHXULriPd0871iMvD6QLpQuaF` |
+| Environment | Loader URL                                          | Loader `integrity`                                                        |
+| ----------- | --------------------------------------------------- | ------------------------------------------------------------------------- |
+| PROD        | `https://<portal-host>/shared-ui/v1/loader.js`      | `sha384-A/cpi1eadSOeL5iCpuv41jVYSYQtL+x3z5dBN9Yqi3yY+bBEAZLafpH90uK1fQPK` |
+| TEST        | `https://<test-portal-host>/shared-ui/v1/loader.js` | `sha384-fQNaO3WnogqicwRFqBOBtsuYC3KxJbXfYNVaimvVkjPeiUUcfNIeAyTxA9Bvyrfh` |
+| PR preview  | `https://<pr-portal-host>/shared-ui/v1/loader.js`   | `sha384-VD0vim5t5pwl3Q2eyWNNh8hytgQrLnVeTXclvltymb5DqUEgopSZS9ibgoksvS0y` |
 
 `<portal-host>` is the portal's host in that environment. Each environment's loader trusts only that environment's
 signing keys, so its `integrity` differs: use the value from its row, and point your TEST site at the TEST loader so you
@@ -87,8 +87,8 @@ This rule stays valid for the whole of v1: changing what it targets or the heade
 
 ```html
 <script
-  src="https://<portal-host>/shared-ui/header/v1/loader.js"
-  integrity="sha384-7h+W3F+UrCzZ0jOAtulVyF8Tchx5vdast7PH7/dDoD2rjPLjHQ2a2T/SgMgGwRh8"
+  src="https://<portal-host>/shared-ui/v1/loader.js"
+  integrity="sha384-A/cpi1eadSOeL5iCpuv41jVYSYQtL+x3z5dBN9Yqi3yY+bBEAZLafpH90uK1fQPK"
   crossorigin="anonymous"
   async
 ></script>
@@ -245,7 +245,7 @@ Only add the header to sites that accept that trust in this team's releases.
 
 React apps in this monorepo use the typed wrapper from `@repo/shared-ui/header/react`. It renders the same
 `<sdg-header>` element and, unless the page has already defined it, loads the header through the same loader as every
-other site: it reads the loader's `{ src, integrity }` from the edge's same-origin `/shared-ui/header/v1/loader.json`
+other site: it reads the loader's `{ src, integrity }` from the edge's same-origin `/shared-ui/v1/loader.json`
 (which resolves on PR, TEST and PROD portal hosts) and injects the loader tag with that `integrity` and `crossorigin`.
 It holds no header code itself.
 Import the pre-load rule from the package instead of copying it:

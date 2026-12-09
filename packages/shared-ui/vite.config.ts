@@ -20,7 +20,7 @@ function preloadCss(): Plugin {
 }
 
 // `vite build` → dist/header/index.js and dist/header/react/index.js for in-repo apps: preact and react stay external.
-// `vite build --mode cdn` → dist/cdn/header/v<HEADER_MAJOR>/bundles/sdg-header-<hash>.js, one classic IIFE script with
+// `vite build --mode cdn` → dist/cdn/v<SHARED_UI_MAJOR>/bundles/shared-ui-<hash>.js, one classic IIFE script with
 // Preact and everything else bundled and no chunks, so a rollout can never pair a new entry with old chunks; plus
 // dist/release.json (path, integrity, sequence) for the signer, outside the served tree. The loaders are built only by
 // `pnpm build:loaders` (scripts/build-loaders.ts), never here: their bytes are committed and locked.

@@ -7,7 +7,7 @@ import type { ManifestPayload } from '../signing/manifest.ts';
 import { signManifest } from '../signing/sign.ts';
 import type { TrustedKeys } from '../signing/verify.ts';
 import { floorKey } from './floor-store.ts';
-import { loadHeader, type LoaderOutcome } from './loader.ts';
+import { loadSharedUi, type LoaderOutcome } from './loader.ts';
 
 interface TestKey {
   keyId: string;
@@ -25,7 +25,7 @@ const untrusted = testKey('test-primary-impostor');
 const keys: TrustedKeys = { [primary.keyId]: primary.publicJwk };
 
 const ORIGIN = 'https://portal.example';
-const MANIFEST_URL = `${ORIGIN}/shared-ui/header/v1/manifest.json`;
+const MANIFEST_URL = `${ORIGIN}/shared-ui/v1/manifest.json`;
 const FLOOR_KEY = floorKey('test', 1);
 const NOW = Date.UTC(2026, 10, 23);
 const DAY = 86_400_000;
@@ -41,7 +41,7 @@ function payload(overrides: Partial<ManifestPayload> = {}): ManifestPayload {
     floor: 0,
     issuedAt: NOW,
     expires: NOW + 90 * DAY,
-    bundle: { path: '/shared-ui/header/v1/bundles/sdg-header-a.js', integrity: INTEGRITY_A },
+    bundle: { path: '/shared-ui/v1/bundles/shared-ui-a.js', integrity: INTEGRITY_A },
     ...overrides,
   };
 }
@@ -60,7 +60,7 @@ function manifestFetch(...envelopes: ManifestEnvelope[]) {
 }
 
 function start(fetchFn: typeof fetch): Promise<LoaderOutcome> {
-  return loadHeader(
+  return loadSharedUi(
     { keyset: 'test', keys, major: 1 },
     { document, fetch: fetchFn, storage: () => window.localStorage, now: () => NOW },
   );
@@ -88,7 +88,7 @@ beforeEach(() => {
   document.head.replaceChildren();
   window.localStorage.clear();
   const loaderScript = document.createElement('script');
-  loaderScript.src = `${ORIGIN}/shared-ui/header/v1/loader.js`;
+  loaderScript.src = `${ORIGIN}/shared-ui/v1/loader.js`;
   Object.defineProperty(document, 'currentScript', { value: loaderScript, configurable: true });
   errors = vi.spyOn(console, 'error').mockImplementation(() => undefined);
   vi.spyOn(console, 'warn').mockImplementation(() => undefined);
@@ -100,7 +100,7 @@ afterEach(() => {
   vi.restoreAllMocks();
 });
 
-describe('loadHeader', () => {
+describe('loadSharedUi', () => {
   it('fetches the manifest from its own origin and injects the bundle with its integrity', async () => {
     const fetchFn = manifestFetch(signed());
     const outcome = start(fetchFn);
@@ -110,15 +110,15 @@ describe('loadHeader', () => {
     expect(fetchFn).toHaveBeenCalledExactlyOnceWith(MANIFEST_URL, { credentials: 'omit', cache: 'no-cache' });
     const [script] = bundleScripts();
     expect(bundleScripts()).toHaveLength(1);
-    expect(script!.src).toBe(`${ORIGIN}/shared-ui/header/v1/bundles/sdg-header-a.js`);
+    expect(script!.src).toBe(`${ORIGIN}/shared-ui/v1/bundles/shared-ui-a.js`);
     expect(script!.integrity).toBe(INTEGRITY_A);
     expect(script!.crossOrigin).toBe('anonymous');
   });
 
   it('refuses a manifest signed by an untrusted key (AE2)', async () => {
     const impostor = { ...signed({}, untrusted), keyId: primary.keyId };
-    await expect(start(manifestFetch(impostor))).resolves.toBe('no-header');
-    await expect(start(manifestFetch(signed({}, untrusted)))).resolves.toBe('no-header');
+    await expect(start(manifestFetch(impostor))).resolves.toBe('not-loaded');
+    await expect(start(manifestFetch(signed({}, untrusted)))).resolves.toBe('not-loaded');
 
     expect(bundleScripts()).toHaveLength(0);
     expect(errors).toHaveBeenCalledWith(
@@ -133,7 +133,7 @@ describe('loadHeader', () => {
 
   it('refuses a release below the remembered floor even when its own floor is 0 (AE3)', async () => {
     window.localStorage.setItem(FLOOR_KEY, '200');
-    await expect(start(manifestFetch(signed({ sequence: 150, floor: 0 })))).resolves.toBe('no-header');
+    await expect(start(manifestFetch(signed({ sequence: 150, floor: 0 })))).resolves.toBe('not-loaded');
 
     expect(bundleScripts()).toHaveLength(0);
     expect(errors).toHaveBeenCalledWith(expect.any(String), expect.objectContaining({ reason: 'below-floor' }));
@@ -141,7 +141,7 @@ describe('loadHeader', () => {
   });
 
   it('refuses an expired manifest when no floor is remembered (AE4)', async () => {
-    await expect(start(manifestFetch(signed({ expires: NOW - 1 })))).resolves.toBe('no-header');
+    await expect(start(manifestFetch(signed({ expires: NOW - 1 })))).resolves.toBe('not-loaded');
 
     expect(bundleScripts()).toHaveLength(0);
     expect(errors).toHaveBeenCalledWith(expect.any(String), expect.objectContaining({ reason: 'expired' }));
@@ -163,13 +163,13 @@ describe('loadHeader', () => {
     await expect(first).resolves.toBe('loaded');
     expect(window.localStorage.getItem(FLOOR_KEY)).toBe('250');
 
-    await expect(start(manifestFetch(signed({ sequence: 200, floor: 100 })))).resolves.toBe('no-header');
+    await expect(start(manifestFetch(signed({ sequence: 200, floor: 100 })))).resolves.toBe('not-loaded');
     expect(bundleScripts()).toHaveLength(1);
     expect(errors).toHaveBeenCalledWith(expect.any(String), expect.objectContaining({ reason: 'below-floor' }));
   });
 
   it('still loads and logs the fallback when storage throws on read and write', async () => {
-    const outcome = loadHeader(
+    const outcome = loadSharedUi(
       { keyset: 'test', keys, major: 1 },
       { document, fetch: manifestFetch(signed()), storage: insecure, now: () => NOW },
     );
@@ -187,7 +187,7 @@ describe('loadHeader', () => {
     const unhandled = vi.fn<(reason: unknown) => void>();
     process.on('unhandledRejection', unhandled);
     try {
-      await expect(start(fetchFn)).resolves.toBe('no-header');
+      await expect(start(fetchFn)).resolves.toBe('not-loaded');
       await new Promise((resolve) => setTimeout(resolve, 0));
     } finally {
       process.off('unhandledRejection', unhandled);
@@ -204,7 +204,7 @@ describe('loadHeader', () => {
   it('refetches the manifest and retries a failed bundle once, with the new bundle', async () => {
     const next = signed({
       sequence: 400,
-      bundle: { path: '/shared-ui/header/v1/bundles/sdg-header-b.js', integrity: INTEGRITY_B },
+      bundle: { path: '/shared-ui/v1/bundles/shared-ui-b.js', integrity: INTEGRITY_B },
     });
     const fetchFn = manifestFetch(signed(), next);
     const outcome = start(fetchFn);
@@ -213,7 +213,7 @@ describe('loadHeader', () => {
 
     await expect(outcome).resolves.toBe('loaded');
     expect(fetchFn).toHaveBeenCalledTimes(2);
-    expect(bundleScripts()[1]!.src).toBe(`${ORIGIN}/shared-ui/header/v1/bundles/sdg-header-b.js`);
+    expect(bundleScripts()[1]!.src).toBe(`${ORIGIN}/shared-ui/v1/bundles/shared-ui-b.js`);
     expect(bundleScripts()[1]!.integrity).toBe(INTEGRITY_B);
   });
 
@@ -223,7 +223,7 @@ describe('loadHeader', () => {
     await settleBundle(0, 'error');
     await settleBundle(1, 'error');
 
-    await expect(outcome).resolves.toBe('no-header');
+    await expect(outcome).resolves.toBe('not-loaded');
     await new Promise((resolve) => setTimeout(resolve, 0));
     expect(fetchFn).toHaveBeenCalledTimes(2);
     expect(bundleScripts()).toHaveLength(2);
@@ -238,7 +238,7 @@ describe('loadHeader', () => {
     await settleBundle(0, 'error');
     await settleBundle(1, 'error');
 
-    await expect(outcome).resolves.toBe('no-header');
+    await expect(outcome).resolves.toBe('not-loaded');
     expect(window.localStorage.getItem(FLOOR_KEY)).toBe('100');
   });
 

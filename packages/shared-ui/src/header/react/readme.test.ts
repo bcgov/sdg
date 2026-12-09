@@ -3,7 +3,8 @@ import { fileURLToPath } from 'node:url';
 
 import { describe, expect, it } from 'vitest';
 
-import { HEADER_ATTRIBUTES, HEADER_EVENTS, HEADER_PATHS, HEADER_TAG, RETURN_TO_PARAM } from '../contract.js';
+import { SHARED_UI_PATHS } from '../../contract.js';
+import { HEADER_ATTRIBUTES, HEADER_EVENTS, HEADER_TAG, RETURN_TO_PARAM } from '../contract.js';
 
 // A path, not a URL object: jsdom replaces the global URL, which node:fs does not accept.
 const read = (relative: string): string => readFileSync(fileURLToPath(new URL(relative, import.meta.url).href), 'utf8');
@@ -21,7 +22,7 @@ const placeholder = (keyset: string): string => `sha384-PLACEHOLDER-${keyset}-lo
 describe('README', () => {
   it('documents the tag, the loader path, every attribute, every event and the return-to parameter', () => {
     expect(readme).toContain(`<${HEADER_TAG}`);
-    expect(readme).toContain(`/shared-ui/${HEADER_PATHS.loader}`);
+    expect(readme).toContain(`/shared-ui/${SHARED_UI_PATHS.loader}`);
     for (const name of [...Object.values(HEADER_ATTRIBUTES), ...Object.values(HEADER_EVENTS), RETURN_TO_PARAM]) {
       expect(readme).toContain(`\`${name}\``);
     }
