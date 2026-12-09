@@ -11,9 +11,9 @@ up.
 
 | Environment | Loader URL                                          | Loader `integrity`                                                        |
 | ----------- | --------------------------------------------------- | ------------------------------------------------------------------------- |
-| PROD        | `https://<portal-host>/shared-ui/v1/loader.js`      | `sha384-A/cpi1eadSOeL5iCpuv41jVYSYQtL+x3z5dBN9Yqi3yY+bBEAZLafpH90uK1fQPK` |
-| TEST        | `https://<test-portal-host>/shared-ui/v1/loader.js` | `sha384-fQNaO3WnogqicwRFqBOBtsuYC3KxJbXfYNVaimvVkjPeiUUcfNIeAyTxA9Bvyrfh` |
-| PR preview  | `https://<pr-portal-host>/shared-ui/v1/loader.js`   | `sha384-VD0vim5t5pwl3Q2eyWNNh8hytgQrLnVeTXclvltymb5DqUEgopSZS9ibgoksvS0y` |
+| PROD        | `https://<portal-host>/shared-ui/v1/loader.js`      | `sha384-7VBLmvp83jGO2OKFoY1TLv4wqAN0tfQX3HSPXBZms3qRtAn+q2E4UUgtS2PWPFUQ` |
+| TEST        | `https://<test-portal-host>/shared-ui/v1/loader.js` | `sha384-08opmvNCBEJi8ifHY93YkcmOstPoCizF9Ug36TvRKAOimMdeG6lnZJwfWBprKreg` |
+| PR preview  | `https://<pr-portal-host>/shared-ui/v1/loader.js`   | `sha384-cxm52OuQ4Bg3OdoY0+Oxb4rNKpzZN4XMB8r7YocjkULhi/19dVWJ0ty0uu4F7RSA` |
 
 `<portal-host>` is the portal's host in that environment. Each environment's loader trusts only that environment's
 signing keys, so its `integrity` differs: use the value from its row, and point your TEST site at the TEST loader so you
@@ -88,7 +88,7 @@ This rule stays valid for the whole of v1: changing what it targets or the heade
 ```html
 <script
   src="https://<portal-host>/shared-ui/v1/loader.js"
-  integrity="sha384-A/cpi1eadSOeL5iCpuv41jVYSYQtL+x3z5dBN9Yqi3yY+bBEAZLafpH90uK1fQPK"
+  integrity="sha384-7VBLmvp83jGO2OKFoY1TLv4wqAN0tfQX3HSPXBZms3qRtAn+q2E4UUgtS2PWPFUQ"
   crossorigin="anonymous"
   async
 ></script>

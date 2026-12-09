@@ -387,7 +387,7 @@ services:
       # /shared-ui/v1/loader.json (common.caddy shared_ui_loader_config): the dev keyset's loader integrity, which
       # must equal "dev" in packages/shared-ui/loaders.lock.json. The shared-ui service (scripts/dev.ts) serves that
       # dev loader and a manifest signed with the committed dev key, so the local stack needs no keyset or mount.
-      SHARED_UI_LOADER_INTEGRITY: sha384-T3yQwS4MkSyY4xs7q4Ij18O565xB8FAWe7n/OC9rJI7erBsyGtwBnXm6HXfcUXph
+      SHARED_UI_LOADER_INTEGRITY: sha384-KP+S2OKrwHTnmdseV3LiJquQsqYfBMb7mASuOOntlmcS/lXUh6gO0V6pktyhxaDR
     ports:
       - '443:8443'
     volumes:

@@ -9,14 +9,25 @@
  */
 export const SHARED_UI_MAJOR = 1;
 
-/** The served paths of this major, relative to the shared-ui root (the edge serves that root at `/shared-ui/`). */
-export const SHARED_UI_PATHS: Readonly<Record<'loader' | 'manifest' | 'loaderConfig' | 'bundles', string>> = {
-  /** The SRI-pinned loader for the environment's keyset: the one script sites embed. */
-  loader: `v${SHARED_UI_MAJOR}/loader.js`,
-  /** The signed release manifest the loader fetches. */
-  manifest: `v${SHARED_UI_MAJOR}/manifest.json`,
-  /** `{ src, integrity }` of the loader, for in-repo apps. */
-  loaderConfig: `v${SHARED_UI_MAJOR}/loader.json`,
-  /** Folder of the immutable, content-hashed release bundles. */
-  bundles: `v${SHARED_UI_MAJOR}/bundles/`,
-};
+export type SharedUiPaths = Readonly<Record<'loader' | 'manifest' | 'loaderConfig' | 'bundles', string>>;
+
+/**
+ * The served paths of a major, relative to the shared-ui root (the edge serves that root at `/shared-ui/`). The loader
+ * and the manifest check take the major as a parameter, so they read the layout from here rather than from
+ * `SHARED_UI_PATHS`.
+ */
+export function sharedUiPaths(major: number): SharedUiPaths {
+  return {
+    /** The SRI-pinned loader for the environment's keyset: the one script sites embed. */
+    loader: `v${major}/loader.js`,
+    /** The signed release manifest the loader fetches. */
+    manifest: `v${major}/manifest.json`,
+    /** `{ src, integrity }` of the loader, for in-repo apps. */
+    loaderConfig: `v${major}/loader.json`,
+    /** Folder of the immutable, content-hashed release bundles. */
+    bundles: `v${major}/bundles/`,
+  };
+}
+
+/** The served paths of this major. */
+export const SHARED_UI_PATHS: SharedUiPaths = sharedUiPaths(SHARED_UI_MAJOR);

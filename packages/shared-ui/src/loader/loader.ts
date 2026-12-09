@@ -1,6 +1,7 @@
 // The shared-ui loader (R4, R8–R12, KTD2, KTD4, KTD14): fetches the signed release manifest from the loader's own origin,
 // verifies it, enforces expiry and the higher of the remembered and manifest floors, then injects the release's bundle
 // with the manifest's hash as its `integrity`. It holds no element code. Any failure loads nothing, logged.
+import { sharedUiPaths } from '../contract.ts';
 import { HEADER_TAG } from '../header/contract.ts';
 import type { ManifestPayload } from '../signing/manifest.ts';
 import { verifyManifest, type TrustedKeys } from '../signing/verify.ts';
@@ -148,7 +149,7 @@ export async function loadSharedUi(config: LoaderConfig, deps: LoaderDeps): Prom
     console.error('shared-ui: the loader cannot find its own script src; nothing loaded');
     return 'not-loaded';
   }
-  const manifestUrl = new URL(`/shared-ui/v${config.major}/manifest.json`, origin).href;
+  const manifestUrl = new URL(`/shared-ui/${sharedUiPaths(config.major).manifest}`, origin).href;
   try {
     return await run({ config, deps, origin, manifestUrl });
   } catch (error) {

@@ -1,6 +1,6 @@
 // The signed manifest's payload (KTD2): what a release says about itself. Browser-safe; shared by the loader, the
 // signer and the signing scripts. Relative imports in src/signing use `.ts` so Node scripts can run them directly.
-import { SHARED_UI_MAJOR } from '../contract.ts';
+import { SHARED_UI_MAJOR, sharedUiPaths } from '../contract.ts';
 
 export const MANIFEST_SCHEMA = 1;
 
@@ -35,7 +35,7 @@ const SHA384_INTEGRITY = /^sha384-[A-Za-z0-9+/]{64}$/;
 
 /** True when `path` is a root-relative bundle path under `/shared-ui/v<major>/bundles/`, so it can't leave the loader's origin. */
 export function isBundlePath(path: string, major: number = SHARED_UI_MAJOR): boolean {
-  const prefix = `/shared-ui/v${major}/bundles/`;
+  const prefix = `/shared-ui/${sharedUiPaths(major).bundles}`;
   return path.startsWith(prefix) && BUNDLE_FILE.test(path.slice(prefix.length));
 }
 
