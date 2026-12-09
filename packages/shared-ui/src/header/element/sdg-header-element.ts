@@ -6,6 +6,7 @@ import { Header } from './header.js';
 import { HOME_HREF, SETTINGS_HREF } from './sdg-origin.js';
 import { isPlainPrimaryClick } from './shadow.js';
 
+import layoutCss from '../../shared/layout.css?inline';
 import navCss from './nav.css?inline';
 import css from './styles.css?inline';
 import userMenuCss from './user-menu.css?inline';
@@ -19,8 +20,8 @@ function adoptStyles(root: ShadowRoot): void {
   if (!('adoptedStyleSheets' in root)) return;
   if (!sheet) {
     sheet = new CSSStyleSheet();
-    // One sheet in a fixed order: later files' rules win ties with the base styles.
-    sheet.replaceSync([css, userMenuCss, navCss].join('\n'));
+    // One sheet in a fixed order: the shared width first, then later files' rules win ties with the base styles.
+    sheet.replaceSync([layoutCss, css, userMenuCss, navCss].join('\n'));
   }
   root.adoptedStyleSheets = [sheet];
 }
