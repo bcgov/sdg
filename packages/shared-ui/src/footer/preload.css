@@ -1,0 +1,8 @@
+/*
+ * Pre-load rule for <sdg-footer> (R10). Until the shared-ui script defines the element, hide the site's raw links so
+ * they never flash unstyled. It reserves no height: the footer appears when the script loads. This rule is part of the
+ * major's contract: it stays valid for the life of v1.
+ */
+sdg-footer:not(:defined) > * {
+  display: none;
+}

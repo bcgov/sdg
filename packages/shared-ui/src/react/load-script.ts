@@ -1,5 +1,9 @@
-import { SHARED_UI_PATHS } from '../../contract.js';
-import { HEADER_TAG } from '../contract.js';
+import { SHARED_UI_PATHS } from '../contract.js';
+import { FOOTER_TAG } from '../footer/contract.js';
+import { HEADER_TAG } from '../header/contract.js';
+
+// The bundle defines every element at once, so any one of them being defined means it is on the page.
+const TAGS = [HEADER_TAG, FOOTER_TAG];
 
 /**
  * The edge's `{ src, integrity }` for the environment's SRI-pinned loader, on the page's own origin (KTD11). It
@@ -16,8 +20,8 @@ interface LoaderConfig {
 const SHA384_INTEGRITY = /^sha384-[A-Za-z0-9+/]{64}$/;
 
 // One promise per config URL for the page's lifetime, so remounts, StrictMode double-mounts and several wrappers share
-// one fetch and one <script>. A failure stays rejected rather than retrying: the page shows no header (R21) until it
-// reloads.
+// one fetch and one <script>, whichever wrapper asks first. A failure stays rejected rather than retrying: the page
+// shows no shared-ui elements until it reloads.
 const loads = new Map<string, Promise<void>>();
 
 function isSameOriginPath(src: string): boolean {
@@ -52,8 +56,8 @@ function injectLoader({ src, integrity }: LoaderConfig): Promise<void> {
     script.addEventListener(
       'error',
       () => {
-        const error = new Error(`Failed to load the ${HEADER_TAG} loader from ${src}`);
-        console.error('shared-ui: header loader failed to load; the page shows no header', { src, error });
+        const error = new Error(`Failed to load the shared-ui loader from ${src}`);
+        console.error('shared-ui: the loader failed to load; the page shows no shared-ui elements', { src, error });
         reject(error);
       },
       { once: true },
@@ -72,10 +76,14 @@ async function load(configUrl: string): Promise<void> {
   try {
     config = await fetchLoaderConfig(configUrl);
   } catch (error) {
-    console.error('shared-ui: header loader config unusable; the page shows no header', { configUrl, error });
+    console.error('shared-ui: the loader config is unusable; the page shows no shared-ui elements', {
+      configUrl,
+      error,
+    });
     throw error;
   }
   if (hasScript(config.src)) {
+    // The bundle defines every element together, so waiting for one waits for all.
     await customElements.whenDefined(HEADER_TAG);
     return;
   }
@@ -83,12 +91,13 @@ async function load(configUrl: string): Promise<void> {
 }
 
 /**
- * Loads the `<sdg-header>` through the SRI-pinned loader named by `configUrl`'s `{ src, integrity }`, unless the
- * element is already defined. Fetches and injects at most once per config URL, and injects nothing when the page
- * already has a tag for the loader (it then waits for the element to be defined).
+ * Loads the shared-ui bundle (every element) through the SRI-pinned loader named by `configUrl`'s
+ * `{ src, integrity }`, unless an element is already defined. Fetches and injects at most once per config URL, shared
+ * by every wrapper, and injects nothing when the page already has a tag for the loader (it then waits for the
+ * elements to be defined).
  */
-export function loadSdgHeader(configUrl: string = DEFAULT_LOADER_CONFIG_URL): Promise<void> {
-  if (customElements.get(HEADER_TAG)) return Promise.resolve();
+export function loadSharedUi(configUrl: string = DEFAULT_LOADER_CONFIG_URL): Promise<void> {
+  if (TAGS.some((tag) => customElements.get(tag))) return Promise.resolve();
   let pending = loads.get(configUrl);
   if (!pending) {
     pending = load(configUrl);

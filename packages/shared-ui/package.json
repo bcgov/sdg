@@ -2,7 +2,7 @@
   "name": "@repo/shared-ui",
   "version": "0.0.0",
   "private": true,
-  "description": "Shared UI served to any website from the edge: the <sdg-header> web component, built with Preact.",
+  "description": "Shared UI served to any website from the edge: the <sdg-header> and <sdg-footer> web components, built with Preact.",
   "files": [
     "dist"
   ],
@@ -10,7 +10,10 @@
   "sideEffects": [
     "./dist/header/index.js",
     "./dist/header/react/index.js",
-    "./dist/header/preload.css"
+    "./dist/header/preload.css",
+    "./dist/footer/index.js",
+    "./dist/footer/react/index.js",
+    "./dist/footer/preload.css"
   ],
   "exports": {
     "./header": {
@@ -21,7 +24,16 @@
       "types": "./dist/header/react/index.d.ts",
       "import": "./dist/header/react/index.js"
     },
-    "./header/preload.css": "./dist/header/preload.css"
+    "./header/preload.css": "./dist/header/preload.css",
+    "./footer": {
+      "types": "./dist/footer/index.d.ts",
+      "import": "./dist/footer/index.js"
+    },
+    "./footer/react": {
+      "types": "./dist/footer/react/index.d.ts",
+      "import": "./dist/footer/react/index.js"
+    },
+    "./footer/preload.css": "./dist/footer/preload.css"
   },
   "scripts": {
     "build": "vite build && vite build --mode cdn && tsc -p tsconfig.build.json",

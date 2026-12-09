@@ -43,7 +43,7 @@
       }
     },
     {
-      "files": ["packages/shared-ui/src/header/element/**"],
+      "files": ["packages/shared-ui/src/header/element/**", "packages/shared-ui/src/footer/element/**"],
       "rules": {
         "react/capitalized-calls": "off",
         "react/error-boundaries": "off",
