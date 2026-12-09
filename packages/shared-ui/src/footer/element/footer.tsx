@@ -4,7 +4,7 @@ import { useLayoutEffect, useRef, useState } from 'preact/hooks';
 import { BcFullLogo } from '../../header/element/logo.js';
 import { FOOTER_SLOTS } from '../contract.js';
 
-// The BCDS footer's fixed content, copied from Footer in @bcgov/design-system-react-components 0.9.1 (R2).
+// The BCDS footer's fixed content, copied from Footer in @bcgov/design-system-react-components 0.9.1.
 const ACKNOWLEDGEMENT =
   'The B.C. Public Service acknowledges the territories of First Nations around B.C. and is grateful to carry out our ' +
   'work on these lands. We acknowledge the rights, interests, priorities, and concerns of all Indigenous Peoples — ' +
@@ -23,7 +23,7 @@ export interface FooterProps {
 
 /**
  * The site's links under "More Info". The slot always renders, so it can report links that arrive later
- * (`slotchange`); with none assigned the whole group is hidden, heading included (R7).
+ * (`slotchange`); with none assigned the whole group is hidden, heading included.
  */
 function Links(): JSX.Element {
   const [hasLinks, setHasLinks] = useState(false);

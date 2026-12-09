@@ -1,6 +1,6 @@
 /*
  * The footer's styles, ported from the BCDS footer (@bcgov/design-system-react-components 0.9.1) and adopted into its
- * shadow root as a constructed sheet after src/shared/layout.css, which sets the contents' width (R8). Colours and
+ * shadow root as a constructed sheet after src/shared/layout.css, which sets the contents' width. Colours and
  * spacing are @bcgov/design-tokens values written as var(--token, value), like the header's. BCDS's fixed min-widths
  * are left out, so nothing overflows at 320px.
  */
@@ -128,11 +128,7 @@ p {
   text-decoration: underline;
 }
 
-::slotted(a:focus-visible) {
-  outline: var(--layout-border-width-medium, 2px) solid var(--surface-color-border-active, #2e5dd7);
-  outline-offset: 2px;
-}
-
+::slotted(a:focus-visible),
 .logo-contact a:focus-visible {
   outline: var(--layout-border-width-medium, 2px) solid var(--surface-color-border-active, #2e5dd7);
   outline-offset: 2px;

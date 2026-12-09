@@ -7,7 +7,7 @@ import { setUpFontAwesome } from './font-awesome';
 setUpFontAwesome();
 
 // The shared-ui script comes from the edge in the browser; here the element modules define <sdg-header> and
-// <sdg-footer> directly, so the wrappers find them defined and inject no <script> (KTD13). Node-environment tests have
+// <sdg-footer> directly, so the wrappers find them defined and inject no <script>. Node-environment tests have
 // no HTMLElement to extend, so they skip it.
 if (typeof HTMLElement !== 'undefined') {
   const [{ defineSdgHeader }, { defineSdgFooter }] = await Promise.all([

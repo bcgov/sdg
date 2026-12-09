@@ -1,5 +1,6 @@
 import { h, render } from 'preact';
 
+import { createStyleAdopter } from '../../shared/adopt-styles.js';
 import { HEADER_ATTRIBUTES, HEADER_EVENTS, HEADER_TAG } from '../contract.js';
 import { backToSdgHref } from './back-to-sdg.js';
 import { Header } from './header.js';
@@ -11,20 +12,8 @@ import navCss from './nav.css?inline';
 import css from './styles.css?inline';
 import userMenuCss from './user-menu.css?inline';
 
-let sheet: CSSStyleSheet | undefined;
-
-// One constructed sheet shared by every instance. Constructed sheets are not governed by style-src, so neither the
-// edge CSP nor implementers' CSPs need a style allowance (KTD7).
-function adoptStyles(root: ShadowRoot): void {
-  // jsdom has no adoptedStyleSheets; tests assert DOM state only and e2e proves the styles.
-  if (!('adoptedStyleSheets' in root)) return;
-  if (!sheet) {
-    sheet = new CSSStyleSheet();
-    // One sheet in a fixed order: the shared width first, then later files' rules win ties with the base styles.
-    sheet.replaceSync([layoutCss, css, userMenuCss, navCss].join('\n'));
-  }
-  root.adoptedStyleSheets = [sheet];
-}
+// The shared width first, then later files' rules win ties with the base styles.
+const adoptStyles = createStyleAdopter([layoutCss, css, userMenuCss, navCss]);
 
 /** `<sdg-header>`: renders the Preact header into an open shadow root and dispatches its events from the host. */
 export class SdgHeaderElement extends HTMLElement {
