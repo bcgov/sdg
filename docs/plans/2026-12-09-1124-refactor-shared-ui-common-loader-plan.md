@@ -13,11 +13,11 @@ execution: code
 ## Goal Capsule
 
 - **Objective:** A site that embeds SDG's shared UI adds one script tag, one integrity value and one CSP allowance to get every shared element, and those elements always ship, update and roll back together as one release. This plan covers SDG-774 only.
-- **Means:** One SRI-pinned loader, one signed manifest and one bundle under `/shared-ui/v<N>/` with one package-level major (Key Decisions; KTD1, KTD2), and the signing chain renamed to shared-ui with new keysets (KTD5, KTD6).
+- **Means:** One SRI-pinned loader, one signed manifest and one bundle under `/shared-ui/v<N>/` with one package-level major (Key Decisions; KTD1, KTD2), and the signing chain renamed to shared-ui, keeping the existing pr, test and prod keys (KTD5, KTD6).
 - **Authority:** The Product Contract governs scope and acceptance. The Planning Contract and Implementation Units govern how. SDG-775 (the `<sdg-footer>` element) is not active scope here: it builds on this plan and is planned separately.
 - **Execution Profile:** One pull request, seven dependency-ordered units (U1–U7). U7 has a step only a person can do.
 - **Stop Conditions:** Stop at U7's key-generation step and hand it to the user. Stop and ask if a production site turns out to embed `/shared-ui/header/v1/loader.js`, or if any step would change a GitHub or OpenShift setting (agents run the setup scripts only without `--apply`).
-- **Ownership:** `ce-work` implements U1–U7, apart from U7's key generation, and runs the Verification Contract. The user generates the keysets and does the out-of-repo rollout steps (R14, in the High-Level Technical Design's rollout sequence).
+- **Ownership:** `ce-work` implements U1–U7 and runs the Verification Contract. The user moves the existing keys to the new secret names and does the out-of-repo rollout steps (R14, in the High-Level Technical Design's rollout sequence).
 - **Open blockers:** None for implementation. The PR can't deploy until the user stores the new `pr` key (R14).
 
 ---
@@ -26,7 +26,7 @@ execution: code
 
 Product Contract preservation, three changes:
 
-- R14 adds unsetting and restoring `TEST_URL` around the cutover (confirmed in the plan's scoping synthesis). It also names the pr, test and prod keysets as the rollout owner's, since the agent regenerates dev (approved in document review).
+- R14 adds unsetting and restoring `TEST_URL` around the cutover (confirmed in the plan's scoping synthesis). It also names the pr, test and prod keysets as the rollout owner's, since the agent regenerates dev (approved in document review). During ce-work the user chose to keep the existing pr, test and prod keys, so R12 and R14 no longer generate them.
 - The re-sign success criterion is narrowed to TEST, because PROD has never been released, so the PROD re-signer has no signing record to work from.
 - KTD3 (exact names) and KTD9 (unset floors) resolve the two questions the brainstorm deferred to planning, so its Outstanding Questions section is removed.
 
@@ -48,7 +48,7 @@ The cost is accepted: a breaking change to any element bumps the major for all o
 
 - **One loader, one manifest, one bundle, one major for all shared-ui elements.** Fewer integration points for implementers, and every element always ships on the same release. Governs R1–R4.
 - **Rename the signing chain to shared-ui, not only the paths.** CI secrets, variables, signing-record artifacts, the re-sign workflow, setup scripts, OpenShift re-signer objects and the runbook all take shared-ui names, so the names match what they sign. (session-settled: user-directed — chosen over keeping the `HEADER_*` names: names should describe the whole bundle they sign.) Governs R10–R12.
-- **Generate new keysets with the rename.** GitHub secrets can't be read back and the runbook deletes working copies of the primary keys, so the existing keys can't be moved under new names. The loaders are regenerated anyway, and nobody embeds them yet, so rotating now costs nothing extra. (session-settled: user-approved — chosen over promoting the offline backup keys to primary, which would leave every keyset without a backup.) Governs R12, R14.
+- **Keep the existing pr, test and prod keys under the new names.** The user still holds every private key, so each moves to its `SHARED_UI_*` secret unchanged and each key id to its new variable. The new signature domain stops a manifest signed for the old path from verifying with the new loaders. Only the dev keyset is regenerated. (session-settled: user-directed during ce-work — replaces the earlier choice to generate new keysets, made when the keys were assumed unrecoverable.) Governs R12, R14.
 - **Dated plans in `docs/plans/` stay as written.** They record decisions made when the header shipped, and rewriting them would misstate that history. This narrows the ticket's "no doc refers to it" criterion. (session-settled: user-approved — chosen over rewriting or annotating them.) Governs R15.
 - **The loader's behaviour doesn't change.** Its short-circuit still checks whether `<sdg-header>` is already defined. SDG-775 decides what "already loaded" means once the bundle defines two elements. Governs R5.
 
@@ -79,9 +79,9 @@ The cost is accepted: a breaking change to any element bumps the major for all o
 
 - R10. CI secrets and variables use shared-ui names in place of the `HEADER_*` names: the signing keys and key ids (environment and PR), the keyset, the rollback floors, the manifest TTL and build sequence. The signing-record artifacts use shared-ui names too.
 - R11. The re-sign workflow (`.github/workflows/header-resign.yml`) and its concurrency group, the setup scripts (`scripts/setup-environments-header.sh` and the signing checks in `scripts/setup-environments.sh`), and the OpenShift re-signer objects created by `scripts/setup-openshift.sh` (service account, Role, RoleBinding and token Secret, plus the `OC_TOKEN_HEADER` secret that carries the token) all take shared-ui names.
-- R12. New dev, pr, test and prod keysets are generated, and the regenerated loaders and `packages/shared-ui/loaders.lock.json` pin the new public keys.
+- R12. A new dev keyset is generated; the pr, test and prod keysets are kept. The regenerated loaders and `packages/shared-ui/loaders.lock.json` pin the dev keyset's new public keys and the existing pr, test and prod ones.
 - R13. `scripts/images-smoke.sh`, `scripts/compose-smoke.sh`, `scripts/header-manifest.test.sh` and `scripts/deploy-values.sh` work against the new paths and names. Scripts named after the header take shared-ui names.
-- R14. The runbook (renamed from `docs/runbooks/shared-ui-header-signing.md` to a shared-ui name) and the PR description give the person doing the rollout these steps in order: generate the pr, test and prod keysets on a trusted workstation (the agent regenerates dev, per U7); store the `pr` key before the PR deploys; unset `TEST_URL` before the PR's tests run; store the test, prod and prod-resign secrets and variables and set the floors before merge; rerun `setup-openshift.sh --apply` and `setup-environments.sh --apply`; restore `TEST_URL` once the merge deploy serves the new manifest; delete the old `HEADER_*` secrets, variables and OpenShift objects after merge.
+- R14. The runbook (renamed from `docs/runbooks/shared-ui-header-signing.md` to a shared-ui name) and the PR description give the person doing the rollout these steps in order: store the existing `pr` key before the PR deploys; unset `TEST_URL` before the PR's tests run; store the existing test and prod keys as the test, prod and prod-resign secrets and variables and set the floors before merge; rerun `setup-openshift.sh --apply` and `setup-environments.sh --apply`; restore `TEST_URL` once the merge deploy serves the new manifest; delete the old `HEADER_*` secrets, variables and OpenShift objects after merge.
 
 **Documentation**
 
@@ -96,7 +96,7 @@ The cost is accepted: a breaking change to any element bumps the major for all o
 
 ### Success Criteria
 
-- `pnpm typecheck`, `pnpm lint`, `pnpm test:all`, `pnpm test:charts` and portal-web e2e pass. The existing loader and signing tests pass against the new paths and keysets.
+- `pnpm typecheck`, `pnpm lint`, `pnpm test:all`, `pnpm test:charts` and portal-web e2e pass. The existing loader and signing tests pass against the new paths and signature domain.
 - After merge, the scheduled re-sign workflow succeeds for TEST under the new names. It has a signing record to work from because the merge deploy created one.
 
 ### Scope Boundaries
@@ -159,7 +159,7 @@ The cost is accepted: a breaking change to any element bumps the major for all o
 - KTD4. **The loader's function becomes `loadSharedUi` and its failure outcome `not-loaded`.** The `already-defined` and `loaded` outcomes and the `<sdg-header>` short-circuit stay (Key Decisions). Log messages say "shared-ui" for the manifest, bundle and loader, and keep "no header" only where they describe what the page shows. Covers R5.
 - KTD5. **The manifest signature domain becomes `sdg-shared-ui-manifest-v1\n`.** It changes the signed bytes, but every loader and key is new anyway (Key Decisions), and a distinct domain stops any old header-signed payload from verifying under the new chain, even if a key were reused by mistake. Covers R5, AE1.
 - KTD6. **The remembered floor's `localStorage` key becomes `sdg-shared-ui:floor:<keyset>:v<major>`.** It follows the rename. Old entries are left alone, per Scope Boundaries. Covers R5, AE2.
-- KTD7. **The loaders are rebuilt twice.** U2 rebuilds them from the currently committed public keys, so loader, lock and determinism tests stay green while the code moves. U7 rebuilds them again after the new keysets are committed. Each rebuild updates `loaders.lock.json` and the dev integrity pinned in `compose.yaml` and `README.md`. Covers R12.
+- KTD7. **The loaders are rebuilt twice.** U2 rebuilds them from the currently committed public keys, so loader, lock and determinism tests stay green while the code moves. U7 rebuilds them again after the dev keyset is regenerated; the pr, test and prod keys are kept, so their loaders change only with the code. Each rebuild updates `loaders.lock.json` and the dev integrity pinned in `compose.yaml` and `README.md`. Covers R12.
 - KTD8. **The live-manifest CI check keeps failing hard; the cutover skips it by unsetting `TEST_URL`.** The check verifies TEST's manifest with the branch's committed keys, so it can't pass while TEST still serves the old chain. Unsetting the variable uses the skip path the job already has (it logs a notice) and needs no code change. Weakening the check to tolerate a 404 or an unknown key would hide the failure it exists to catch. Admin-merging past a red check was the other option. It would leave every other open PR red until the merge deploy too. Covers R14.
 - KTD9. **The floor variables must be set before merge.** `sign-manifest.ts` refuses to sign when `SHARED_UI_FLOOR` is unset, so the merge deploy fails closed without `SHARED_UI_FLOOR_TEST`. `setup-environments-shared-ui.sh` sets both floors to `0` when they're unset, as the header script does today. Covers R14.
 
@@ -182,10 +182,7 @@ sequenceDiagram
   participant Person as Rollout owner
   participant GH as GitHub settings
   participant CI as PR / Merge workflows
-  Agent->>Agent: U1-U6 code, dev keyset, loaders from current keys
-  Agent->>Person: Stop at U7: generate pr, test, prod keysets
-  Person->>Agent: Commit keys/*.json (public only)
-  Agent->>Agent: U7 rebuild loaders, lock, README, compose integrity
+  Agent->>Agent: U1-U7 code, new dev keyset, loaders from the kept pr, test, prod keys
   Person->>GH: Store SHARED_UI_SIGNING_KEY_PR and _ID_PR, unset TEST_URL
   Person->>GH: Store test, prod, prod-resign keys and ids
   Person->>GH: From a PR-branch checkout: setup-openshift.sh --apply, then setup-environments.sh --apply (sets floors, OC_TOKEN_SHARED_UI)
@@ -406,24 +403,24 @@ flowchart TB
 
 **Verification:** the Verification Contract's cutover search finds nothing. The README test passes.
 
-### U7. New keysets and final loaders
+### U7. New dev keyset and final loaders
 
-**Goal:** Pin the new public keys in the loaders every environment serves.
+**Goal:** Pin the new dev public keys and the kept pr, test and prod keys in the loaders.
 
 **Requirements:** R12, R14; KTD7.
 
-**Dependencies:** U6 and the user's key generation.
+**Dependencies:** U6.
 
 **Files:**
 
 - Regenerate: `packages/shared-ui/keys/dev.json`, `packages/shared-ui/keys/dev.private.json`, `packages/shared-ui/loaders/*/loader.js`, `packages/shared-ui/loaders.lock.json`
-- Provided by the user: `packages/shared-ui/keys/pr.json`, `packages/shared-ui/keys/test.json`, `packages/shared-ui/keys/prod.json`
+- Unchanged: `packages/shared-ui/keys/pr.json`, `packages/shared-ui/keys/test.json`, `packages/shared-ui/keys/prod.json`
 - Modify: `compose.yaml` (dev integrity), `packages/shared-ui/README.md` (loader table)
 
 **Approach:**
 
 1. Regenerate the dev keyset with `generate-keys dev`.
-2. **Stop and hand off.** The user runs the runbook's keyset generation for pr, test and prod on their workstation, with private keys outside the repo, then commits only the public `keys/*.json`. Never generate, read or handle a pr, test or prod private key.
+2. Never generate, read or handle a pr, test or prod private key: the user stores the existing ones under the new names.
 3. Rebuild the loaders, then update the lock, the README loader table and compose's dev integrity from the lock.
 
 **Test scenarios:**

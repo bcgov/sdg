@@ -114,14 +114,15 @@ any `test` or `prod` private key is stored, so no pull request or unreviewed bra
 ## SDG-774 cutover (one time)
 
 SDG-774 moved shared-ui from `/shared-ui/header/v1/` to `/shared-ui/v1/`, renamed every `HEADER_*` secret and variable
-to `SHARED_UI_*`, changed the signature domain and replaced all four keysets. Nothing carries over: the new loaders
-trust only the new keys, and the old names are no longer read. Run these steps in order, around the SDG-774 pull
-request. Run both setup scripts **from a checkout of that pull request's branch** (after its keyset commit): the copies
-on `main` before the merge still check and set the old `HEADER_*` names.
+to `SHARED_UI_*` and changed the signature domain. The `pr`, `test` and `prod` keysets stay: the same private keys
+move to the new secret names, and their key ids to the new variables. A manifest signed for the old path does not
+verify under the new domain, so it can't be replayed to the new loaders. The old names are no longer read. Run these
+steps in order, around the SDG-774 pull request. Run both setup scripts **from a checkout of that pull request's
+branch**: the copies on `main` before the merge still check and set the old `HEADER_*` names.
 
-1. **Generate the `pr`, `test` and `prod` keysets** as in setup step 3, commit the public keys, loaders, lock and
-   README table to the pull request branch (step 4), and run `scripts/setup.sh --plate <plate>` (no `--apply`) to
-   preview.
+1. **Preview** with `scripts/setup.sh --plate <plate>` (no `--apply`) from the pull request branch. GitHub secrets
+   can't be read back, so store each primary private key from its offline copy. The key ids can be copied from the old
+   variables, e.g. `gh variable get HEADER_SIGNING_KEY_ID --env test`.
 2. **Before the pull request deploys**: store `SHARED_UI_SIGNING_KEY_PR` and `SHARED_UI_SIGNING_KEY_ID_PR` (step 5),
    and unset `TEST_URL` (`gh variable delete TEST_URL`). Until the merge, TEST still serves the old path with the old
    key, so the Tests workflow's live-manifest check would fail every run.
@@ -138,12 +139,12 @@ on `main` before the merge still check and set the old `HEADER_*` names.
 6. **Delete the old names**: the secrets `HEADER_SIGNING_KEY_PR` (repository), `HEADER_SIGNING_KEY` (`test`, `prod`,
    `prod-resign`) and `OC_TOKEN_HEADER` (`prod-resign`); the variables `HEADER_SIGNING_KEY_ID_PR`, `HEADER_FLOOR_TEST`,
    `HEADER_FLOOR_PROD` (repository) and `HEADER_SIGNING_KEY_ID` (`test`, `prod`, `prod-resign`); and in
-   `<plate>-prod` the service account, Role and RoleBinding `header-resign` and the Secret `header-resign-token`. Then
-   move the new backups to offline custody (step 8).
+   `<plate>-prod` the service account, Role and RoleBinding `header-resign` and the Secret `header-resign-token`.
 7. **Rebase open pull requests** on `main`: ones based on the old `main` still deploy with the old names, and fail once
    step 6 deletes them.
 
-Every embedding site must change its loader tag to the new URL and `integrity` (README). Before SDG-774 no production
+Every embedding site must change its loader tag to the new URL and `integrity` (README): the loader's bytes changed
+with the signature domain, even though its keys did not. Before SDG-774 no production
 site embedded the header; if one does, stop and plan its switch first.
 
 ## Rolling back PROD
