@@ -97,3 +97,22 @@
     grid-template-columns: 1fr;
   }
 }
+
+/* Keep the hero heading and lede clear of the overlapping search control on narrow screens without growing past 200px. */
+@media (max-width: 320px) {
+  .heroInner {
+    /* Total hero height remains 200px and max-width: 1100px remains content-box,
+     while centering the heading and lede strictly above .search. */
+    height: calc(200px - var(--home-search-height) / 2);
+    padding-block-end: calc(var(--home-search-height) / 2);
+  }
+
+  .heroInner > .title {
+    line-height: 2rem;
+  }
+
+  .lede {
+    font-size: 1rem;
+    line-height: 1.5rem;
+  }
+}

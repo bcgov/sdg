@@ -1,31 +1,29 @@
 import { AxeBuilder } from '@axe-core/playwright';
-import { expect } from '@playwright/test';
+import { expect, type Locator } from '@playwright/test';
 import { test } from '@repo/playwright-config';
 
-import { expectTabOrderAtBreakpoints, newTabLinks, serviceBcContactLinks } from './utils';
+import { expectTabOrder, newTabLinks, serviceBcContactLinks } from '../../setup/utils-accessibility';
+import { BREAKPOINTS, ZOOM_LEVELS } from '../../setup/utils-layout';
 
 test.describe('Help Page Accessibility Testing', () => {
-  test('Should have no axe violations on help page', async ({ page, clientURL }) => {
+  let main: Locator;
+  let onThisPageControls: Locator[];
+  let helpTopicControls: Locator[];
+  let learnMoreControls: Locator[];
+
+  test.beforeAll(async ({ page, clientURL }) => {
     await page.goto(`${clientURL}/help`);
-    const results = await new AxeBuilder({ page }).withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa']).analyze();
-    expect(results.violations).toEqual([]);
-  });
 
-  test('Should have logical tab order and reach every control at each breakpoint on the help page', async ({
-    page,
-    clientURL,
-    browserName,
-  }) => {
-    const main = page.getByRole('main');
+    main = page.getByRole('main');
 
-    const onThisPageControls = [
+    onThisPageControls = [
       'BC Services Card Account setup',
       'About Single Digital Gateway',
       'Data & Privacy',
       'Contact information',
     ].map((name) => main.getByRole('navigation', { name: 'On this page' }).getByRole('link', { name, exact: true }));
 
-    const helpTopicControls = newTabLinks(main, [
+    helpTopicControls = newTabLinks(main, [
       // Mobile app
       'How to set up the BC Services Card app',
       'How to set up the app on additional mobile devices using a QR code',
@@ -60,16 +58,42 @@ test.describe('Help Page Accessibility Testing', () => {
       'Lost or stolen mobile device',
     ]);
 
-    const learnMoreControls = newTabLinks(main, ['Disclaimer', 'Privacy', 'Accessibility', 'Copyright']);
+    learnMoreControls = newTabLinks(main, ['Disclaimer', 'Privacy', 'Accessibility', 'Copyright']);
+  });
 
-    await expectTabOrderAtBreakpoints(
+  test('Should have no axe violations on help page', async ({ page, clientURL }) => {
+    await page.goto(`${clientURL}/help`);
+    const results = await new AxeBuilder({ page }).withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa']).analyze();
+    expect(results.violations).toEqual([]);
+  });
+
+  test('Should have logical tab order and reach every control at each breakpoint on the help page', async ({
+    page,
+    clientURL,
+    browserName,
+  }) => {
+    await expectTabOrder(
       page,
       browserName,
       `${clientURL}/help`,
-      onThisPageControls,
-      helpTopicControls,
-      learnMoreControls,
-      serviceBcContactLinks(main),
+      [...onThisPageControls, ...helpTopicControls, ...learnMoreControls, ...serviceBcContactLinks(main)],
+      BREAKPOINTS,
+      true,
+    );
+  });
+
+  test('Should have logical tab order and reach every control at each zoom level on the help page', async ({
+    page,
+    clientURL,
+    browserName,
+  }) => {
+    await expectTabOrder(
+      page,
+      browserName,
+      `${clientURL}/help`,
+      [...onThisPageControls, ...helpTopicControls, ...learnMoreControls, ...serviceBcContactLinks(main)],
+      ZOOM_LEVELS,
+      true,
     );
   });
 });

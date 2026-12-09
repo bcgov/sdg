@@ -3,7 +3,7 @@ import { TextField, type TextFieldProps } from '@repo/design-system/components/t
 import { Tooltip, TooltipTrigger } from '@repo/design-system/components/tooltip';
 import { faMagnifyingGlass, faXmark, FontAwesomeIcon } from '@repo/design-system/icons';
 import { useNavigate } from '@tanstack/react-router';
-import { useCallback, useMemo, useRef, useState, type ReactNode, type SubmitEvent } from 'react';
+import { useCallback, useMemo, useRef, useState, useSyncExternalStore, type ReactNode, type SubmitEvent } from 'react';
 
 import styles from './service-search.module.css';
 
@@ -14,7 +14,31 @@ const CLEAR_ICON = <FontAwesomeIcon icon={faXmark} aria-hidden="true" />;
  * react-aria types `placeholder` on `Input`, not `TextField`, and bcgov's TextField renders its own Input. TextField
  * still hands `placeholder` to the input at runtime, so it goes in untyped; the home page's tests check it lands.
  */
-const PLACEHOLDER_PROPS: object = { placeholder: 'Search for services' };
+const DEFAULT_PLACEHOLDER_PROPS: object = { placeholder: 'Search for services' };
+const COMPACT_PLACEHOLDER_PROPS: object = { placeholder: 'Search' };
+const COMPACT_MEDIA_QUERY = '(max-width: 320px)';
+
+/** Subscribe to changes in the compact viewport (when the screen is narrow enough to need a compact placeholder). */
+function subscribeCompactViewport(onChange: () => void) {
+  if (typeof window === 'undefined' || typeof window.matchMedia !== 'function') {
+    return () => {};
+  }
+  const mql = window.matchMedia(COMPACT_MEDIA_QUERY);
+  mql.addEventListener('change', onChange);
+  return () => mql.removeEventListener('change', onChange);
+}
+
+/** Get the compact viewport (when the screen is narrow enough to need a compact placeholder). */
+function getCompactViewport() {
+  return typeof window !== 'undefined' && typeof window.matchMedia === 'function'
+    ? window.matchMedia(COMPACT_MEDIA_QUERY).matches
+    : false;
+}
+
+/** Get the compact viewport on the server (when the screen is narrow enough to need a compact placeholder). */
+function getServerCompactViewport() {
+  return false;
+}
 
 interface ServiceSearchProps {
   /** Positions the `<search>` element in its page (the home page centres it on the hero's edge). */
@@ -46,6 +70,8 @@ export function ServiceSearch({
     setSyncedDefault(defaultQuery);
     setQuery(defaultQuery);
   }
+  const isCompact = useSyncExternalStore(subscribeCompactViewport, getCompactViewport, getServerCompactViewport);
+  const placeholderProps = isCompact ? COMPACT_PLACEHOLDER_PROPS : DEFAULT_PLACEHOLDER_PROPS;
   const navigate = useNavigate();
   const formRef = useRef<HTMLFormElement>(null);
 
@@ -86,7 +112,7 @@ export function ServiceSearch({
           className={styles['searchField']}
           size={size satisfies TextFieldProps['size']}
           aria-label="Search for services"
-          {...PLACEHOLDER_PROPS}
+          {...placeholderProps}
           iconLeft={SEARCH_ICON}
           iconRight={clearButton}
           value={query}

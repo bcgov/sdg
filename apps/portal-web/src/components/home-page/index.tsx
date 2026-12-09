@@ -25,7 +25,7 @@ export function HomePage({ children }: Readonly<HomePageProps>) {
   return (
     <div className={styles['page']}>
       {children}
-      <div className={styles['hero']}>
+      <div className={`${styles['hero']} container-title`}>
         <div className={styles['heroInner']}>
           <Heading level={1} className={styles['title']}>
             Access services online

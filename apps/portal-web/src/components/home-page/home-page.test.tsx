@@ -45,7 +45,7 @@ describe('home page', () => {
       await renderHome();
       const search = document.querySelector<HTMLElement>('main search')!;
       const field = within(search).getByRole('textbox', { name: 'Search for services' });
-      expect(field).toHaveAttribute('placeholder', 'Search for services');
+      expect(field).toHaveAttribute('placeholder', 'Search');
       expect(within(search).getByRole('button', { name: 'Search' })).toHaveAttribute('type', 'submit');
     });
 

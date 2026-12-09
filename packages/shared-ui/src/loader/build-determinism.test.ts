@@ -3,7 +3,7 @@
 // (KTD3, KTD12), and byte-identical bundles from two clean builds, which the TEST/PROD rebuild check needs (KTD7).
 import { mkdtempSync, readdirSync, readFileSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
-import { join } from 'node:path';
+import { join, sep } from 'node:path';
 
 import { build } from 'vite';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
@@ -35,7 +35,11 @@ async function cleanBuild(name: string, sequence?: number): Promise<BuildOutput>
   }
   const paths = readdirSync(outDir, { recursive: true, withFileTypes: true })
     .filter((entry) => entry.isFile())
-    .map((entry) => join(entry.parentPath, entry.name).slice(outDir.length + 1))
+    .map((entry) =>
+      join(entry.parentPath, entry.name)
+        .slice(outDir.length + 1)
+        .replaceAll(sep, '/'),
+    )
     .toSorted();
   const files = new Map(paths.map((path) => [path, readFileSync(join(outDir, path))]));
   const release: ReleaseRecord = JSON.parse(readFileSync(releaseFile, 'utf8'));
