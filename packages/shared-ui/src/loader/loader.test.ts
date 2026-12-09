@@ -253,3 +253,36 @@ describe('loadSharedUi', () => {
     expect(bundleScripts()).toHaveLength(0);
   });
 });
+
+describe('loadSharedUi when it cannot start', () => {
+  it('loads nothing when the loader cannot find its own script src', async () => {
+    Object.defineProperty(document, 'currentScript', { value: null, configurable: true });
+    const fetchFn = manifestFetch(signed());
+
+    await expect(start(fetchFn)).resolves.toBe('not-loaded');
+    expect(fetchFn).not.toHaveBeenCalled();
+    expect(errors).toHaveBeenCalledWith('shared-ui: the loader cannot find its own script src; nothing loaded');
+  });
+
+  it('loads nothing and logs the manifest URL when an unexpected error escapes', async () => {
+    const failure = new Error('clock unavailable');
+    const outcome = loadSharedUi(
+      { keyset: 'test', keys, major: 1 },
+      {
+        document,
+        fetch: manifestFetch(signed()),
+        storage: () => window.localStorage,
+        now: () => {
+          throw failure;
+        },
+      },
+    );
+
+    await expect(outcome).resolves.toBe('not-loaded');
+    expect(bundleScripts()).toHaveLength(0);
+    expect(errors).toHaveBeenCalledWith('shared-ui: the loader failed; nothing loaded', {
+      url: MANIFEST_URL,
+      error: failure,
+    });
+  });
+});
