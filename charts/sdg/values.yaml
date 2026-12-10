@@ -20,6 +20,15 @@ global:
     scraperNamespace: ''
     # pr-<n> | test | prod
     environment: ''
+  # NetworkPolicy egress defaults for every chart (charts/README.md, Network policies); a chart's own networkPolicy.<key>
+  # wins. Empty: the OpenShift defaults in charts/common.
+  networkPolicy:
+    # Namespace selector of the cluster DNS pods. Empty: openshift-dns.
+    dnsNamespaceSelector: {}
+    # HTTPS out of the cluster (Keycloak, Vault), as [{ cidr, except, ports }]. Empty: TCP 443 outside private ranges.
+    externalEgress: []
+    # The Kubernetes API (Postgres), as [{ cidr, except, ports }]. Empty: TCP 6443 anywhere and 443 to 172.30.0.1/32.
+    kubeApiEgress: []
 
 portal-web:
   enabled: true
