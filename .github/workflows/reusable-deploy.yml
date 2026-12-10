@@ -85,6 +85,9 @@ jobs:
       CONSOLE_VAULT_SECRET_PATH: ${{ vars.CONSOLE_VAULT_SECRET_PATH }}
       # Optional: "true" reports to the observability stack (doc 20; scripts/deploy-values.sh)
       OBSERVABILITY: ${{ vars.OBSERVABILITY }}
+      # Optional: "true" serves the portal's maintenance placeholder and a 503 for portal and gateway /api (SDG-785;
+      # scripts/deploy-values.sh); the console host is untouched. Unset is on for prod until set to "false" at launch.
+      MAINTENANCE_MODE: ${{ vars.MAINTENANCE_MODE }}
       # The keyset whose loader the environment serves (KTD5) and whose key signs its manifest
       SHARED_UI_KEYSET: ${{ inputs.environment || 'pr' }}
       SHARED_UI_FLOOR: ${{ inputs.shared_ui_floor }}

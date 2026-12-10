@@ -388,6 +388,9 @@ services:
       # must equal "dev" in packages/shared-ui/loaders.lock.json. The shared-ui service (scripts/dev.ts) serves that
       # dev loader and a manifest signed with the committed dev key, so the local stack needs no keyset or mount.
       SHARED_UI_LOADER_INTEGRITY: sha384-KP+S2OKrwHTnmdseV3LiJquQsqYfBMb7mASuOOntlmcS/lXUh6gO0V6pktyhxaDR
+      # on: the maintenance placeholder and a JSON 503 for /api on every host (common.caddy), e.g.
+      # `MAINTENANCE_MODE=on podman compose up -d caddy`.
+      MAINTENANCE_MODE: ${MAINTENANCE_MODE:-off}
     ports:
       - '443:8443'
     volumes:
@@ -395,6 +398,7 @@ services:
       - ./apps/portal-web/caddy/Caddyfile.dev:/etc/caddy/Caddyfile.dev:ro
       - ./apps/portal-web/caddy/common.caddy:/etc/caddy/common.caddy:ro
       - ./apps/portal-web/caddy/coraza.conf:/etc/caddy/coraza.conf:ro
+      - ./apps/portal-web/caddy/maintenance:/etc/caddy/maintenance:ro
       # Keeps the local CA stable across restarts, so its root only needs trusting once.
       - caddy-data:/data
       - caddy-config:/config

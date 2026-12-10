@@ -52,6 +52,11 @@ spec:
             - name: SHARED_UI_LOADER_INTEGRITY
               value: {{ . | quote }}
             {{- end }}
+            {{- if .Values.maintenanceMode }}
+            # Portal placeholder page and JSON 503 for portal and gateway /api* (common.caddy maintenance_on); never the console.
+            - name: MAINTENANCE_MODE
+              value: 'on'
+            {{- end }}
             - name: LOG_LEVEL
               value: {{ .Values.logLevel | quote }}
             {{- $o := include "common.observability" . | fromYaml }}

@@ -23,6 +23,7 @@ write_lock "$LOCK_DIR/loaders.lock.json" "$INTEGRITY_PR"
 # PR defaults; each case overrides what it tests
 base_env() {
   export TARGET=12 TAG=0123abc REPOSITORY=Acme/sdg ENVIRONMENT='' VAULT_SECRET_PATH='' CONSOLE_VAULT_SECRET_PATH='' OBSERVABILITY=''
+  export MAINTENANCE_MODE=''
   export OC_NAMESPACE=d62e77-dev OC_SERVER=https://api.gold.devops.gov.bc.ca:6443
   export KEYCLOAK_ISSUER_URL=https://dev.loginproxy.gov.bc.ca/auth/realms/standard KEYCLOAK_CLIENT_ID=sdg-1234
   export KEYCLOAK_CONSOLE_CLIENT_ID=sdg-console-5678
@@ -166,6 +167,23 @@ base_env
 export TARGET=prod ENVIRONMENT=prod OC_NAMESPACE=d62e77-prod
 expect "prod edge gets the prod keyset's loader integrity" "$("$SCRIPT" values)" "  sharedUiLoaderIntegrity: \"${INTEGRITY_PROD}\""
 
+# Maintenance mode (SDG-785): unset is on for prod (until launch) and off for PRs and test; true/false override it
+edge_block() { sed -n '/^edge:/,/^[a-z]/p' <<< "$("$SCRIPT" values)"; }
+base_env
+expect "maintenance mode is off by default for PRs" "$(edge_block)" "  maintenanceMode: false"
+base_env
+export TARGET=test ENVIRONMENT=test OC_NAMESPACE=d62e77-test
+expect "maintenance mode is off by default for test" "$(edge_block)" "  maintenanceMode: false"
+base_env
+export TARGET=prod ENVIRONMENT=prod OC_NAMESPACE=d62e77-prod
+expect "maintenance mode is on by default for prod" "$(edge_block)" "  maintenanceMode: true"
+base_env
+export MAINTENANCE_MODE=false TARGET=prod ENVIRONMENT=prod OC_NAMESPACE=d62e77-prod
+expect "MAINTENANCE_MODE=false takes prod out of maintenance" "$(edge_block)" "  maintenanceMode: false"
+base_env
+export MAINTENANCE_MODE=true
+expect "MAINTENANCE_MODE=true puts a PR in maintenance" "$(edge_block)" "  maintenanceMode: true"
+
 # rejects_lock <name> <pr integrity>: a lock whose pr entry is that value must fail, naming the keyset
 rejects_lock() {
   local out
@@ -187,6 +205,7 @@ if "$SCRIPT" values >/dev/null 2>&1; then echo "FAIL: a lock without the pr keys
 else echo "PASS: a lock without the environment's keyset is rejected"; fi
 
 rejects "OBSERVABILITY other than true/false" OBSERVABILITY 'yes'
+rejects "MAINTENANCE_MODE other than true/false" MAINTENANCE_MODE 'on'
 rejects "missing Keycloak issuer" KEYCLOAK_ISSUER_URL ''
 rejects "non-https Keycloak issuer" KEYCLOAK_ISSUER_URL 'http://keycloak.example.com'
 rejects "quote in Keycloak issuer" KEYCLOAK_ISSUER_URL 'https://x.example.com/"a'

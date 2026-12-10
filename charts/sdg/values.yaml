@@ -86,6 +86,10 @@ edge:
     consoleWeb: 'http://{{ .Release.Name }}-console-web:8080'
     gatewayApi: 'http://{{ .Release.Name }}-gateway-api:3000'
     sharedUi: 'http://{{ .Release.Name }}-shared-ui:8080'
+  # Maintenance mode (SDG-785; charts/edge): true puts the portal and gateway hosts behind the edge's placeholder page
+  # and JSON 503 for /api*; the console host is untouched. Off in every environment; scripts/deploy-values.sh turns it
+  # on from the MAINTENANCE_MODE variable.
+  maintenanceMode: false
 
 postgres:
   enabled: true

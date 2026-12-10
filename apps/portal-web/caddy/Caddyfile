@@ -36,11 +36,14 @@ import common.caddy
 	# Routed by Host. CONSOLE_HOST and GATEWAY_HOST default to reserved .invalid names that no request carries. An unset
 	# upstream URL (its app not deployed) leaves that reverse_proxy without a target, which Caddy answers with 503.
 	# Every security_headers line allows react-aria's fixed touch-action and overscroll-behavior <style> elements by
-	# hash (common.caddy); portal-web's csp-hashes.test.ts checks each line.
+	# hash (common.caddy); portal-web's csp-hashes.test.ts checks each line. MAINTENANCE_MODE=on puts the portal and gateway
+	# hosts behind common.caddy's maintenance snippets (JSON 503 for /api*, the placeholder page on the portal host); the
+	# console host stays as it is.
 
 	# Console: console-web, with /api to console-api.
 	@console host {$CONSOLE_HOST:console.invalid}
 	handle @console {
+		# Never in maintenance mode: the console is limited to IDIR admins and finishes PROD's setup (SDG-785).
 		import collect_{$TELEMETRY:off}
 		import api_proxy {$CONSOLE_API_URL}
 		reverse_proxy {$CONSOLE_WEB_URL}
@@ -50,6 +53,7 @@ import common.caddy
 	# Gateway: gateway-api's /api only, for service accounts; anything else is a JSON 404 from the edge.
 	@gateway host {$GATEWAY_HOST:gateway.invalid}
 	handle @gateway {
+		import maintenance_api_{$MAINTENANCE_MODE:off}
 		import api_proxy {$GATEWAY_API_URL}
 		import api_only_not_found
 		import security_headers "" "'sha256-38RhXrc7EdReTKsOm23ZPOCUgniTUUcjky8QOOrQx6o=' 'sha256-gYiS/BvZvRcK27JIXTuwhZ3hs2+VJ1X+2gUlE+farlg='"
@@ -57,6 +61,7 @@ import common.caddy
 
 	# Portal: every other host, so the release host and any vanity host (route-tls.yml) reach portal-web and portal-api.
 	handle {
+		import maintenance_{$MAINTENANCE_MODE:off}
 		import collect_{$TELEMETRY:off}
 		import api_proxy {$PORTAL_API_URL}
 		import shared_ui_loader_config

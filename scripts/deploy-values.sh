@@ -3,7 +3,7 @@
 # so reusable-deploy.yml, charts-test.sh and deploy-values.test.sh share one computation.  No cluster access.
 #
 #   values   print a values file: images, hosts, Keycloak (portal-api, console-api, core-api), Vault settings and the
-#            edge's shared-ui loader integrity
+#            edge's shared-ui loader integrity and maintenance mode
 #   outputs  print release=, url=, console_url=, gateway_url= and values_file= lines (for $GITHUB_OUTPUT)
 #
 # Environment (all validated; anything unexpected fails instead of reaching the YAML):
@@ -17,6 +17,9 @@
 #                        prod). PRs and test share the nonprod role, so test sets both when its secrets differ.
 #   OBSERVABILITY        optional; "true" reports to the observability stack (doc 20): <plate>-tools for PRs and test,
 #                        <plate>-prod for prod. Unset or "false" leaves telemetry off.
+#   MAINTENANCE_MODE     optional; "true" puts the release behind the edge's maintenance placeholder (charts/edge
+#                        maintenanceMode): portal and gateway /api* are a 503 and the portal shows the page; never the console.
+#                        Unset means on for prod (fail closed until launch) and off elsewhere; "false" turns it off.
 #   LOADERS_LOCK         optional; default packages/shared-ui/loaders.lock.json. `values` reads the integrity of the
 #                        environment's keyset (pr for PRs, test, prod) from it; a missing or malformed entry fails.
 # `outputs` needs only TARGET, ENVIRONMENT, REPOSITORY and OC_SERVER.
@@ -59,6 +62,7 @@ case "${1:-}" in
     check VAULT_SECRET_PATH '^([A-Za-z0-9_-]+(/[A-Za-z0-9_.-]+)+)?$'
     check CONSOLE_VAULT_SECRET_PATH '^([A-Za-z0-9_-]+(/[A-Za-z0-9_.-]+)+)?$'
     check OBSERVABILITY '^(true|false)?$'
+    check MAINTENANCE_MODE '^(true|false)?$'
     plate="${OC_NAMESPACE%-*}"
     vault_role="${plate}-$([ "$ENVIRONMENT" = prod ] && echo prod || echo nonprod)"
     # The loader the edge's /shared-ui/v1/loader.json pins (KTD11): the keyset values-<env>.yaml gives shared-ui.
@@ -79,6 +83,8 @@ case "${1:-}" in
     scraperNamespace: \"${stack_namespace}\"
     environment: \"${environment_label}\""
     fi
+    # Unset: prod stays behind the placeholder until someone sets MAINTENANCE_MODE=false (launch); PRs and test are off.
+    maintenance_mode="${MAINTENANCE_MODE:-$([ "$ENVIRONMENT" = prod ] && echo true || echo false)}"
     cat <<EOF
 global:
   image:
@@ -112,6 +118,7 @@ core-api:
     consoleClientId: "${KEYCLOAK_CONSOLE_CLIENT_ID}"
 edge:
   sharedUiLoaderIntegrity: "${loader_integrity}"
+  maintenanceMode: ${maintenance_mode}
 EOF
     ;;
   outputs)
