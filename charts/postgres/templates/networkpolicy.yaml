@@ -34,4 +34,8 @@ spec:
             matchLabels:
               postgres-operator.crunchydata.com/cluster: {{ include "common.fullname" . }}
     {{- include "common.kubeApiEgressRule" . | nindent 4 }}
+    {{- if and .Values.backups.enabled (.Values.backups.s3 | default dict).endpoint }}
+    # repo2 on OCIO Object Storage: the instances push WAL, the repo host and backup Jobs push backups.
+    {{- include "common.externalEgressRule" . | nindent 4 }}
+    {{- end }}
 {{- end }}

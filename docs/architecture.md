@@ -245,7 +245,7 @@ flowchart LR
     bffp["<b>portal-api, console-api</b> pods<br/>+ Vault Agent, migrate initContainer"]:::internal
     gwp["<b>gateway-api</b> pods"]:::internal
     corep["<b>core-api</b> pods<br/>+ migrate initContainer"]:::internal
-    pg[("<b>PostgresCluster</b> (PGO)<br/>pgBackRest backups")]:::internal
+    pg[("<b>PostgresCluster</b> (PGO)<br/>pgBackRest, encrypted")]:::internal
   end
 
   subgraph OBS["d62e77-tools (dev + test) / d62e77-prod"]

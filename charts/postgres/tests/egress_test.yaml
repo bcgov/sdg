@@ -1,4 +1,5 @@
-# SDG-777: the PGO cluster's pods reach only cluster DNS, each other and the Kubernetes API.
+# SDG-777: the PGO cluster's pods reach only cluster DNS, each other and the Kubernetes API, plus HTTPS out of the
+# cluster when backups go to S3 (SDG-758).
 suite: postgres egress
 templates:
   - templates/networkpolicy.yaml
@@ -66,6 +67,49 @@ tests:
     set:
       global.observability.collectorHost: observability-alloy.abc123-tools.svc
       global.observability.scraperNamespace: abc123-tools
+    asserts:
+      - lengthEqual:
+          path: spec.egress
+          count: 4
+
+  - it: reaches HTTPS outside the cluster's private ranges when backups go to S3
+    set:
+      backups.encryption: true
+      backups.s3.endpoint: objects.example.gov.bc.ca
+      backups.s3.bucket: sdg-backups
+    asserts:
+      - lengthEqual:
+          path: spec.egress
+          count: 5
+      - equal:
+          path: spec.egress[4]
+          value:
+            to:
+              - ipBlock:
+                  cidr: 0.0.0.0/0
+                  except: [10.0.0.0/8, 100.64.0.0/10, 169.254.0.0/16, 172.16.0.0/12, 192.168.0.0/16]
+            ports:
+              - port: 443
+                protocol: TCP
+
+  - it: replaces the S3 egress default with networkPolicy.externalEgress
+    set:
+      backups.encryption: true
+      backups.s3.endpoint: objects.example.gov.bc.ca
+      backups.s3.bucket: sdg-backups
+      networkPolicy.externalEgress:
+        - cidr: 10.98.0.0/24
+          ports: [443]
+    asserts:
+      - equal:
+          path: spec.egress[4].to[0].ipBlock.cidr
+          value: 10.98.0.0/24
+
+  - it: gets no S3 egress with backups disabled
+    set:
+      backups.enabled: false
+      backups.s3.endpoint: objects.example.gov.bc.ca
+      backups.s3.bucket: sdg-backups
     asserts:
       - lengthEqual:
           path: spec.egress

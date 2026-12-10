@@ -91,6 +91,12 @@ jobs:
       # Addresses or CIDRs that may reach the console host, everyone else a 403 (SDG-786; scripts/deploy-values.sh).
       # Required for prod (its deploy fails without it); unset leaves PRs and test open.
       CONSOLE_ALLOWED_RANGES: ${{ vars.CONSOLE_ALLOWED_RANGES }}
+      # OCIO Object Storage for the off-cluster backup repo (SDG-758; scripts/deploy-values.sh). Required for prod;
+      # PRs don't back up. The keys and cipher passphrases are in the <release>-postgres-pgbackrest Secret, never here.
+      PGBACKREST_S3_ENDPOINT: ${{ vars.PGBACKREST_S3_ENDPOINT }}
+      PGBACKREST_S3_BUCKET: ${{ vars.PGBACKREST_S3_BUCKET }}
+      PGBACKREST_S3_REGION: ${{ vars.PGBACKREST_S3_REGION }}
+      PGBACKREST_S3_PATH: ${{ vars.PGBACKREST_S3_PATH }}
       # The keyset whose loader the environment serves (KTD5) and whose key signs its manifest
       SHARED_UI_KEYSET: ${{ inputs.environment || 'pr' }}
       SHARED_UI_FLOOR: ${{ inputs.shared_ui_floor }}
@@ -190,6 +196,14 @@ jobs:
               echo "Release ${release} is ${status}; rolling back"
               helm rollback "$release" --server-side=true --force-conflicts --wait --timeout 5m \
                 || helm uninstall "$release" --wait --timeout 5m
+            fi
+
+            # TEST and PROD encrypt their backups (SDG-758): PGO's pods can't start without the pgBackRest Secret, so stop
+            # before Helm touches the database (docs/runbooks/database-backup-restore.md, First-time setup)
+            if [ -n "$ENVIRONMENT" ] \
+              && [ -z "$(oc get secret "${release}-postgres-pgbackrest" -o jsonpath='{.data.s3\.conf}' 2>/dev/null)" ]; then
+              echo "::error::Secret ${release}-postgres-pgbackrest (key s3.conf) is missing: see docs/runbooks/database-backup-restore.md"
+              exit 1
             fi
 
             # file:// dependencies: leaf charts before the umbrella, which packages them
