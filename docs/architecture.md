@@ -1,6 +1,6 @@
 # Architecture
 
-C4 diagrams of the Single Digital Gateway: system context, containers, the components of core-api and of the two BFFs, and the OpenShift deployment. Update them when a service, route group or dependency changes.
+C4 diagrams of the Single Digital Gateway: system context, containers, the components of core-api and of the two BFFs, the OpenShift deployment, and how data in transit is protected. Update them when a service, route group, dependency or connection changes.
 
 Colors: dark blue is a person, blue is part of SDG, light blue is a component inside a service, grey is an external system, and a dashed border means optional (off unless configured).
 
@@ -54,6 +54,7 @@ flowchart TB
       direction TB
       portalweb["<b>portal-web</b><br/>React SPA, runs in the browser<br/>Files served by Caddy"]:::internal
       portalapi["<b>portal-api</b><br/>NestJS BFF on bff-core<br/>Cookie portal.sid"]:::internal
+      sharedui["<b>shared-ui</b><br/>Signed header and footer bundle<br/>Files served by Caddy"]:::internal
     end
 
     subgraph CONSOLE["Console host"]
@@ -79,6 +80,7 @@ flowchart TB
 
   edge -->|"/"| portalweb
   edge -->|"/api*"| portalapi
+  edge -->|"/shared-ui/*"| sharedui
   portalweb -.->|"the SPA calls /api<br/>through the edge"| portalapi
   edge -->|"/"| consoleweb
   edge -->|"/api*"| consoleapi
@@ -239,7 +241,7 @@ flowchart LR
   subgraph NS["Namespace d62e77-dev (PRs), -test, -prod"]
     routes["<b>Routes</b><br/>portal, console, gateway hosts"]:::internal
     edgep["<b>edge</b> pods"]:::internal
-    webs["<b>portal-web, console-web</b> pods"]:::internal
+    webs["<b>portal-web, console-web,<br/>shared-ui</b> pods"]:::internal
     bffp["<b>portal-api, console-api</b> pods<br/>+ Vault Agent, migrate initContainer"]:::internal
     gwp["<b>gateway-api</b> pods"]:::internal
     corep["<b>core-api</b> pods<br/>+ migrate initContainer"]:::internal
@@ -273,9 +275,109 @@ flowchart LR
 ```
 
 - Every PR gets the full stack, sized down, as release `sdg-N` in the dev namespace. TEST and PROD are `sdg-test` and `sdg-prod`.
-- Ingress NetworkPolicies separate the tiers: the edge accepts only the OpenShift router, the web apps and forwarders accept only the edge, core-api accepts only the three forwarders, and Postgres accepts only core-api and the two BFFs.
+- NetworkPolicies separate the tiers in both directions. Ingress: the edge accepts only the OpenShift router, the web apps, shared-ui and the forwarders accept only the edge, core-api accepts only the three forwarders, and Postgres accepts only core-api and the two BFFs. Egress: each pod opens only the connections it needs (the table in `charts/README.md`, Network policies). Peers are matched by release, so releases sharing the dev namespace can't reach each other.
 - The release rolls back as a whole: if one service fails to start, none of the new versions stay.
 - Observability is wired only when `OBSERVABILITY=true`. Otherwise nothing is scraped or sent.
+
+## Data in transit
+
+How SDG protects data in transit (NIST CSF PR.DS-2, "Data-in-transit is protected", mainly NIST SP 800-53 SC-8; the ASRA's C24–C26). Every connection that crosses the internet or leaves the namespace uses TLS. Inside a release's namespace, service-to-service calls are plain HTTP, isolated by NetworkPolicies in both directions (justified below), except Postgres, which requires TLS.
+
+```mermaid
+flowchart LR
+  subgraph NET["Internet"]
+    browser["<b>Browser</b><br/>Resident, console user"]:::person
+    partner["<b>Partner system</b>"]:::ext
+  end
+
+  subgraph CLUSTER["OpenShift cluster"]
+    router["<b>OpenShift router</b><br/>TLS ends here"]:::ext
+
+    subgraph NS["SDG release namespace"]
+      edge["<b>edge</b><br/>Caddy + WAF :3000"]:::internal
+      webs["<b>portal-web, console-web,<br/>shared-ui</b> :8080"]:::internal
+      bffs["<b>portal-api, console-api</b> :3000<br/>Vault Agent init container"]:::internal
+      gw["<b>gateway-api</b> :3000"]:::internal
+      core["<b>core-api</b> :3000"]:::internal
+      pg[("<b>Postgres</b> (PGO) :5432<br/>TLS only")]:::internal
+    end
+
+    subgraph OBSNS["Observability namespace"]
+      alloy["<b>Alloy</b>"]:::optional
+    end
+  end
+
+  sso["<b>BC Gov SSO</b><br/>Keycloak loginproxy"]:::ext
+  vault["<b>Vault</b>"]:::ext
+
+  browser -->|"HTTPS 443"| router
+  partner -->|"HTTPS 443, Bearer token"| router
+  partner -->|"HTTPS 443, client credentials"| sso
+  router -->|"HTTP 3000"| edge
+  edge -->|"HTTP 8080"| webs
+  edge -->|"HTTP 3000"| bffs
+  edge -->|"HTTP 3000"| gw
+  bffs -->|"HTTP 3000, access token"| core
+  gw -->|"HTTP 3000, Bearer token"| core
+  bffs -->|"TLS 5432, CA verified"| pg
+  core -->|"TLS 5432, CA verified"| pg
+  bffs -->|"HTTPS 443"| sso
+  core -->|"HTTPS 443"| sso
+  bffs -->|"HTTPS 443"| vault
+  bffs -.->|"HTTP 4318 OTLP"| alloy
+  core -.->|"HTTP 4318 OTLP"| alloy
+  edge -.->|"HTTP 12347 Faro"| alloy
+  alloy -.->|"HTTP scrape /metrics"| NS
+
+  classDef person fill:#08427b,stroke:#052e56,color:#ffffff
+  classDef internal fill:#1168bd,stroke:#0b4884,color:#ffffff
+  classDef ext fill:#6b7685,stroke:#4b5563,color:#ffffff
+  classDef optional fill:#6b7685,stroke:#4b5563,color:#ffffff,stroke-dasharray:6 4
+  style NET fill:none,stroke:#6b7685
+  style CLUSTER fill:none,stroke:#6b7685
+  style NS fill:none,stroke:#1168bd,stroke-dasharray:6 4
+  style OBSNS fill:none,stroke:#6b7685,stroke-dasharray:6 4
+```
+
+| Connection                                                     | Protocol and port                                     | Protection                                                                                                                                                                                                                                                                                                            |
+| -------------------------------------------------------------- | ----------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Browser or partner → router (portal, console, gateway hosts)   | HTTPS 443                                             | TLS, ending at the OpenShift router (edge-terminated Route). Plain HTTP is redirected to HTTPS, and the edge sends `Strict-Transport-Security: max-age=31536000`. Certificates and cipher suites below.                                                                                                               |
+| Router → edge                                                  | HTTP 3000                                             | Cluster network only. The edge's NetworkPolicy admits only the router's namespace.                                                                                                                                                                                                                                    |
+| Edge → portal-web, console-web, shared-ui                      | HTTP 8080                                             | Namespace only. Each admits only the edge and has no egress at all.                                                                                                                                                                                                                                                   |
+| Edge → portal-api, console-api, gateway-api                    | HTTP 3000                                             | Namespace only. Each admits only the edge. Carries the session cookie or the partner's Bearer token.                                                                                                                                                                                                                  |
+| portal-api, console-api, gateway-api → core-api                | HTTP 3000                                             | Namespace only. core-api admits only these three, and only from its own release. Carries the user's access token or the partner's Bearer token, which core-api verifies itself.                                                                                                                                       |
+| portal-api, console-api, core-api → Postgres                   | PostgreSQL 5432 over TLS                              | PGO accepts only TLS. Each client sets `PGSSLMODE=require` and trusts PGO's cluster CA (`<release>-postgres-cluster-cert`, through `NODE_EXTRA_CA_CERTS`), so the server certificate is verified. Postgres admits only these three.                                                                                   |
+| portal-api, console-api, core-api → BC Gov SSO                 | HTTPS 443                                             | TLS to the loginproxy, with its platform-managed certificate verified against the system trust store: OIDC sign-in, token refresh, sign-out, signing keys and userinfo. Egress allows only TCP 443 outside the cluster.                                                                                               |
+| Vault Agent (portal-api, console-api) → Vault                  | HTTPS 443                                             | TLS to the platform's Vault, at pod start only (init container). Secrets are written to an in-memory volume, never to the image or a ConfigMap.                                                                                                                                                                       |
+| Partner → BC Gov SSO                                           | HTTPS 443                                             | The partner gets its token from the loginproxy directly; SDG never sees its client secret.                                                                                                                                                                                                                            |
+| Telemetry (optional): APIs → Alloy, edge → Alloy, Alloy → pods | HTTP 4318 (OTLP), 12347 (Faro), scrapes of `/metrics` | Only when `OBSERVABILITY=true`. Stays on the cluster network but crosses to the observability namespace (`<plate>-tools` for dev and test, `<plate>-prod` for prod). Metrics, logs and traces, not user requests; browsers send Faro telemetry to the edge's `/collect` over HTTPS. NetworkPolicies allow only Alloy. |
+| Deploys: GitHub Actions → OpenShift API, GHCR → cluster        | HTTPS                                                 | TLS to the cluster API (6443) with a service-account token; images pulled from GHCR over HTTPS.                                                                                                                                                                                                                       |
+
+### Certificates and cipher suites
+
+- **Release hosts** (`<release>.apps.<cluster>.devops.gov.bc.ca`, with `-console` and `-gateway`): the router's default wildcard certificate for the cluster's apps domain (`*.apps.gold.devops.gov.bc.ca`, `*.apps.silver.devops.gov.bc.ca`), an Entrust OV certificate issued to the Province of British Columbia, owned and renewed by BC Gov Platform Services. SDG holds no private key for these hosts.
+- **PROD vanity host** (`ROUTE_HOST`, optional): a Let's Encrypt certificate obtained and renewed by the Cert Keeper workflow (`.github/workflows/cert-keeper.yml`, `bcgov/actions-openshift/cert-keeper`) and held on the vanity Route. The SDG team owns it.
+- **Protocols and cipher suites** for every public host are the OpenShift router's TLS security profile, set cluster-wide by Platform Services; SDG doesn't configure TLS itself, since the edge (Caddy) receives plain HTTP from the router (`auto_https off`). Probed with `openssl s_client` against TEST (Gold) and PROD (Silver) in December 2026, both routers refuse TLS 1.0 and 1.1 and accept only forward-secret AEAD suites, consistent with OpenShift's Intermediate profile:
+  - TLS 1.3: `TLS_AES_128_GCM_SHA256`, `TLS_AES_256_GCM_SHA384`, `TLS_CHACHA20_POLY1305_SHA256`
+  - TLS 1.2: `ECDHE-RSA-AES128-GCM-SHA256`, `ECDHE-RSA-AES256-GCM-SHA384`, `ECDHE-RSA-CHACHA20-POLY1305`, `DHE-RSA-AES128-GCM-SHA256`, `DHE-RSA-AES256-GCM-SHA384`
+- **Postgres**: PGO's own cluster CA and server certificate, generated per release in the namespace (`<release>-postgres-cluster-cert`).
+- **BC Gov SSO and Vault**: certificates owned by their platform teams; SDG verifies them against the container's system trust store.
+
+### Why plain HTTP inside the namespace
+
+SC-8 asks for the confidentiality and integrity of transmitted information to be protected; encryption is one way, and logical isolation is another. Inside a release's namespace SDG relies on isolation:
+
+- TLS from the internet ends at the OpenShift router, inside the cluster. From there, requests travel only on the cluster's software-defined network and never leave the cluster unencrypted.
+- The edge is the only Route. No other SDG pod is reachable from outside the cluster.
+- Every pod has a NetworkPolicy in both directions (SDG-777): ingress admits only that pod's callers, matched by release, so other workloads and other releases in the shared dev namespace can't connect; egress opens only the connections it needs. A pod that's compromised can reach only what it already calls.
+- Connections that leave the namespace for systems SDG doesn't run (BC Gov SSO, Vault) use TLS, and so does Postgres, which holds the data at rest.
+- Tokens are checked at every hop that matters: core-api verifies each token itself and trusts no forwarder, so a request sent straight to core-api still needs a valid token.
+
+Adding TLS to these internal hops (for example, OpenShift service-serving certificates) would mean certificate handling in every service for little gain while the platform controls the network. Revisit if the assessment requires end-to-end encryption.
+
+### Open items
+
+- **Pod-to-pod encryption between nodes:** most likely off. Pods on Gold have a network MTU of 1400, the value OVN-Kubernetes uses without IPsec (IPsec lowers it by 46 bytes), so the internal hops above rest on the isolation argument alone. Platform Services can confirm for Gold and Silver; the cluster settings aren't readable from a project account.
 
 ## Shared packages
 
