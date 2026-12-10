@@ -3,7 +3,7 @@
 # so reusable-deploy.yml, charts-test.sh and deploy-values.test.sh share one computation.  No cluster access.
 #
 #   values   print a values file: images, hosts, Keycloak (portal-api, console-api, core-api), Vault settings and the
-#            edge's shared-ui loader integrity and maintenance mode
+#            edge's shared-ui loader integrity, maintenance mode and console ranges
 #   outputs  print release=, url=, console_url=, gateway_url= and values_file= lines (for $GITHUB_OUTPUT)
 #
 # Environment (all validated; anything unexpected fails instead of reaching the YAML):
@@ -20,6 +20,9 @@
 #   MAINTENANCE_MODE     optional; "true" puts the release behind the edge's maintenance placeholder (charts/edge
 #                        maintenanceMode): portal and gateway /api* are a 503 and the portal shows the page; never the console.
 #                        Unset means on for prod (fail closed until launch) and off elsewhere; "false" turns it off.
+#   CONSOLE_ALLOWED_RANGES  IP addresses or CIDRs (spaces or commas between them) that may reach the console host
+#                        (charts/edge consoleAllowedRanges, SDG-786); everyone else gets a 403. Required for prod (its
+#                        deploy fails without it); optional elsewhere, where unset leaves the console open.
 #   LOADERS_LOCK         optional; default packages/shared-ui/loaders.lock.json. `values` reads the integrity of the
 #                        environment's keyset (pr for PRs, test, prod) from it; a missing or malformed entry fails.
 # `outputs` needs only TARGET, ENVIRONMENT, REPOSITORY and OC_SERVER.
@@ -63,6 +66,20 @@ case "${1:-}" in
     check CONSOLE_VAULT_SECRET_PATH '^([A-Za-z0-9_-]+(/[A-Za-z0-9_.-]+)+)?$'
     check OBSERVABILITY '^(true|false)?$'
     check MAINTENANCE_MODE '^(true|false)?$'
+    # Each entry as charts/edge's template checks it. Prod fails closed: no ranges, no deploy (rather than an open console,
+    # or one that refuses everyone, admins included).
+    console_ranges=''
+    IFS=$', \t' read -ra ranges <<< "${CONSOLE_ALLOWED_RANGES:-}"
+    for range in ${ranges[@]+"${ranges[@]}"}; do
+      [[ "$range" =~ ^([0-9]{1,3}(\.[0-9]{1,3}){3}(/[0-9]{1,2})?|[0-9A-Fa-f:]*:[0-9A-Fa-f:.]*(/[0-9]{1,3})?)$ ]] \
+        || { echo "Invalid CONSOLE_ALLOWED_RANGES entry: '${range}'" >&2; exit 1; }
+      console_ranges+=$'\n'"    - \"${range}\""
+    done
+    if [ -z "$console_ranges" ] && [ "$ENVIRONMENT" = prod ]; then
+      echo "CONSOLE_ALLOWED_RANGES is required for prod: set it on the prod GitHub environment (DEVELOPER.md)" >&2
+      exit 1
+    fi
+    [ -z "$console_ranges" ] || console_ranges=$'\n'"  consoleAllowedRanges:${console_ranges}"
     plate="${OC_NAMESPACE%-*}"
     vault_role="${plate}-$([ "$ENVIRONMENT" = prod ] && echo prod || echo nonprod)"
     # The loader the edge's /shared-ui/v1/loader.json pins (KTD11): the keyset values-<env>.yaml gives shared-ui.
@@ -118,7 +135,7 @@ core-api:
     consoleClientId: "${KEYCLOAK_CONSOLE_CLIENT_ID}"
 edge:
   sharedUiLoaderIntegrity: "${loader_integrity}"
-  maintenanceMode: ${maintenance_mode}
+  maintenanceMode: ${maintenance_mode}${console_ranges}
 EOF
     ;;
   outputs)

@@ -99,6 +99,9 @@ edge:
   # and JSON 503 for /api*; the console host is untouched. Off in every environment; scripts/deploy-values.sh turns it
   # on from the MAINTENANCE_MODE variable.
   maintenanceMode: false
+  # Networks that may reach the console host (SDG-786; charts/edge). Empty: every address. scripts/deploy-values.sh
+  # sets it from the CONSOLE_ALLOWED_RANGES variable, which prod requires.
+  consoleAllowedRanges: []
 
 postgres:
   enabled: true

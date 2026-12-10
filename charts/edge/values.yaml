@@ -43,6 +43,12 @@ sharedUiLoaderIntegrity: ''
 # host and /shared-ui/ are untouched. scripts/deploy-values.sh sets it from the MAINTENANCE_MODE variable. false: unset.
 maintenanceMode: false
 
+# Console access by network (SDG-786): addresses or CIDRs (e.g. 203.0.113.0/24) that may reach the console host. Set,
+# the edge answers every other caller there with a 403 (common.caddy console_allowed_ranges); the portal and gateway
+# hosts are unaffected. Empty: CONSOLE_ALLOWED_RANGES is unset and every address is allowed. charts/sdg's
+# scripts/deploy-values.sh sets it from the CONSOLE_ALLOWED_RANGES variable, which prod requires.
+consoleAllowedRanges: []
+
 # Rendered with tpl, so they can reference the release.
 upstreams:
   portalApi: 'http://{{ .Release.Name }}-portal-api:3000'

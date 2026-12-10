@@ -30,7 +30,7 @@ done
 cd "$(dirname "$0")/.."
 TMP="$(mktemp -d)"
 cleanup() {
-  "$ENGINE" rm -f "$PREFIX-core" "$PREFIX-api" "$PREFIX-console" "$PREFIX-gateway" "$PREFIX-web" "$PREFIX-console-web" "$PREFIX-shared-ui" "$PREFIX-edge" "$PREFIX-edge-bare" "$PREFIX-edge-maintenance" >/dev/null 2>&1 || true
+  "$ENGINE" rm -f "$PREFIX-core" "$PREFIX-api" "$PREFIX-console" "$PREFIX-gateway" "$PREFIX-web" "$PREFIX-console-web" "$PREFIX-shared-ui" "$PREFIX-edge" "$PREFIX-edge-bare" "$PREFIX-edge-maintenance" "$PREFIX-edge-ranges" >/dev/null 2>&1 || true
   rm -rf "$TMP"
 }
 trap cleanup EXIT
@@ -442,6 +442,37 @@ check "the console host's /api/auth/me is still 401 from console-api" \
 check "the gateway host's /api is 503" test "$(status -H 'Host: gateway.smoke.test' "$EDGE_M/api/v1/gateway/me")" = 503
 check "the gateway host's / stays the JSON 404" test "$(status -H 'Host: gateway.smoke.test' "$EDGE_M/")" = 404
 check "/shared-ui/ stays open (the loader is 200 from shared-ui)" test "$(status "$EDGE_M/shared-ui/v1/loader.js")" = 200
+
+echo "Edge console access by network (CONSOLE_ALLOWED_RANGES: console host only)"
+# curl reaches the edge from a private address, a trusted proxy like the OpenShift router, so the X-Forwarded-For sent
+# here stands in for the one the router appends: its last entry is the caller the router saw.
+"$ENGINE" run -d --name "$PREFIX-edge-ranges" "${OCP[@]}" -p 127.0.0.1::3000 \
+  -e 'CONSOLE_ALLOWED_RANGES=198.51.100.0/24 203.0.113.0/24' \
+  -e "PORTAL_API_URL=http://$PREFIX-api:3000" -e "PORTAL_WEB_URL=http://$PREFIX-web:8080" \
+  -e CONSOLE_HOST=console.smoke.test -e "CONSOLE_API_URL=http://$PREFIX-console:3000" \
+  -e "CONSOLE_WEB_URL=http://$PREFIX-console-web:8080" \
+  -e GATEWAY_HOST=gateway.smoke.test -e "GATEWAY_API_URL=http://$PREFIX-gateway:3000" \
+  -e "SHARED_UI_URL=http://$PREFIX-shared-ui:8080" "$(image edge)" >/dev/null
+EDGE_R="http://$("$ENGINE" port "$PREFIX-edge-ranges" 3000 | head -n 1)"
+deadline=$((SECONDS + 30))
+until [ "$(status "$EDGE_R/api/auth/me" 2>/dev/null)" = 401 ] || ((SECONDS > deadline)); do sleep 1; done
+inside=(-H 'Host: console.smoke.test' -H 'X-Forwarded-For: 198.51.100.9')
+outside=(-H 'Host: console.smoke.test' -H 'X-Forwarded-For: 192.0.2.9')
+check "an allowed caller gets console-web's SPA shell" bash -c \
+  "${CURL[*]} -H 'Host: console.smoke.test' -H 'X-Forwarded-For: 198.51.100.9' '$EDGE_R/service-clients' | grep -q '<title>SDG Console</title>'"
+check "an allowed caller reaches console-api (401 signed out)" test "$(status "${inside[@]}" "$EDGE_R/api/auth/me")" = 401
+"${CURL[@]}" -D "$TMP/ranges.headers" -o "$TMP/ranges.txt" "${outside[@]}" "$EDGE_R/service-clients"
+check "any other caller gets the edge's 403 naming the VPN, not console-web" bash -c \
+  "grep -q '^HTTP/[0-9.]* 403' '$TMP/ranges.headers' && grep -q 'VPN' '$TMP/ranges.txt' && ! grep -q '<title>' '$TMP/ranges.txt'"
+check "the 403 keeps the security headers (no-store, CSP)" bash -c \
+  "grep -qi '^cache-control: no-store' '$TMP/ranges.headers' && grep -qi '^content-security-policy:' '$TMP/ranges.headers'"
+"${CURL[@]}" -o "$TMP/ranges-api.json" "${outside[@]}" "$EDGE_R/api/auth/me"
+check "any other caller's /api is a JSON 403 from the edge" grep -q '"statusCode":403' "$TMP/ranges-api.json"
+check "an allowed address forged in front of X-Forwarded-For doesn't pass (trusted_proxies_strict)" \
+  test "$(status -H 'Host: console.smoke.test' -H 'X-Forwarded-For: 198.51.100.9, 192.0.2.9' "$EDGE_R/api/auth/me")" = 403
+check "the portal host doesn't check it" test "$(status -H 'X-Forwarded-For: 192.0.2.9' "$EDGE_R/api/auth/me")" = 401
+check "the gateway host doesn't check it" \
+  test "$(status -H 'Host: gateway.smoke.test' -H 'X-Forwarded-For: 192.0.2.9' "$EDGE_R/")" = 404
 
 psql "drop database if exists $SMOKE_DB with (force)" >/dev/null || true
 echo

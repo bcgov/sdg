@@ -13,8 +13,8 @@
 # Shared UI signing (docs/runbooks/shared-ui-signing.md) is only checked: SHARED_UI_SIGNING_KEY and
 # SHARED_UI_SIGNING_KEY_ID (test, prod, prod-resign), SHARED_UI_SIGNING_KEY_PR and SHARED_UI_SIGNING_KEY_ID_PR
 # (repository).  SHARED_UI_FLOOR_TEST and SHARED_UI_FLOOR_PROD are set to 0 when unset and never changed.
-# KEYCLOAK_ISSUER_URL, KEYCLOAK_CLIENT_ID and KEYCLOAK_CONSOLE_CLIENT_ID (per scope) are only checked: they are
-# the team's to choose, so a missing one is reported with the command that sets it.
+# KEYCLOAK_ISSUER_URL, KEYCLOAK_CLIENT_ID and KEYCLOAK_CONSOLE_CLIENT_ID (per scope) and CONSOLE_ALLOWED_RANGES (prod) are
+# only checked: they are the team's to choose, so a missing one is reported with the command that sets it.
 #
 # Uses your own `gh` (repo admin) and `oc` logins.  Without --apply it checks the
 # setup and exits non-zero if anything is missing; it confirms secrets exist but
@@ -225,6 +225,8 @@ for scope in "${SCOPES[@]}"; do
   # never generated. The tools environment also reads repository variables, so either place counts.
   names=(KEYCLOAK_ISSUER_URL KEYCLOAK_CLIENT_ID KEYCLOAK_CONSOLE_CLIENT_ID)
   [ "$scope" != tools ] || names=(KEYCLOAK_ISSUER_URL GRAFANA_OIDC_CLIENT_ID)
+  # The networks that may reach PROD's console host (SDG-786); its deploy fails without them.
+  [ "$scope" != prod ] || names+=(CONSOLE_ALLOWED_RANGES)
   for name in "${names[@]}"; do
     if [ -n "$(get_var "$scope" "$name")" ] || { [ "$scope" = tools ] && [ -n "$(get_var repo "$name")" ]; }; then
       echo "  ${name} variable for ${scope}: ok"
