@@ -15,19 +15,32 @@ html {
 }
 
 body {
+  display: flex;
+  min-height: 100vh;
   margin: 0;
   border-top: 0.25rem solid #fcba19;
+  align-items: center;
+  justify-content: center;
 }
 
+/* One centred column: logo, heading, statement, link. */
 main {
+  display: flex;
   max-width: 40rem;
-  margin: 0 auto;
-  padding: 4rem 1rem;
+  padding: 2rem 1rem;
+  flex-direction: column;
+  align-items: center;
+  text-align: center;
+}
+
+.logo {
+  width: 6rem;
+  height: 6rem;
+  margin-bottom: 0.5rem;
 }
 
 h1 {
   margin: 0 0 1rem;
-  color: #013366;
   font-size: 2rem;
   line-height: 1.25;
 }
