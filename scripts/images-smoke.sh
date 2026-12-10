@@ -30,7 +30,7 @@ done
 cd "$(dirname "$0")/.."
 TMP="$(mktemp -d)"
 cleanup() {
-  "$ENGINE" rm -f "$PREFIX-core" "$PREFIX-api" "$PREFIX-console" "$PREFIX-gateway" "$PREFIX-web" "$PREFIX-console-web" "$PREFIX-shared-ui" "$PREFIX-edge" "$PREFIX-edge-bare" >/dev/null 2>&1 || true
+  "$ENGINE" rm -f "$PREFIX-core" "$PREFIX-api" "$PREFIX-console" "$PREFIX-gateway" "$PREFIX-web" "$PREFIX-console-web" "$PREFIX-shared-ui" "$PREFIX-edge" "$PREFIX-edge-bare" "$PREFIX-edge-maintenance" >/dev/null 2>&1 || true
   rm -rf "$TMP"
 }
 trap cleanup EXIT
@@ -411,6 +411,37 @@ check "without SHARED_UI_URL, /shared-ui/ answers 503" \
   test "$(status "$EDGE_BARE/shared-ui/v1/loader.js")" = 503
 check "without SHARED_UI_LOADER_INTEGRITY, loader.json is 404 (nothing loads rather than no check)" \
   test "$(status "$EDGE_BARE/shared-ui/v1/loader.json")" = 404
+
+echo "Edge maintenance mode (MAINTENANCE_MODE=on: portal and gateway only)"
+"$ENGINE" run -d --name "$PREFIX-edge-maintenance" "${OCP[@]}" -p 127.0.0.1::3000 \
+  -e MAINTENANCE_MODE=on -e "PORTAL_API_URL=http://$PREFIX-api:3000" -e "PORTAL_WEB_URL=http://$PREFIX-web:8080" \
+  -e CONSOLE_HOST=console.smoke.test -e "CONSOLE_API_URL=http://$PREFIX-console:3000" \
+  -e "CONSOLE_WEB_URL=http://$PREFIX-console-web:8080" \
+  -e GATEWAY_HOST=gateway.smoke.test -e "GATEWAY_API_URL=http://$PREFIX-gateway:3000" \
+  -e "SHARED_UI_URL=http://$PREFIX-shared-ui:8080" "$(image edge)" >/dev/null
+EDGE_M="http://$("$ENGINE" port "$PREFIX-edge-maintenance" 3000 | head -n 1)"
+deadline=$((SECONDS + 30))
+until [ "$(status "$EDGE_M/" 2>/dev/null)" = 503 ] || ((SECONDS > deadline)); do sleep 1; done
+"${CURL[@]}" -D "$TMP/maint.headers" -o "$TMP/maint.html" "$EDGE_M/deep/link"
+check "a portal page is the 503 placeholder, not portal-web" bash -c \
+  "grep -q '^HTTP/[0-9.]* 503' '$TMP/maint.headers' && grep -q 'not available yet' '$TMP/maint.html' && ! grep -q 'id=\"root\"' '$TMP/maint.html'"
+check "the placeholder says Retry-After and noindex" bash -c \
+  "test \"\$(grep -i '^retry-after:' '$TMP/maint.headers' | tr -d '\r')\" = 'Retry-After: 3600' && grep -qi '^x-robots-tag: noindex' '$TMP/maint.headers'"
+check "the placeholder keeps the production CSP (no unsafe-inline)" bash -c \
+  "grep -i '^content-security-policy:' '$TMP/maint.headers' | grep -v unsafe-inline | grep -q \"script-src 'self'\""
+check "the placeholder has no inline script or style" bash -c "! grep -qiE '<script|<style| style=' '$TMP/maint.html'"
+check "its stylesheet is 200" test "$(status "$EDGE_M/maintenance.css")" = 200
+"${CURL[@]}" -D "$TMP/maint-api.headers" -o "$TMP/maint-api.json" "$EDGE_M/api/auth/me"
+check "the portal's /api is a JSON 503 from the edge" bash -c \
+  "grep -q '^HTTP/[0-9.]* 503' '$TMP/maint-api.headers' && grep -q '\"statusCode\":503' '$TMP/maint-api.json'"
+# The console host is never in maintenance (SDG-785): IDIR admins finish PROD's setup through it.
+check "the console host's / is still console-web's SPA shell" bash -c \
+  "${CURL[*]} -H 'Host: console.smoke.test' '$EDGE_M/service-clients' | grep -q '<title>SDG Console</title>'"
+check "the console host's /api/auth/me is still 401 from console-api" \
+  test "$(status -H 'Host: console.smoke.test' "$EDGE_M/api/auth/me")" = 401
+check "the gateway host's /api is 503" test "$(status -H 'Host: gateway.smoke.test' "$EDGE_M/api/v1/gateway/me")" = 503
+check "the gateway host's / stays the JSON 404" test "$(status -H 'Host: gateway.smoke.test' "$EDGE_M/")" = 404
+check "/shared-ui/ stays open (the loader is 200 from shared-ui)" test "$(status "$EDGE_M/shared-ui/v1/loader.js")" = 200
 
 psql "drop database if exists $SMOKE_DB with (force)" >/dev/null || true
 echo

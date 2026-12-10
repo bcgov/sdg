@@ -1,5 +1,6 @@
 # Local dev (compose.yaml): https://sdg.localhost in front of the Vite dev server and portal-api, plus the console and
-# gateway hosts. An unset upstream URL leaves its reverse_proxy without a target: Caddy answers 503.
+# gateway hosts. An unset upstream URL leaves its reverse_proxy without a target: Caddy answers 503. MAINTENANCE_MODE=on
+# puts the portal and gateway hosts in maintenance as in production (common.caddy); the console host never is.
 {
 	metrics
 	# Admin API on localhost only: /load and /config change the live config. Metrics have their own listener.
@@ -30,6 +31,7 @@ sdg.localhost {
 	import waf
 
 	encode zstd gzip
+	import maintenance_{$MAINTENANCE_MODE:off}
 	import collect_{$TELEMETRY:off}
 	import api_proxy {$PORTAL_API_URL}
 	import shared_ui_loader_config
@@ -50,6 +52,7 @@ console.sdg.localhost {
 	import logging
 	import waf
 	encode zstd gzip
+	# Never in maintenance mode (Caddyfile, SDG-785).
 	import collect_{$TELEMETRY:off}
 	import api_proxy {$CONSOLE_API_URL}
 	reverse_proxy {$CONSOLE_WEB_URL}
@@ -62,6 +65,7 @@ gateway.sdg.localhost {
 	import logging
 	import waf
 	encode zstd gzip
+	import maintenance_api_{$MAINTENANCE_MODE:off}
 	import api_proxy {$GATEWAY_API_URL}
 	import api_only_not_found
 	import security_headers "" ""

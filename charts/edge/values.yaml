@@ -38,6 +38,11 @@ logLevel: INFO
 # in-repo apps at /shared-ui/v1/loader.json. scripts/deploy-values.sh sets it. Empty: that URL is a 404.
 sharedUiLoaderIntegrity: ''
 
+# Maintenance mode (SDG-785): true sets MAINTENANCE_MODE=on, and the edge answers /api* on the portal and gateway hosts
+# with a JSON 503 and every other portal path with a static placeholder page (common.caddy maintenance_on); the console
+# host and /shared-ui/ are untouched. scripts/deploy-values.sh sets it from the MAINTENANCE_MODE variable. false: unset.
+maintenanceMode: false
+
 # Rendered with tpl, so they can reference the release.
 upstreams:
   portalApi: 'http://{{ .Release.Name }}-portal-api:3000'

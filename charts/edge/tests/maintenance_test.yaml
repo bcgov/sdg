@@ -1,0 +1,73 @@
+suite: edge maintenance mode
+release:
+  name: sdg
+set:
+  global.image.registry: ghcr.io/acme/sdg
+  global.image.tag: pr-1
+  global.host: sdg.example.com
+templates:
+  - templates/deployment.yaml
+tests:
+  - it: leaves MAINTENANCE_MODE unset by default (common.caddy imports maintenance_off)
+    asserts:
+      - notContains:
+          path: spec.template.spec.containers[0].env
+          any: true
+          content:
+            name: MAINTENANCE_MODE
+
+  - it: leaves MAINTENANCE_MODE unset when maintenanceMode is false
+    set:
+      maintenanceMode: false
+    asserts:
+      - notContains:
+          path: spec.template.spec.containers[0].env
+          any: true
+          content:
+            name: MAINTENANCE_MODE
+
+  - it: sets MAINTENANCE_MODE=on when maintenanceMode is true
+    set:
+      maintenanceMode: true
+    asserts:
+      - contains:
+          path: spec.template.spec.containers[0].env
+          content:
+            name: MAINTENANCE_MODE
+            value: 'on'
+
+  - it: keeps the TCP probes in maintenance mode, so the placeholder never fails readiness
+    set:
+      maintenanceMode: true
+    asserts:
+      - equal:
+          path: spec.template.spec.containers[0].readinessProbe.tcpSocket.port
+          value: http
+      - equal:
+          path: spec.template.spec.containers[0].livenessProbe.tcpSocket.port
+          value: http
+
+  # The console host is never in maintenance (Caddyfile; portal-web's maintenance-mode.test.ts): the flag must leave
+  # its host and upstreams exactly as they are.
+  - it: keeps the console host and its upstreams in maintenance mode
+    set:
+      maintenanceMode: true
+      global.consoleHost: sdg-console.example.com
+      upstreams.consoleApi: 'http://{{ .Release.Name }}-console-api:3000'
+      upstreams.consoleWeb: 'http://{{ .Release.Name }}-console-web:8080'
+    asserts:
+      - contains:
+          path: spec.template.spec.containers[0].env
+          content:
+            name: CONSOLE_HOST
+            value: sdg-console.example.com
+      - contains:
+          path: spec.template.spec.containers[0].env
+          content:
+            name: CONSOLE_API_URL
+            value: http://sdg-console-api:3000
+      - contains:
+          path: spec.template.spec.containers[0].env
+          content:
+            name: CONSOLE_WEB_URL
+            value: http://sdg-console-web:8080

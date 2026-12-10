@@ -50,6 +50,47 @@
 		JSON 404
 }
 
+# Maintenance mode (SDG-785): the portal site imports `maintenance_{$MAINTENANCE_MODE:off}` and the gateway site
+# `maintenance_api_{$MAINTENANCE_MODE:off}`, so a missing MAINTENANCE_MODE leaves the edge as it is (the edge chart sets
+# "on" from edge.maintenanceMode). On, /api* on those hosts is a JSON 503 and every other portal path is the static
+# placeholder in /etc/caddy/maintenance (503; its stylesheet 200). The console host imports neither: it is limited to
+# IDIR admins and is how PROD's setup gets finished (limiting it to the VPN is separate work). /shared-ui/* stays open
+# (other sites load the header and footer from it, and the re-sign workflow reads its manifest), as do the metrics
+# listener and the TCP probes. Both respond inside `handle`, which runs before api_proxy's and the site's
+# reverse_proxy, so those never see the request.
+(maintenance_off) {
+}
+
+(maintenance_api_off) {
+}
+
+(maintenance_api_on) {
+	handle /api* {
+		header Content-Type "application/json; charset=utf-8"
+		header Retry-After 3600
+		respond `{"message":"This service is not available yet.","error":"Service Unavailable","statusCode":503}` 503
+	}
+}
+
+(maintenance_on) {
+	import maintenance_api_on
+	@maintenance_page not path /api* /shared-ui/*
+	handle @maintenance_page {
+		root * /etc/caddy/maintenance
+		header X-Robots-Tag "noindex, nofollow"
+		handle /maintenance.css {
+			file_server
+		}
+		handle {
+			header Retry-After 3600
+			rewrite * /index.html
+			file_server {
+				status 503
+			}
+		}
+	}
+}
+
 # Argument 1: extra script-src sources. Production passes "", Caddyfile.dev passes "'unsafe-inline'"
 # for Vite's React Refresh preamble.
 # Argument 2: extra style-src sources. Production passes the hashes of react-aria's fixed <style> elements
