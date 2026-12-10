@@ -4,8 +4,8 @@ import { test } from '@repo/playwright-config';
 /** Viewport-relative boxes of the layout regions, plus the document's scroll height. */
 async function measureLayout(page: Page) {
   return page.evaluate(() => {
-    // <sdg-header> is the header box; its <header> lives in the shadow root.
-    const [layout, header, main, footer] = ['#root > div', 'sdg-header', 'main', 'footer'].map((selector) => {
+    // <sdg-header> and <sdg-footer> are the header and footer boxes; their <header> and <footer> live in shadow roots.
+    const [layout, header, main, footer] = ['#root > div', 'sdg-header', 'main', 'sdg-footer'].map((selector) => {
       const { top, bottom, height } = document.querySelector(selector)!.getBoundingClientRect();
       return { top, bottom, height };
     });

@@ -1,10 +1,10 @@
 /** @jsxImportSource react */
 import { useEffect, useRef, type ReactNode, type RefObject } from 'react';
 
+import { DEFAULT_LOADER_CONFIG_URL, loadSharedUi } from '../../react/load-script.js';
 import { HEADER_EVENTS, type HeaderEventName } from '../contract.js';
 import type { SdgHomeEvent, SdgLoginEvent, SdgLogoutEvent, SdgSettingsEvent } from '../types.js';
 import type { SdgHeaderIntrinsicProps } from './jsx.js';
-import { DEFAULT_LOADER_CONFIG_URL, loadSdgHeader } from './load-script.js';
 
 export interface SdgHeaderProps {
   siteTitle?: string;
@@ -28,7 +28,7 @@ export interface SdgHeaderProps {
   /** Called on Log Out. Required in practice for signed-in visitors: the header does not sign anyone out itself. */
   onLogout?: (event: SdgLogoutEvent) => void;
   /**
-   * The `{ src, integrity }` of the SRI-pinned header loader. Defaults to the edge's same-origin
+   * The `{ src, integrity }` of the SRI-pinned shared-ui loader. Defaults to the edge's same-origin
    * `/shared-ui/v1/loader.json`.
    */
   configUrl?: string;
@@ -70,7 +70,7 @@ export function SdgHeader({
 
   useEffect(() => {
     // The loader logs a failure with context; there is nothing else to do, since the page shows no header.
-    loadSdgHeader(configUrl).catch(() => undefined);
+    loadSharedUi(configUrl).catch(() => undefined);
   }, [configUrl]);
 
   useHeaderEvent(ref, HEADER_EVENTS.login, onLogin);

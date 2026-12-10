@@ -28,25 +28,12 @@
   display: block;
 }
 
-/*
- * Each row's contents: a centered container that stops at 1100px (portal-web's content column, so the edges line up)
- * and shrinks with the viewport below that, while the row's background and border stay full width. `fluid` removes
- * the cap (R25).
- */
+/* Each row's contents. Width, centring and side padding come from src/shared/layout.css, shared with the footer. */
 .container {
   display: flex;
   align-items: center;
   gap: var(--layout-padding-medium, 1rem);
-  width: 100%;
-  /* 1100px of content plus the side padding, like portal-web's column, so the content edges line up. */
-  max-width: calc(1100px + 2 * var(--layout-padding-medium, 1rem));
   height: 100%;
-  margin-inline: auto;
-  padding: var(--layout-padding-none, 0) var(--layout-padding-medium, 1rem);
-}
-
-.container-fluid {
-  max-width: none;
 }
 
 .utility {

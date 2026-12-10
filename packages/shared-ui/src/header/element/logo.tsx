@@ -140,3 +140,13 @@ export function BcLogo(): JSX.Element {
     </>
   );
 }
+
+/** The full logo alone, at every screen size: the footer's. */
+export function BcFullLogo(): JSX.Element {
+  return (
+    <LogoSvg part="full" viewBox="0 0 847.65 327.01">
+      <Mark />
+      <Wordmark />
+    </LogoSvg>
+  );
+}

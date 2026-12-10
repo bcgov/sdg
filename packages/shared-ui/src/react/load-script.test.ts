@@ -32,7 +32,7 @@ async function injected(): Promise<HTMLScriptElement> {
   return script;
 }
 
-describe('loadSdgHeader', () => {
+describe('loadSharedUi', () => {
   beforeEach(() => {
     document.head.replaceChildren();
     document.body.replaceChildren();
@@ -45,10 +45,10 @@ describe('loadSdgHeader', () => {
 
   it('fetches the same-origin loader.json uncached and injects the loader with its integrity', async () => {
     const fetchMock = stubFetch(() => json(CONFIG));
-    const { DEFAULT_LOADER_CONFIG_URL, loadSdgHeader } = await freshLoader();
+    const { DEFAULT_LOADER_CONFIG_URL, loadSharedUi } = await freshLoader();
     expect(DEFAULT_LOADER_CONFIG_URL).toBe('/shared-ui/v1/loader.json');
 
-    void loadSdgHeader();
+    void loadSharedUi();
     const script = await injected();
 
     expect(fetchMock).toHaveBeenCalledWith('/shared-ui/v1/loader.json', {
@@ -62,28 +62,30 @@ describe('loadSdgHeader', () => {
 
   it('fetches a given config URL', async () => {
     const fetchMock = stubFetch(() => json(CONFIG));
-    const { loadSdgHeader } = await freshLoader();
+    const { loadSharedUi } = await freshLoader();
 
-    void loadSdgHeader('/elsewhere/loader.json');
+    void loadSharedUi('/elsewhere/loader.json');
     await injected();
     expect(fetchMock).toHaveBeenCalledWith('/elsewhere/loader.json', expect.anything());
   });
 
-  it('fetches and injects nothing when sdg-header is already defined', async () => {
+  it.each(['sdg-header', 'sdg-footer'])('fetches and injects nothing when %s is already defined', async (defined) => {
     const fetchMock = stubFetch(() => json(CONFIG));
-    const { loadSdgHeader } = await freshLoader();
-    vi.spyOn(customElements, 'get').mockReturnValue(class extends HTMLElement {});
+    const { loadSharedUi } = await freshLoader();
+    vi.spyOn(customElements, 'get').mockImplementation((name) =>
+      name === defined ? class extends HTMLElement {} : undefined,
+    );
 
-    await expect(loadSdgHeader()).resolves.toBeUndefined();
+    await expect(loadSharedUi()).resolves.toBeUndefined();
     expect(fetchMock).not.toHaveBeenCalled();
     expect(headerScripts()).toHaveLength(0);
   });
 
   it('fetches once and injects one script for repeated calls, and resolves them all on load', async () => {
     const fetchMock = stubFetch(() => json(CONFIG));
-    const { loadSdgHeader } = await freshLoader();
-    const first = loadSdgHeader();
-    const second = loadSdgHeader();
+    const { loadSharedUi } = await freshLoader();
+    const first = loadSharedUi();
+    const second = loadSharedUi();
 
     expect(second).toBe(first);
     const script = await injected();
@@ -94,13 +96,13 @@ describe('loadSdgHeader', () => {
 
   it('injects nothing when the page already has a tag for the loader, and waits for the element', async () => {
     stubFetch(() => json(CONFIG));
-    const { loadSdgHeader } = await freshLoader();
+    const { loadSharedUi } = await freshLoader();
     const tag = document.createElement('script');
     tag.src = CONFIG.src;
     document.head.append(tag);
     const whenDefined = vi.spyOn(customElements, 'whenDefined').mockResolvedValue(class extends HTMLElement {});
 
-    await expect(loadSdgHeader()).resolves.toBeUndefined();
+    await expect(loadSharedUi()).resolves.toBeUndefined();
     expect(headerScripts()).toEqual([tag]);
     expect(whenDefined).toHaveBeenCalledWith('sdg-header');
   });
@@ -108,9 +110,9 @@ describe('loadSdgHeader', () => {
   it('logs shared-ui: and injects nothing when loader.json is a 404', async () => {
     stubFetch(() => new Response('Not Found', { status: 404 }));
     const consoleError = vi.spyOn(console, 'error').mockImplementation(() => undefined);
-    const { loadSdgHeader } = await freshLoader();
+    const { loadSharedUi } = await freshLoader();
 
-    await expect(loadSdgHeader()).rejects.toThrow('HTTP 404');
+    await expect(loadSharedUi()).rejects.toThrow('HTTP 404');
     expect(headerScripts()).toHaveLength(0);
     expect(consoleError).toHaveBeenCalledOnce();
     expect(consoleError).toHaveBeenCalledWith(
@@ -128,9 +130,9 @@ describe('loadSdgHeader', () => {
   ])('refuses %s, logging shared-ui: and injecting nothing', async (_name, body) => {
     stubFetch(() => json(body));
     const consoleError = vi.spyOn(console, 'error').mockImplementation(() => undefined);
-    const { loadSdgHeader } = await freshLoader();
+    const { loadSharedUi } = await freshLoader();
 
-    await expect(loadSdgHeader()).rejects.toThrow(/loader\.json/);
+    await expect(loadSharedUi()).rejects.toThrow(/loader\.json/);
     expect(headerScripts()).toHaveLength(0);
     expect(consoleError).toHaveBeenCalledWith(expect.stringMatching(/^shared-ui: /), expect.anything());
   });
@@ -138,18 +140,18 @@ describe('loadSdgHeader', () => {
   it('rejects and logs once on a loader script error, without injecting again', async () => {
     stubFetch(() => json(CONFIG));
     const consoleError = vi.spyOn(console, 'error').mockImplementation(() => undefined);
-    const { loadSdgHeader } = await freshLoader();
-    const load = loadSdgHeader();
+    const { loadSharedUi } = await freshLoader();
+    const load = loadSharedUi();
 
     (await injected()).dispatchEvent(new Event('error'));
-    await expect(load).rejects.toThrow('Failed to load the sdg-header loader from /shared-ui/v1/loader.js');
+    await expect(load).rejects.toThrow('Failed to load the shared-ui loader from /shared-ui/v1/loader.js');
     expect(consoleError).toHaveBeenCalledOnce();
     expect(consoleError).toHaveBeenCalledWith(
-      'shared-ui: header loader failed to load; the page shows no header',
+      'shared-ui: the loader failed to load; the page shows no shared-ui elements',
       expect.objectContaining({ src: '/shared-ui/v1/loader.js' }),
     );
 
-    await expect(loadSdgHeader()).rejects.toThrow('Failed to load the sdg-header loader');
+    await expect(loadSharedUi()).rejects.toThrow('Failed to load the shared-ui loader');
     expect(headerScripts()).toHaveLength(1);
   });
 });

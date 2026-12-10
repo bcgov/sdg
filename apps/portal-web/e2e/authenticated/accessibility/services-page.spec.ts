@@ -17,7 +17,9 @@ async function expectNavigation(
   const tab = browserName === 'webkit' ? 'Alt+Tab' : 'Tab';
   const main = page.getByRole('main');
   const header = page.locator('sdg-header');
-  const footer = page.getByRole('contentinfo');
+  // The footer's own links are in its shadow root; the site's are slotted light-DOM children of <sdg-footer>, outside
+  // the shadow <footer>'s subtree, so links are found from the host.
+  const footer = page.locator('sdg-footer');
 
   const navLinks = NAV_LINKS.map((link) => header.getByRole('link', { name: link }));
 

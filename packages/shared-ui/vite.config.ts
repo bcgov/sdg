@@ -8,18 +8,20 @@ import { cdnBuildConfig, oxc } from './scripts/vite-builds.ts';
 
 const source = (path: string): string => fileURLToPath(new URL(`./src/${path}`, import.meta.url));
 
-/** Copies the pre-load CSS rule to dist/header/preload.css for the package's `./header/preload.css` export. */
+/** Copies each element's pre-load CSS rule to dist/<element>/preload.css for the package's `./<element>/preload.css` exports. */
 function preloadCss(): Plugin {
   return {
     name: 'shared-ui:preload-css',
     generateBundle() {
-      const css = readFileSync(source('header/preload.css'), 'utf8');
-      this.emitFile({ type: 'asset', fileName: 'header/preload.css', source: css });
+      for (const element of ['header', 'footer']) {
+        const css = readFileSync(source(`${element}/preload.css`), 'utf8');
+        this.emitFile({ type: 'asset', fileName: `${element}/preload.css`, source: css });
+      }
     },
   };
 }
 
-// `vite build` → dist/header/index.js and dist/header/react/index.js for in-repo apps: preact and react stay external.
+// `vite build` → dist/{header,footer}/index.js and dist/{header,footer}/react/index.js for in-repo apps: preact and react stay external.
 // `vite build --mode cdn` → dist/cdn/v<SHARED_UI_MAJOR>/bundles/shared-ui-<hash>.js, one classic IIFE script with
 // Preact and everything else bundled and no chunks, so a rollout can never pair a new entry with old chunks; plus
 // dist/release.json (path, integrity, sequence) for the signer, outside the served tree. The loaders are built only by
@@ -29,7 +31,12 @@ export default defineConfig(({ mode }) =>
     ? cdnBuildConfig()
     : defineLibraryConfig({
         platform: 'browser',
-        entry: { 'header/index': source('header/index.ts'), 'header/react/index': source('header/react/index.ts') },
+        entry: {
+          'header/index': source('header/index.ts'),
+          'header/react/index': source('header/react/index.ts'),
+          'footer/index': source('footer/index.ts'),
+          'footer/react/index': source('footer/react/index.ts'),
+        },
         overrides: { oxc, plugins: [preloadCss()] },
       }),
 );

@@ -1,7 +1,7 @@
 # @repo/shared-ui
 
-Shared UI served to any website from the edge. Today that is one component: the SDG header, a `<sdg-header>` custom
-element built with Preact.
+Shared UI served to any website from the edge: the SDG header (`<sdg-header>`) and the B.C. government footer
+(`<sdg-footer>`), custom elements built with Preact.
 
 Every site loads shared-ui the same way, with one loader script tag pinned with Subresource Integrity (`integrity`),
 so every site runs the same release. That one tag loads every shared-ui element: they ship together in one bundle,
@@ -197,6 +197,42 @@ header.addEventListener('sdg-logout', async () => {
 });
 ```
 
+## Adding the footer to a site
+
+`<sdg-footer>` is the B.C. government footer, matching the BCDS footer: the land acknowledgement, the B.C. logo, the
+contact sentence ("Call, email or text us, or find a service centre") and the copyright line, plus your own links
+under "More Info". Those parts are fixed; your links and `fluid` are all you set. It comes from the same loader tag as
+the header, so a site that already loads the header needs only the pre-load rule and the markup. A site without the
+header follows steps 1 and 3 above.
+
+Add the footer's pre-load rule next to the header's. Until the script defines the element it hides your raw links, so
+they never flash unstyled. It reserves no height: the footer sits at the bottom of the page and appears when the
+script loads.
+
+```css
+sdg-footer:not(:defined) > * {
+  display: none;
+}
+```
+
+Then the markup, after your `<main>`:
+
+```html
+<sdg-footer>
+  <a slot="links" href="https://www2.gov.bc.ca/gov/content/home/disclaimer">Disclaimer</a>
+  <a slot="links" href="https://www2.gov.bc.ca/gov/content/home/privacy">Privacy</a>
+</sdg-footer>
+```
+
+| Attribute or slot | Meaning                                                                                                                                                                                      |
+| ----------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `links` slot      | Your links, each an `<a slot="links">`, listed under "More Info" in document order. With none, the footer leaves out the list and its heading.                                               |
+| `fluid`           | Boolean: present (any value) makes the contents full width, like the header's. Set it the same way on both, so their contents line up: without it both stop at 1100px and shrink below that. |
+
+The footer never navigates or handles clicks itself: each link's `href`, `target`, `rel` and `aria-label` work as you
+wrote them, and router links work too. The footer has no events. If the script never loads, the page shows no footer
+and the pre-load rule keeps your links hidden, as the header's keeps its nav hidden.
+
 ## What visitors see when a check fails
 
 No header, never an unverified one. Whatever fails, visitors see the empty band the pre-load rule reserves and no Log
@@ -263,6 +299,21 @@ import { SdgHeader } from '@repo/shared-ui/header/react';
 
 TanStack Router's `Link` sets `aria-current="page"` on itself while its route is active, with no extra props.
 
+The footer's wrapper, `<SdgFooter>` from `@repo/shared-ui/footer/react`, takes your links as children and `fluid`,
+`configUrl` and `className` as props. It shares one loader fetch and one `<script>` with `<SdgHeader>`: a page that
+renders both loads shared-ui once.
+
+```tsx
+import '@repo/shared-ui/footer/preload.css';
+import { SdgFooter } from '@repo/shared-ui/footer/react';
+
+<SdgFooter>
+  <a slot="links" href="https://www2.gov.bc.ca/gov/content/home/privacy" target="_blank" rel="noopener noreferrer">
+    Privacy
+  </a>
+</SdgFooter>;
+```
+
 | Prop                                 | Maps to                                                                      |
 | ------------------------------------ | ---------------------------------------------------------------------------- |
 | `siteTitle`, `userName`, `loginHref` | The attributes above; `undefined` leaves the attribute off.                  |
@@ -277,6 +328,7 @@ are on `HTMLElementEventMap`, so `addEventListener('sdg-logout', …)` is typed.
 ## Versions
 
 Only the major is in the URL (`v1`). Within a major the loader's URL and bytes never change, so its `integrity` stays
-valid. A breaking change to any element (its attributes, slots or events, the header's reserved height, or what the
-pre-load rule targets) ships as a new major for all of shared-ui with a new loader URL, and the previous major keeps being served while it is supported.
+valid. A breaking change to any element (renaming or removing its attributes, slots or events or changing what they mean,
+the header's reserved height, or what a pre-load rule targets) ships as a new major for all of shared-ui with a new loader URL, and the previous major keeps being served while it is supported.
+Adding an attribute, slot, event or element is not breaking: it ships within the major.
 Everything else, rollbacks included, reaches your visitors on their next page load through a newly signed manifest.
