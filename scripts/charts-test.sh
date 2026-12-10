@@ -123,10 +123,12 @@ for env in pr test prod; do
     pr) target=12 environment='' namespace=example-dev ;;
     *) target="$env" environment="$env" namespace="example-${env}" ;;
   esac
+  # Prod's deploy requires CONSOLE_ALLOWED_RANGES (SDG-786); PRs and test leave the console open without it.
+  ranges="$([ "$env" = prod ] && echo '198.51.100.0/24 2001:db8::/32' || true)"
   deploy_env=(TARGET="$target" ENVIRONMENT="$environment" TAG=0123abc REPOSITORY=example/sdg OC_NAMESPACE="$namespace"
     OC_SERVER=https://api.gold.devops.gov.bc.ca:6443 KEYCLOAK_ISSUER_URL=https://keycloak.example.com/realms/portal
     KEYCLOAK_CLIENT_ID=portal KEYCLOAK_CONSOLE_CLIENT_ID=console VAULT_SECRET_PATH='' OBSERVABILITY=true
-    LOADERS_LOCK="$LOADERS_LOCK")
+    LOADERS_LOCK="$LOADERS_LOCK" CONSOLE_ALLOWED_RANGES="$ranges")
   outputs="$(env "${deploy_env[@]}" ../scripts/deploy-values.sh outputs)"
   release="$(sed -n 's/^release=//p' <<< "$outputs")"
   values_file="../$(sed -n 's/^values_file=//p' <<< "$outputs")"
@@ -148,6 +150,11 @@ for env in pr test prod; do
   expect_rendered "$env" "$manifests" "agent-inject-secret-console-api.env: \"?example-(non)?prod/console-api\"?$" "reads console-api's secrets from <role>/console-api"
   expect_rendered "$env" "$manifests" "value: \"?http://${release}-console-api:3000\"?$" "sends the console host's /api to console-api"
   expect_rendered "$env" "$manifests" "image: ghcr.io/example/sdg/gateway-api:0123abc" "deploys gateway-api"
+  if [ "$env" = prod ]; then
+    expect_rendered "$env" "$manifests" 'value: "?198\.51\.100\.0/24 2001:db8::/32"?$' "limits the console host to CONSOLE_ALLOWED_RANGES"
+  elif grep -q CONSOLE_ALLOWED_RANGES <<< "$manifests"; then
+    echo "FAIL: $env limits the console host without CONSOLE_ALLOWED_RANGES" >&2; exit 1
+  else echo "PASS: $env leaves the console host open"; fi
   expect_rendered "$env" "$manifests" "image: ghcr.io/example/sdg/shared-ui:0123abc" "deploys shared-ui"
   expect_rendered "$env" "$manifests" "value: \"?http://${release}-shared-ui:8080\"?$" "sends the portal host's /shared-ui/ to shared-ui"
   expect_rendered "$env" "$(grep -A1 'name: SHARED_UI_KEYSET$' <<< "$manifests")" "value: \"?${env}\"?$" \

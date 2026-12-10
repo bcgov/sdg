@@ -52,7 +52,9 @@ console.sdg.localhost {
 	import logging
 	import waf
 	encode zstd gzip
-	# Never in maintenance mode (Caddyfile, SDG-785).
+	# CONSOLE_ALLOWED_RANGES as in production (compose.yaml allows every address by default; SDG-786). Never in
+	# maintenance mode (Caddyfile, SDG-785).
+	import console_allowed_ranges
 	import collect_{$TELEMETRY:off}
 	import api_proxy {$CONSOLE_API_URL}
 	reverse_proxy {$CONSOLE_WEB_URL}

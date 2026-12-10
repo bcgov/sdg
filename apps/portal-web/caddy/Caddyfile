@@ -13,8 +13,11 @@
 	# TLS ends at the OpenShift router, so Caddy sees plain http. Trust the router's X-Forwarded-* (it reaches the edge
 	# from the cluster network; the NetworkPolicy admits only the router namespace) so portal-api gets
 	# X-Forwarded-Proto: https and the real client IP. Without it the Secure session cookie is never set (invalid_state).
+	# Strict: client_ip is the rightmost untrusted X-Forwarded-For entry (the address the router saw), so a caller can't
+	# pass the console's network check (common.caddy console_allowed_ranges) by sending its own X-Forwarded-For.
 	servers {
 		trusted_proxies static private_ranges
+		trusted_proxies_strict
 	}
 }
 
@@ -38,11 +41,14 @@ import common.caddy
 	# Every security_headers line allows react-aria's fixed touch-action and overscroll-behavior <style> elements by
 	# hash (common.caddy); portal-web's csp-hashes.test.ts checks each line. MAINTENANCE_MODE=on puts the portal and gateway
 	# hosts behind common.caddy's maintenance snippets (JSON 503 for /api*, the placeholder page on the portal host); the
-	# console host stays as it is.
+	# console host stays as it is. CONSOLE_ALLOWED_RANGES limits the console host to those networks (common.caddy
+	# console_allowed_ranges, SDG-786); the portal and gateway hosts never check it.
 
 	# Console: console-web, with /api to console-api.
 	@console host {$CONSOLE_HOST:console.invalid}
 	handle @console {
+		# First, so a caller outside CONSOLE_ALLOWED_RANGES reaches nothing behind it (SDG-786).
+		import console_allowed_ranges
 		# Never in maintenance mode: the console is limited to IDIR admins and finishes PROD's setup (SDG-785).
 		import collect_{$TELEMETRY:off}
 		import api_proxy {$CONSOLE_API_URL}

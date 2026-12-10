@@ -23,7 +23,7 @@ write_lock "$LOCK_DIR/loaders.lock.json" "$INTEGRITY_PR"
 # PR defaults; each case overrides what it tests
 base_env() {
   export TARGET=12 TAG=0123abc REPOSITORY=Acme/sdg ENVIRONMENT='' VAULT_SECRET_PATH='' CONSOLE_VAULT_SECRET_PATH='' OBSERVABILITY=''
-  export MAINTENANCE_MODE=''
+  export MAINTENANCE_MODE='' CONSOLE_ALLOWED_RANGES=''
   export OC_NAMESPACE=d62e77-dev OC_SERVER=https://api.gold.devops.gov.bc.ca:6443
   export KEYCLOAK_ISSUER_URL=https://dev.loginproxy.gov.bc.ca/auth/realms/standard KEYCLOAK_CLIENT_ID=sdg-1234
   export KEYCLOAK_CONSOLE_CLIENT_ID=sdg-console-5678
@@ -86,7 +86,7 @@ expect "test release is <repo>-test" "$outputs" "release=sdg-test"
 expect "test values file is values-test.yaml" "$outputs" "values_file=charts/sdg/values-test.yaml"
 
 base_env
-export TARGET=prod ENVIRONMENT=prod OC_NAMESPACE=d62e77-prod OC_SERVER=https://api.silver.devops.gov.bc.ca:6443
+export TARGET=prod ENVIRONMENT=prod OC_NAMESPACE=d62e77-prod OC_SERVER=https://api.silver.devops.gov.bc.ca:6443 CONSOLE_ALLOWED_RANGES=192.0.2.0/24
 values="$("$SCRIPT" values)"; outputs="$("$SCRIPT" outputs)"
 expect "prod Vault role is <plate>-prod" "$values" "    role: \"d62e77-prod\""
 expect "prod Vault secret path is <plate>-prod/portal-api" "$values" "    secretPath: \"d62e77-prod/portal-api\""
@@ -150,7 +150,7 @@ expect "test reports to <plate>-tools" "$values" "    scraperNamespace: \"d62e77
 expect "test environment label is test" "$values" "    environment: \"test\""
 
 base_env
-export OBSERVABILITY=true TARGET=prod ENVIRONMENT=prod OC_NAMESPACE=d62e77-prod
+export OBSERVABILITY=true TARGET=prod ENVIRONMENT=prod OC_NAMESPACE=d62e77-prod CONSOLE_ALLOWED_RANGES=192.0.2.0/24
 values="$("$SCRIPT" values)"
 expect "prod reports to its own stack" "$values" "    collectorHost: \"observability-alloy.d62e77-prod.svc\""
 expect "prod is scraped from <plate>-prod" "$values" "    scraperNamespace: \"d62e77-prod\""
@@ -164,7 +164,7 @@ base_env
 export TARGET=test ENVIRONMENT=test OC_NAMESPACE=d62e77-test
 expect "test edge gets the test keyset's loader integrity" "$("$SCRIPT" values)" "  sharedUiLoaderIntegrity: \"${INTEGRITY_TEST}\""
 base_env
-export TARGET=prod ENVIRONMENT=prod OC_NAMESPACE=d62e77-prod
+export TARGET=prod ENVIRONMENT=prod OC_NAMESPACE=d62e77-prod CONSOLE_ALLOWED_RANGES=192.0.2.0/24
 expect "prod edge gets the prod keyset's loader integrity" "$("$SCRIPT" values)" "  sharedUiLoaderIntegrity: \"${INTEGRITY_PROD}\""
 
 # Maintenance mode (SDG-785): unset is on for prod (until launch) and off for PRs and test; true/false override it
@@ -175,14 +175,31 @@ base_env
 export TARGET=test ENVIRONMENT=test OC_NAMESPACE=d62e77-test
 expect "maintenance mode is off by default for test" "$(edge_block)" "  maintenanceMode: false"
 base_env
-export TARGET=prod ENVIRONMENT=prod OC_NAMESPACE=d62e77-prod
+export TARGET=prod ENVIRONMENT=prod OC_NAMESPACE=d62e77-prod CONSOLE_ALLOWED_RANGES=192.0.2.0/24
 expect "maintenance mode is on by default for prod" "$(edge_block)" "  maintenanceMode: true"
 base_env
-export MAINTENANCE_MODE=false TARGET=prod ENVIRONMENT=prod OC_NAMESPACE=d62e77-prod
+export MAINTENANCE_MODE=false TARGET=prod ENVIRONMENT=prod OC_NAMESPACE=d62e77-prod CONSOLE_ALLOWED_RANGES=192.0.2.0/24
 expect "MAINTENANCE_MODE=false takes prod out of maintenance" "$(edge_block)" "  maintenanceMode: false"
 base_env
 export MAINTENANCE_MODE=true
 expect "MAINTENANCE_MODE=true puts a PR in maintenance" "$(edge_block)" "  maintenanceMode: true"
+
+# Console ranges (SDG-786): required for prod, optional elsewhere; spaces or commas between entries
+base_env
+if grep -q consoleAllowedRanges <<< "$(edge_block)"; then echo "FAIL: a PR without CONSOLE_ALLOWED_RANGES output a list"; FAILED=1
+else echo "PASS: a PR without CONSOLE_ALLOWED_RANGES leaves the console open"; fi
+base_env
+export TARGET=prod ENVIRONMENT=prod OC_NAMESPACE=d62e77-prod
+if out="$("$SCRIPT" values 2>&1)"; then echo "FAIL: prod deployed without CONSOLE_ALLOWED_RANGES"; FAILED=1
+elif grep -q CONSOLE_ALLOWED_RANGES <<< "$out"; then echo "PASS: prod without CONSOLE_ALLOWED_RANGES fails, naming it"
+else echo "FAIL: prod's error does not name CONSOLE_ALLOWED_RANGES: $out"; FAILED=1; fi
+base_env
+export CONSOLE_ALLOWED_RANGES='198.51.100.0/24, 2001:db8::/32  203.0.113.7'
+ranges="$(edge_block)"
+expect "CONSOLE_ALLOWED_RANGES becomes edge.consoleAllowedRanges" "$ranges" "  consoleAllowedRanges:"
+expect "comma-separated ranges split" "$ranges" '    - "198.51.100.0/24"'
+expect "IPv6 ranges are kept" "$ranges" '    - "2001:db8::/32"'
+expect "space-separated addresses split" "$ranges" '    - "203.0.113.7"'
 
 # rejects_lock <name> <pr integrity>: a lock whose pr entry is that value must fail, naming the keyset
 rejects_lock() {
@@ -206,6 +223,10 @@ else echo "PASS: a lock without the environment's keyset is rejected"; fi
 
 rejects "OBSERVABILITY other than true/false" OBSERVABILITY 'yes'
 rejects "MAINTENANCE_MODE other than true/false" MAINTENANCE_MODE 'on'
+rejects "a host name in CONSOLE_ALLOWED_RANGES" CONSOLE_ALLOWED_RANGES '198.51.100.0/24 vpn.gov.bc.ca'
+rejects "a glob in CONSOLE_ALLOWED_RANGES" CONSOLE_ALLOWED_RANGES '*'
+rejects "an empty entry in CONSOLE_ALLOWED_RANGES" CONSOLE_ALLOWED_RANGES '198.51.100.0/24,,10.0.0.1'
+rejects "a quote in CONSOLE_ALLOWED_RANGES" CONSOLE_ALLOWED_RANGES '198.51.100.0/24"'
 rejects "missing Keycloak issuer" KEYCLOAK_ISSUER_URL ''
 rejects "non-https Keycloak issuer" KEYCLOAK_ISSUER_URL 'http://keycloak.example.com'
 rejects "quote in Keycloak issuer" KEYCLOAK_ISSUER_URL 'https://x.example.com/"a'
