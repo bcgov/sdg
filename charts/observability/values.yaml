@@ -106,6 +106,19 @@ networkPolicy:
   # Namespaces the ingress controller runs in (Grafana's Route). Empty: OpenShift's router namespace as BC Gov
   # clusters label it (network.openshift.io/policy-group: ingress). Setting it replaces that default.
   ingressNamespaceSelector: {}
+  # Egress (charts/README.md, Network policies). An empty value keeps the OpenShift default from charts/common; setting
+  # it, or global.networkPolicy.<key> for the whole release, replaces that default.
+  # Namespace selector of the cluster DNS pods. Empty: openshift-dns (ports 5353 and 53).
+  dnsNamespaceSelector: {}
+  # Grafana's HTTPS out of the cluster (Keycloak, Vault), as [{ cidr, except, ports }]. Empty: TCP 443 to any address
+  # outside the private, CGNAT and link-local ranges.
+  externalEgress: []
+  # Alloy's Kubernetes API access (pod discovery), as [{ cidr, except, ports }]. Empty: TCP 6443 anywhere and TCP 443 to
+  # 172.30.0.1/32.
+  kubeApiEgress: []
+  # Ports Alloy may scrape on the source namespaces' sdg pods: the charts' sdg.gov.bc.ca/scrape-port values (the APIs'
+  # 3000, the edge's metrics listener 3003).
+  scrapePorts: [3000, 3003]
 
 nodeSelector: {}
 tolerations: []

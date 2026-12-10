@@ -1,6 +1,7 @@
 {{- if .Values.networkPolicy.enabled }}
 # The services with a database login (core-api, portal-api, console-api) connect on 5432; the cluster's own pods
-# (instances, pgBackRest) talk to each other on any port.
+# (instances, pgBackRest) talk to each other on any port. Outbound, they reach cluster DNS, each other and the Kubernetes
+# API (Patroni's leader election; PGO's backup Jobs exec through it), nothing else.
 apiVersion: networking.k8s.io/v1
 kind: NetworkPolicy
 metadata:
@@ -11,7 +12,7 @@ spec:
   podSelector:
     matchLabels:
       postgres-operator.crunchydata.com/cluster: {{ include "common.fullname" . }}
-  policyTypes: [Ingress]
+  policyTypes: [Ingress, Egress]
   ingress:
     - from:
         {{- range .Values.networkPolicy.clients }}
@@ -26,4 +27,11 @@ spec:
         - podSelector:
             matchLabels:
               postgres-operator.crunchydata.com/cluster: {{ include "common.fullname" . }}
+  egress:
+    {{- include "common.dnsEgressRule" . | nindent 4 }}
+    - to:
+        - podSelector:
+            matchLabels:
+              postgres-operator.crunchydata.com/cluster: {{ include "common.fullname" . }}
+    {{- include "common.kubeApiEgressRule" . | nindent 4 }}
 {{- end }}

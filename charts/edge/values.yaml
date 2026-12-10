@@ -84,6 +84,10 @@ networkPolicy:
   # Namespaces the ingress controller's pods run in. Empty: OpenShift's router namespace as BC Gov clusters label it
   # (matchLabels network.openshift.io/policy-group: ingress). Setting it replaces that default.
   ingressNamespaceSelector: {}
+  # Egress (charts/README.md, Network policies). An empty value keeps the OpenShift default from charts/common; setting
+  # it, or global.networkPolicy.<key> for the whole release, replaces that default.
+  # Namespace selector of the cluster DNS pods. Empty: openshift-dns (ports 5353 and 53).
+  dnsNamespaceSelector: {}
 
 podDisruptionBudget:
   enabled: false

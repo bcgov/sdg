@@ -1,0 +1,102 @@
+# SDG-777: outbound traffic is denied except what gateway-api calls.
+suite: gateway-api egress
+templates:
+  - templates/networkpolicy.yaml
+release:
+  name: sdg
+set:
+  global.image.registry: ghcr.io/acme/sdg
+  global.image.tag: pr-1
+tests:
+  - it: restricts egress to cluster DNS and core-api, nothing else (no database, Keycloak or Vault)
+    asserts:
+      - equal:
+          path: spec.policyTypes
+          value: [Ingress, Egress]
+      - equal:
+          path: spec.egress
+          value:
+            - &dns
+              to:
+                - namespaceSelector:
+                    matchLabels:
+                      kubernetes.io/metadata.name: openshift-dns
+              ports:
+                - port: 53
+                  protocol: UDP
+                - port: 53
+                  protocol: TCP
+                - port: 5353
+                  protocol: UDP
+                - port: 5353
+                  protocol: TCP
+            - &coreApi
+              to:
+                - podSelector:
+                    matchLabels:
+                      app.kubernetes.io/name: core-api
+                      app.kubernetes.io/instance: sdg
+              ports:
+                - port: 3000
+                  protocol: TCP
+
+  - it: adds Alloy's OTLP port in the collector's namespace only when a collector is configured
+    set:
+      global.observability.collectorHost: observability-alloy.abc123-tools.svc
+    asserts:
+      - lengthEqual:
+          path: spec.egress
+          count: 3
+      - equal:
+          path: spec.egress[2]
+          value:
+            to:
+              - namespaceSelector:
+                  matchLabels:
+                    kubernetes.io/metadata.name: abc123-tools
+                podSelector:
+                  matchLabels:
+                    app.kubernetes.io/name: alloy
+            ports:
+              - port: 4318
+                protocol: TCP
+
+  - it: selects Alloy in its own namespace when the collector host has no namespace
+    set:
+      global.observability.collectorHost: observability-alloy
+    asserts:
+      - equal:
+          path: spec.egress[2].to
+          value:
+            - podSelector:
+                matchLabels:
+                  app.kubernetes.io/name: alloy
+
+  - it: refuses a collector host that is not a Service host
+    set:
+      global.observability.collectorHost: alloy.example.com
+    asserts:
+      - failedTemplate:
+          errorPattern: collectorHost must be a Service host
+
+  - it: a scraper namespace alone adds no egress
+    set:
+      global.observability.scraperNamespace: abc123-tools
+    asserts:
+      - lengthEqual:
+          path: spec.egress
+          count: 2
+
+  - it: takes the DNS namespace from networkPolicy.dnsNamespaceSelector, else global.networkPolicy
+    set:
+      global.networkPolicy.dnsNamespaceSelector:
+        matchLabels:
+          kubernetes.io/metadata.name: global-dns
+      networkPolicy.dnsNamespaceSelector:
+        matchLabels:
+          kubernetes.io/metadata.name: kube-system
+    asserts:
+      - equal:
+          path: spec.egress[0].to[0].namespaceSelector.matchLabels
+          value:
+            kubernetes.io/metadata.name: kube-system

@@ -76,3 +76,10 @@ networkPolicy:
   enabled: true
   # app.kubernetes.io/name of the pods (same release) allowed to connect on 5432.
   clients: [core-api, portal-api, console-api]
+  # Egress (charts/README.md, Network policies). An empty value keeps the OpenShift default from charts/common; setting
+  # it, or global.networkPolicy.<key> for the whole release, replaces that default.
+  # Namespace selector of the cluster DNS pods. Empty: openshift-dns (ports 5353 and 53).
+  dnsNamespaceSelector: {}
+  # The Kubernetes API (Patroni's leader election, PGO's backup Jobs), as [{ cidr, except, ports }]. Empty: TCP 6443
+  # anywhere (the control plane, after the kubernetes Service's DNAT) and TCP 443 to 172.30.0.1/32 (that Service).
+  kubeApiEgress: []

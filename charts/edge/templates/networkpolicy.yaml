@@ -1,5 +1,5 @@
 {{- if .Values.networkPolicy.enabled }}
-# Only the ingress controller's pods reach the edge.
+# Only the ingress controller's pods reach the edge, and the edge reaches only its upstreams (egress).
 apiVersion: networking.k8s.io/v1
 kind: NetworkPolicy
 metadata:
@@ -10,7 +10,7 @@ spec:
   podSelector:
     matchLabels:
       {{- include "common.selectorLabels" . | nindent 6 }}
-  policyTypes: [Ingress]
+  policyTypes: [Ingress, Egress]
   ingress:
     - from:
         - namespaceSelector:
@@ -20,6 +20,25 @@ spec:
           protocol: TCP
     {{- with include "common.scraperIngressRule" (dict "context" . "port" 3003) }}
     # The observability stack's Alloy scrapes Caddy's metrics-only listener (doc 20).
+    {{- . | nindent 4 }}
+    {{- end }}
+  # Out: cluster DNS, each upstream that is set (upstreams.*, by chart name) and, when configured, the observability
+  # stack's Alloy (Faro, /collect).
+  {{- $upstreams := list
+    (list .Values.upstreams.portalApi "portal-api" 3000)
+    (list .Values.upstreams.consoleApi "console-api" 3000)
+    (list .Values.upstreams.gatewayApi "gateway-api" 3000)
+    (list .Values.upstreams.portalWeb "portal-web" 8080)
+    (list .Values.upstreams.consoleWeb "console-web" 8080)
+    (list .Values.upstreams.sharedUi "shared-ui" 8080) }}
+  egress:
+    {{- include "common.dnsEgressRule" . | nindent 4 }}
+    {{- range $upstream := $upstreams }}
+    {{- if index $upstream 0 }}
+    {{- include "common.peerEgressRule" (dict "context" $ "name" (index $upstream 1) "ports" (list (index $upstream 2))) | nindent 4 }}
+    {{- end }}
+    {{- end }}
+    {{- with include "common.collectorEgressRule" (dict "context" . "port" 12347) }}
     {{- . | nindent 4 }}
     {{- end }}
 {{- end }}

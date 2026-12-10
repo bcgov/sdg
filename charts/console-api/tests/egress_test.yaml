@@ -1,0 +1,182 @@
+# SDG-777: outbound traffic is denied except what console-api calls.
+suite: console-api egress
+templates:
+  - templates/networkpolicy.yaml
+release:
+  name: sdg
+set:
+  global.image.registry: ghcr.io/acme/sdg
+  global.image.tag: pr-1
+  global.consoleHost: sdg-console.example.com
+  keycloak.issuerUrl: https://keycloak.example.com/realms/portal
+  keycloak.clientId: sdg-console
+  vault.role: abc123-nonprod
+  vault.secretPath: abc123-nonprod/console-api
+  vault.serviceAccountName: abc123-vault
+tests:
+  - it: restricts egress to cluster DNS, core-api, its Postgres cluster and HTTPS to non-private addresses (Keycloak, Vault)
+    asserts:
+      - equal:
+          path: spec.policyTypes
+          value: [Ingress, Egress]
+      - equal:
+          path: spec.egress
+          value:
+            - &dns
+              to:
+                - namespaceSelector:
+                    matchLabels:
+                      kubernetes.io/metadata.name: openshift-dns
+              ports:
+                - port: 53
+                  protocol: UDP
+                - port: 53
+                  protocol: TCP
+                - port: 5353
+                  protocol: UDP
+                - port: 5353
+                  protocol: TCP
+            - &coreApi
+              to:
+                - podSelector:
+                    matchLabels:
+                      app.kubernetes.io/name: core-api
+                      app.kubernetes.io/instance: sdg
+              ports:
+                - port: 3000
+                  protocol: TCP
+            - &postgres
+              to:
+                - podSelector:
+                    matchLabels:
+                      postgres-operator.crunchydata.com/cluster: sdg-postgres
+              ports:
+                - port: 5432
+                  protocol: TCP
+            - &external
+              to:
+                - ipBlock:
+                    cidr: 0.0.0.0/0
+                    except:
+                      - 10.0.0.0/8
+                      - 100.64.0.0/10
+                      - 169.254.0.0/16
+                      - 172.16.0.0/12
+                      - 192.168.0.0/16
+              ports:
+                - port: 443
+                  protocol: TCP
+
+  - it: adds Alloy's OTLP port in the collector's namespace only when a collector is configured
+    set:
+      global.observability.collectorHost: observability-alloy.abc123-tools.svc
+    asserts:
+      - lengthEqual:
+          path: spec.egress
+          count: 5
+      - equal:
+          path: spec.egress[4]
+          value:
+            to:
+              - namespaceSelector:
+                  matchLabels:
+                    kubernetes.io/metadata.name: abc123-tools
+                podSelector:
+                  matchLabels:
+                    app.kubernetes.io/name: alloy
+            ports:
+              - port: 4318
+                protocol: TCP
+
+  - it: selects Alloy in its own namespace when the collector host has no namespace
+    set:
+      global.observability.collectorHost: observability-alloy
+    asserts:
+      - equal:
+          path: spec.egress[4].to
+          value:
+            - podSelector:
+                matchLabels:
+                  app.kubernetes.io/name: alloy
+
+  - it: refuses a collector host that is not a Service host
+    set:
+      global.observability.collectorHost: alloy.example.com
+    asserts:
+      - failedTemplate:
+          errorPattern: collectorHost must be a Service host
+
+  - it: a scraper namespace alone adds no egress
+    set:
+      global.observability.scraperNamespace: abc123-tools
+    asserts:
+      - lengthEqual:
+          path: spec.egress
+          count: 4
+
+  - it: takes the DNS namespace from networkPolicy.dnsNamespaceSelector, else global.networkPolicy
+    set:
+      global.networkPolicy.dnsNamespaceSelector:
+        matchLabels:
+          kubernetes.io/metadata.name: global-dns
+      networkPolicy.dnsNamespaceSelector:
+        matchLabels:
+          kubernetes.io/metadata.name: kube-system
+    asserts:
+      - equal:
+          path: spec.egress[0].to[0].namespaceSelector.matchLabels
+          value:
+            kubernetes.io/metadata.name: kube-system
+
+  - it: replaces the external default with global.networkPolicy.externalEgress (ports default to 443)
+    set:
+      global.networkPolicy.externalEgress:
+        - cidr: 142.34.0.0/16
+    asserts:
+      - lengthEqual:
+          path: spec.egress
+          count: 4
+      - equal:
+          path: spec.egress[3]
+          value:
+            to:
+              - ipBlock:
+                  cidr: 142.34.0.0/16
+            ports:
+              - port: 443
+                protocol: TCP
+
+  - it: a chart's own networkPolicy.externalEgress wins over the global one
+    set:
+      global.networkPolicy.externalEgress:
+        - cidr: 142.34.0.0/16
+      networkPolicy.externalEgress:
+        - cidr: 142.34.208.0/24
+          ports: [443, 8200]
+    asserts:
+      - equal:
+          path: spec.egress[3]
+          value:
+            to:
+              - ipBlock:
+                  cidr: 142.34.208.0/24
+            ports:
+              - port: 443
+                protocol: TCP
+              - port: 8200
+                protocol: TCP
+
+  - it: follows database.clusterName to another PGO cluster
+    set:
+      database.clusterName: '{{ .Release.Name }}-db'
+    asserts:
+      - contains:
+          path: spec.egress
+          content:
+            to:
+              - podSelector:
+                  matchLabels:
+                    postgres-operator.crunchydata.com/cluster: sdg-db
+            ports:
+              - port: 5432
+                protocol: TCP

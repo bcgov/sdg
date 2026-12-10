@@ -1,0 +1,72 @@
+# SDG-777: the PGO cluster's pods reach only cluster DNS, each other and the Kubernetes API.
+suite: postgres egress
+templates:
+  - templates/networkpolicy.yaml
+release:
+  name: sdg
+tests:
+  - it: reaches only cluster DNS, the cluster's own pods and the Kubernetes API (Patroni, backup Jobs)
+    asserts:
+      - equal:
+          path: spec.policyTypes
+          value: [Ingress, Egress]
+      - equal:
+          path: spec.egress
+          value:
+            - to:
+                - namespaceSelector:
+                    matchLabels:
+                      kubernetes.io/metadata.name: openshift-dns
+              ports:
+                - port: 53
+                  protocol: UDP
+                - port: 53
+                  protocol: TCP
+                - port: 5353
+                  protocol: UDP
+                - port: 5353
+                  protocol: TCP
+            - to:
+                - podSelector:
+                    matchLabels:
+                      postgres-operator.crunchydata.com/cluster: sdg-postgres
+            - to:
+                - ipBlock:
+                    cidr: 0.0.0.0/0
+              ports:
+                - port: 6443
+                  protocol: TCP
+            - to:
+                - ipBlock:
+                    cidr: 172.30.0.1/32
+              ports:
+                - port: 443
+                  protocol: TCP
+
+  - it: replaces the Kubernetes API default with networkPolicy.kubeApiEgress
+    set:
+      networkPolicy.kubeApiEgress:
+        - cidr: 10.0.0.0/24
+          ports: [6443]
+    asserts:
+      - lengthEqual:
+          path: spec.egress
+          count: 3
+      - equal:
+          path: spec.egress[2]
+          value:
+            to:
+              - ipBlock:
+                  cidr: 10.0.0.0/24
+            ports:
+              - port: 6443
+                protocol: TCP
+
+  - it: never gets the HTTPS-out rule or an Alloy rule, even with observability configured
+    set:
+      global.observability.collectorHost: observability-alloy.abc123-tools.svc
+      global.observability.scraperNamespace: abc123-tools
+    asserts:
+      - lengthEqual:
+          path: spec.egress
+          count: 4

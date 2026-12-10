@@ -58,6 +58,9 @@ database:
   # PGO's CA (<cluster>-cluster-cert), trusted through NODE_EXTRA_CA_CERTS. Empty: the system trust store.
   caSecretName: '{{ .Release.Name }}-postgres-cluster-cert'
   caSecretKey: ca.crt
+  # The PGO PostgresCluster these pods may connect to (egress to its postgres-operator.crunchydata.com/cluster pods).
+  # Empty: <release>-postgres.
+  clusterName: '{{ .Release.Name }}-postgres'
 
 # PR-level requests by default, so TEST and PROD inherit them too; raise them per environment if needed.
 resources:
@@ -71,6 +74,13 @@ networkPolicy:
   enabled: true
   # app.kubernetes.io/name of the pods (same release) that call core-api: the forwarders.
   clients: [portal-api, console-api, gateway-api]
+  # Egress (charts/README.md, Network policies). An empty value keeps the OpenShift default from charts/common; setting
+  # it, or global.networkPolicy.<key> for the whole release, replaces that default.
+  # Namespace selector of the cluster DNS pods. Empty: openshift-dns (ports 5353 and 53).
+  dnsNamespaceSelector: {}
+  # HTTPS out of the cluster (Keycloak), as [{ cidr, except, ports }]. Empty: TCP 443 to any address outside the
+  # private, CGNAT and link-local ranges.
+  externalEgress: []
 
 podDisruptionBudget:
   enabled: false

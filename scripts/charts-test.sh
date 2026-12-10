@@ -67,10 +67,11 @@ done
 
 helm unittest --strict "${LEAF_CHARTS[@]}" sdg observability
 
-# helm-unittest can't select a disabled subchart's templates, so the umbrella condition is checked here.
+# helm-unittest can't select a disabled subchart's templates, so the umbrella condition is checked here. Only resource
+# labels count (metadata.labels, indented 4): the edge's egress still names the upstream's pods, which then match none.
 for chart in portal-web shared-ui; do
   # shellcheck disable=SC2046
-  if helm template sdg sdg $(umbrella_values) --set "${chart}.enabled=false" | grep -q "app.kubernetes.io/name: ${chart}"; then
+  if helm template sdg sdg $(umbrella_values) --set "${chart}.enabled=false" | grep -q "^    app.kubernetes.io/name: ${chart}$"; then
     echo "FAIL: sdg with ${chart}.enabled=false still renders ${chart} resources" >&2
     exit 1
   fi
@@ -84,10 +85,24 @@ validate() {
     -schema-location 'https://raw.githubusercontent.com/datreeio/CRDs-catalog/main/{{.Group}}/{{.ResourceKind}}_{{.ResourceAPIVersion}}.json'
 }
 
+# Every NetworkPolicy restricts egress too (SDG-777), so a new chart's policy can't leave outbound traffic open.
+# expect_egress <description> <manifests>
+expect_egress() {
+  local policies restricted
+  policies="$(grep -c '^kind: NetworkPolicy$' <<< "$2" || true)"
+  restricted="$(grep -cE '^  policyTypes: \[(Ingress, )?Egress\]$' <<< "$2" || true)"
+  if [ "$policies" -gt 0 ] && [ "$policies" = "$restricted" ]; then echo "PASS: $1 restricts egress in all ${policies} NetworkPolicies"
+  else echo "FAIL: $1 has ${policies} NetworkPolicies, ${restricted} with Egress" >&2; exit 1; fi
+}
+
 # shellcheck disable=SC2046
-helm template sdg sdg $(umbrella_values) | validate
+manifests="$(helm template sdg sdg $(umbrella_values))"
+validate <<< "$manifests"
+expect_egress sdg "$manifests"
 for values in values-tools.yaml values-prod.yaml; do
-  helm template observability observability -f "observability/${values}" "${OBSERVABILITY_VALUES[@]}" | validate
+  manifests="$(helm template observability observability -f "observability/${values}" "${OBSERVABILITY_VALUES[@]}")"
+  validate <<< "$manifests"
+  expect_egress "observability (${values})" "$manifests"
 done
 
 # The committed loaders.lock.json has only the dev keyset until a person generates pr, test and prod, so the rendered
@@ -117,6 +132,7 @@ for env in pr test prod; do
   values_file="../$(sed -n 's/^values_file=//p' <<< "$outputs")"
   manifests="$(helm template "$release" sdg -f "$values_file" -f <(env "${deploy_env[@]}" ../scripts/deploy-values.sh values))"
   validate <<< "$manifests"
+  expect_egress "$env" "$manifests"
   expect_rendered "$env" "$manifests" "image: ghcr.io/example/sdg/portal-api:0123abc" "deploys the tagged GHCR images"
   expect_rendered "$env" "$manifests" "image: ghcr.io/example/sdg/core-api:0123abc" "deploys core-api"
   expect_rendered "$env" "$manifests" 'PORTAL_CLIENT_ID: "?portal"?$' "gives core-api the portal client id"

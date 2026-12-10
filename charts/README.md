@@ -63,11 +63,37 @@ On first install portal-api, console-api and core-api pods wait (`CreateContaine
 
 The postgres chart creates one database, `portal`, and one login per service (`postgres.users`: `core`, `portal`, `console`). PGO writes each login's credentials to Secret `<release>-postgres-pguser-<login>`. Its init SQL gives each login a schema of its own name, which Postgres's default `search_path` resolves first, so no login can read another's tables; nothing lives in `public`. The database migrator (`database` image) applies the `core` schema as the `core` login, as core-api's initContainer; portal-api's own image (`node dist/migrate.js`) applies bff-core's sessions migrations to the `portal` schema as the `portal` login, as portal-api's initContainer, and schedules that login's `portal-prune-expired-sessions` job; console-api's image does the same in the `console` schema as the `console` login (`console-prune-expired-sessions`). portal-api and console-api reach core-api at `<chart>.coreApiUrl` (default `http://<release>-core-api:3000`). The chart also preloads pg_cron (`postgres.parameters`); the init SQL installs it, grants the `portal` and `console` logins its `cron` schema so they can schedule their own jobs, and schedules `purge-cron-run-details` as the superuser (`SELECT jobname, schedule FROM cron.job;`). PGO runs the init SQL only when it creates a cluster, so a change to it reaches an existing environment only by deleting the `PostgresCluster` and its PVCs, which a person does (never the deploy workflow); the next deploy recreates the cluster. compose mirrors the init SQL in `packages/database/dev-postgres/init-roles.sql`; change both together.
 
+## Network policies
+
+Every pod has a NetworkPolicy with both `Ingress` and `Egress`: it accepts only its callers and opens only the connections it needs (SDG-777). The egress helpers are in `charts/common/templates/_egress.tpl`.
+
+| Pods                               | May connect to                                                                                                              |
+| ---------------------------------- | --------------------------------------------------------------------------------------------------------------------------- |
+| portal-web, console-web, shared-ui | nothing (`egress: []`): Caddy serves files only                                                                             |
+| edge                               | DNS; each upstream that is set (`upstreams.*`: the APIs on 3000, the static servers on 8080)                                |
+| portal-api, console-api            | DNS; core-api 3000; their Postgres cluster 5432 (`database.clusterName`); HTTPS out (Keycloak, Vault)                       |
+| core-api                           | DNS; Postgres 5432; HTTPS out (Keycloak discovery, JWKS, userinfo)                                                          |
+| gateway-api                        | DNS; core-api 3000                                                                                                          |
+| Postgres (every PGO pod)           | DNS; the cluster's own pods (any port); the Kubernetes API (Patroni's leader election, backup Jobs)                         |
+| Alloy                              | DNS; Prometheus, Loki, Tempo; the source namespaces' `part-of: sdg` pods on `networkPolicy.scrapePorts`; the Kubernetes API |
+| Grafana                            | DNS; Prometheus, Loki, Tempo; HTTPS out (Keycloak, Vault)                                                                   |
+| Prometheus, Loki, Tempo            | DNS (Tempo also Prometheus 9090)                                                                                            |
+
+With `global.observability.collectorHost` set, the APIs also reach Alloy's OTLP port (4318) and the edge its Faro port (12347), in the namespace the host names (`observability-alloy.<namespace>.svc`; no namespace part means the release's own).
+
+NetworkPolicy can't match hostnames, so anything outside the cluster is an IP rule. Three settings have OpenShift defaults in the template; each is read from the chart's `networkPolicy.<key>`, then `global.networkPolicy.<key>` (one value for the whole release, e.g. in `charts/sdg/values-<env>.yaml`), and setting one replaces its default:
+
+- `dnsNamespaceSelector`: the cluster DNS pods' namespace, default `openshift-dns` (ports 5353, which OVN-Kubernetes matches after the `dns-default` Service's DNAT, and 53).
+- `externalEgress`: HTTPS out of the cluster, a list of `{ cidr, except, ports }` (ports default `[443]`). Default: TCP 443 to `0.0.0.0/0` except `10.0.0.0/8`, `100.64.0.0/10`, `169.254.0.0/16`, `172.16.0.0/12` and `192.168.0.0/16`, so no in-cluster pod or Service and no cloud metadata address matches it. Narrow it to Keycloak's and Vault's ranges where those are known and stable.
+- `kubeApiEgress`: the Kubernetes API, same shape. Default: TCP 6443 anywhere (the control plane after the `kubernetes` Service's DNAT) and TCP 443 to `172.30.0.1/32` (that Service on OpenShift). Narrow the CIDR to the control-plane nodes where known.
+
+Peers are selected by label, never by address. A peer whose chart is disabled matches no pod, so its rule allows nothing. Hostname-level control (an `EgressFirewall`) needs cluster-admin and isn't used.
+
 ## Observability
 
 `charts/observability` is installed on its own as release `observability` by `.github/workflows/observability.yml`: in `<plate>-tools` (`values-tools.yaml`; collects from `<plate>-dev` and `<plate>-test`) and in `<plate>-prod` (`values-prod.yaml`; its own namespace only). Its configs are `charts/observability/files/`, shared with `compose.observability.yaml`. Only Grafana has an Ingress, with Keycloak login; users need the `console`, `editor` or `viewer` client role.
 
-The app charts report to it through `global.observability` (`collectorHost`, `scraperNamespace`, `environment`), which `scripts/deploy-values.sh` fills in when the `OBSERVABILITY` variable is `true`. Left empty, nothing is rendered. Set, portal-api, console-api and core-api get `OTEL_*` env, the edge turns `/collect` on, their pods get `sdg.gov.bc.ca/scrape*` annotations and a NetworkPolicy rule for the stack's Alloy, and Alloy may scrape them. Alloy's read-only pod discovery (Role and RoleBinding `observability-discovery`) is made once per namespace by a person with `scripts/setup-openshift.sh --observability --apply`; the deploy account can't manage RBAC.
+The app charts report to it through `global.observability` (`collectorHost`, `scraperNamespace`, `environment`), which `scripts/deploy-values.sh` fills in when the `OBSERVABILITY` variable is `true`. Left empty, nothing is rendered. Set, portal-api, console-api and core-api get `OTEL_*` env, the edge turns `/collect` on, their pods get `sdg.gov.bc.ca/scrape*` annotations and a NetworkPolicy rule for the stack's Alloy, the APIs and the edge may send OTLP and Faro to it (egress), and Alloy may scrape them. Alloy's read-only pod discovery (Role and RoleBinding `observability-discovery`) is made once per namespace by a person with `scripts/setup-openshift.sh --observability --apply`; the deploy account can't manage RBAC.
 
 ## Where configuration lives
 
