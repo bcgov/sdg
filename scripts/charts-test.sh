@@ -125,10 +125,14 @@ for env in pr test prod; do
   esac
   # Prod's deploy requires CONSOLE_ALLOWED_RANGES (SDG-786); PRs and test leave the console open without it.
   ranges="$([ "$env" = prod ] && echo '198.51.100.0/24 2001:db8::/32' || true)"
+  # Prod's deploy requires the off-cluster backup bucket (SDG-758); test renders without it, PRs never back up.
+  s3_endpoint="$([ "$env" = prod ] && echo objects.example.gov.bc.ca || true)"
+  s3_bucket="$([ "$env" = prod ] && echo sdg-backups || true)"
   deploy_env=(TARGET="$target" ENVIRONMENT="$environment" TAG=0123abc REPOSITORY=example/sdg OC_NAMESPACE="$namespace"
     OC_SERVER=https://api.gold.devops.gov.bc.ca:6443 KEYCLOAK_ISSUER_URL=https://keycloak.example.com/realms/portal
     KEYCLOAK_CLIENT_ID=portal KEYCLOAK_CONSOLE_CLIENT_ID=console VAULT_SECRET_PATH='' OBSERVABILITY=true
-    LOADERS_LOCK="$LOADERS_LOCK" CONSOLE_ALLOWED_RANGES="$ranges")
+    LOADERS_LOCK="$LOADERS_LOCK" CONSOLE_ALLOWED_RANGES="$ranges"
+    PGBACKREST_S3_ENDPOINT="$s3_endpoint" PGBACKREST_S3_BUCKET="$s3_bucket")
   outputs="$(env "${deploy_env[@]}" ../scripts/deploy-values.sh outputs)"
   release="$(sed -n 's/^release=//p' <<< "$outputs")"
   values_file="../$(sed -n 's/^values_file=//p' <<< "$outputs")"
@@ -193,5 +197,16 @@ for env in pr test prod; do
     echo "PASS: pr runs Postgres without pgBackRest"
   else
     expect_rendered "$env" "$manifests" 'pgbackrest:' "backs Postgres up with pgBackRest"
+    expect_rendered "$env" "$manifests" 'repo1-cipher-type: aes-256-cbc' "encrypts repo1 (SDG-758)"
+    expect_rendered "$env" "$manifests" "name: ${release}-postgres-pgbackrest$" "reads the cipher passphrase from ${release}-postgres-pgbackrest"
+    expect_rendered "$env" "$manifests" "differential: '?0 9 \\* \\* 1-6'?$" "schedules daily differential backups"
   fi
+  if [ "$env" = prod ]; then
+    expect_rendered "$env" "$manifests" 'bucket: "?sdg-backups"?$' "backs up off the cluster to the S3 bucket"
+    expect_rendered "$env" "$manifests" 'repo2-cipher-type: aes-256-cbc' "encrypts the S3 repo"
+    expect_rendered "$env" "$manifests" "repo2-path: \"?/${release}-postgres\"?$" "keeps its S3 repo under /<release>-postgres"
+    expect_rendered "$env" "$(grep -A2 'name: db$' <<< "$manifests")" 'replicas: 2' "runs a Patroni standby"
+  elif grep -q 'repo2' <<< "$manifests"; then
+    echo "FAIL: $env renders an S3 repo without PGBACKREST_S3_*" >&2; exit 1
+  else echo "PASS: $env has no S3 repo without PGBACKREST_S3_*"; fi
 done

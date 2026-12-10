@@ -42,7 +42,11 @@ spec:
         replicaCertCopy:
           resources:
             {{- toYaml .Values.instances.sidecarResources | nindent 12 }}
-  {{- with .Values.parameters }}
+  {{- $parameters := deepCopy (.Values.parameters | default dict) }}
+  {{- if and .Values.backups.enabled .Values.backups.archiveTimeout (not (hasKey $parameters "archive_timeout")) }}
+  {{- $_ := set $parameters "archive_timeout" .Values.backups.archiveTimeout }}
+  {{- end }}
+  {{- with $parameters }}
   patroni:
     dynamicConfiguration:
       postgresql:
@@ -50,11 +54,36 @@ spec:
           {{- toYaml . | nindent 10 }}
   {{- end }}
   {{- if .Values.backups.enabled }}
+  {{- $backups := .Values.backups }}
+  {{- $s3 := $backups.s3 | default dict }}
+  {{- if and $s3.endpoint (not $s3.bucket) }}
+  {{- fail "postgres.backups.s3.bucket is required with backups.s3.endpoint" }}
+  {{- end }}
+  {{- if and $s3.endpoint (not $backups.encryption) }}
+  {{- fail "postgres.backups.s3 needs backups.encryption: the bucket only ever holds ciphertext" }}
+  {{- end }}
+  {{- $configSecret := $backups.configurationSecret | default (printf "%s-pgbackrest" (include "common.fullname" .)) }}
   backups:
     pgbackrest:
+      {{- if or $backups.encryption $s3.endpoint }}
+      # Cipher passphrases and S3 keys (s3.conf), from Vault; never rendered by this chart.
+      configuration:
+        - secret:
+            name: {{ $configSecret }}
+      {{- end }}
       global:
-        repo1-retention-full: {{ .Values.backups.retentionFull | quote }}
+        repo1-retention-full: {{ $backups.retentionFull | quote }}
         repo1-retention-full-type: count
+        {{- if $backups.encryption }}
+        repo1-cipher-type: aes-256-cbc
+        {{- end }}
+        {{- if $s3.endpoint }}
+        repo2-path: {{ $s3.path | default (printf "/%s" (include "common.fullname" .)) | quote }}
+        repo2-s3-uri-style: path
+        repo2-retention-full: {{ $s3.retentionDays | quote }}
+        repo2-retention-full-type: time
+        repo2-cipher-type: aes-256-cbc
+        {{- end }}
       sidecars:
         pgbackrest:
           resources:
@@ -70,13 +99,28 @@ spec:
           {{- toYaml .Values.backups.resources | nindent 10 }}
       repos:
         - name: repo1
+          {{- with $backups.schedules }}
+          schedules:
+            {{- toYaml . | nindent 12 }}
+          {{- end }}
           volume:
             volumeClaimSpec:
               accessModes: [ReadWriteOnce]
-              {{- with .Values.backups.storageClassName }}
+              {{- with $backups.storageClassName }}
               storageClassName: {{ . }}
               {{- end }}
               resources:
                 requests:
-                  storage: {{ .Values.backups.storage }}
+                  storage: {{ $backups.storage }}
+        {{- if $s3.endpoint }}
+        - name: repo2
+          {{- with $s3.schedules }}
+          schedules:
+            {{- toYaml . | nindent 12 }}
+          {{- end }}
+          s3:
+            endpoint: {{ $s3.endpoint | quote }}
+            bucket: {{ $s3.bucket | quote }}
+            region: {{ $s3.region | quote }}
+        {{- end }}
   {{- end }}

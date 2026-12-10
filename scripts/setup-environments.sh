@@ -13,8 +13,10 @@
 # Shared UI signing (docs/runbooks/shared-ui-signing.md) is only checked: SHARED_UI_SIGNING_KEY and
 # SHARED_UI_SIGNING_KEY_ID (test, prod, prod-resign), SHARED_UI_SIGNING_KEY_PR and SHARED_UI_SIGNING_KEY_ID_PR
 # (repository).  SHARED_UI_FLOOR_TEST and SHARED_UI_FLOOR_PROD are set to 0 when unset and never changed.
-# KEYCLOAK_ISSUER_URL, KEYCLOAK_CLIENT_ID and KEYCLOAK_CONSOLE_CLIENT_ID (per scope) and CONSOLE_ALLOWED_RANGES (prod) are
-# only checked: they are the team's to choose, so a missing one is reported with the command that sets it.
+# KEYCLOAK_ISSUER_URL, KEYCLOAK_CLIENT_ID and KEYCLOAK_CONSOLE_CLIENT_ID (per scope), CONSOLE_ALLOWED_RANGES and
+# PGBACKREST_S3_ENDPOINT/PGBACKREST_S3_BUCKET (prod) are only checked: they are the team's to choose, so a missing one is
+# reported with the command that sets it.  So is the <release>-postgres-pgbackrest Secret in test and prod (the backups'
+# cipher passphrases and S3 keys, docs/runbooks/database-backup-restore.md), which only a person creates, from Vault.
 #
 # Uses your own `gh` (repo admin) and `oc` logins.  Without --apply it checks the
 # setup and exits non-zero if anything is missing; it confirms secrets exist but
@@ -227,6 +229,8 @@ for scope in "${SCOPES[@]}"; do
   [ "$scope" != tools ] || names=(KEYCLOAK_ISSUER_URL GRAFANA_OIDC_CLIENT_ID)
   # The networks that may reach PROD's console host (SDG-786); its deploy fails without them.
   [ "$scope" != prod ] || names+=(CONSOLE_ALLOWED_RANGES)
+  # PROD's off-cluster backup bucket (SDG-758); its deploy fails without them. Optional for test.
+  [ "$scope" != prod ] || names+=(PGBACKREST_S3_ENDPOINT PGBACKREST_S3_BUCKET)
   for name in "${names[@]}"; do
     if [ -n "$(get_var "$scope" "$name")" ] || { [ "$scope" = tools ] && [ -n "$(get_var repo "$name")" ]; }; then
       echo "  ${name} variable for ${scope}: ok"
@@ -235,6 +239,16 @@ for scope in "${SCOPES[@]}"; do
       echo "  ${name} variable for ${scope}: missing; set it with gh variable set ${name} -R ${REPO}$([ "$scope" = repo ] || echo " --env ${scope}") --body <value>"
     fi
   done
+  # Encrypted backups (SDG-758): the deploy stops without this Secret. Checked only; never created or read here.
+  if [ "$scope" = test ] || [ "$scope" = prod ]; then
+    pgbackrest="${REPO#*/}-${scope}-postgres-pgbackrest"
+    if [ -n "$(oc get secret "$pgbackrest" -n "$ns" -o jsonpath='{.data.s3\.conf}' 2>/dev/null)" ]; then
+      echo "  secret/${pgbackrest} in ${ns}: ok"
+    else
+      MISSING=$((MISSING + 1))
+      echo "  secret/${pgbackrest} in ${ns}: missing; create it from Vault (docs/runbooks/database-backup-restore.md, First-time setup)"
+    fi
+  fi
 done
 have="$(gh variable get OC_SERVER -R "$REPO" 2>/dev/null || true)"
 if [ "$have" = "$SERVER" ]; then

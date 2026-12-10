@@ -5,6 +5,9 @@ postgres:
     storage: 384Mi
   backups:
     storage: 384Mi
+    # Encrypted with the passphrase in <release>-postgres-pgbackrest (docs/runbooks/database-backup-restore.md); the
+    # S3 repo comes from the PGBACKREST_S3_* variables (scripts/deploy-values.sh).
+    encryption: true
   # WAL kept is about max(max_wal_size, wal_keep_size): a quarter of the volume (Patroni's wal_keep_size is 128MB).
   # max_wal_size a little above PRs for the weekly load tests' writes.
   parameters:

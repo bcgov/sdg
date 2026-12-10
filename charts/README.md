@@ -55,6 +55,8 @@ core-api needs no secret: it only verifies the access tokens the forwarders pass
 
 Maintenance mode (SDG-785): `edge.maintenanceMode: true` (from the `MAINTENANCE_MODE` deploy variable, `scripts/deploy-values.sh`; unset is on for prod until it is set to `false` at launch, off for PRs and test) sets the edge's `MAINTENANCE_MODE=on`. The portal and gateway hosts' `/api*` then answer a JSON 503 and every other portal path a static placeholder page (503, `noindex`), so nothing reaches portal-web, portal-api or gateway-api, which still deploy and run; `/shared-ui/` stays open for other sites, and the gateway host's non-API paths stay 404. The console host is untouched: it is limited to IDIR admins and is needed to finish PROD's setup (see console access below). `oc set env deployment/<release>-edge MAINTENANCE_MODE=on` switches it at once, until the next deploy.
 
+Backups (SDG-758): `postgres.backups.encryption` encrypts every pgBackRest repo (`aes-256-cbc`) with the passphrases in the Secret `postgres.backups.configurationSecret` (default `<fullname>-pgbackrest`, key `s3.conf`), which no chart renders: a person creates it from Vault. `postgres.backups.schedules` (UTC cron) runs a weekly full and daily differential on repo1, and `backups.s3.schedules` the same an hour later on repo2, and `backups.archiveTimeout` (300 s) bounds the RPO. `postgres.backups.s3` (`endpoint`, `bucket`, `region`, `path`, `retentionDays`) adds `repo2` on OCIO Object Storage, which requires encryption and opens HTTPS-out egress for the PGO pods (`postgres.networkPolicy.externalEgress` replaces the default if the endpoint is in a private range). TEST and PROD turn encryption on; `scripts/deploy-values.sh` sets `s3` from the `PGBACKREST_S3_*` variables (required for PROD); PROD also runs `instances.replicas: 2`. Setup, checks and restores: [`docs/runbooks/database-backup-restore.md`](../docs/runbooks/database-backup-restore.md).
+
 Console access by network (SDG-786): `edge.consoleAllowedRanges` (addresses or CIDRs) sets the edge's `CONSOLE_ALLOWED_RANGES`, and every caller outside them gets a 403 on the console host; the portal and gateway hosts are unaffected. Empty (the default) renders nothing and allows every address; an entry that isn't an address or CIDR fails the render. `scripts/deploy-values.sh` sets it from the `CONSOLE_ALLOWED_RANGES` deploy variable, which PROD requires (its deploy fails without it) and any other environment may set, e.g. your own address as a `/32` on a PR to check access on and off the VPN (that PR's console smoke and console-web e2e checks then fail from GitHub's runners).
 
 Without Vault, create a Secret with `SESSION_SECRET` and `KEYCLOAK_CLIENT_SECRET` and pass `--set portal-api.vault.enabled=false --set portal-api.existingSecret=<name>` (likewise for `console-api`).
@@ -69,17 +71,17 @@ The postgres chart creates one database, `portal`, and one login per service (`p
 
 Every pod has a NetworkPolicy with both `Ingress` and `Egress`: it accepts only its callers and opens only the connections it needs (SDG-777). The egress helpers are in `charts/common/templates/_egress.tpl`.
 
-| Pods                               | May connect to                                                                                                              |
-| ---------------------------------- | --------------------------------------------------------------------------------------------------------------------------- |
-| portal-web, console-web, shared-ui | nothing (`egress: []`): Caddy serves files only                                                                             |
-| edge                               | DNS; each upstream that is set (`upstreams.*`: the APIs on 3000, the static servers on 8080)                                |
-| portal-api, console-api            | DNS; core-api 3000; their Postgres cluster 5432 (`database.clusterName`); HTTPS out (Keycloak, Vault)                       |
-| core-api                           | DNS; Postgres 5432; HTTPS out (Keycloak discovery, JWKS, userinfo)                                                          |
-| gateway-api                        | DNS; core-api 3000                                                                                                          |
-| Postgres (every PGO pod)           | DNS; the cluster's own pods (any port); the Kubernetes API (Patroni's leader election, backup Jobs)                         |
-| Alloy                              | DNS; Prometheus, Loki, Tempo; the source namespaces' `part-of: sdg` pods on `networkPolicy.scrapePorts`; the Kubernetes API |
-| Grafana                            | DNS; Prometheus, Loki, Tempo; HTTPS out (Keycloak, Vault)                                                                   |
-| Prometheus, Loki, Tempo            | DNS (Tempo also Prometheus 9090)                                                                                            |
+| Pods                               | May connect to                                                                                                                                            |
+| ---------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| portal-web, console-web, shared-ui | nothing (`egress: []`): Caddy serves files only                                                                                                           |
+| edge                               | DNS; each upstream that is set (`upstreams.*`: the APIs on 3000, the static servers on 8080)                                                              |
+| portal-api, console-api            | DNS; core-api 3000; their Postgres cluster 5432 (`database.clusterName`); HTTPS out (Keycloak, Vault)                                                     |
+| core-api                           | DNS; Postgres 5432; HTTPS out (Keycloak discovery, JWKS, userinfo)                                                                                        |
+| gateway-api                        | DNS; core-api 3000                                                                                                                                        |
+| Postgres (every PGO pod)           | DNS; the cluster's own pods (any port); the Kubernetes API (Patroni's leader election, backup Jobs); HTTPS out of the cluster only with an S3 backup repo |
+| Alloy                              | DNS; Prometheus, Loki, Tempo; the source namespaces' `part-of: sdg` pods on `networkPolicy.scrapePorts`; the Kubernetes API                               |
+| Grafana                            | DNS; Prometheus, Loki, Tempo; HTTPS out (Keycloak, Vault)                                                                                                 |
+| Prometheus, Loki, Tempo            | DNS (Tempo also Prometheus 9090)                                                                                                                          |
 
 With `global.observability.collectorHost` set, the APIs also reach Alloy's OTLP port (4318) and the edge its Faro port (12347), in the namespace the host names (`observability-alloy.<namespace>.svc`; no namespace part means the release's own).
 

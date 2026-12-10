@@ -3,7 +3,7 @@
 # so reusable-deploy.yml, charts-test.sh and deploy-values.test.sh share one computation.  No cluster access.
 #
 #   values   print a values file: images, hosts, Keycloak (portal-api, console-api, core-api), Vault settings and the
-#            edge's shared-ui loader integrity, maintenance mode and console ranges
+#            edge's shared-ui loader integrity, maintenance mode and console ranges, and the off-cluster backup repo
 #   outputs  print release=, url=, console_url=, gateway_url= and values_file= lines (for $GITHUB_OUTPUT)
 #
 # Environment (all validated; anything unexpected fails instead of reaching the YAML):
@@ -23,6 +23,12 @@
 #   CONSOLE_ALLOWED_RANGES  IP addresses or CIDRs (spaces or commas between them) that may reach the console host
 #                        (charts/edge consoleAllowedRanges, SDG-786); everyone else gets a 403. Required for prod (its
 #                        deploy fails without it); optional elsewhere, where unset leaves the console open.
+#   PGBACKREST_S3_ENDPOINT, PGBACKREST_S3_BUCKET  OCIO Object Storage host and bucket for the off-cluster backup repo
+#                        (charts/postgres backups.s3, SDG-758); both or neither. Required for prod (its deploy fails
+#                        without them); optional elsewhere. PRs never back up, so they ignore them.
+#   PGBACKREST_S3_REGION optional, default us-east-1 (ECS ignores it).  PGBACKREST_S3_PATH  optional repo prefix in the
+#                        bucket, default /<release>-postgres. Credentials and cipher passphrases are never variables:
+#                        docs/runbooks/database-backup-restore.md.
 #   LOADERS_LOCK         optional; default packages/shared-ui/loaders.lock.json. `values` reads the integrity of the
 #                        environment's keyset (pr for PRs, test, prod) from it; a missing or malformed entry fails.
 # `outputs` needs only TARGET, ENVIRONMENT, REPOSITORY and OC_SERVER.
@@ -80,6 +86,31 @@ case "${1:-}" in
       exit 1
     fi
     [ -z "$console_ranges" ] || console_ranges=$'\n'"  consoleAllowedRanges:${console_ranges}"
+    # The off-cluster backup repo (SDG-758). Prod fails closed: no bucket, no deploy. PRs don't back up at all.
+    check PGBACKREST_S3_ENDPOINT '^([A-Za-z0-9]([A-Za-z0-9.-]*[A-Za-z0-9])?(:[0-9]+)?)?$'
+    check PGBACKREST_S3_BUCKET '^([a-z0-9][a-z0-9.-]{1,61}[a-z0-9])?$'
+    check PGBACKREST_S3_REGION '^[a-z0-9-]*$'
+    check PGBACKREST_S3_PATH '^(/[A-Za-z0-9._-]+)*$'
+    if { [ -n "${PGBACKREST_S3_ENDPOINT:-}" ] && [ -z "${PGBACKREST_S3_BUCKET:-}" ]; } \
+      || { [ -z "${PGBACKREST_S3_ENDPOINT:-}" ] && [ -n "${PGBACKREST_S3_BUCKET:-}" ]; }; then
+      echo "PGBACKREST_S3_ENDPOINT and PGBACKREST_S3_BUCKET go together: set both or neither" >&2
+      exit 1
+    fi
+    if [ -z "${PGBACKREST_S3_ENDPOINT:-}" ] && [ "$ENVIRONMENT" = prod ]; then
+      echo "PGBACKREST_S3_ENDPOINT and PGBACKREST_S3_BUCKET are required for prod: set them on the prod GitHub environment (docs/runbooks/database-backup-restore.md)" >&2
+      exit 1
+    fi
+    backup_s3=''
+    if [ -n "${PGBACKREST_S3_ENDPOINT:-}" ] && [ -n "$ENVIRONMENT" ]; then
+      backup_s3="
+postgres:
+  backups:
+    s3:
+      endpoint: \"${PGBACKREST_S3_ENDPOINT}\"
+      bucket: \"${PGBACKREST_S3_BUCKET}\"
+      region: \"${PGBACKREST_S3_REGION:-us-east-1}\"
+      path: \"${PGBACKREST_S3_PATH:-/${release}-postgres}\""
+    fi
     plate="${OC_NAMESPACE%-*}"
     vault_role="${plate}-$([ "$ENVIRONMENT" = prod ] && echo prod || echo nonprod)"
     # The loader the edge's /shared-ui/v1/loader.json pins (KTD11): the keyset values-<env>.yaml gives shared-ui.
@@ -135,7 +166,7 @@ core-api:
     consoleClientId: "${KEYCLOAK_CONSOLE_CLIENT_ID}"
 edge:
   sharedUiLoaderIntegrity: "${loader_integrity}"
-  maintenanceMode: ${maintenance_mode}${console_ranges}
+  maintenanceMode: ${maintenance_mode}${console_ranges}${backup_s3}
 EOF
     ;;
   outputs)

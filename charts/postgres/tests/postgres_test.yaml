@@ -211,11 +211,13 @@ tests:
             shared_preload_libraries: pg_cron
             cron.database_name: portal
             cron.use_background_workers: 'on'
+            archive_timeout: 300
 
-  - it: renders no patroni section without parameters
+  - it: renders no patroni section without parameters or backups
     template: templates/postgrescluster.yaml
     set:
       parameters: null
+      backups.enabled: false
     asserts:
       - notExists:
           path: spec.patroni
@@ -257,3 +259,143 @@ tests:
               resources:
                 requests: { cpu: 5m, memory: 16Mi }
                 limits: { memory: 32Mi }
+
+  # SDG-758: scheduled, encrypted backups, off the cluster with S3
+  - it: schedules a weekly full and daily differential backup (UTC) on repo1
+    template: templates/postgrescluster.yaml
+    asserts:
+      - equal:
+          path: spec.backups.pgbackrest.repos[0].schedules
+          value:
+            full: '0 9 * * 0'
+            differential: '0 9 * * 1-6'
+
+  - it: archives WAL at least every 5 minutes (the RPO)
+    template: templates/postgrescluster.yaml
+    asserts:
+      - equal:
+          path: spec.patroni.dynamicConfiguration.postgresql.parameters.archive_timeout
+          value: 300
+
+  - it: keeps an archive_timeout set in parameters
+    template: templates/postgrescluster.yaml
+    set:
+      parameters.archive_timeout: 60
+    asserts:
+      - equal:
+          path: spec.patroni.dynamicConfiguration.postgresql.parameters.archive_timeout
+          value: 60
+
+  - it: sets no archive_timeout without backups
+    template: templates/postgrescluster.yaml
+    set:
+      backups.enabled: false
+    asserts:
+      - notExists:
+          path: spec.patroni.dynamicConfiguration.postgresql.parameters.archive_timeout
+
+  - it: leaves repo1 unencrypted, with no configuration Secret and no repo2, by default
+    template: templates/postgrescluster.yaml
+    asserts:
+      - notExists:
+          path: spec.backups.pgbackrest.configuration
+      - notExists:
+          path: spec.backups.pgbackrest.global["repo1-cipher-type"]
+      - lengthEqual:
+          path: spec.backups.pgbackrest.repos
+          count: 1
+
+  - it: encrypts repo1 with the passphrase from <fullname>-pgbackrest
+    template: templates/postgrescluster.yaml
+    set:
+      backups.encryption: true
+    asserts:
+      - equal:
+          path: spec.backups.pgbackrest.global["repo1-cipher-type"]
+          value: aes-256-cbc
+      - equal:
+          path: spec.backups.pgbackrest.configuration
+          value:
+            - secret:
+                name: sdg-postgres-pgbackrest
+
+  - it: reads the passphrase from backups.configurationSecret when set
+    template: templates/postgrescluster.yaml
+    set:
+      backups.encryption: true
+      backups.configurationSecret: other-pgbackrest
+    asserts:
+      - equal:
+          path: spec.backups.pgbackrest.configuration[0].secret.name
+          value: other-pgbackrest
+
+  - it: adds an encrypted repo2 on S3 (path-style, 35 days, under /<fullname>), scheduled an hour after repo1
+    template: templates/postgrescluster.yaml
+    set:
+      backups.encryption: true
+      backups.s3.endpoint: objects.example.gov.bc.ca
+      backups.s3.bucket: sdg-backups
+    asserts:
+      - equal:
+          path: spec.backups.pgbackrest.repos[1]
+          value:
+            name: repo2
+            schedules:
+              full: '0 10 * * 0'
+              differential: '0 10 * * 1-6'
+            s3:
+              endpoint: objects.example.gov.bc.ca
+              bucket: sdg-backups
+              region: us-east-1
+      - equal:
+          path: spec.backups.pgbackrest.global["repo2-cipher-type"]
+          value: aes-256-cbc
+      - equal:
+          path: spec.backups.pgbackrest.global["repo2-path"]
+          value: /sdg-postgres
+      - equal:
+          path: spec.backups.pgbackrest.global["repo2-s3-uri-style"]
+          value: path
+      - equal:
+          path: spec.backups.pgbackrest.global["repo2-retention-full"]
+          value: '35'
+      - equal:
+          path: spec.backups.pgbackrest.global["repo2-retention-full-type"]
+          value: time
+
+  - it: refuses an S3 repo without encryption
+    template: templates/postgrescluster.yaml
+    set:
+      backups.s3.endpoint: objects.example.gov.bc.ca
+      backups.s3.bucket: sdg-backups
+    asserts:
+      - failedTemplate:
+          errorPattern: needs backups.encryption
+
+  - it: refuses an S3 endpoint without a bucket
+    template: templates/postgrescluster.yaml
+    set:
+      backups.encryption: true
+      backups.s3.endpoint: objects.example.gov.bc.ca
+    asserts:
+      - failedTemplate:
+          errorPattern: bucket is required
+
+  - it: runs no backup schedules when backups.schedules is empty
+    template: templates/postgrescluster.yaml
+    set:
+      backups.schedules: null
+    asserts:
+      - notExists:
+          path: spec.backups.pgbackrest.repos[0].schedules
+
+  - it: has no pgBackRest at all with backups disabled, whatever else is set
+    template: templates/postgrescluster.yaml
+    set:
+      backups.enabled: false
+      backups.encryption: true
+      backups.s3.endpoint: objects.example.gov.bc.ca
+      backups.s3.bucket: sdg-backups
+    asserts:
+      - notExists:
+          path: spec.backups

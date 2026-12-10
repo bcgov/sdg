@@ -60,10 +60,39 @@ backups:
   # false: no pgBackRest (repo host, sidecars, backup Jobs, repo PVC), and PGO may remove it from an existing
   # cluster (authorizeBackupRemoval). For throwaway databases such as PR environments.
   enabled: true
-  # pgBackRest repo on a PVC.
+  # repo1: pgBackRest repo on a PVC in the namespace, for fast restores.
   storage: 1Gi
   storageClassName: ''
   retentionFull: 2
+  # Seconds: Postgres switches WAL segments at least this often, so the archive (every repo) is never further behind,
+  # the RPO (docs/runbooks/database-backup-restore.md). Rendered as parameters.archive_timeout unless that is set.
+  archiveTimeout: 300
+  # true: pgBackRest encrypts every repo (aes-256-cbc) with the passphrases in configurationSecret. A repo's cipher can't
+  # change once it holds backups (the runbook's rotation section). TEST and PROD turn it on (charts/sdg/values-*.yaml).
+  encryption: false
+  # A Secret this chart never renders (created from Vault, docs/runbooks/database-backup-restore.md), mounted by PGO as
+  # pgBackRest configuration. Its key s3.conf holds a [global] section with repo1-cipher-pass and, with s3, repo2-*:
+  # repo2-cipher-pass, repo2-s3-key, repo2-s3-key-secret. Required when encryption or s3 is on. Empty: <fullname>-pgbackrest.
+  configurationSecret: ''
+  # repo1's cron schedules (UTC), run by PGO as Jobs. Empty: no scheduled backups. 09:00 UTC is 01:00/02:00 Pacific.
+  schedules:
+    full: '0 9 * * 0'
+    differential: '0 9 * * 1-6'
+  # repo2: OCIO Object Storage (S3-compatible, path-style URIs), off the cluster. Unset endpoint: no repo2. Set from the
+  # PGBACKREST_S3_* GitHub variables by scripts/deploy-values.sh; required for PROD.
+  s3:
+    endpoint: ''
+    bucket: ''
+    # ECS ignores the region, but pgBackRest needs one.
+    region: us-east-1
+    # The repo's prefix in the bucket, so environments can share one. Empty: /<fullname>.
+    path: ''
+    # Full backups are kept this many days; WAL and differentials as long as the full they depend on.
+    retentionDays: 35
+    # An hour after repo1's: pgBackRest backs up one repo of a stanza at a time, so a second Job at the same minute fails.
+    schedules:
+      full: '0 10 * * 0'
+      differential: '0 10 * * 1-6'
   # The pgBackRest repo host pod and backup Jobs.
   resources:
     requests:
