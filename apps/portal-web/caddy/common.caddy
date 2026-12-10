@@ -50,11 +50,30 @@
 		JSON 404
 }
 
+# Console access by network (SDG-786): the console site imports this first, so a caller outside CONSOLE_ALLOWED_RANGES
+# (space-separated addresses or CIDRs; required in PROD) gets a 403 from the edge and never reaches
+# console-web or console-api; /api* answers in the Nest error shape. Unset allows every address. Never set it empty:
+# no ranges refuses everyone (the edge chart and compose never do). client_ip is the address the OpenShift router saw:
+# the production Caddyfile's trusted_proxies_strict skips any X-Forwarded-For entries the caller added in front.
+(console_allowed_ranges) {
+	@outside_console_ranges not client_ip {$CONSOLE_ALLOWED_RANGES:0.0.0.0/0 ::/0}
+	handle @outside_console_ranges {
+		handle /api* {
+			header Content-Type "application/json; charset=utf-8"
+			respond `{"message":"The console is available only on the B.C. government network.","error":"Forbidden","statusCode":403}` 403
+		}
+		handle {
+			header Content-Type "text/plain; charset=utf-8"
+			respond "The SDG console is available only on the B.C. government network. Connect to the VPN and try again." 403
+		}
+	}
+}
+
 # Maintenance mode (SDG-785): the portal site imports `maintenance_{$MAINTENANCE_MODE:off}` and the gateway site
 # `maintenance_api_{$MAINTENANCE_MODE:off}`, so a missing MAINTENANCE_MODE leaves the edge as it is (the edge chart sets
 # "on" from edge.maintenanceMode). On, /api* on those hosts is a JSON 503 and every other portal path is the static
 # placeholder in /etc/caddy/maintenance (503; its stylesheet 200). The console host imports neither: it is limited to
-# IDIR admins and is how PROD's setup gets finished (limiting it to the VPN is separate work). /shared-ui/* stays open
+# IDIR admins and is how PROD's setup gets finished (console_allowed_ranges limits who reaches it). /shared-ui/* stays open
 # (other sites load the header and footer from it, and the re-sign workflow reads its manifest), as do the metrics
 # listener and the TCP probes. Both respond inside `handle`, which runs before api_proxy's and the site's
 # reverse_proxy, so those never see the request.

@@ -391,6 +391,9 @@ services:
       # on: the maintenance placeholder and a JSON 503 for /api on every host (common.caddy), e.g.
       # `MAINTENANCE_MODE=on podman compose up -d caddy`.
       MAINTENANCE_MODE: ${MAINTENANCE_MODE:-off}
+      # The console host answers only these networks (common.caddy console_allowed_ranges); every address by default.
+      # Never empty: no ranges refuses everyone. E.g. `CONSOLE_ALLOWED_RANGES=203.0.113.0/24 podman compose up -d caddy`.
+      CONSOLE_ALLOWED_RANGES: ${CONSOLE_ALLOWED_RANGES:-0.0.0.0/0 ::/0}
     ports:
       - '443:8443'
     volumes:

@@ -1,0 +1,71 @@
+suite: edge console access by network
+release:
+  name: sdg
+set:
+  global.image.registry: ghcr.io/acme/sdg
+  global.image.tag: pr-1
+  global.host: sdg.example.com
+  global.consoleHost: sdg-console.example.com
+templates:
+  - templates/deployment.yaml
+tests:
+  # Unset, common.caddy's console_allowed_ranges allows every address. An empty value would refuse everyone, so the
+  # chart never renders one.
+  - it: leaves CONSOLE_ALLOWED_RANGES unset by default
+    asserts:
+      - notContains:
+          path: spec.template.spec.containers[0].env
+          any: true
+          content:
+            name: CONSOLE_ALLOWED_RANGES
+
+  - it: leaves CONSOLE_ALLOWED_RANGES unset for an empty list
+    set:
+      consoleAllowedRanges: []
+    asserts:
+      - notContains:
+          path: spec.template.spec.containers[0].env
+          any: true
+          content:
+            name: CONSOLE_ALLOWED_RANGES
+
+  - it: joins the ranges with spaces, one Caddy range each
+    set:
+      consoleAllowedRanges: [198.51.100.0/24, 2001:db8::/32, 203.0.113.7]
+    asserts:
+      - contains:
+          path: spec.template.spec.containers[0].env
+          content:
+            name: CONSOLE_ALLOWED_RANGES
+            value: 198.51.100.0/24 2001:db8::/32 203.0.113.7
+
+  - it: fails on an entry that is not an address or CIDR
+    set:
+      consoleAllowedRanges: [198.51.100.0/24, 'vpn.gov.bc.ca']
+    asserts:
+      - failedTemplate:
+          errorPattern: 'consoleAllowedRanges: "vpn.gov.bc.ca" is not an IP address or CIDR'
+
+  - it: fails on a space inside an entry (it would split into two Caddy ranges)
+    set:
+      consoleAllowedRanges: ['198.51.100.0/24 0.0.0.0/0']
+    asserts:
+      - failedTemplate:
+          errorPattern: is not an IP address or CIDR
+
+  # The portal and gateway hosts never check it (Caddyfile; portal-web's console-access.test.ts).
+  - it: keeps the console host and the other hosts' settings as they are
+    set:
+      consoleAllowedRanges: [198.51.100.0/24]
+      global.gatewayHost: sdg-gateway.example.com
+    asserts:
+      - contains:
+          path: spec.template.spec.containers[0].env
+          content:
+            name: CONSOLE_HOST
+            value: sdg-console.example.com
+      - contains:
+          path: spec.template.spec.containers[0].env
+          content:
+            name: GATEWAY_HOST
+            value: sdg-gateway.example.com

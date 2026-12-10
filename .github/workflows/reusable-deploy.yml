@@ -88,6 +88,9 @@ jobs:
       # Optional: "true" serves the portal's maintenance placeholder and a 503 for portal and gateway /api (SDG-785;
       # scripts/deploy-values.sh); the console host is untouched. Unset is on for prod until set to "false" at launch.
       MAINTENANCE_MODE: ${{ vars.MAINTENANCE_MODE }}
+      # Addresses or CIDRs that may reach the console host, everyone else a 403 (SDG-786; scripts/deploy-values.sh).
+      # Required for prod (its deploy fails without it); unset leaves PRs and test open.
+      CONSOLE_ALLOWED_RANGES: ${{ vars.CONSOLE_ALLOWED_RANGES }}
       # The keyset whose loader the environment serves (KTD5) and whose key signs its manifest
       SHARED_UI_KEYSET: ${{ inputs.environment || 'pr' }}
       SHARED_UI_FLOOR: ${{ inputs.shared_ui_floor }}
