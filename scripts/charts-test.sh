@@ -185,11 +185,11 @@ for env in pr test prod; do
   case "$env" in
     pr) storage=256Mi wal=64MB keep=16MB ;;
     test) storage=384Mi wal=96MB keep=32MB ;;
-    prod) storage=1Gi wal=256MB keep='' ;;
+    prod) storage=320Mi wal=80MB keep=32MB ;;
   esac
   expect_rendered "$env" "$manifests" "storage: ${storage}" "sizes Postgres at ${storage}"
   expect_rendered "$env" "$manifests" "max_wal_size: ${wal}" "caps WAL at ${wal}"
-  # Postgres keeps max(max_wal_size, wal_keep_size); prod keeps Patroni's 128MB standby reserve
+  # Postgres keeps max(max_wal_size, wal_keep_size)
   [ -z "$keep" ] || expect_rendered "$env" "$manifests" "wal_keep_size: ${keep}" "keeps ${keep} of WAL for standbys"
   # PR databases are throwaway: no pgBackRest repo, sidecars or backup Jobs
   if [ "$env" = pr ]; then
