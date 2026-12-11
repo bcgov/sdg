@@ -242,6 +242,7 @@ PROD is release-only: the `deploy-prod`, `monitor-prod` and `promote` jobs in `m
 Notes:
 
 - Publish releases from a commit on `main` that was merged from a PR. Commits pushed straight to `main` have no PR images to deploy.
+- Publish with generated notes (`gh release create v… --target <sha> --generate-notes`): they are grouped by the PRs' type labels ([Validation](#validation)).
 - Release tags must match `v*`: the `prod` environment accepts only those tags (see [Deployment Branches and Tags](#deployment-branches-and-tags)).
 - To roll back, dispatch the release workflow on an earlier release's tag: `gh workflow run release.yml --ref <tag>`. It redeploys that release with a freshly signed shared-ui manifest. Never run `helm rollback` by hand. See the [shared-ui signing runbook](./docs/runbooks/shared-ui-signing.md).
 - Both workflows share a concurrency group, so they never deploy PROD at the same time.
@@ -601,6 +602,7 @@ Runs on pull request submission.
 Runs on pull request submission.
 
 - Enforces conventional commits in PR title
+- Labels the PR with its title's type (`feat`, `fix`, `docs`, ..., plus `breaking` for `!` and `dependencies` for scope `deps`) with [`scripts/label-pr-types.sh`](./scripts/label-pr-types.sh), run from `main`'s copy. The labels group a release's generated notes (`.github/release.yml`: breaking changes, features, fixes, performance, documentation, dependencies, other). After changing a PR's title, the next validation run fixes its labels.
 
 ![](.github/graphics/pr-validate.png)
 
