@@ -42,4 +42,12 @@ describe('session cipher', () => {
     ).toThrow('unable to authenticate data');
     expect(() => decryptSession(key, 'not-a-payload', 'sid-1')).toThrow('Malformed session payload');
   });
+
+  it('rejects a truncated authentication tag', () => {
+    const [iv, tag, ciphertext] = encryptSession(key, 'hello', 'sid-1').split('.');
+    const short = Buffer.from(tag ?? '', 'base64url')
+      .subarray(0, 4)
+      .toString('base64url');
+    expect(() => decryptSession(key, `${iv}.${short}.${ciphertext}`, 'sid-1')).toThrow('Malformed session payload');
+  });
 });

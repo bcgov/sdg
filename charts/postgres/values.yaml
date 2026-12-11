@@ -64,6 +64,9 @@ backups:
   storage: 1Gi
   storageClassName: ''
   retentionFull: 2
+  # repo1's path on its PVC. Empty: PGO's default, /pgbackrest/repo1. Changing it starts a new repo, as rotating repo1's
+  # cipher passphrase needs (docs/runbooks/database-backup-restore.md, Rotation).
+  path: ''
   # Seconds: Postgres switches WAL segments at least this often, so the archive (every repo) is never further behind,
   # the RPO (docs/runbooks/database-backup-restore.md). Rendered as parameters.archive_timeout unless that is set.
   archiveTimeout: 300

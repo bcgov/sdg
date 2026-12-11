@@ -272,7 +272,7 @@ turned on before relying on it, and log it.
 - **A cipher passphrase** (yearly, or at once if exposed): a repo can't change passphrase, so start a new one. Write the
   new passphrase to Vault as a new key (for example `REPO2_CIPHER_PASS_2027`), recreate the Secret with it, and change
   the repo's path (`postgres.backups.s3.path` through `PGBACKREST_S3_PATH`, or repo1's
-  `repo1-path` in a values PR), deploy and take a full backup. Keep the old passphrase in Vault until the old path's
+  `postgres.backups.path` in `charts/sdg/values-<env>.yaml` through a PR), deploy and take a full backup. Keep the old passphrase in Vault until the old path's
   backups are past retention, then delete the old path's objects and the old key.
 
 ## Restore run-through log

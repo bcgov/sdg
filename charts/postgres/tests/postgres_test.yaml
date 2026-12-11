@@ -319,6 +319,22 @@ tests:
             - secret:
                 name: sdg-postgres-pgbackrest
 
+  - it: keeps PGO's default repo1 path unless backups.path is set
+    template: templates/postgrescluster.yaml
+    asserts:
+      - notExists:
+          path: spec.backups.pgbackrest.global["repo1-path"]
+
+  - it: moves repo1 to backups.path, for a passphrase rotation
+    template: templates/postgrescluster.yaml
+    set:
+      backups.encryption: true
+      backups.path: /pgbackrest/repo1-2027
+    asserts:
+      - equal:
+          path: spec.backups.pgbackrest.global["repo1-path"]
+          value: /pgbackrest/repo1-2027
+
   - it: reads the passphrase from backups.configurationSecret when set
     template: templates/postgrescluster.yaml
     set:

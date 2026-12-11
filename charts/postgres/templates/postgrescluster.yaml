@@ -74,6 +74,9 @@ spec:
       global:
         repo1-retention-full: {{ $backups.retentionFull | quote }}
         repo1-retention-full-type: count
+        {{- with $backups.path }}
+        repo1-path: {{ . | quote }}
+        {{- end }}
         {{- if $backups.encryption }}
         repo1-cipher-type: aes-256-cbc
         {{- end }}
