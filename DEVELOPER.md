@@ -70,6 +70,7 @@ Setup takes an hour or less, plus waiting for the platform team to issue the Key
    Request a second client for the console: IDIR, confidential, with an `admin` client role (core-api refuses a console token without it). Its redirect URIs are `https://<release>-console.apps.<cluster>.devops.gov.bc.ca/api/auth/callback`, and its post-logout redirect URIs are `https://<release>-console.apps.<cluster>.devops.gov.bc.ca/` and `.../not-authorized`. DEV allows a wildcard for every pull request's console host (`https://<repo>-*-console.apps.<cluster>.devops.gov.bc.ca/*`); TEST uses its exact `<repo>-test-console` host or a wildcard if the client allows it; PROD lists the exact `<repo>-prod-console` URIs. Set `KEYCLOAK_CONSOLE_CLIENT_ID` (repository, `test` and `prod` scopes) to that client's id; it also tells core-api which client's tokens are administrators'. The gateway host needs no client of its own: each service account is a client-credentials client in the same realm, registered by an administrator in console-web.
 10. **Shared UI signing keys** (by hand, after steps 5 to 7 are applied): generate the `pr`, `test` and `prod` keysets offline, commit the public keys and regenerated loaders, then store each primary private key and key id in GitHub. Every deploy signs the shared-ui manifest and fails without its key. Follow [the shared-ui signing runbook](./docs/runbooks/shared-ui-signing.md); see [Shared UI signing keys](#shared-ui-signing-keys).
 11. **First pull request**: open one to run the pipeline, then make the packages public (see [Packages](#packages)).
+    PROD's first release and launch follow the [First PROD deploy runbook](./docs/runbooks/first-prod-deploy.md).
 12. **Optional** (by hand): [SonarCloud](#code-quality-with-sonarcloud), [Renovate](#renovate), Sysdig, a vanity URL with TLS and team members, all described below.
 
 ### Adding the console app to an existing deployment
@@ -228,9 +229,12 @@ Release tags must match `v*`, or releases can't deploy.
 
 ## Releases (optional)
 
-Two workflows can deploy PROD, and both are active by default:
+Runbooks: [Releases](./docs/runbooks/releases.md) (every release, rollback, maintenance mode) and
+[First PROD deploy](./docs/runbooks/first-prod-deploy.md) (from an empty namespace to launch).
 
-- `merge.yml` deploys every merge to TEST and runs the tests. PROD is release-only: its PROD jobs are commented out.
+Two workflows deploy:
+
+- `merge.yml` deploys every merge to TEST and runs the tests.
 - `release.yml` deploys a published [GitHub release](https://docs.github.com/en/repositories/releasing-projects-on-github/managing-releases-in-a-repository) to PROD. It finds the PR that the release's commit came from and deploys that PR's images, the same ones `merge.yml` deployed. Nothing is rebuilt.
 
 PROD is release-only: the `deploy-prod`, `monitor-prod` and `promote` jobs in `merge.yml` are commented out, so merges go to TEST and stop, and PROD changes only when you publish a release. To deploy PROD on every merge instead, uncomment them.
