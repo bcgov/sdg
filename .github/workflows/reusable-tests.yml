@@ -257,7 +257,7 @@ jobs:
     # whose apt downloads from the runner's Ubuntu mirror sometimes took the whole timeout (PR 125). Its tag must match
     # the catalog's @playwright/test (renovate.json updates them together). --ipc=host as Playwright advises for Chromium.
     container:
-      image: mcr.microsoft.com/playwright:v1.65.2-resolute
+      image: mcr.microsoft.com/playwright:v1.66.0-resolute
       options: --ipc=host
     # A container job runs `run:` steps with sh unless told otherwise; Run Tests uses bash arrays.
     defaults:
