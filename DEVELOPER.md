@@ -35,6 +35,7 @@ This repository deploys the SDG portal, a modern web application stack, to OpenS
   - Service accounts: `gateway-api`, a NestJS forwarder on `@repo/server-core` only (no login, session or database). It forwards `GET /api/v1/gateway/…` with the caller's client-credentials Bearer token to core-api, which verifies it and checks the client against the registry (403 when it is not registered and enabled). gateway-api answers 401 itself to a missing or non-Bearer `Authorization`, 405 to any method other than GET, and 404 outside the gateway routes, without calling core-api
   - Shared packages: `design-system`, `shared-ui` (the shared web components, today `<sdg-header>`, every site loads from the edge through one loader), `auth`, `bff-core`, `server-core`, `database`
   - Diagrams: C4 context, container, component and deployment views in [`docs/architecture.md`](./docs/architecture.md)
+  - Data at rest, encryption and the key and certificate inventory: [`docs/data-at-rest.md`](./docs/data-at-rest.md)
 
 # Setup
 

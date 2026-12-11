@@ -283,6 +283,8 @@ flowchart LR
 
 How SDG protects data in transit (NIST CSF PR.DS-2, "Data-in-transit is protected", mainly NIST SP 800-53 SC-8; the ASRA's C24–C26). Every connection that crosses the internet or leaves the namespace uses TLS. Inside a release's namespace, service-to-service calls are plain HTTP, isolated by NetworkPolicies in both directions (justified below), except Postgres, which requires TLS.
 
+Data at rest and the inventory of keys and certificates (PR.DS-1, the ASRA's C31–C32) are in [`data-at-rest.md`](./data-at-rest.md).
+
 ```mermaid
 flowchart LR
   subgraph NET["Internet"]
