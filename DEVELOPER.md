@@ -147,7 +147,6 @@ Nobody sets these by hand; they are created in the namespace and read there.
 | `github-actions-token`              | `<plate>-dev/test/prod` | Deploy service account token                                       | `scripts/setup-openshift.sh`; copied to GitHub `OC_TOKEN` by checklist step 6          |
 | `shared-ui-resign-token`            | `<plate>-prod`          | Shared UI re-signer token: get and patch on the manifest ConfigMap | `scripts/setup-openshift.sh`; copied to `prod-resign`'s `OC_TOKEN_SHARED_UI` by step 6 |
 | `<release>-postgres-pguser-<login>` | the release's namespace | `DATABASE_URL` (key `uri`) of logins `core`, `portal`, `console`   | The Crunchy operator, from the chart's `PostgresCluster`                               |
-| Sysdig team Secret                  | `<plate>-tools`         | Sysdig API token                                                   | Platform Services, from your `SysdigTeam` CR; copy to GitHub `SYSDIG_API_TOKEN`        |
 
 On first install the core-api, portal-api and console-api pods wait (`CreateContainerConfigError`) until the operator has created their database user Secrets; the migrators then retry until the database accepts connections.
 
@@ -191,7 +190,9 @@ Set these by hand with `gh secret set` / `gh variable set` when you need them.
 
 **`SYSDIG_API_TOKEN`**
 
-Sysdig API token used to sync the PROD email-alert set on every PROD deploy (releases). Sourced from the in-cluster Secret materialized by your `SysdigTeam` CR (BC Gov platform-services provisions this in your `*-tools` namespace). Optional — if unset, the `monitor-prod` step no-ops with a warning, so the deploy still succeeds.
+Sysdig API token used to sync the PROD email-alert set on every PROD deploy (releases). Optional: if unset, the `monitor-prod` step no-ops with a warning, so the deploy still succeeds.
+
+Your `SysdigTeam` CR (in `<plate>-tools`) only creates the Sysdig team and its members; no Secret in the cluster holds a token. Copy it from Sysdig Monitor (`https://app.sysdigcloud.com`): switch to your team, then open **Settings → User Profile → Sysdig Monitor API Token**. Store it on the `prod` environment with `gh secret set SYSDIG_API_TOKEN --env prod` (it prompts for the value). The token belongs to the person who copied it and works only for the team selected when it was copied, so replace it when that person leaves the team or resets it.
 
 - Reference: `${{ secrets.SYSDIG_API_TOKEN }}`
 - Alert templates live in [`monitoring/alerts/`](./monitoring/alerts/) and cover `portal-web`, `portal-api` and `edge`. Add or remove files to customize the alert set per app — see [`bcgov/actions-openshift` (sysdig-monitor)](https://github.com/bcgov/actions-openshift) for the template schema and placeholder vocabulary.
