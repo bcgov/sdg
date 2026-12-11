@@ -14,9 +14,23 @@ postgres:
     min_wal_size: 32MB
     wal_keep_size: 16MB
     shared_buffers: 32MB
-  # No pgBackRest: nothing to restore in a PR.
+  # DO NOT MERGE (SDG-784): backups on for this PR only, to rehearse docs/runbooks/database-backup-restore.md
+  # procedure C. Encrypted, no cron Jobs, repo2 at a scratch prefix in TEST's bucket. The Secret
+  # <release>-postgres-pgbackrest comes from Vault (nonprod mount, pr/pgbackrest-rehearsal).
   backups:
-    enabled: false
+    enabled: true
+    encryption: true
+    storage: 256Mi
+    schedules:
+      full: null
+      differential: null
+    s3:
+      endpoint: nrs.objectstore.gov.bc.ca
+      bucket: sdgtst
+      path: /sdg-784-rehearsal
+      schedules:
+        full: null
+        differential: null
 
 portal-api:
   resources:
