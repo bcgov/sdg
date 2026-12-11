@@ -171,11 +171,20 @@ redeploy) before restoring in place, so no one writes to a database that is abou
 ### A. Verify a backup in a scratch cluster (the run-through)
 
 Restores repo2 from S3 alone, as after losing the whole namespace, into a throwaway cluster in `<plate>-dev` (TEST's PVC
-quota is full). Nothing touches the source.
+quota is full). Nothing touches the source's data.
 
-1. Copy the Secret into the dev namespace under a scratch name (it holds TEST's passphrases, so delete it as soon as
-   the check is done):
-   `oc get secret sdg-test-postgres-pgbackrest -n <plate>-test -o json | jq 'del(.metadata.namespace,.metadata.uid,.metadata.resourceVersion,.metadata.creationTimestamp,.metadata.ownerReferences,.metadata.managedFields) | .metadata.name="restore-check-pgbackrest"' | oc apply -n <plate>-dev -f -`
+`scripts/restore-check.sh --apply` runs steps 1–4 and writes an evidence log. It previews (read-only) without
+`--apply`. It restores to a named restore point that it creates on the source after the latest backup, which only
+writes WAL, so the check also proves WAL replay. It compares every `core` table's row count and an md5 of its rows
+with the source's at that point, prints PASS or FAIL, the measured RTO and a log row, and always deletes the scratch
+cluster and the copied Secret. The steps below are the same thing by hand. The tables live in the `portal` database
+(`psql -d portal`).
+
+1. Copy repo2's keys into the dev namespace under a scratch name (it holds TEST's repo2 passphrase, so delete it as
+   soon as the check is done). Leave out the `repo1-*` lines: with no repo1 in the data source, pgBackRest refuses
+   `--repo=2` (`key '2' is not valid for 'repo' option`). Don't name it `restore-check-pgbackrest`: PGO owns that name
+   for the cluster's TLS Secret.
+   `oc get secret sdg-test-postgres-pgbackrest -n <plate>-test -o jsonpath='{.data.s3\.conf}' | base64 -d | grep -v '^repo1-' | oc create secret generic restore-check-s3 -n <plate>-dev --from-file=s3.conf=/dev/stdin`
 2. Start a timer and create the cluster (same Postgres and PostGIS versions as `charts/postgres/values.yaml`):
 
    ```yaml
@@ -191,7 +200,7 @@ quota is full). Nothing touches the source.
          stanza: db
          configuration:
            - secret:
-               name: restore-check-pgbackrest
+               name: restore-check-s3
          global:
            repo2-path: /sdg-test-postgres
            repo2-s3-uri-style: path
@@ -220,7 +229,7 @@ quota is full). Nothing touches the source.
 3. Wait for it (`oc get postgrescluster restore-check -n <plate>-dev -w`), then compare with the source: row counts of
    `core.principals`, `core.identities` and `core.service_clients`, and the newest `updated_at`, which should be no
    older than the target time minus 5 minutes. Stop the timer: that is the measured RTO.
-4. Clean up: `oc delete postgrescluster restore-check -n <plate>-dev` and `oc delete secret restore-check-pgbackrest -n <plate>-dev`.
+4. Clean up: `oc delete postgrescluster restore-check -n <plate>-dev` and `oc delete secret restore-check-s3 -n <plate>-dev`.
 5. Add a row to the [run-through log](#restore-run-through-log).
 
 ### B. Point-in-time restore in place
@@ -268,6 +277,6 @@ turned on before relying on it, and log it.
 
 ## Restore run-through log
 
-| Date | Environment | Procedure | Restore target | Measured RTO | By  | Notes |
-| ---- | ----------- | --------- | -------------- | ------------ | --- | ----- |
-|      |             |           |                |              |     |       |
+| Date       | Environment | Procedure                                               | Restore target                                                                                                                         | Measured RTO | By             | Notes                                                                                                                                                                                                                                                                                      |
+| ---------- | ----------- | ------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------- | ------------ | -------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| 2026-12-11 | TEST        | A (scratch cluster in `d62e77-dev`, repo2 from S3 only) | Restore point `restore-check-20261211T001840Z`, after full backup `20261210-235402F` (WAL replayed through `000000050000001000000099`) | 1 min 33 s   | Sid McLaughlin | PASS: all 7 `core` tables match the source (row count and md5 of rows). A first attempt at 00:00 UTC failed: the copied `s3.conf` included `repo1-cipher-pass`, so pgBackRest refused `--repo=2`; fixed in `scripts/restore-check.sh` and step 1 above. Evidence logs attached to SDG-758. |
