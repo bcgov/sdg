@@ -136,12 +136,15 @@ the nonprod mount) and `pgbackrest` for PROD.
 
    ```bash
    for repo in repo1 repo2; do
+     id="$(date +%s)"
      oc patch postgrescluster <release>-postgres -n <plate>-<env> --type merge \
        -p "{\"spec\":{\"backups\":{\"pgbackrest\":{\"manual\":{\"repoName\":\"${repo}\",\"options\":[\"--type=full\"]}}}}}"
      oc annotate postgrescluster <release>-postgres -n <plate>-<env> --overwrite \
-       postgres-operator.crunchydata.com/pgbackrest-backup="$(date +%s)"
-     oc wait job -n <plate>-<env> -l postgres-operator.crunchydata.com/pgbackrest-backup=manual \
-       --for=condition=complete --timeout=30m
+       postgres-operator.crunchydata.com/pgbackrest-backup="$id"
+     # PGO starts the Job a few seconds after the annotation: wait for it to take this one, then for it to finish.
+     until [ "$(oc get postgrescluster <release>-postgres -n <plate>-<env> -o jsonpath='{.status.pgbackrest.manualBackup.id}')" = "$id" ]; do sleep 2; done
+     until [ "$(oc get postgrescluster <release>-postgres -n <plate>-<env> -o jsonpath='{.status.pgbackrest.manualBackup.finished}')" = true ]; do sleep 5; done
+     oc get postgrescluster <release>-postgres -n <plate>-<env> -o jsonpath="${repo}: {.status.pgbackrest.manualBackup}{'\n'}"
    done
    ```
 
@@ -253,16 +256,41 @@ state at `<time>`.
 
 ### C. Rebuild after losing the namespace or its volumes
 
-Not rehearsed yet: the run-through (A) proves repo2 restores on its own; rehearse this on a PR environment with backups
-turned on before relying on it, and log it.
+Rehearsed on a PR environment ([log](#restore-run-through-log)); not covered there: recreating the namespace's
+OpenShift setup and Vault access (the dev namespace kept them), and maintenance mode (PRs have none).
 
 1. Recreate the namespace's setup (`scripts/setup-openshift.sh`, Vault access) and the Secret
-   ([First-time setup](#first-time-setup), step 3).
+   ([First-time setup](#first-time-setup), step 3) **before the deploy**. If the deploy runs first, PGO creates
+   `<release>-postgres-pgbackrest` itself (the name it uses for its TLS Secret) with only its certificates: the deploy
+   passes, but every pgBackRest command fails with `requires option: repo1-cipher-pass`. Step 3 then adds `s3.conf`
+   to PGO's Secret, which also works.
 2. Run the environment's deploy (merge to `main` for TEST, `release.yml` for PROD) with maintenance on. PGO creates an
-   empty cluster; its first backup to repo2 fails because the bucket holds the old cluster's stanza, which is expected
-   and leaves the old backups untouched.
-3. Restore in place (B) with `"repoName":"repo2"`, without `--type=time` for the latest state.
-4. Check the data, switch the restore off, take full backups of both repos, then maintenance off.
+   empty cluster. pgBackRest keeps the lost cluster's backups and WAL in repo2 as the stanza's prior history and
+   archives the new cluster's WAL beside it, so nothing fails. In `pgbackrest info --stanza=db` (repo host), note the
+   label of repo2's newest backup of the lost cluster (`<label>`, for example `20261211-223834F`: under `db (prior)`,
+   before the new cluster's first backup). Take no manual backup until step 3 is done.
+3. Wait for PGO's first backup Job (to repo1) to finish (`oc get jobs`), then restore in place (B) with
+   `"repoName":"repo2","options":["--set=<label>"]` instead of `--type=time`: pgBackRest replays the lost cluster's WAL
+   to its end. Never restore repo2's "latest" here: once the new, empty cluster has a backup in repo2, latest restores
+   nothing.
+4. **Reset the app users' passwords.** The restore brings back the lost cluster's `core`, `portal` and `console` roles
+   with their old passwords, but the `<release>-postgres-pguser-*` Secrets were made with new ones, so every API's
+   migrate init container fails with `password authentication failed`. Clear each password and PGO generates a new
+   one, sets it on the restored role and refills the Secret; then restart the APIs:
+
+   ```bash
+   for u in core portal console; do
+     oc patch secret <release>-postgres-pguser-$u -n <plate>-<env> --type merge -p '{"data":{"password":"","verifier":""}}'
+   done
+   # wait until PGO has refilled them: each verifier non-empty
+   oc rollout restart deployment/<release>-core-api deployment/<release>-portal-api deployment/<release>-console-api -n <plate>-<env>
+   ```
+
+   Not needed after B, which keeps the same Secrets.
+
+5. Check the data (the console shows it), switch the restore off, take full backups of both repos (First-time setup,
+   step 7), then maintenance off. PGO records the restored cluster as each repo's current history; `pgbackrest info`
+   shows `status: ok`.
 
 ## Rotation
 
@@ -277,7 +305,8 @@ turned on before relying on it, and log it.
 
 ## Restore run-through log
 
-| Date       | Environment | Procedure                                               | Restore target                                                                                                                         | Measured RTO | By             | Notes                                                                                                                                                                                                                                                                                                         |
-| ---------- | ----------- | ------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------- | ------------ | -------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| 2026-12-11 | TEST        | A (scratch cluster in `d62e77-dev`, repo2 from S3 only) | Restore point `restore-check-20261211T001840Z`, after full backup `20261210-235402F` (WAL replayed through `000000050000001000000099`) | 1 min 33 s   | Sid McLaughlin | PASS: all 7 `core` tables match the source (row count and md5 of rows). A first attempt at 00:00 UTC failed: the copied `s3.conf` included `repo1-cipher-pass`, so pgBackRest refused `--repo=2`; fixed in `scripts/restore-check.sh` and step 1 above. Evidence logs attached to SDG-758.                    |
-| 2026-12-11 | PROD        | A (scratch cluster in `d62e77-dev`, repo2 from S3 only) | Restore point `restore-check-20261211T214411Z`, after full backup `20261211-213641F`                                                   | 1 min 12 s   | Sid McLaughlin | PASS: all 7 `core` tables match the source (row count and md5 of rows). PROD was pre-launch behind maintenance, so every table was empty: this proves the off-cluster restore, decryption and WAL replay, not data volume. Scratch cluster and copied Secret deleted after. Evidence log attached to SDG-758. |
+| Date       | Environment                  | Procedure                                                                                          | Restore target                                                                                                                         | Measured RTO                                                                     | By             | Notes                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                       |
+| ---------- | ---------------------------- | -------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------- | -------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| 2026-12-11 | TEST                         | A (scratch cluster in `d62e77-dev`, repo2 from S3 only)                                            | Restore point `restore-check-20261211T001840Z`, after full backup `20261210-235402F` (WAL replayed through `000000050000001000000099`) | 1 min 33 s                                                                       | Sid McLaughlin | PASS: all 7 `core` tables match the source (row count and md5 of rows). A first attempt at 00:00 UTC failed: the copied `s3.conf` included `repo1-cipher-pass`, so pgBackRest refused `--repo=2`; fixed in `scripts/restore-check.sh` and step 1 above. Evidence logs attached to SDG-758.                                                                                                                                                                                                                  |
+| 2026-12-11 | PROD                         | A (scratch cluster in `d62e77-dev`, repo2 from S3 only)                                            | Restore point `restore-check-20261211T214411Z`, after full backup `20261211-213641F`                                                   | 1 min 12 s                                                                       | Sid McLaughlin | PASS: all 7 `core` tables match the source (row count and md5 of rows). PROD was pre-launch behind maintenance, so every table was empty: this proves the off-cluster restore, decryption and WAL replay, not data volume. Scratch cluster and copied Secret deleted after. Evidence log attached to SDG-758.                                                                                                                                                                                               |
+| 2026-12-11 | PR (`sdg-152`, `d62e77-dev`) | C (release uninstalled, PVCs and Secret deleted; Secret from Vault, pipeline deploy, B from repo2) | Backup `20261211-223834F` (repo2, `--set`), the lost cluster's WAL replayed to its end                                                 | About 15 min of steps (excludes time away from the desk while diagnosing step 4) | Sid McLaughlin | PASS after a fix: data verified 14 min after the start (all 7 `core` tables match the fingerprint taken before the loss; restore Job 31 s), but the APIs couldn't sign in to the restored database until its users' passwords were reset (C step 4, found in this run; the reset and API restart took under a minute). Also fixed in C: the Secret must precede the deploy, and the restore must pin `--set` (repo2 kept the lost cluster as prior history instead of failing). Lessons learned on SDG-784. |
