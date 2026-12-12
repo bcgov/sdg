@@ -231,8 +231,9 @@ Release tags must match `v*`, or releases can't deploy.
 
 ## Releases (optional)
 
-Runbooks: [Releases](./docs/runbooks/releases.md) (every release, rollback, maintenance mode) and
-[First PROD deploy](./docs/runbooks/first-prod-deploy.md) (from an empty namespace to launch).
+Runbooks: [Releases](./docs/runbooks/releases.md) (every release, rollback, maintenance mode),
+[First PROD deploy](./docs/runbooks/first-prod-deploy.md) (from an empty namespace to launch) and
+[Incident response](./docs/runbooks/incident-response.md) (when PROD is down, losing data or may have exposed information).
 
 Two workflows deploy:
 
