@@ -139,4 +139,18 @@ describe('DataTable toolbar', () => {
     await userEvent.click(screen.getByRole('option', { name: '50' }));
     expect(onSearchChange).toHaveBeenCalledWith({ pageSize: '50' }, { replace: false });
   });
+
+  it('Should ignore debounced edits that return to the already-applied search and clearing an empty search', async () => {
+    const { onSearchChange, rerender } = renderTable({ search: { q: 'ab' } });
+    await userEvent.click(screen.getByRole('button', { name: 'Clear search' }));
+    expect(onSearchChange).toHaveBeenCalledTimes(1);
+    await new Promise((resolve) => setTimeout(resolve, 400));
+    expect(onSearchChange).toHaveBeenCalledTimes(1);
+
+    rerender({ search: {} });
+    await userEvent.type(searchBox(), 'x');
+    await userEvent.click(screen.getByRole('button', { name: 'Clear search' }));
+    expect(searchBox()).toHaveProperty('value', '');
+    expect(onSearchChange).toHaveBeenCalledTimes(1);
+  });
 });

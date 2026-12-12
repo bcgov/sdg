@@ -1,9 +1,40 @@
-import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
+import * as oidc from 'openid-client';
+import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { AuthError } from './errors.js';
 import { createOidcClient } from './oidc-client.js';
 import { CLIENT_ID, CLIENT_SECRET, startFakeIdp, type FakeIdp } from './test-support/fake-idp.js';
 import type { OidcClient, OidcClientOptions } from './types.js';
+
+const grantOverride = vi.hoisted(
+  (): {
+    fn?: (
+      orig: typeof oidc.authorizationCodeGrant,
+      ...args: Parameters<typeof oidc.authorizationCodeGrant>
+    ) => ReturnType<typeof oidc.authorizationCodeGrant>;
+  } => ({}),
+);
+const refreshOverride = vi.hoisted(
+  (): {
+    fn?: (
+      orig: typeof oidc.refreshTokenGrant,
+      ...args: Parameters<typeof oidc.refreshTokenGrant>
+    ) => ReturnType<typeof oidc.refreshTokenGrant>;
+  } => ({}),
+);
+
+vi.mock(import('openid-client'), async (importOriginal) => {
+  const actual = await importOriginal();
+  return {
+    ...actual,
+    authorizationCodeGrant: (...args) =>
+      grantOverride.fn
+        ? grantOverride.fn(actual.authorizationCodeGrant, ...args)
+        : actual.authorizationCodeGrant(...args),
+    refreshTokenGrant: (...args) =>
+      refreshOverride.fn ? refreshOverride.fn(actual.refreshTokenGrant, ...args) : actual.refreshTokenGrant(...args),
+  };
+});
 
 const REDIRECT_URI = 'http://app.test/api/auth/callback';
 const POST_LOGOUT_URI = 'http://app.test/';
@@ -17,6 +48,11 @@ afterAll(() => idp.close());
 beforeEach(() => {
   idp.discoveryRequests = 0;
   idp.failDiscovery = false;
+  grantOverride.fn = undefined;
+  refreshOverride.fn = undefined;
+});
+afterEach(() => {
+  vi.unstubAllGlobals();
 });
 
 function newClient(overrides: Partial<OidcClientOptions> = {}): OidcClient {
@@ -52,6 +88,12 @@ async function login(client: OidcClient, claims: Record<string, unknown> = {}, n
   const code = idp.issueCode({ nonce: nonce ?? pending.nonce, codeChallenge, claims: { sub: 'user-1', ...claims } });
   const callbackUrl = new URL(`${REDIRECT_URI}?code=${code}&state=${pending.state}`);
   return { pending, callbackUrl };
+}
+
+function withOverrides<T extends object>(target: T, overrides: Record<string, unknown>): T {
+  const copy = { ...target };
+  Object.assign(copy, overrides);
+  return copy;
 }
 
 describe('createOidcClient', () => {
@@ -272,6 +314,32 @@ describe('createOidcClient', () => {
       expect(signal).toBe(timeout.mock.results.at(-1)?.value);
       timeout.mockRestore();
     });
+    it('falls back to HTTP status when failed endSession response has no JSON error field', async () => {
+      const client = newClient({
+        fetch: (url, init) => {
+          if (new URL(url).pathname !== '/logout') return idp.fetch(url, init);
+          return Promise.resolve(new Response('Bad Gateway', { status: 502 }));
+        },
+      });
+      const failed = await rejection(client.endSession({ ...current, refreshToken: idp.issueRefreshToken() }));
+      expect(failed.code).toBe('end_session_failed');
+      expect(failed.detail).toBe('HTTP 502');
+    });
+    it('throws AuthError(end_session_failed) when discovery has no end_session_endpoint', async () => {
+      const client = newClient({
+        fetch: async (url, init) => {
+          const response = await idp.fetch(url, init);
+          if (new URL(url).pathname !== '/.well-known/openid-configuration') return response;
+          const raw: unknown = await response.json();
+          if (typeof raw !== 'object' || raw === null) throw new Error('expected metadata object');
+          const metadata = Object.fromEntries(Object.entries(raw).filter(([key]) => key !== 'end_session_endpoint'));
+          return Response.json(metadata);
+        },
+      });
+      const failed = await rejection(client.endSession({ ...current, refreshToken: idp.issueRefreshToken() }));
+      expect(failed.code).toBe('end_session_failed');
+      expect(failed.detail).toBe('no end_session_endpoint');
+    });
   });
   describe('buildEndSessionUrl', () => {
     it('includes client_id, post_logout_redirect_uri and id_token_hint', async () => {
@@ -284,6 +352,120 @@ describe('createOidcClient', () => {
         id_token_hint: 'id.token.value',
       });
       expect((await client.buildEndSessionUrl(null)).searchParams.has('id_token_hint')).toBe(false);
+    });
+  });
+  describe('defensive token and error branches', () => {
+    it('throws AuthError(callback_failed) when token response has no id_token or claims, or non-client error', async () => {
+      const client = newClient();
+      const first = await login(client);
+
+      grantOverride.fn = async (orig, ...args) => {
+        const res = await orig(...args);
+        return withOverrides(res, {
+          id_token: undefined,
+          expiresIn: () => res.expiresIn(),
+          claims: () => res.claims(),
+        });
+      };
+      const noIdToken = await rejection(client.handleCallback(first.callbackUrl, first.pending));
+      expect(noIdToken.code).toBe('callback_failed');
+      expect(noIdToken.detail).toBe('token response has no id_token');
+
+      const second = await login(client);
+      grantOverride.fn = async (orig, ...args) => {
+        const res = await orig(...args);
+        return withOverrides(res, {
+          expiresIn: () => res.expiresIn(),
+          claims: () => undefined,
+        });
+      };
+      const noClaims = await rejection(client.handleCallback(second.callbackUrl, second.pending));
+      expect(noClaims.code).toBe('callback_failed');
+      expect(noClaims.detail).toBe('missing id_token claims');
+
+      const third = await login(client);
+      grantOverride.fn = async (orig, ...args) => {
+        const res = await orig(...args);
+        return withOverrides(res, {
+          refresh_token: undefined,
+          expiresIn: () => res.expiresIn(),
+          claims: () => res.claims(),
+        });
+      };
+      const noRefreshToken = await client.handleCallback(third.callbackUrl, third.pending);
+      expect(noRefreshToken.tokens.refreshToken).toBeNull();
+
+      const fourth = await login(client);
+      grantOverride.fn = () => Promise.reject(new Error('unexpected callback error'));
+      const unknownCallbackErr = await rejection(client.handleCallback(fourth.callbackUrl, fourth.pending));
+      expect(unknownCallbackErr.code).toBe('callback_failed');
+      expect(unknownCallbackErr.detail).toBeUndefined();
+    });
+
+    it('handles missing expiresIn, refresh_expires_in, and non-client refresh errors', async () => {
+      const client = newClient();
+      const current = { idToken: 'id', accessToken: 'a', refreshToken: idp.issueRefreshToken(), expiresAt: null };
+
+      refreshOverride.fn = async (orig, ...args) => {
+        const res = await orig(...args);
+        return withOverrides(res, {
+          expiresIn: () => undefined,
+          refresh_expires_in: 60,
+          claims: () => res.claims(),
+        });
+      };
+      const withRefreshExpiry = await client.refresh(current);
+      expect(withRefreshExpiry.expiresAt).toBeNull();
+      expect(withRefreshExpiry.refreshExpiresAt).toEqual(expect.any(Number));
+
+      const refreshToken2 = idp.issueRefreshToken();
+      refreshOverride.fn = async (orig, ...args) => {
+        const res = await orig(...args);
+        return withOverrides(res, {
+          refresh_token: undefined,
+          expiresIn: () => 300,
+          refresh_expires_in: 0,
+          claims: () => res.claims(),
+        });
+      };
+      const noRefreshExpiry = await client.refresh({ ...current, refreshToken: refreshToken2 });
+      expect(noRefreshExpiry.expiresAt).toEqual(expect.any(Number));
+      expect(noRefreshExpiry.refreshExpiresAt).toBeNull();
+      expect(noRefreshExpiry.refreshToken).toBe(refreshToken2);
+
+      refreshOverride.fn = () => Promise.reject(new AuthError('refresh_failed', { detail: 'custom' }));
+      expect((await rejection(client.refresh(current))).detail).toBe('custom');
+
+      refreshOverride.fn = () =>
+        Promise.reject(Object.assign(new oidc.ClientError('invalid response'), { code: 'OAUTH_INVALID_RESPONSE' }));
+      const clientRefreshErr = await rejection(client.refresh(current));
+      expect(clientRefreshErr.code).toBe('refresh_failed');
+      expect(clientRefreshErr.detail).toBe('OAUTH_INVALID_RESPONSE');
+
+      refreshOverride.fn = () => Promise.reject(new Error('unexpected'));
+      const unknownRefreshErr = await rejection(client.refresh(current));
+      expect(unknownRefreshErr.code).toBe('refresh_failed');
+      expect(unknownRefreshErr.detail).toBeUndefined();
+    });
+
+    it('uses global fetch for discovery and endSession when options.fetch is omitted', async () => {
+      const originalFetch = globalThis.fetch;
+      vi.stubGlobal('fetch', (url: string | URL | Request, init?: RequestInit) =>
+        typeof url === 'string' && !url.startsWith('http://127.0.0.1:')
+          ? idp.fetch(url, init ?? {})
+          : originalFetch(url, init),
+      );
+      const defaultClient = createOidcClient({
+        issuerUrl: idp.issuer,
+        clientId: CLIENT_ID,
+        clientSecret: CLIENT_SECRET,
+        redirectUri: REDIRECT_URI,
+        postLogoutRedirectUri: POST_LOGOUT_URI,
+      });
+      const refreshToken = idp.issueRefreshToken();
+      await expect(
+        defaultClient.endSession({ idToken: 'id', accessToken: 'a', refreshToken, expiresAt: null }),
+      ).resolves.toBeUndefined();
     });
   });
 });

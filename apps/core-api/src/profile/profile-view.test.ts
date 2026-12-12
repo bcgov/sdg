@@ -68,4 +68,11 @@ describe('profileView (KTD4)', () => {
     expect(profileView({ address: { formatted: ' \n ', locality: '' } }).address).toBeNull();
     expect(profileView({ address: '12 St James Sq' }).address).toBeNull();
   });
+
+  it('Should drop blank lines inside a multi-line address value', () => {
+    expect(profileView({ address: { formatted: '12 St James Sq\n  \nLondon SW1Y 4JH' } }).address).toEqual([
+      '12 St James Sq',
+      'London SW1Y 4JH',
+    ]);
+  });
 });

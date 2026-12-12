@@ -150,6 +150,15 @@ describe('PostgresSessionStore', () => {
     expect((await rowOf('sid-1'))?.expiresAt.getTime()).toBe(later.cookie.expires?.getTime());
   });
 
+  it('falls back to ttlSeconds when session.cookie.expires is absent', async () => {
+    const before = Date.now();
+    await set('sid-ttl', { cookie: { originalMaxAge: null } });
+    const after = Date.now();
+    const expiresAt = (await rowOf('sid-ttl'))?.expiresAt.getTime() ?? 0;
+    expect(expiresAt).toBeGreaterThanOrEqual(before + HOUR_MS);
+    expect(expiresAt).toBeLessThanOrEqual(after + HOUR_MS);
+  });
+
   describe('database failures', () => {
     let broken: PostgresSessionStore;
     let brokenLogger: ReturnType<typeof testLogger>;

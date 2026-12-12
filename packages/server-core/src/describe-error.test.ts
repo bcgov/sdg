@@ -79,4 +79,10 @@ describe('describeError', () => {
     expect(depth).toBe(4);
     expect(describeError(deep).message).toBe('level 0');
   });
+
+  it('omits stack when error.stack is undefined', () => {
+    const error = new Error('no stack');
+    error.stack = undefined;
+    expect(describeError(error)).toEqual({ type: 'Error', message: 'no stack' });
+  });
 });

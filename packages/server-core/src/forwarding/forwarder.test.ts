@@ -193,6 +193,22 @@ describe('Forwarder request headers', () => {
   });
 });
 
+describe('Forwarder request header arrays', () => {
+  it('joins multi-value incoming request headers with ", "', async () => {
+    respond = (_req, res) => res.end('ok');
+    const { forwarder } = portalForwarder();
+    await forwarder.forward(
+      request('/api/v1/portal/x', {
+        headers: {
+          accept: ['application/json', 'text/plain'],
+        },
+      }),
+      signedIn,
+    );
+    expect(received[0]?.headers['accept']).toBe('application/json, text/plain');
+  });
+});
+
 describe('Forwarder responses', () => {
   it('relays status, body and headers, removing Set-Cookie and hop-by-hop headers', async () => {
     respond = (_req, res) => {
@@ -246,6 +262,17 @@ describe('Forwarder responses', () => {
     respond = (_req, res) => res.writeHead(401).end();
     const { forwarder } = portalForwarder();
     expect(relayed(await forwarder.forward(request('/api/v1/portal/x'), signedIn)).status).toBe(401);
+  });
+
+  it('logs a warning when core-api answers 5xx', async () => {
+    respond = (_req, res) => res.writeHead(502).end('bad gateway');
+    const { forwarder, logger } = portalForwarder();
+    const result = relayed(await forwarder.forward(request('/api/v1/portal/x'), signedIn));
+    expect(result.status).toBe(502);
+    expect(logger.warn).toHaveBeenCalledWith({
+      msg: 'core-api answered a forwarded GET with an error',
+      status: 502,
+    });
   });
 });
 

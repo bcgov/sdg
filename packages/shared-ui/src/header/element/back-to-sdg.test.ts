@@ -121,4 +121,37 @@ describe('backToSdgHref', () => {
       expect.any(DOMException),
     );
   });
+
+  it('returns null from sdgPage when sdgOrigin is unparseable or normalized differently by URL', () => {
+    expect(
+      resolveReturnHref({
+        sdgOrigin: 'not-a-url',
+        pageUrl: 'https://other.gov.bc.ca/?return-to=%2Fhelp',
+        referrer: '',
+        storage: null,
+      }),
+    ).toBeNull();
+    expect(
+      resolveReturnHref({
+        sdgOrigin: 'https://sdg.gov.bc.ca:443',
+        pageUrl: 'https://other.gov.bc.ca/?return-to=%2Fhelp',
+        referrer: '',
+        storage: null,
+      }),
+    ).toBeNull();
+  });
+
+  it('defaults SDG_ORIGIN to empty string when document is undefined', async () => {
+    vi.resetModules();
+    vi.stubGlobal('document', undefined);
+    try {
+      const mod = await import('./sdg-origin.js');
+      expect(mod.SDG_ORIGIN).toBe('');
+      expect(mod.HOME_HREF).toBe('/');
+      expect(mod.SETTINGS_HREF).toBe('/settings');
+    } finally {
+      vi.unstubAllGlobals();
+      vi.resetModules();
+    }
+  });
 });

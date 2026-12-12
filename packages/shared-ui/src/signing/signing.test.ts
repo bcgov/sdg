@@ -4,8 +4,8 @@ import { generateKeyPairSync, sign as nodeSign, type KeyObject } from 'node:cryp
 
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
-import { decodeBase64Url, encodeBase64Url, type ManifestEnvelope } from './envelope.ts';
-import type { ManifestPayload } from './manifest.ts';
+import { decodeBase64Url, encodeBase64Url, signedBytes, type ManifestEnvelope } from './envelope.ts';
+import { parsePayload, type ManifestPayload } from './manifest.ts';
 import { signManifest } from './sign.ts';
 import { verifyManifest, type TrustedKeys, type VerifyOptions } from './verify.ts';
 
@@ -153,5 +153,27 @@ describe('verifyManifest', () => {
     const envelope = signManifest(payload(), primary);
     vi.stubGlobal('crypto', {});
     await expect(verifyManifest(envelope, options())).resolves.toEqual({ ok: false, reason: 'crypto-unavailable' });
+  });
+
+  it('refuses a validly signed non-JSON payload as malformed and returns crypto-unavailable on importKey error', async () => {
+    const nonJson = new TextEncoder().encode('{not-json');
+    const badJsonEnvelope = rawEnvelope(primary, signedBytes(nonJson), nonJson);
+    await expect(verifyManifest(badJsonEnvelope, options())).resolves.toEqual({ ok: false, reason: 'malformed' });
+
+    const validEnvelope = signManifest(payload(), primary);
+    await expect(verifyManifest(validEnvelope, options({ keys: { [primary.keyId]: { kty: 'EC' } } }))).resolves.toEqual(
+      { ok: false, reason: 'crypto-unavailable' },
+    );
+  });
+
+  it.each<[string, unknown]>([
+    ['non-record', 'not-an-object'],
+    ['wrong schema', { ...payload(), schema: 2 }],
+    ['non-string keyset', { ...payload(), keyset: 123 }],
+    ['non-string version', { ...payload(), version: 123 }],
+    ['empty version', { ...payload(), version: '' }],
+    ['invalid bundle', { ...payload(), bundle: { path: '/x.js', integrity: 'sha256-bad' } }],
+  ])('parsePayload returns undefined for %s', (_label, candidate) => {
+    expect(parsePayload(candidate)).toBeUndefined();
   });
 });

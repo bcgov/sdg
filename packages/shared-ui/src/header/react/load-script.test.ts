@@ -123,6 +123,8 @@ describe('loadSdgHeader', () => {
     ['a sha256 integrity', { ...CONFIG, integrity: `sha256-${'A'.repeat(43)}=` }],
     ['a sha384 integrity of the wrong length', { ...CONFIG, integrity: `sha384-${'A'.repeat(40)}` }],
     ['a missing integrity', { src: CONFIG.src }],
+    ['null', null],
+    ['a non-object', 'not-an-object'],
     ['a cross-origin src', { ...CONFIG, src: 'https://attacker.example/loader.js' }],
     ['a protocol-relative src', { ...CONFIG, src: '//attacker.example/loader.js' }],
   ])('refuses %s, logging shared-ui: and injecting nothing', async (_name, body) => {

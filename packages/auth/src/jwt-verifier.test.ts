@@ -1,5 +1,5 @@
 import { generateKeyPair, SignJWT, UnsecuredJWT } from 'jose';
-import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { AuthError } from './errors.js';
 import { createJwtVerifier } from './jwt-verifier.js';
@@ -18,6 +18,9 @@ beforeEach(() => {
   idp.failJwks = false;
   idp.discoveryRequests = 0;
   verifier = createJwtVerifier({ issuerUrl: idp.issuer, fetch: idp.fetch, audience: CLIENT_ID });
+});
+afterEach(() => {
+  vi.unstubAllGlobals();
 });
 
 /** Resolves to the AuthError code of a rejected verify, or 'accepted'. */
@@ -165,6 +168,28 @@ describe('createJwtVerifier', () => {
         fetch: (url, init) => (new URL(url).pathname === '/jwks' ? Promise.reject(failure) : idp.fetch(url, init)),
       });
       expect(await outcome(await idp.sign({ sub: 'x' }), unreachable)).toBe('verifier_unavailable');
+    });
+    it.each([null, 'not-an-object', {}, { jwks_uri: 123 }])(
+      'throws AuthError(verifier_unavailable) for invalid discovery metadata (%o)',
+      async (metadata) => {
+        const badDiscovery = createJwtVerifier({
+          issuerUrl: `${idp.issuer}///`,
+          audience: CLIENT_ID,
+          fetch: () => Promise.resolve(Response.json(metadata)),
+        });
+        expect(await outcome(await idp.sign({ sub: 'x' }), badDiscovery)).toBe('verifier_unavailable');
+      },
+    );
+    it('uses global fetch when no custom fetch is provided', async () => {
+      const originalFetch = globalThis.fetch;
+      vi.stubGlobal('fetch', (url: string | URL | Request, init?: RequestInit) =>
+        typeof url === 'string' && !url.startsWith('http://127.0.0.1:')
+          ? idp.fetch(url, init ?? {})
+          : originalFetch(url, init),
+      );
+      const defaultFetchVerifier = createJwtVerifier({ issuerUrl: idp.issuer, audience: CLIENT_ID });
+      const token = await idp.sign({ sub: 'svc-default' });
+      await expect(defaultFetchVerifier.verify(token)).resolves.toMatchObject({ subject: 'svc-default' });
     });
   });
 });
