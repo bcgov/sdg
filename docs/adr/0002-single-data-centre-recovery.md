@@ -10,8 +10,8 @@
 ## Context
 
 SDG runs every environment on BC Gov's Gold OpenShift cluster (plate d62e77: `d62e77-dev`, `-test`, `-prod`), which
-sits in one data centre. Gold has a paired disaster-recovery cluster, GoldDR, but SDG has no namespaces, deploys or
-data there.
+sits in one data centre. Platform Services runs GoldDR as Gold's fallback cluster in another data centre, but SDG has no namespaces, deploys
+or data there.
 
 Today's resilience, all inside Gold:
 
@@ -65,12 +65,12 @@ Private Cloud DBaaS is available, when this decision is revisited.
 - **Negative:** if Gold as a whole is down, SDG is down, maintenance mode included (the edge runs on Gold), until Gold
   returns. The RPO and RTO above don't apply to that case: no RTO is promised. What exists for it: repo2's backups and
   WAL, held off the cluster, and the charts, images and deploy workflows to install SDG on a cluster. What doesn't: a
-  namespace or licence plate on another cluster, its Vault access and `OC_SERVER`, hosts and Keycloak redirect URIs,
+  namespace on GoldDR (or any other cluster), its Vault access and `OC_SERVER`, hosts and Keycloak redirect URIs,
   a runbook, or a rehearsal. Whether OCIO Object Storage is itself in a different data centre from Gold is not recorded
   here; confirm it with OCIO before relying on repo2 for a data-centre loss. If Gold were lost for good, data written
   after the last archived WAL segment (up to 5 minutes) would be lost too.
 - **Follow-up work:** confirm where OCIO Object Storage keeps repo2's data; decide whether SDG needs a documented
-  rebuild on another cluster (procedure C adapted for a new namespace) before DBaaS; consider pod anti-affinity for
+  rebuild on GoldDR (procedure C adapted for a new namespace) before DBaaS; consider pod anti-affinity for
   PROD's two database instances; revisit this ADR when DBaaS is offered.
 
 ## Notes
