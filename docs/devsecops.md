@@ -72,6 +72,6 @@ Use the [security triage issue template](../.github/ISSUE_TEMPLATE/security-tria
 
 Add a row after each release and whenever findings are cleared.
 
-| Date       | CodeQL                                | Trivy (repo) | Trivy (release images) | SonarCloud              | ZAP (TEST)                                                   | Dependabot | Secret scanning |
-| :--------- | :------------------------------------ | :----------- | :--------------------- | :---------------------- | :----------------------------------------------------------- | :--------- | :-------------- |
-| 2026-12-14 | 0 open (JS/TS and Actions, 0 results) | 0 open       | Not yet run            | Quality gate OK, 0 open | 0 new failures, 0 new warnings (run 48966740137, 2026-12-12) | 0 open     | 0 open          |
+| Date       | CodeQL                                | Trivy (repo) | Trivy (release images)                                                                                                                                            | SonarCloud              | ZAP (TEST)                                                   | Dependabot | Secret scanning |
+| :--------- | :------------------------------------ | :----------- | :---------------------------------------------------------------------------------------------------------------------------------------------------------------- | :---------------------- | :----------------------------------------------------------- | :--------- | :-------------- |
+| 2026-12-14 | 0 open (JS/TS and Actions, 0 results) | 0 open       | 0 fixable CRITICAL/HIGH in all 9 `:156` images (Trivy 0.77.0, run by hand before the first release scan; #156 fixed 14 HIGH per Node image and 4 per Caddy image) | Quality gate OK, 0 open | 0 new failures, 0 new warnings (run 48966740137, 2026-12-12) | 0 open     | 0 open          |
