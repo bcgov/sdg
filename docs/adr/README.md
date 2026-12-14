@@ -46,8 +46,9 @@ Teams work in parallel, so two pull requests can pick the same number. If anothe
 
 ## Index
 
-| ADR                                            | Title                                                                       | Status   | Product team |
-| ---------------------------------------------- | --------------------------------------------------------------------------- | -------- | ------------ |
-| [0001](0001-self-hosted-lgtm-observability.md) | Self-hosted Grafana LGTM stack, with Prometheus, for the portal's telemetry | Proposed | SDG portal   |
+| ADR                                            | Title                                                                        | Status   | Product team |
+| ---------------------------------------------- | ---------------------------------------------------------------------------- | -------- | ------------ |
+| [0001](0001-self-hosted-lgtm-observability.md) | Self-hosted Grafana LGTM stack, with Prometheus, for the portal's telemetry  | Proposed | SDG portal   |
+| [0002](0002-single-data-centre-recovery.md)    | Single-data-centre high availability, with recovery from off-cluster backups | Proposed | SDG portal   |
 
 Add a row for each new ADR. Keep the table sorted by number.
