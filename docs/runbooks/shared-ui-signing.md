@@ -229,8 +229,8 @@ gh run watch "$(gh run list --workflow shared-ui-resign.yml --limit 1 --json dat
 
 It re-signs both TEST and PROD and waits up to 3 minutes for the edge to serve each new signature.
 
-- **Skipped because a deploy was active**: the `Merge group idle?` job skips the re-sign with a notice while a Merge,
-  Release or Route TLS run is running or queued (including one waiting for approval). Nothing is lost: that deploy signs
+- **Skipped because a deploy was active**: the `Merge group idle?` job skips the re-sign with a notice while a Merge
+  or Release run is running or queued (including one waiting for approval). Nothing is lost: that deploy signs
   its own manifest, and the next daily run re-signs. Dispatch it again later if you need it sooner.
 - **Failed**: the workflow opens an issue for CODEOWNERS. Common causes: a missing or wrong `SHARED_UI_SIGNING_KEY` /
   `SHARED_UI_SIGNING_KEY_ID`; a floor above the current release (lower it back, or roll forward first); the live
