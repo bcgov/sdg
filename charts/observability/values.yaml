@@ -20,19 +20,19 @@ retention:
 images:
   alloy:
     repository: docker.io/grafana/alloy
-    tag: v1.21.3
+    tag: v1.23.0
   prometheus:
     repository: docker.io/prom/prometheus
-    tag: v3.15.1
+    tag: v3.17.0
   loki:
     repository: docker.io/grafana/loki
-    tag: 3.7.9
+    tag: 3.7.11
   tempo:
     repository: docker.io/grafana/tempo
-    tag: 3.1.1
+    tag: 3.1.2
   grafana:
     repository: docker.io/grafana/grafana
-    tag: 13.3.0
+    tag: 13.3.3
 pullPolicy: IfNotPresent
 
 # Per component: a PersistentVolumeClaim of `size`, or (enabled: false) an emptyDir capped at `size` whose data is
@@ -83,7 +83,7 @@ grafana:
     # JMESPath over the ID token: users with none of these client roles are refused (role_attribute_strict).
     roleAttributePath: "contains(client_roles[*], 'admin') && 'Admin' || contains(client_roles[*], 'editor') && 'Editor' || contains(client_roles[*], 'viewer') && 'Viewer'"
 
-# Grafana's secrets (keys OIDC_CLIENT_SECRET, ADMIN_PASSWORD) from Vault, as files Grafana reads with GF_*__FILE.
+# Grafana's secrets (keys OIDC_CLIENT_SECRET, ADMIN_PASSWORD) from Vault, as files grafana.ini reads with $__file{}.
 vault:
   enabled: true
   # Required when enabled, e.g. abc123-nonprod
