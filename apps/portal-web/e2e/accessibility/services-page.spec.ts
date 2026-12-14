@@ -3,7 +3,7 @@ import { expect, type Page } from '@playwright/test';
 import { test } from '@repo/playwright-config';
 
 import { SERVICES, SERVICES_PAGE_SIZE } from '../../src/api/services';
-import { FOOTER_LINKS, NAV_LINKS, tabThrough } from '../setup/utils-accessibility';
+import { AXE_TAGS, FOOTER_LINKS, NAV_LINKS, tabThrough } from '../setup/utils-accessibility';
 import { BREAKPOINTS, ZOOM_LEVELS } from '../setup/utils-layout';
 
 const FIRST_PAGE_SERVICES = SERVICES.slice(0, SERVICES_PAGE_SIZE);
@@ -83,7 +83,7 @@ async function expectNavigation(
 test.describe('Services Page Accessibility Testing', () => {
   test('Should have no axe violations on services page', async ({ page, clientURL }) => {
     await page.goto(`${clientURL}/services`);
-    const results = await new AxeBuilder({ page }).withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa']).analyze();
+    const results = await new AxeBuilder({ page }).withTags(AXE_TAGS).analyze();
     expect(results.violations).toEqual([]);
   });
 

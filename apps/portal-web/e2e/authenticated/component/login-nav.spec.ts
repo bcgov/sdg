@@ -2,6 +2,7 @@ import { AxeBuilder } from '@axe-core/playwright';
 import { expect } from '@playwright/test';
 import { test } from '@repo/playwright-config';
 
+import { AXE_TAGS } from '../../setup/utils-accessibility';
 import { VIEWPORTS } from '../../setup/utils-layout';
 
 test.describe('Login Navigation E2E Test Suite', () => {
@@ -78,14 +79,14 @@ test.describe('Login Navigation E2E Test Suite', () => {
 
   test('Should have no axe violations on logged-in home and settings pages', async ({ page, clientURL }) => {
     await page.goto(clientURL);
-    const homeAxe = await new AxeBuilder({ page }).withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa']).analyze();
+    const homeAxe = await new AxeBuilder({ page }).withTags(AXE_TAGS).analyze();
     expect(homeAxe.violations).toEqual([]);
 
     await page.locator('sdg-header').locator('#user-menu-button').click();
     await page.locator('sdg-header').getByRole('menuitem', { name: 'Settings' }).click();
     await expect(page).toHaveURL(/\/settings$/);
 
-    const settingsAxe = await new AxeBuilder({ page }).withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa']).analyze();
+    const settingsAxe = await new AxeBuilder({ page }).withTags(AXE_TAGS).analyze();
     expect(settingsAxe.violations).toEqual([]);
   });
 
