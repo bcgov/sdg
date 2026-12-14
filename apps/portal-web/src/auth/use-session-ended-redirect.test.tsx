@@ -6,7 +6,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { ApiError } from '../api/http';
 import { App } from '../app';
 import { createAppRouter } from '../router';
-import { SESSION_CHANNEL } from './session-channel';
+import { announceSessionEnded, openSessionChannel, SESSION_CHANNEL } from './session-channel';
 import { currentUserQueryKey } from './use-current-user';
 
 vi.mock('../components/devtools', () => ({ Devtools: () => null }));
@@ -194,5 +194,92 @@ describe('useSessionEndedRedirect', () => {
       expect(documentNavigations).toEqual([]);
       expect(heard).toEqual([]);
     });
+  });
+});
+
+function postRaw(channel: BroadcastChannel, payload: unknown): void {
+  // oxlint-disable-next-line unicorn/require-post-message-target-origin -- BroadcastChannel.postMessage has no targetOrigin.
+  channel.postMessage(payload);
+}
+
+describe('session-channel', () => {
+  afterEach(() => {
+    vi.unstubAllGlobals();
+  });
+
+  it('delivers renewed and ended messages between channels and stops after close', async () => {
+    const onRenewed = vi.fn<(idleExpiresAt: number) => void>();
+    const onEnded = vi.fn<() => void>();
+    const listener = openSessionChannel({ onRenewed, onEnded });
+    const sender = openSessionChannel({});
+
+    sender.announceRenewed(1_700_000_000_000);
+    announceSessionEnded();
+
+    await vi.waitFor(() => {
+      expect(onRenewed).toHaveBeenCalledTimes(1);
+      expect(onRenewed).toHaveBeenCalledWith(1_700_000_000_000);
+      expect(onEnded).toHaveBeenCalledTimes(1);
+    });
+
+    listener.close();
+    sender.announceRenewed(1_800_000_000_000);
+    announceSessionEnded();
+    await new Promise((resolve) => setTimeout(resolve, 20));
+
+    expect(onRenewed).toHaveBeenCalledTimes(1);
+    expect(onEnded).toHaveBeenCalledTimes(1);
+
+    sender.close();
+  });
+
+  it('ignores malformed messages and handles missing optional callbacks', async () => {
+    const onRenewed = vi.fn<(idleExpiresAt: number) => void>();
+    const onEnded = vi.fn<() => void>();
+    const listener = openSessionChannel({ onRenewed, onEnded });
+    const silentListener = openSessionChannel({});
+    const raw = new BroadcastChannel(SESSION_CHANNEL);
+
+    const invalidPayloads: unknown[] = [
+      null,
+      undefined,
+      'ended',
+      123,
+      { other: true },
+      { type: 'unknown' },
+      { type: 'renewed' },
+      { type: 'renewed', idleExpiresAt: '123' },
+    ];
+    for (const payload of invalidPayloads) {
+      postRaw(raw, payload);
+    }
+
+    // Exercise optional callback chaining (`onRenewed?.(...)` / `onEnded?.()`) when omitted.
+    postRaw(raw, { type: 'renewed', idleExpiresAt: 1_900_000_000_000 });
+    postRaw(raw, { type: 'ended' });
+
+    await vi.waitFor(() => {
+      expect(onRenewed).toHaveBeenCalledTimes(1);
+      expect(onRenewed).toHaveBeenCalledWith(1_900_000_000_000);
+      expect(onEnded).toHaveBeenCalledTimes(1);
+    });
+
+    raw.close();
+    silentListener.close();
+    listener.close();
+  });
+
+  it('returns no-ops when BroadcastChannel is unavailable', () => {
+    vi.stubGlobal('BroadcastChannel', undefined);
+
+    const channel = openSessionChannel({
+      onRenewed: vi.fn<(idleExpiresAt: number) => void>(),
+      onEnded: vi.fn<() => void>(),
+    });
+    expect(() => {
+      channel.announceRenewed(1_700_000_000_000);
+      channel.close();
+      announceSessionEnded();
+    }).not.toThrow();
   });
 });

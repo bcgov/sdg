@@ -231,5 +231,23 @@ describe('portal-web app shell', () => {
       expect(router.options.defaultPreload).toBe('intent');
       expect(router.options.defaultPreloadStaleTime).toBe(0);
     });
+
+    it('waits in footerQueries until sdg-footer renders a shadow footer', async () => {
+      const noShadow = document.createElement('div');
+      const withShadow = document.createElement('div');
+      withShadow.attachShadow({ mode: 'open' });
+      const withFooter = document.createElement('div');
+      const footerRoot = withFooter.attachShadow({ mode: 'open' });
+      footerRoot.append(document.createElement('footer'));
+
+      vi.spyOn(document, 'querySelector')
+        .mockReturnValueOnce(null)
+        .mockReturnValueOnce(noShadow)
+        .mockReturnValueOnce(withShadow)
+        .mockReturnValueOnce(withFooter);
+
+      const queries = await footerQueries();
+      expect(queries.getByRole('contentinfo').tagName).toBe('FOOTER');
+    });
   });
 });

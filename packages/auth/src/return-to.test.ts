@@ -1,4 +1,4 @@
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 
 import { safeReturnTo } from './return-to.js';
 
@@ -41,6 +41,26 @@ describe('safeReturnTo', () => {
         { a: 1 },
       ]) {
         expect(safeReturnTo(value, '/fallback')).toBe('/fallback');
+      }
+    });
+    it('handles missing codePointAt and cross-origin URL resolution defensively', () => {
+      const codePointSpy = vi.spyOn(String.prototype, 'codePointAt').mockReturnValueOnce(undefined);
+      try {
+        expect(safeReturnTo('/a', '/fallback')).toBe('/fallback');
+      } finally {
+        codePointSpy.mockRestore();
+      }
+
+      vi.stubGlobal(
+        'URL',
+        class {
+          origin = 'https://other.invalid';
+        },
+      );
+      try {
+        expect(safeReturnTo('/a', '/fallback')).toBe('/fallback');
+      } finally {
+        vi.unstubAllGlobals();
       }
     });
   });

@@ -47,4 +47,9 @@ describe('console_allowed_ranges in common.caddy', () => {
     expect(snippet).toMatch(/handle \/api\* \{[\s\S]*respond `\{.*"statusCode":403\}` 403/);
     expect(snippet).toMatch(/respond ".*VPN.*" 403/);
   });
+
+  it('throws when no block matches or a block is unclosed', () => {
+    expect(() => block('empty {}', /^\tmissing \{$/m)).toThrow(/No block matching/);
+    expect(() => block('\thandle {\n\t\trespond 200\n', /^\thandle \{$/m)).toThrow(/Unclosed block/);
+  });
 });

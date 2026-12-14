@@ -20,7 +20,7 @@ export interface UserMenuProps {
 /** Which item gets focus when the menu opens: the first (click, Enter, Space, ArrowDown) or the last (ArrowUp). */
 type OpenFocus = 'first' | 'last';
 
-function menuItems(menu: HTMLElement | null): HTMLElement[] {
+export function menuItems(menu: HTMLElement | null): HTMLElement[] {
   return menu ? [...menu.querySelectorAll<HTMLElement>('[role="menuitem"]')] : [];
 }
 

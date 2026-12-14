@@ -3,6 +3,7 @@ import { expect, type Page } from '@playwright/test';
 import { test } from '@repo/playwright-config';
 
 import { LOADER_PATH, serveExternalSite } from './external-site';
+import { AXE_TAGS } from './setup/utils-accessibility';
 
 const WIDTHS = [375, 768, 1280, 1600];
 
@@ -111,10 +112,7 @@ test.describe('shared footer', () => {
       () => document.documentElement.scrollWidth - document.documentElement.clientWidth,
     );
     expect(overflow).toBe(0);
-    const results = await new AxeBuilder({ page })
-      .include('sdg-footer')
-      .withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa'])
-      .analyze();
+    const results = await new AxeBuilder({ page }).include('sdg-footer').withTags(AXE_TAGS).analyze();
     expect(results.violations).toEqual([]);
   });
 });

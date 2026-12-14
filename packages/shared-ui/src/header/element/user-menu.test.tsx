@@ -2,6 +2,7 @@ import { afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
 
 import { HEADER_EVENTS } from '../contract.js';
 import { defineSdgHeader, SdgHeaderElement } from './sdg-header-element.js';
+import { menuItems } from './user-menu.js';
 
 /** Lets Preact's batched re-renders and their layout effects run. */
 async function settle(): Promise<void> {
@@ -228,5 +229,37 @@ describe('<sdg-header> user menu', () => {
 
     expect(click(item(element, 'Settings'), { ctrlKey: true })).toBe(false);
     expect(onSettings).not.toHaveBeenCalled();
+  });
+
+  it('closes on Tab, ignores non-navigation keys and button pointerdown, and handles non-HTMLElement targets', async () => {
+    const element = mount(signedIn);
+
+    // Non-Arrow key on the menu button leaves the menu closed
+    key(button(element), 'Enter');
+    await settle();
+    expect(menu(element).hidden).toBe(true);
+
+    await openByClick(element);
+
+    // pointerdown on the button does not close via document listener
+    button(element).dispatchEvent(new Event('pointerdown', { bubbles: true, composed: true }));
+    await settle();
+    expect(menu(element).hidden).toBe(false);
+
+    // Unhandled key inside the open menu keeps it open
+    key(item(element, 'Settings'), 'a');
+    await settle();
+    expect(menu(element).hidden).toBe(false);
+
+    // Keydown from an SVG element (not an HTMLElement) resets index to -1
+    const svgIcon = item(element, 'Settings').querySelector('svg');
+    svgIcon?.dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowDown', bubbles: true }));
+    expect(focused(element)).toBe('Settings');
+
+    // Tab closes the menu
+    key(item(element, 'Settings'), 'Tab');
+    await settle();
+    expect(menu(element).hidden).toBe(true);
+    expect(menuItems(null)).toEqual([]);
   });
 });

@@ -153,6 +153,20 @@ describe('readTableState', () => {
       expect(writeTableState(state, flags)).toEqual({ q, enabled: 'false' });
     }
   });
+
+  it('Should apply order to defaultSort when sort is omitted, and default firstDirection to asc without sortable', () => {
+    expect(readTableState({ order: 'desc' }, flags)).toEqual({
+      state: { ...flagDefaults, sort: { column: 'key', direction: 'desc' } },
+      corrected: false,
+    });
+    expect(
+      readTableState({ order: 'desc' }, { mode: 'numbered', sortable: { key: 'asc' } }).state.sort,
+    ).toBeUndefined();
+    expect(setSort({ ...flagDefaults, sort: undefined }, { mode: 'numbered' }, 'key').state.sort).toEqual({
+      column: 'key',
+      direction: 'asc',
+    });
+  });
 });
 
 describe('writeTableState', () => {

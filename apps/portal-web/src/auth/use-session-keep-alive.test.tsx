@@ -3,7 +3,7 @@ import { act, fireEvent, renderHook } from '@testing-library/react';
 import type { ReactNode } from 'react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
-import { KEEP_ALIVE_PATH } from './keep-alive';
+import { KEEP_ALIVE_PATH, postKeepAlive } from './keep-alive';
 import { SESSION_CHANNEL } from './session-channel';
 import { IDLE_FALLBACK_MS, KEEP_ALIVE_INTERVAL_MS, useSessionKeepAlive } from './use-session-keep-alive';
 
@@ -189,5 +189,33 @@ describe('useSessionKeepAlive', () => {
       await flush();
       expect(result.current.idleExpiresAt).toBeNull();
     });
+  });
+});
+
+describe('postKeepAlive', () => {
+  it('posts to KEEP_ALIVE_PATH and returns numeric idleExpiresAt', async () => {
+    await expect(postKeepAlive()).resolves.toBe(DEADLINE);
+    expect(keepAlives()).toHaveLength(1);
+  });
+
+  it('returns null when idleExpiresAt is null', async () => {
+    answer = () => Response.json({ idleExpiresAt: null });
+
+    await expect(postKeepAlive()).resolves.toBeNull();
+  });
+
+  it.each([null, 'ok', {}, { idleExpiresAt: '1700000000000' }])(
+    'throws when response body is unexpected (%o)',
+    async (body) => {
+      answer = () => Response.json(body);
+
+      await expect(postKeepAlive()).rejects.toThrow(`POST ${KEEP_ALIVE_PATH} returned an unexpected body`);
+    },
+  );
+
+  it('propagates HTTP error responses', async () => {
+    answer = () => Response.json({ message: 'Unauthorized' }, { status: 401 });
+
+    await expect(postKeepAlive()).rejects.toThrow(/401|session|Unauthorized/i);
   });
 });

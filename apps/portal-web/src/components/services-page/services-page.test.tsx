@@ -9,7 +9,51 @@ import { App } from '../../app';
 import type { CurrentUser } from '../../auth/api';
 import { currentUserQueryKey } from '../../auth/use-current-user';
 import { createAppRouter } from '../../router';
+import { ServicesPagination } from './pagination';
 import { AllServicesResults } from './results';
+
+const capturedPress = vi.hoisted((): { previous?: () => void; next?: () => void } => ({}));
+
+vi.mock(import('@repo/design-system/components/button'), async (importOriginal) => {
+  const actual = await importOriginal();
+  return {
+    ...actual,
+    Button: (props) => {
+      const { onPress } = props;
+      if (props['aria-label'] === 'Previous page' && onPress) {
+        capturedPress.previous = () =>
+          onPress({
+            type: 'press',
+            pointerType: 'mouse',
+            target: document.body,
+            shiftKey: false,
+            ctrlKey: false,
+            metaKey: false,
+            altKey: false,
+            x: 0,
+            y: 0,
+            continuePropagation: () => undefined,
+          });
+      }
+      if (props['aria-label'] === 'Next page' && onPress) {
+        capturedPress.next = () =>
+          onPress({
+            type: 'press',
+            pointerType: 'mouse',
+            target: document.body,
+            shiftKey: false,
+            ctrlKey: false,
+            metaKey: false,
+            altKey: false,
+            x: 0,
+            y: 0,
+            continuePropagation: () => undefined,
+          });
+      }
+      return <actual.Button {...props} />;
+    },
+  };
+});
 
 vi.mock('../devtools', () => ({ Devtools: () => null }));
 
@@ -231,6 +275,24 @@ describe('services page', () => {
     await waitFor(() => expect(documentNavigations).toEqual(['/api/auth/login?returnTo=%2Fservices%2Fbookmarks']));
   });
 
+  it('does not navigate when clearing an unsubmitted search without a URL query', async () => {
+    const router = await renderServices('/services');
+    const field = screen.getByRole('textbox', { name: 'Search for services' });
+
+    await userEvent.type(field, 'dog');
+    await userEvent.click(screen.getByRole('button', { name: 'Clear search' }));
+
+    expect(field).toHaveValue('');
+    expect(router.state.location.searchStr).toBe('');
+  });
+
+  it('does not navigate when clicking the already-selected Services tab', async () => {
+    const router = await renderServices('/services', RESIDENT);
+    const allTab = await screen.findByRole('tab', { name: 'All Services' });
+    await userEvent.click(allTab);
+    expect(router.state.location.pathname).toBe('/services');
+  });
+
   it('shows three placeholder bookmarks on one page at /services/bookmarks', async () => {
     await renderServices('/services/bookmarks', RESIDENT);
     expect(await screen.findByRole('tab', { name: 'Bookmarks' })).toHaveAttribute('aria-selected', 'true');
@@ -281,10 +343,31 @@ describe('AllServicesResults states', () => {
     expect(onPageChange).not.toHaveBeenCalled();
   });
 
-  it('renders the empty-catalogue message without pagination when no services are published', () => {
-    render(<AllServicesResults services={EMPTY_SERVICES} />);
+  it('renders the empty-catalogue message when services is omitted or empty', () => {
+    const { rerender } = render(<AllServicesResults services={EMPTY_SERVICES} />);
 
     expect(screen.getByText('No services are published yet.')).toBeInTheDocument();
     expect(screen.queryByRole('navigation', { name: 'Pagination' })).toBeNull();
+
+    rerender(<AllServicesResults />);
+    expect(screen.getByText('No services are published yet.')).toBeInTheDocument();
+  });
+
+  it('handles ServicesPagination clicks safely when onPageChange is omitted', async () => {
+    render(<ServicesPagination pageCount={3} currentPage={2} summary="Showing results 13 - 24 of 29 services" />);
+    await userEvent.click(screen.getByRole('button', { name: 'Previous page' }));
+    await userEvent.click(screen.getByRole('button', { name: 'Next page' }));
+    await userEvent.click(screen.getByRole('button', { name: 'Page 1' }));
+    expect(screen.getByRole('button', { name: 'Page 2' })).toHaveAttribute('aria-current', 'page');
+  });
+
+  it('guards goToPrevious and goToNext when already at page bounds', () => {
+    const onPageChange = vi.fn<(page: number) => void>();
+    render(<ServicesPagination pageCount={1} currentPage={1} onPageChange={onPageChange} summary="1 result" />);
+
+    capturedPress.previous?.();
+    capturedPress.next?.();
+
+    expect(onPageChange).not.toHaveBeenCalled();
   });
 });
