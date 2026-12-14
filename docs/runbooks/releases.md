@@ -15,10 +15,13 @@ jobs are commented out). Publishing a release tagged `v*` runs `release.yml`:
 
 1. **Initialize** finds the PR the release's commit was merged from and checks that every image tagged with that PR
    number exists in GHCR. Nothing is rebuilt: PROD runs the images `merge.yml` already deployed to TEST.
-2. **PROD Deploys** waits for a required reviewer's approval (the `prod` environment), signs the shared-ui manifest with
+2. **Image Scan** runs Trivy on each image's digest and fails on a CRITICAL or HIGH vulnerability that has a fix,
+   unless it's accepted in `.github/.trivyignore` ([exceptions](../devsecops.md#exceptions)). It attaches each image's
+   CycloneDX SBOM (`<image>-<tag>.cdx.json`) to the release. A failed scan means no deploy.
+3. **PROD Deploys** waits for a required reviewer's approval (the `prod` environment), signs the shared-ui manifest with
    PROD's key, then runs `helm upgrade --install` (15-minute timeout, `--rollback-on-failure`).
-3. **Sysdig Monitor** syncs PROD's alerts (a no-op while `SYSDIG_API_TOKEN` is unset).
-4. **Promote Images** tags the release's images `prod` in GHCR.
+4. **Sysdig Monitor** syncs PROD's alerts (a no-op while `SYSDIG_API_TOKEN` is unset).
+5. **Promote Images** tags the release's images `prod` in GHCR.
 
 The version is the tag. `package.json` versions stay `0.0.0`; nothing reads them.
 
@@ -119,6 +122,16 @@ shared-ui manifest. PROD keeps serving the previous release. On a first install 
    (`gh workflow run release.yml --ref <tag>`).
 3. A defect in the release: fix it in a PR, merge it, and cut a new release. Never move or reuse a published tag.
 
+### If the image scan fails
+
+The scan job's log lists each finding with its fixed version. PROD was not touched.
+
+1. Fix it: let Renovate (or a PR) move the dependency or base image to the fixed version, merge, and cut a new release.
+   This is the default, within [SECURITY.md](../../SECURITY.md#vulnerability-triage-slas)'s windows.
+2. Or accept it, when it can't be fixed in time and isn't exploitable in SDG: add it to `.github/.trivyignore` with its
+   reason, the triage issue and an `exp:` date ([exceptions](../devsecops.md#exceptions)), merge, and cut a new release.
+3. Then add a row to the [clean scan record](../devsecops.md#clean-scan-record).
+
 ## Roll back
 
 Redeploy an earlier release's images with a freshly signed shared-ui manifest:
@@ -127,6 +140,15 @@ Redeploy an earlier release's images with a freshly signed shared-ui manifest:
 gh workflow run release.yml --ref <earlier-tag>
 gh run list --workflow release.yml -L 1             # then approve it, as in step 3
 ```
+
+The earlier release's images are scanned again first, against today's advisories, so a rollback can be refused. If
+PROD can't wait for a fix, the approver can deploy without the scan:
+
+```bash
+gh workflow run release.yml --ref <earlier-tag> -f skip_scan=true
+```
+
+It still waits for the `prod` approval. Record why in the incident, and release a fix as soon as possible.
 
 A rollback does not undo database migrations: the earlier release runs on the newer schema. If that won't work, fix
 forward with a new release instead. Releases cut before the signed shared-ui can't be rolled back to.
