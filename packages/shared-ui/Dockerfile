@@ -21,14 +21,18 @@ RUN --mount=type=cache,id=pnpm-store,target=/pnpm/store \
   pnpm install --offline --frozen-lockfile --store-dir /pnpm/store --filter "@repo/shared-ui..."
 RUN pnpm --filter "@repo/shared-ui..." run build
 
-# Strip the binary's cap_net_bind_service file capability in a throwaway stage: OpenShift drops every capability,
-# and exec of a binary that requests one then fails. Doing it in the final stage would ship the binary twice.
-FROM docker.io/library/caddy:2.11.9-alpine AS caddy
-RUN setcap -r /usr/bin/caddy && ! getcap /usr/bin/caddy | grep -q .
+# Build Caddy with xcaddy so its Go dependencies can be moved to fixed versions before Caddy releases them (Trivy
+# release scan, docs/devsecops.md). XCADDY_SETCAP=0: OpenShift drops every capability, and exec of a binary that
+# requests one (the builder's default cap_net_bind_service) then fails.
+FROM docker.io/library/caddy:2.11.9-builder-alpine AS caddy
+RUN XCADDY_SETCAP=0 xcaddy build --replace github.com/klauspost/compress=github.com/klauspost/compress@v1.20.2 \
+  --replace golang.org/x/net=golang.org/x/net@v0.62.0 \
+  && ! getcap /usr/bin/caddy | grep -q .
 
 FROM docker.io/library/alpine:3.24@sha256:f59abe656b692d901e184be3445e084786602108599d2a51d229c0f5a48c71bf
-# mailcap provides /etc/mime.types (Content-Type for types Go doesn't know). apk is then removed.
-RUN apk add --no-cache mailcap && apk --purge del apk-tools
+# mailcap provides /etc/mime.types (Content-Type for types Go doesn't know). The base image's packages are
+# upgraded first (the pinned digest lags Alpine's security fixes), then apk is removed.
+RUN apk upgrade --no-cache && apk add --no-cache mailcap && apk --purge del apk-tools
 ENV XDG_CONFIG_HOME=/config XDG_DATA_HOME=/data
 # Group 0 and g=u so OpenShift's arbitrary UID (always in group 0) can write Caddy's state dirs.
 RUN mkdir -p /config /data && chgrp -R 0 /config /data && chmod -R g=u /config /data

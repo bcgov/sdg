@@ -221,11 +221,11 @@ Vanity URL hostname for the application (e.g., `myapp.gov.bc.ca` — hostname on
 
 ### PROD Deployment Branches and Tags (optional)
 
-| Environment   | Refs                    | Used by                                                                                       |
-| ------------- | ----------------------- | --------------------------------------------------------------------------------------------- |
-| `test`        | branch `main`           | `merge.yml`, Shared UI Re-sign (TEST)                                                         |
-| `prod`        | branch `main`, tag `v*` | `release.yml` (release tags and rollbacks), `route-tls.yml`, `observability.yml` (prod stack) |
-| `prod-resign` | branch `main`           | Shared UI Re-sign (PROD)                                                                      |
+| Environment   | Refs                    | Used by                                                                                         |
+| ------------- | ----------------------- | ----------------------------------------------------------------------------------------------- |
+| `test`        | branch `main`           | `merge.yml`, Shared UI Re-sign (TEST)                                                           |
+| `prod`        | branch `main`, tag `v*` | `release.yml` (release tags and rollbacks), `cert-keeper.yml`, `observability.yml` (prod stack) |
+| `prod-resign` | branch `main`           | Shared UI Re-sign (PROD)                                                                        |
 
 Release tags must match `v*`, or releases can't deploy.
 
@@ -265,7 +265,7 @@ BC Government employees can request having the Renovate and Renovate Approve Git
 
 ### Dependabot
 
-Dependabot is no longer recommended as an alternative to Renovate for generating security, vulnerability and dependency pull requests. It can still be used to generate warnings under the GitHub Security tab, which is only viewable by repository administrators.
+Dependabot is no longer recommended as an alternative to Renovate for generating security, vulnerability and dependency pull requests. This repository has Dependabot alerts on (no Dependabot PRs): they appear under the GitHub Security tab, which is only viewable by repository administrators.
 
 ## Code Quality with SonarCloud
 
@@ -371,7 +371,7 @@ If `@testing-library/user-event` is flagged but exported from `test-utils.tsx`:
   - `Analysis Results` (Analysis workflow)
   - `Validate Results` (PR Validate workflow)
 
-  Each is the summary job of a workflow that runs on every pull request. The jobs they summarize (builds, deploys, tests, scans) are left out because they're skipped when their paths don't change, which would block merges. Repository admins may bypass the ruleset only by merging a pull request. Trivy results are still reported to the Security tab, but Trivy is deliberately not a merge gate because it fails often. Other rules already in the ruleset (e.g. Copilot code review) are kept.
+  Each is the summary job of a workflow that runs on every pull request. The jobs they summarize (builds, deploys, tests, scans) are left out because they're skipped when their paths don't change, which would block merges. Repository admins may bypass the ruleset only by merging a pull request. Trivy results are still reported to the Security tab, but Trivy is deliberately not a merge gate because it fails often; it gates releases instead ([docs/devsecops.md](./docs/devsecops.md)). Other rules already in the ruleset (e.g. Copilot code review) are kept.
 
 - **Pull requests**: squash merging only, defaulting to the pull request title; suggest updating branches; allow auto-merge; delete head branches after merge.
 - **Private vulnerability reporting**, which [SECURITY.md](./SECURITY.md) points reporters to.
@@ -617,7 +617,7 @@ Runs on pull request submission or merge to the default branch.
 - Helm chart lint, unit tests and kubeconform (`pnpm test:charts`); workflow lint (`actionlint`)
 - k6 load script checks (`tests/load/load.test.sh`, no traffic)
 - CodeQL/GitHub security reporting (now handled as GitHub default!)
-- Trivy password, vulnerability and security scanning
+- Trivy secret, vulnerability and misconfiguration scanning of the repository (reported, not a gate; images are scanned at release, see [docs/devsecops.md](./docs/devsecops.md))
 
 ![](.github/graphics/analysis.png)
 
@@ -640,9 +640,8 @@ Runs on merge to main branch.
 
 - Zero-downtime* TEST deployment
 - Smoke checks and Playwright E2E on TEST
-- Zero-downtime* PROD deployment
-- Labels successful deployment images as PROD
-- Sysdig email alerts synced to PROD (no-op if `SYSDIG_API_TOKEN` is unset)
+
+PROD deploys only from a published release ([`release.yml`](.github/workflows/release.yml), [releases runbook](docs/runbooks/releases.md)): Trivy scans every image, then a reviewer approves the zero-downtime* PROD deployment, Sysdig email alerts are synced (no-op if `SYSDIG_API_TOKEN` is unset) and the images are labelled `prod`.
 
 \* excludes database changes
 
@@ -655,7 +654,7 @@ Runs on merge to main branch.
 Runs on scheduled job (cronjob) or workflow dispatch.
 
 - PR environment purge (Helm releases not updated for 3 days)
-- ZAP scan of the TEST deployment; by-design informational alerts are ignored in `.zap/rules.tsv`, each with its reason
+- ZAP scans of the TEST portal, console and gateway hosts, one at a time, each reporting to its own `ZAP Security Report` issue; by-design informational alerts are ignored in `.zap/rules.tsv`, each with its reason
 - k6 load tests on TEST after ZAP (see [Load tests](#load-tests)); a breached threshold fails the job
 - Stale branch/PR cleanup
 
