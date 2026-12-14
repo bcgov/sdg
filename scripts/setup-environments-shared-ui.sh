@@ -4,7 +4,7 @@
 # status, get_var, has_secret and secret functions.
 
 # Exactly these refs may deploy to each environment, and so reach its signing key; any other rule is removed.
-# prod keeps main for route-tls.yml and observability.yml (both dispatched from main, behind prod's reviewers).
+# prod keeps main for cert-keeper.yml and observability.yml (both dispatched from main, behind prod's reviewers).
 wanted_refs() { # <env>
   case "$1" in
     prod) echo '[{"type": "branch", "name": "main"}, {"type": "tag", "name": "v*"}]' ;;

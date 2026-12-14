@@ -41,7 +41,7 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: |
           busy=false
-          for workflow in merge.yml release.yml route-tls.yml; do
+          for workflow in merge.yml release.yml; do
             statuses=$(gh api "repos/${GITHUB_REPOSITORY}/actions/workflows/${workflow}/runs?per_page=100" \
               --jq '[.workflow_runs[] | select(.status != "completed") | .status] | join(" ")')
             if [ -n "$statuses" ]; then
@@ -198,6 +198,5 @@ jobs:
       - uses: bcgov/actions/workflow-notifier@92b2d30258fc67af14cdaa1b6ffddbf6dce86118 # v0.17.0
         with:
           title: 'Shared UI manifest re-signing failed'
-          labels: ''
           notify_author: 'false'
           notify_codeowners: 'true'
