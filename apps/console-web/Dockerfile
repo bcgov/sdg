@@ -24,9 +24,17 @@ RUN pnpm --filter "console-web..." run build
 # Build Caddy with xcaddy so its Go dependencies can be moved to fixed versions before Caddy releases them (Trivy
 # release scan, docs/devsecops.md). XCADDY_SETCAP=0: OpenShift drops every capability, and exec of a binary that
 # requests one (the builder's default cap_net_bind_service) then fails.
+# The three OpenTelemetry --with modules are already Caddy's; naming them makes `go get` move the whole otel family
+# (exporters, sdk, sdk/log, ...) to one release together, which per-module --replace pins would let skew.
 FROM docker.io/library/caddy:2.11.9-builder-alpine AS caddy
-RUN XCADDY_SETCAP=0 xcaddy build --replace github.com/klauspost/compress=github.com/klauspost/compress@v1.20.2 \
-  --replace golang.org/x/net=golang.org/x/net@v0.62.0 \
+RUN XCADDY_SETCAP=0 xcaddy build \
+  --with go.opentelemetry.io/contrib/exporters/autoexport@v0.73.0 \
+  --with go.opentelemetry.io/contrib/instrumentation/net/http/otelhttp@v0.73.0 \
+  --with go.opentelemetry.io/contrib/propagators/autoprop@v0.73.0 \
+  --with github.com/go-chi/chi/v5@v5.5.0 \
+  --replace github.com/klauspost/compress=github.com/klauspost/compress@v1.21.0 \
+  --replace golang.org/x/net=golang.org/x/net@v0.65.0 \
+  --replace golang.org/x/crypto=golang.org/x/crypto@v0.61.0 \
   && ! getcap /usr/bin/caddy | grep -q .
 
 FROM docker.io/library/alpine:3.24@sha256:f59abe656b692d901e184be3445e084786602108599d2a51d229c0f5a48c71bf

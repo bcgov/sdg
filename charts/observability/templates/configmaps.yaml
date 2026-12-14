@@ -48,6 +48,11 @@ metadata:
   labels:
     {{- include "observability.labels" (dict "context" . "component" "grafana") | nindent 4 }}
 data:
+  grafana.ini: |
+    [auth.generic_oauth]
+    client_secret = $__file{ {{- include "observability.grafanaSecretsDir" . }}/oidc-client-secret}
+    [security]
+    admin_password = $__file{ {{- include "observability.grafanaSecretsDir" . }}/admin-password}
   datasources.yaml: |
     {{- .Files.Get "files/grafana/provisioning/datasources/datasources.yaml" | nindent 4 }}
   dashboards.yaml: |

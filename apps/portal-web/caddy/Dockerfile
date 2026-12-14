@@ -3,10 +3,17 @@
 FROM docker.io/library/caddy:2.11.9-builder-alpine AS builder
 # The builder image sets XCADDY_SETCAP=1, which grants the binary cap_net_bind_service. OpenShift drops every
 # capability, and exec of a binary that requests one then fails; the production ports (3000, 3003) need none.
-# klauspost/compress and x/net are pinned past Caddy's own versions for fixed CVEs (docs/devsecops.md).
+# Caddy's Go dependencies are moved past its own versions for fixed CVEs (docs/devsecops.md).
+# The three OpenTelemetry --with modules are already Caddy's; naming them makes `go get` move the whole otel family
+# (exporters, sdk, sdk/log, ...) to one release together, which per-module --replace pins would let skew.
 RUN XCADDY_SETCAP=0 xcaddy build --with github.com/corazawaf/coraza-caddy/v2@v2.6.2 \
-  --replace github.com/klauspost/compress=github.com/klauspost/compress@v1.20.2 \
-  --replace golang.org/x/net=golang.org/x/net@v0.62.0 \
+  --with go.opentelemetry.io/contrib/exporters/autoexport@v0.73.0 \
+  --with go.opentelemetry.io/contrib/instrumentation/net/http/otelhttp@v0.73.0 \
+  --with go.opentelemetry.io/contrib/propagators/autoprop@v0.73.0 \
+  --with github.com/go-chi/chi/v5@v5.5.0 \
+  --replace github.com/klauspost/compress=github.com/klauspost/compress@v1.21.0 \
+  --replace golang.org/x/net=golang.org/x/net@v0.65.0 \
+  --replace golang.org/x/crypto=golang.org/x/crypto@v0.61.0 \
   && ! getcap /usr/bin/caddy | grep -q .
 
 # Plain Alpine rather than the caddy image, whose own binary would ship alongside the Coraza build.

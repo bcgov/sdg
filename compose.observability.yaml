@@ -37,7 +37,7 @@ services:
       TELEMETRY_ENVIRONMENT: local
 
   alloy:
-    image: docker.io/grafana/alloy:v1.22.0
+    image: docker.io/grafana/alloy:v1.23.0
     command: [run, /etc/alloy/sdg, --server.http.listen-addr=0.0.0.0:12345, --storage.path=/var/lib/alloy/data]
     environment: *stack-urls
     volumes:
@@ -46,7 +46,7 @@ services:
     depends_on: [prometheus, loki, tempo]
 
   prometheus:
-    image: docker.io/prom/prometheus:v3.16.0
+    image: docker.io/prom/prometheus:v3.17.0
     command:
       - --config.file=/etc/prometheus/prometheus.yaml
       - --storage.tsdb.path=/prometheus
@@ -67,7 +67,7 @@ services:
       - loki-data:/var/loki
 
   tempo:
-    image: docker.io/grafana/tempo:3.1.1
+    image: docker.io/grafana/tempo:3.1.2
     command: [-target=all, -config.file=/etc/tempo/tempo.yaml, -config.expand-env=true]
     environment:
       <<: *stack-urls
@@ -77,7 +77,7 @@ services:
       - tempo-data:/var/tempo
 
   grafana:
-    image: docker.io/grafana/grafana:13.3.2
+    image: docker.io/grafana/grafana:13.3.3
     environment:
       <<: *stack-urls
       GF_SERVER_ROOT_URL: https://grafana.sdg.localhost

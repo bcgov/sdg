@@ -149,8 +149,11 @@ tests:
       - contains:
           path: spec.template.spec.containers[0].env
           content:
-            name: GF_AUTH_GENERIC_OAUTH_CLIENT_SECRET__FILE
-            value: /vault/secrets/oidc-client-secret
+            name: GF_PATHS_CONFIG
+            value: /etc/grafana/sdg/grafana.ini
+      - notMatchRegex:
+          path: spec.template.spec.containers[0].env[*].name
+          pattern: SECRET|PASSWORD
       - contains:
           path: spec.template.spec.containers[0].env
           content:
@@ -164,6 +167,44 @@ tests:
       - equal:
           path: spec.template.metadata.annotations["vault.hashicorp.com/agent-inject-secret-oidc-client-secret"]
           value: abc123-nonprod/grafana
+
+  - it: reads Grafana's secrets from Vault's files in grafana.ini, never from the environment
+    template: templates/configmaps.yaml
+    documentSelector:
+      path: metadata.name
+      value: observability-grafana
+    asserts:
+      - matchRegex:
+          path: data["grafana.ini"]
+          pattern: client_secret = \$__file\{/vault/secrets/oidc-client-secret\}
+      - matchRegex:
+          path: data["grafana.ini"]
+          pattern: admin_password = \$__file\{/vault/secrets/admin-password\}
+
+  - it: mounts existingSecret as the same files without Vault
+    template: templates/deployments.yaml
+    documentSelector:
+      path: metadata.name
+      value: observability-grafana
+    set:
+      vault.enabled: false
+      existingSecret: grafana-secrets
+    asserts:
+      - contains:
+          path: spec.template.spec.volumes
+          content:
+            name: secrets
+            secret:
+              secretName: grafana-secrets
+              items:
+                - { key: OIDC_CLIENT_SECRET, path: oidc-client-secret }
+                - { key: ADMIN_PASSWORD, path: admin-password }
+      - contains:
+          path: spec.template.spec.containers[0].volumeMounts
+          content: { name: secrets, mountPath: /etc/grafana/secrets, readOnly: true }
+      - notMatchRegex:
+          path: spec.template.spec.containers[0].env[*].name
+          pattern: SECRET|PASSWORD
 
   - it: runs every container restricted with a read-only root
     template: templates/deployments.yaml

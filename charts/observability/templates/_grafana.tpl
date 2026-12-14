@@ -59,15 +59,9 @@ spec:
             - { name: GF_AUTH_GENERIC_OAUTH_ALLOW_SIGN_UP, value: 'true' }
             - { name: GF_AUTH_GENERIC_OAUTH_ROLE_ATTRIBUTE_PATH, value: {{ $oidc.roleAttributePath | quote }} }
             - { name: GF_AUTH_GENERIC_OAUTH_ROLE_ATTRIBUTE_STRICT, value: 'true' }
-            {{- if $.Values.vault.enabled }}
-            - { name: GF_AUTH_GENERIC_OAUTH_CLIENT_SECRET__FILE, value: /vault/secrets/oidc-client-secret }
-            - { name: GF_SECURITY_ADMIN_PASSWORD__FILE, value: /vault/secrets/admin-password }
-            {{- else }}
-            - name: GF_AUTH_GENERIC_OAUTH_CLIENT_SECRET
-              valueFrom: { secretKeyRef: { name: {{ $.Values.existingSecret }}, key: OIDC_CLIENT_SECRET } }
-            - name: GF_SECURITY_ADMIN_PASSWORD
-              valueFrom: { secretKeyRef: { name: {{ $.Values.existingSecret }}, key: ADMIN_PASSWORD } }
-            {{- end }}
+            # The client secret and admin password are files that grafana.ini (configmaps.yaml) reads with $__file{}, so
+            # no environment variable names or carries a secret (ACS: Environment Variable Contains Secret).
+            - { name: GF_PATHS_CONFIG, value: /etc/grafana/sdg/grafana.ini }
           ports:
             - { name: http, containerPort: 3000, protocol: TCP }
           readinessProbe:
@@ -78,11 +72,28 @@ spec:
             {{- toYaml $.Values.resources.grafana | nindent 12 }}
           volumeMounts:
             - { name: data, mountPath: /var/lib/grafana }
+            - { name: config, mountPath: /etc/grafana/sdg, readOnly: true }
             - { name: provisioning, mountPath: /etc/grafana/provisioning, readOnly: true }
+            {{- if not $.Values.vault.enabled }}
+            - { name: secrets, mountPath: {{ include "observability.grafanaSecretsDir" $ }}, readOnly: true }
+            {{- end }}
             - { name: dashboards, mountPath: /var/lib/grafana/dashboards, readOnly: true }
             - { name: tmp, mountPath: /tmp }
       volumes:
         {{- include "observability.dataVolume" (dict "context" $ "component" "grafana") | nindent 8 }}
+        - name: config
+          configMap:
+            name: {{ $name }}
+            items:
+              - { key: grafana.ini, path: grafana.ini }
+        {{- if not $.Values.vault.enabled }}
+        - name: secrets
+          secret:
+            secretName: {{ $.Values.existingSecret | required "existingSecret is required when vault.enabled is false" }}
+            items:
+              - { key: OIDC_CLIENT_SECRET, path: oidc-client-secret }
+              - { key: ADMIN_PASSWORD, path: admin-password }
+        {{- end }}
         - name: provisioning
           configMap:
             name: {{ $name }}
@@ -98,4 +109,10 @@ spec:
               {{- end }}
         - name: tmp
           emptyDir: { sizeLimit: 64Mi }
+{{- end -}}
+
+
+{{/* Where Grafana's secret files are: the Vault Agent's /vault/secrets, or the existingSecret mounted with the same file names. */}}
+{{- define "observability.grafanaSecretsDir" -}}
+{{- ternary "/vault/secrets" "/etc/grafana/secrets" .Values.vault.enabled -}}
 {{- end -}}
