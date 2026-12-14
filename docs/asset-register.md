@@ -68,8 +68,8 @@ builder (Docker Hub).
 | Partner systems                                               | Each partner                   | Read SDG data through the gateway with their own BC Gov SSO client. The registry of partners is core-api's service-client table, kept in the console                                          | HTTPS 443 in (gateway host)                                    | Data the partner's client is allowed to read   |
 | `*.gov.bc.ca` (browsers)                                      | BC Government                  | The edge's CSP lets pages load scripts, styles, images and connect (including `wss:`) to `*.gov.bc.ca`, e.g. SSO pages and the shared header on other sites                                   | From residents' and staff's browsers                           | Page assets                                    |
 
-The CSP also allows `fonts.googleapis.com`, `fonts.gstatic.com`, `use.fontawesome.com` and `*.tile.openstreetmap.org`,
-but no SDG source references them today (`www.w3.org` appears only as an SVG namespace). They are open items below.
+No other third-party origin is allowed: the CSP's Google Fonts, FontAwesome CDN, OpenStreetMap and `www.w3.org`
+entries, which nothing used, were removed (#160).
 
 ## Data flows (ID.AM-3)
 
@@ -90,19 +90,19 @@ Done 2026-12-14 by Sid McLaughlin, read-only, against:
 
 PROD ran release v0.1.1 (images `:150`) with no surprises among its workloads. What the check found:
 
-| Finding                                                                                                                                   | Resolution                                                                                                   |
-| :---------------------------------------------------------------------------------------------------------------------------------------- | :----------------------------------------------------------------------------------------------------------- |
-| `architecture.md` put PROD on Silver; it runs on Gold                                                                                     | Fixed; the PROD TLS probe was repeated on Gold with the same result                                          |
-| `architecture.md` counted 8 GHCR images; there are 9                                                                                      | Fixed                                                                                                        |
-| The context and deployment diagrams left out OCIO Object Storage and Artifactory                                                          | Added; the transit table gains the backup, Kubernetes API and Grafana connections                            |
-| Artifactory wasn't listed as a dependency; PGO's Postgres images and the Vault Agent image come from it                                   | Listed above                                                                                                 |
-| The key inventory left out Grafana's Vault secrets, `PLAYWRIGHT_CLIENT_PASSWORD`, `SONAR_TOKEN` and the `tools` `OC_TOKEN`                | Added to [`data-at-rest.md`](./data-at-rest.md#keys-and-certificates)                                        |
-| `SYSDIG_API_TOKEN` is also a **repository variable** (plain text, readable by any workflow); the `prod` secret is the real one            | **Open, needs a person:** delete the variable and rotate the token                                           |
-| Leftovers of the old header signing: `OC_TOKEN_HEADER` (`prod-resign`), and the `header-resign` service account and Role in `d62e77-prod` | **Open, needs a person:** delete them ([shared-ui signing runbook](./runbooks/shared-ui-signing.md), step 6) |
-| `NOTIFICATION_CLIENT_ID` (repository and `test`) is used by nothing                                                                       | **Open:** delete, or record the planned notification service here                                            |
-| `PROD_URL` is unset, so the Tests workflow skips PROD's live shared-ui manifest check                                                     | **Open:** set it ([first PROD deploy](./runbooks/first-prod-deploy.md))                                      |
-| The CSP allows four third-party origins nothing uses                                                                                      | **Open:** drop them from `common.caddy` (and its tests), or record what uses them                            |
-| Egress outside the cluster is any address on TCP 443                                                                                      | Accepted for now: Keycloak's and Vault's ranges aren't published as stable. Revisit if they are              |
+| Finding                                                                                                                                                              | Resolution                                                                                                                                                                |
+| :------------------------------------------------------------------------------------------------------------------------------------------------------------------- | :------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `architecture.md` put PROD on Silver; it runs on Gold                                                                                                                | Fixed; the PROD TLS probe was repeated on Gold with the same result                                                                                                       |
+| `architecture.md` counted 8 GHCR images; there are 9                                                                                                                 | Fixed                                                                                                                                                                     |
+| The context and deployment diagrams left out OCIO Object Storage and Artifactory                                                                                     | Added; the transit table gains the backup, Kubernetes API and Grafana connections                                                                                         |
+| Artifactory wasn't listed as a dependency; PGO's Postgres images and the Vault Agent image come from it                                                              | Listed above                                                                                                                                                              |
+| The key inventory left out Grafana's Vault secrets, `PLAYWRIGHT_CLIENT_PASSWORD`, `SONAR_TOKEN` and the `tools` `OC_TOKEN`                                           | Added to [`data-at-rest.md`](./data-at-rest.md#keys-and-certificates)                                                                                                     |
+| `SYSDIG_API_TOKEN` is also a **repository variable** (plain text, readable by any workflow); the `prod` secret is the real one                                       | **Open, needs a person:** delete the variable (Settings → Secrets and variables → Actions → Variables tab) and rotate the token                                           |
+| Leftovers of the old header signing: `OC_TOKEN_HEADER` (`prod-resign`), and the `header-resign` service account, Role, RoleBinding and token Secret in `d62e77-prod` | `OC_TOKEN_HEADER` deleted 2026-12-14. **Open, needs a person:** delete the `header-resign` objects ([shared-ui signing runbook](./runbooks/shared-ui-signing.md), step 6) |
+| `NOTIFICATION_CLIENT_ID` (repository and `test` variables) is used by nothing                                                                                        | **Open, needs a person:** delete both variables (Variables tab)                                                                                                           |
+| `PROD_URL` is unset, so the Tests workflow skips PROD's live shared-ui manifest check                                                                                | **Open:** set it ([first PROD deploy](./runbooks/first-prod-deploy.md))                                                                                                   |
+| The CSP allowed third-party origins nothing used (Google Fonts, FontAwesome CDN, OpenStreetMap tiles, `www.w3.org`)                                                  | Removed from the edge CSP (#160)                                                                                                                                          |
+| Egress outside the cluster is any address on TCP 443                                                                                                                 | Accepted for now: Keycloak's and Vault's ranges aren't published as stable. Revisit if they are                                                                           |
 
 ## Keeping it current
 
@@ -111,6 +111,6 @@ PROD ran release v0.1.1 (images `:150`) with no surprises among its workloads. W
   reconciliation above and add a dated line here.
 - **Who:** the SDG team.
 
-| Date       | By             | Result                                                                                |
-| :--------- | :------------- | :------------------------------------------------------------------------------------ |
-| 2026-12-14 | Sid McLaughlin | First reconciliation: 4 doc fixes made, 5 open items and 1 accepted gap (table above) |
+| Date       | By             | Result                                                                                                                           |
+| :--------- | :------------- | :------------------------------------------------------------------------------------------------------------------------------- |
+| 2026-12-14 | Sid McLaughlin | First reconciliation: 4 doc fixes, CSP narrowed (#160), `OC_TOKEN_HEADER` deleted; 4 open items and 1 accepted gap (table above) |
