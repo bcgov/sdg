@@ -1,19 +1,19 @@
 # @repo/shared-ui
 
-Shared UI served to any website from the edge. Today that is one component: the SDG header, a `<sdg-header>` custom
-element built with Preact.
+Shared UI served to any website from the edge: the SDG header (`<sdg-header>`) and the B.C. government footer
+(`<sdg-footer>`), custom elements built with Preact.
 
-Every site loads the header the same way, with one loader script tag pinned with Subresource Integrity
-(`integrity`), so every site runs the same release. The loader never changes within a major. It fetches a release
-manifest signed by this team's CI, checks it, and loads that release's header bundle with the bundle's hash as its
-`integrity`. Visitors get a new release (or a rolled-back one) on their next page load, and nobody redeploys to pick it
+Every site loads shared-ui the same way, with one loader script tag pinned with Subresource Integrity (`integrity`),
+so every site runs the same release. That one tag loads every shared-ui element: they ship together in one bundle,
+under one major and one signed manifest. The loader never changes within a major. It fetches a release manifest
+signed by this team's CI, checks it, and loads that release's bundle with the bundle's hash as its `integrity`. Visitors get a new release (or a rolled-back one) on their next page load, and nobody redeploys to pick it
 up.
 
-| Environment | Loader URL                                                 | Loader `integrity`                                                        |
-| ----------- | ---------------------------------------------------------- | ------------------------------------------------------------------------- |
-| PROD        | `https://<portal-host>/shared-ui/header/v1/loader.js`      | `sha384-7h+W3F+UrCzZ0jOAtulVyF8Tchx5vdast7PH7/dDoD2rjPLjHQ2a2T/SgMgGwRh8` |
-| TEST        | `https://<test-portal-host>/shared-ui/header/v1/loader.js` | `sha384-gy7DZvVyoCBeHGEwI5mlqsC4xMtvIzicSFCvqgOntHN5yQVEiCnU/aa91laMuyWc` |
-| PR preview  | `https://<pr-portal-host>/shared-ui/header/v1/loader.js`   | `sha384-EtvdKzJlc0HCxCgq996747aIkRDJug6AwBu0uPvGHXULriPd0871iMvD6QLpQuaF` |
+| Environment | Loader URL                                          | Loader `integrity`                                                        |
+| ----------- | --------------------------------------------------- | ------------------------------------------------------------------------- |
+| PROD        | `https://<portal-host>/shared-ui/v1/loader.js`      | `sha384-7VBLmvp83jGO2OKFoY1TLv4wqAN0tfQX3HSPXBZms3qRtAn+q2E4UUgtS2PWPFUQ` |
+| TEST        | `https://<test-portal-host>/shared-ui/v1/loader.js` | `sha384-08opmvNCBEJi8ifHY93YkcmOstPoCizF9Ug36TvRKAOimMdeG6lnZJwfWBprKreg` |
+| PR preview  | `https://<pr-portal-host>/shared-ui/v1/loader.js`   | `sha384-cxm52OuQ4Bg3OdoY0+Oxb4rNKpzZN4XMB8r7YocjkULhi/19dVWJ0ty0uu4F7RSA` |
 
 `<portal-host>` is the portal's host in that environment. Each environment's loader trusts only that environment's
 signing keys, so its `integrity` differs: use the value from its row, and point your TEST site at the TEST loader so you
@@ -29,16 +29,16 @@ Any site, React or not, needs four things: CSP allowances, a pre-load CSS rule, 
 site must be served over HTTPS: the loader checks signatures with the browser's Web Crypto, which only secure pages
 have.
 
-### 1. Allow the header's host in your CSP
+### 1. Allow the shared-ui host in your CSP
 
-Add the portal host to `script-src` (the loader and the header bundle) and to `connect-src` (the loader fetches the
+Add the portal host to `script-src` (the loader and the bundle) and to `connect-src` (the loader fetches the
 signed manifest from it):
 
 ```
 Content-Security-Policy: script-src 'self' https://<portal-host>; connect-src 'self' https://<portal-host>
 ```
 
-Those are the only CSP changes. The header injects no `<style>` elements (its styles are a constructed stylesheet,
+Those are the only CSP changes, for every shared-ui element. The header injects no `<style>` elements (its styles are a constructed stylesheet,
 which `style-src` does not govern), loads no fonts and draws its logo as inline SVG, so `style-src`, `font-src` and
 `img-src` need nothing.
 
@@ -87,8 +87,8 @@ This rule stays valid for the whole of v1: changing what it targets or the heade
 
 ```html
 <script
-  src="https://<portal-host>/shared-ui/header/v1/loader.js"
-  integrity="sha384-7h+W3F+UrCzZ0jOAtulVyF8Tchx5vdast7PH7/dDoD2rjPLjHQ2a2T/SgMgGwRh8"
+  src="https://<portal-host>/shared-ui/v1/loader.js"
+  integrity="sha384-7VBLmvp83jGO2OKFoY1TLv4wqAN0tfQX3HSPXBZms3qRtAn+q2E4UUgtS2PWPFUQ"
   crossorigin="anonymous"
   async
 ></script>
@@ -197,22 +197,58 @@ header.addEventListener('sdg-logout', async () => {
 });
 ```
 
+## Adding the footer to a site
+
+`<sdg-footer>` is the B.C. government footer, matching the BCDS footer: the land acknowledgement, the B.C. logo, the
+contact sentence ("Call, email or text us, or find a service centre") and the copyright line, plus your own links
+under "More Info". Those parts are fixed; your links and `fluid` are all you set. It comes from the same loader tag as
+the header, so a site that already loads the header needs only the pre-load rule and the markup. A site without the
+header follows steps 1 and 3 above.
+
+Add the footer's pre-load rule next to the header's. Until the script defines the element it hides your raw links, so
+they never flash unstyled. It reserves no height: the footer sits at the bottom of the page and appears when the
+script loads.
+
+```css
+sdg-footer:not(:defined) > * {
+  display: none;
+}
+```
+
+Then the markup, after your `<main>`:
+
+```html
+<sdg-footer>
+  <a slot="links" href="https://www2.gov.bc.ca/gov/content/home/disclaimer">Disclaimer</a>
+  <a slot="links" href="https://www2.gov.bc.ca/gov/content/home/privacy">Privacy</a>
+</sdg-footer>
+```
+
+| Attribute or slot | Meaning                                                                                                                                                                                      |
+| ----------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `links` slot      | Your links, each an `<a slot="links">`, listed under "More Info" in document order. With none, the footer leaves out the list and its heading.                                               |
+| `fluid`           | Boolean: present (any value) makes the contents full width, like the header's. Set it the same way on both, so their contents line up: without it both stop at 1100px and shrink below that. |
+
+The footer never navigates or handles clicks itself: each link's `href`, `target`, `rel` and `aria-label` work as you
+wrote them, and router links work too. The footer has no events. If the script never loads, the page shows no footer
+and the pre-load rule keeps your links hidden, as the header's keeps its nav hidden.
+
 ## What visitors see when a check fails
 
 No header, never an unverified one. Whatever fails, visitors see the empty band the pre-load rule reserves and no Log
 In or user menu, exactly as when the header host is down. Make sure your site stays usable without the header. The
 reason is in the browser console:
 
-| What failed                                                                                                | Console                                                                                                                                                                             |
-| ---------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| The loader's bytes don't match your tag's `integrity` (or `crossorigin` is missing)                        | The browser's own Subresource Integrity error for `loader.js`; the loader never runs.                                                                                               |
-| The loader can't reach the manifest (host down, missing from `connect-src`)                                | `shared-ui: cannot fetch the header manifest` or `shared-ui: header manifest request failed`, plus any CSP report.                                                                  |
-| The manifest's signature is not from a key this loader trusts                                              | `shared-ui: header manifest refused` with reason `bad-signature` or `unknown-key`.                                                                                                  |
-| The manifest has expired                                                                                   | `shared-ui: header manifest refused` with reason `expired`.                                                                                                                         |
-| The release is below the minimum version (the manifest's, or the one this browser remembers for your site) | `shared-ui: header manifest refused` with reason `below-floor`.                                                                                                                     |
-| The manifest is malformed, for another environment or names a bundle outside the header's folder           | `shared-ui: header manifest refused` with reason `malformed`, `wrong-keyset` or `bad-bundle-path`.                                                                                  |
-| The page is not a secure context (plain HTTP), so Web Crypto is missing                                    | `shared-ui: header manifest refused` with reason `crypto-unavailable`.                                                                                                              |
-| The bundle's bytes don't match the manifest's hash                                                         | The browser's Subresource Integrity error for the bundle; the loader refetches the manifest and tries once more, then logs `shared-ui: header bundle failed to load after a retry`. |
+| What failed                                                                                                | Console                                                                                                                                                                      |
+| ---------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| The loader's bytes don't match your tag's `integrity` (or `crossorigin` is missing)                        | The browser's own Subresource Integrity error for `loader.js`; the loader never runs.                                                                                        |
+| The loader can't reach the manifest (host down, missing from `connect-src`)                                | `shared-ui: cannot fetch the manifest` or `shared-ui: manifest request failed`, plus any CSP report.                                                                         |
+| The manifest's signature is not from a key this loader trusts                                              | `shared-ui: manifest refused` with reason `bad-signature` or `unknown-key`.                                                                                                  |
+| The manifest has expired                                                                                   | `shared-ui: manifest refused` with reason `expired`.                                                                                                                         |
+| The release is below the minimum version (the manifest's, or the one this browser remembers for your site) | `shared-ui: manifest refused` with reason `below-floor`.                                                                                                                     |
+| The manifest is malformed, for another environment or names a bundle outside shared-ui's folder            | `shared-ui: manifest refused` with reason `malformed`, `wrong-keyset` or `bad-bundle-path`.                                                                                  |
+| The page is not a secure context (plain HTTP), so Web Crypto is missing                                    | `shared-ui: manifest refused` with reason `crypto-unavailable`.                                                                                                              |
+| The bundle's bytes don't match the manifest's hash                                                         | The browser's Subresource Integrity error for the bundle; the loader refetches the manifest and tries once more, then logs `shared-ui: bundle failed to load after a retry`. |
 
 If the browser cannot store the remembered minimum version (private browsing with storage blocked, cleared storage),
 the header still loads after the other checks pass, and the loader logs that it used the manifest's minimum alone.
@@ -245,7 +281,7 @@ Only add the header to sites that accept that trust in this team's releases.
 
 React apps in this monorepo use the typed wrapper from `@repo/shared-ui/header/react`. It renders the same
 `<sdg-header>` element and, unless the page has already defined it, loads the header through the same loader as every
-other site: it reads the loader's `{ src, integrity }` from the edge's same-origin `/shared-ui/header/v1/loader.json`
+other site: it reads the loader's `{ src, integrity }` from the edge's same-origin `/shared-ui/v1/loader.json`
 (which resolves on PR, TEST and PROD portal hosts) and injects the loader tag with that `integrity` and `crossorigin`.
 It holds no header code itself.
 Import the pre-load rule from the package instead of copying it:
@@ -263,6 +299,21 @@ import { SdgHeader } from '@repo/shared-ui/header/react';
 
 TanStack Router's `Link` sets `aria-current="page"` on itself while its route is active, with no extra props.
 
+The footer's wrapper, `<SdgFooter>` from `@repo/shared-ui/footer/react`, takes your links as children and `fluid`,
+`configUrl` and `className` as props. It shares one loader fetch and one `<script>` with `<SdgHeader>`: a page that
+renders both loads shared-ui once.
+
+```tsx
+import '@repo/shared-ui/footer/preload.css';
+import { SdgFooter } from '@repo/shared-ui/footer/react';
+
+<SdgFooter>
+  <a slot="links" href="https://www2.gov.bc.ca/gov/content/home/privacy" target="_blank" rel="noopener noreferrer">
+    Privacy
+  </a>
+</SdgFooter>;
+```
+
 | Prop                                 | Maps to                                                                      |
 | ------------------------------------ | ---------------------------------------------------------------------------- |
 | `siteTitle`, `userName`, `loginHref` | The attributes above; `undefined` leaves the attribute off.                  |
@@ -277,6 +328,7 @@ are on `HTMLElementEventMap`, so `addEventListener('sdg-logout', …)` is typed.
 ## Versions
 
 Only the major is in the URL (`v1`). Within a major the loader's URL and bytes never change, so its `integrity` stays
-valid. A breaking change (to the attributes, slot or events, the header's reserved height, or what the pre-load rule
-targets) ships as a new major with a new loader URL, and the previous major keeps being served while it is supported.
+valid. A breaking change to any element (renaming or removing its attributes, slots or events or changing what they mean,
+the header's reserved height, or what a pre-load rule targets) ships as a new major for all of shared-ui with a new loader URL, and the previous major keeps being served while it is supported.
+Adding an attribute, slot, event or element is not breaking: it ships within the major.
 Everything else, rollbacks included, reaches your visitors on their next page load through a newly signed manifest.

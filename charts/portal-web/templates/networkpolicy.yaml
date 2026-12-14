@@ -1,5 +1,6 @@
 {{- if .Values.networkPolicy.enabled }}
-# Only the edge proxies to portal-web.
+# Only the edge proxies to portal-web, and it opens no connection: Caddy serves files only (no proxy, admin API or
+# ACME), so it needs no egress, not even DNS.
 apiVersion: networking.k8s.io/v1
 kind: NetworkPolicy
 metadata:
@@ -10,7 +11,7 @@ spec:
   podSelector:
     matchLabels:
       {{- include "common.selectorLabels" . | nindent 6 }}
-  policyTypes: [Ingress]
+  policyTypes: [Ingress, Egress]
   ingress:
     - from:
         - podSelector:
@@ -19,4 +20,5 @@ spec:
       ports:
         - port: 8080
           protocol: TCP
+  egress: []
 {{- end }}

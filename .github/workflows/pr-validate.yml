@@ -23,6 +23,36 @@ jobs:
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
 
+  # Labels the PR with its title's type (feat, fix, docs, ..., plus breaking and dependencies), which groups the release
+  # notes (.github/release.yml). Runs main's copy of the script, never the PR's, since it holds a write token. Not part of
+  # Validate Results: a label is cosmetic and shouldn't block a merge. Skipped for forks, whose token can't write.
+  label:
+    name: Label Type
+    needs: [validate]
+    if: github.event.pull_request.head.repo.full_name == github.repository
+    runs-on: ubuntu-26.04
+    permissions:
+      contents: read
+      pull-requests: write
+    timeout-minutes: 2
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          ref: ${{ github.event.pull_request.base.sha }}
+          persist-credentials: false
+          sparse-checkout: scripts/label-pr-types.sh
+          sparse-checkout-cone-mode: false
+      - env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          PR: ${{ github.event.number }}
+        run: |
+          # The PR that adds the script: main has no copy to run yet
+          if [ ! -x scripts/label-pr-types.sh ]; then
+            echo "::notice::scripts/label-pr-types.sh isn't on main yet; not labelling"
+            exit 0
+          fi
+          scripts/label-pr-types.sh --pr "$PR" --apply
+
   results:
     name: Validate Results
     needs: [validate]

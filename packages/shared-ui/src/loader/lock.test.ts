@@ -55,7 +55,7 @@ describe('committed loaders', () => {
 
   it('compose.yaml carries the locked dev loader integrity', () => {
     const compose = readFileSync(join(PACKAGE_ROOT, '../../compose.yaml'), 'utf8');
-    const match = /^\s*HEADER_LOADER_INTEGRITY:\s*(\S+)/m.exec(compose);
+    const match = /^\s*SHARED_UI_LOADER_INTEGRITY:\s*(\S+)/m.exec(compose);
     expect(match?.[1]).toBe(lock['dev']?.integrity);
   });
 });

@@ -1,0 +1,172 @@
+# SDG-777: each component of the stack reaches only what it calls.
+suite: observability egress
+templates:
+  - templates/networkpolicy.yaml
+release:
+  name: observability
+  namespace: abc123-tools
+set:
+  grafana.host: grafana-abc123.apps.example.com
+  grafana.oidc.issuerUrl: https://keycloak.example.com/realms/standard
+  grafana.oidc.clientId: grafana
+  vault.role: abc123-nonprod
+  vault.secretPath: abc123-nonprod/grafana
+  vault.serviceAccountName: abc123-vault
+  sources.namespaces: [abc123-dev, abc123-test]
+tests:
+  - it: Alloy reaches only DNS, the backends, the sources' sdg pods on the scrape ports and the Kubernetes API
+    documentSelector:
+      path: metadata.name
+      value: observability-alloy
+    asserts:
+      - equal:
+          path: spec.policyTypes
+          value: [Ingress, Egress]
+      - equal:
+          path: spec.egress
+          value:
+            - &dns
+              to:
+                - namespaceSelector:
+                    matchLabels:
+                      kubernetes.io/metadata.name: openshift-dns
+              ports:
+                - port: 53
+                  protocol: UDP
+                - port: 53
+                  protocol: TCP
+                - port: 5353
+                  protocol: UDP
+                - port: 5353
+                  protocol: TCP
+            - &prometheus
+              to:
+                - podSelector:
+                    matchLabels:
+                      app.kubernetes.io/name: prometheus
+                      app.kubernetes.io/instance: observability
+              ports:
+                - port: 9090
+                  protocol: TCP
+            - &loki
+              to:
+                - podSelector:
+                    matchLabels:
+                      app.kubernetes.io/name: loki
+                      app.kubernetes.io/instance: observability
+              ports:
+                - port: 3100
+                  protocol: TCP
+            - to:
+                - podSelector:
+                    matchLabels:
+                      app.kubernetes.io/name: tempo
+                      app.kubernetes.io/instance: observability
+              ports:
+                - port: 4318
+                  protocol: TCP
+            - to:
+                - namespaceSelector:
+                    matchExpressions:
+                      - key: kubernetes.io/metadata.name
+                        operator: In
+                        values: [abc123-dev, abc123-test]
+                  podSelector:
+                    matchLabels:
+                      app.kubernetes.io/part-of: sdg
+              ports:
+                - port: 3000
+                  protocol: TCP
+                - port: 3003
+                  protocol: TCP
+            - to:
+                - ipBlock:
+                    cidr: 0.0.0.0/0
+              ports:
+                - port: 6443
+                  protocol: TCP
+            - to:
+                - ipBlock:
+                    cidr: 172.30.0.1/32
+              ports:
+                - port: 443
+                  protocol: TCP
+
+  - it: Alloy's scrape ports come from networkPolicy.scrapePorts
+    documentSelector:
+      path: metadata.name
+      value: observability-alloy
+    set:
+      networkPolicy.scrapePorts: [9464]
+    asserts:
+      - equal:
+          path: spec.egress[4].ports
+          value:
+            - port: 9464
+              protocol: TCP
+
+  - it: Grafana reaches only DNS, its datasources and HTTPS to non-private addresses (Keycloak, Vault)
+    documentSelector:
+      path: metadata.name
+      value: observability-grafana
+    asserts:
+      - equal:
+          path: spec.policyTypes
+          value: [Ingress, Egress]
+      - equal:
+          path: spec.egress
+          value:
+            - *dns
+            - *prometheus
+            - *loki
+            - to:
+                - podSelector:
+                    matchLabels:
+                      app.kubernetes.io/name: tempo
+                      app.kubernetes.io/instance: observability
+              ports:
+                - port: 3200
+                  protocol: TCP
+            - to:
+                - ipBlock:
+                    cidr: 0.0.0.0/0
+                    except:
+                      - 10.0.0.0/8
+                      - 100.64.0.0/10
+                      - 169.254.0.0/16
+                      - 172.16.0.0/12
+                      - 192.168.0.0/16
+              ports:
+                - port: 443
+                  protocol: TCP
+
+  - it: Prometheus, Loki and Tempo reach only DNS
+    documentSelector:
+      path: metadata.name
+      value: observability-backends
+    asserts:
+      - equal:
+          path: spec.policyTypes
+          value: [Ingress, Egress]
+      - equal:
+          path: spec.egress
+          value:
+            - *dns
+
+  - it: Tempo alone also reaches Prometheus (metrics generator remote write)
+    documentSelector:
+      path: metadata.name
+      value: observability-tempo
+    asserts:
+      - equal:
+          path: spec.podSelector.matchLabels
+          value:
+            app.kubernetes.io/name: tempo
+            app.kubernetes.io/instance: observability
+      - equal:
+          path: spec.policyTypes
+          value: [Egress]
+      - equal:
+          path: spec.egress
+          value:
+            - *prometheus

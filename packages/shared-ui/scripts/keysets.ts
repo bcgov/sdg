@@ -18,7 +18,7 @@ export const LOADERS_LOCK = join(PACKAGE_ROOT, 'loaders.lock.json');
 /** The local-only keyset, whose private keys are committed (keys/dev.private.json). */
 export const DEV_KEYSET = 'dev';
 export const DAY_MS = 86_400_000;
-/** How long a signed manifest stays valid unless HEADER_TTL_DAYS says otherwise. */
+/** How long a signed manifest stays valid unless SHARED_UI_TTL_DAYS says otherwise. */
 export const DEFAULT_TTL_DAYS = 90;
 
 /** Public P-256 JWKs keyed by `keyId`: the loader's `TrustedKeys` (src/signing/verify.ts). */

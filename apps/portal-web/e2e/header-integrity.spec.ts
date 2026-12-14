@@ -20,7 +20,7 @@ const SHARED_UI = new URL('../../../packages/shared-ui/', import.meta.url);
 const read = (path: string): string => readFileSync(new URL(path, SHARED_UI), 'utf8');
 
 const FIXTURE_ORIGIN = 'https://sdg-fixture.example';
-const FLOOR_KEY = 'sdg-header:floor:dev:v1';
+const FLOOR_KEY = 'sdg-shared-ui:floor:dev:v1';
 const DAY_MS = 86_400_000;
 const CORS = { 'Access-Control-Allow-Origin': '*' };
 
@@ -38,7 +38,7 @@ const sha384 = (bytes: string | Buffer): string => `sha384-${createHash('sha384'
 
 /** The environment's current bundle: its path from the live manifest and its bytes. */
 async function liveBundle(request: APIRequestContext, baseURL: string | undefined) {
-  const response = await request.get(new URL('/shared-ui/header/v1/manifest.json', baseURL).href);
+  const response = await request.get(new URL('/shared-ui/v1/manifest.json', baseURL).href);
   expect(response.ok()).toBe(true);
   const envelope: ManifestEnvelope = await response.json();
   const payload: { bundle: ManifestBundle } = JSON.parse(new TextDecoder().decode(decodeBase64Url(envelope.payload)));
@@ -67,7 +67,7 @@ async function serveFixture(page: Page, baseURL: string | undefined) {
     if (pathname === LOADER_PATH) {
       return route.fulfill({ headers: CORS, contentType: 'text/javascript', body: DEV_LOADER });
     }
-    if (pathname === '/shared-ui/header/v1/manifest.json' && release.manifest) {
+    if (pathname === '/shared-ui/v1/manifest.json' && release.manifest) {
       return route.fulfill({ headers: CORS, json: release.manifest });
     }
     if (pathname === bundle.path) {
@@ -118,7 +118,7 @@ function nextLoaderError(page: Page, message: string): Promise<string | undefine
     });
 }
 
-const refusal = (page: Page) => nextLoaderError(page, 'shared-ui: header manifest refused');
+const refusal = (page: Page) => nextLoaderError(page, 'shared-ui: manifest refused');
 
 async function expectNoHeader(page: Page) {
   expect(await page.evaluate(() => customElements.get('sdg-header') === undefined)).toBe(true);
@@ -144,7 +144,7 @@ test.describe('shared header integrity', () => {
     await presetFloor(page, fixture, undefined);
     fixture.serve({ sequence: 300, floor: 0 });
     fixture.release.tamper = true;
-    const failed = nextLoaderError(page, 'shared-ui: header bundle failed to load after a retry');
+    const failed = nextLoaderError(page, 'shared-ui: bundle failed to load after a retry');
     await page.goto(fixture.external);
     await failed;
     await expectNoHeader(page);

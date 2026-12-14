@@ -6,14 +6,14 @@
 # where the non-prod stack runs, and the read-only pod discovery its Alloy needs:
 # Role and RoleBinding `observability-discovery` in dev, test and prod, bound to
 # <plate>-tools' Alloy for dev and test and to <plate>-prod's own Alloy for prod.
-# In <plate>-prod, also the header re-signer's account (KTD9): service account `header-resign`, a Role and
-# RoleBinding `header-resign` that can only get and patch the ConfigMap `<repo>-prod-shared-ui-manifest`, and a
-# token Secret `header-resign-token`, which setup-environments.sh copies to the `prod-resign` environment.
+# In <plate>-prod, also the shared-ui re-signer's account (KTD9): service account `shared-ui-resign`, a Role and
+# RoleBinding `shared-ui-resign` that can only get and patch the ConfigMap `<repo>-prod-shared-ui-manifest`, and a
+# token Secret `shared-ui-resign-token`, which setup-environments.sh copies to the `prod-resign` environment.
 #
 # Uses your own `oc login`.  Without --apply it checks the setup and exits
 # non-zero if anything is missing; --apply makes the changes.  Without --plate,
 # the plate comes from the repo's OC_NAMESPACE variable.  Safe to re-run:
-# existing objects are left alone, except a `header-resign` Role whose rules differ.
+# existing objects are left alone, except a `shared-ui-resign` Role whose rules differ.
 #
 # Usage: scripts/setup-openshift.sh [--plate abc123] [--repo OWNER/NAME] [--observability] [--apply]
 #   --plate          licence plate; namespaces are <plate>-dev, <plate>-test, <plate>-prod
@@ -50,8 +50,8 @@ fi
 NAMESPACES=("${PLATE}-dev" "${PLATE}-test" "${PLATE}-prod")
 [ "$OBSERVABILITY" = false ] || NAMESPACES+=("${PLATE}-tools")
 SA=github-actions
-# The header re-signer (KTD9) patches only PROD's manifest ConfigMap; release <repo>-prod as scripts/deploy-values.sh names it
-RESIGN=header-resign
+# The shared-ui re-signer (KTD9) patches only PROD's manifest ConfigMap; release <repo>-prod as scripts/deploy-values.sh names it
+RESIGN=shared-ui-resign
 MANIFEST="$(tr '[:upper:]' '[:lower:]' <<< "${REPO#*/}")-prod-shared-ui-manifest"
 
 # Checks first; nothing changes unless every namespace passes

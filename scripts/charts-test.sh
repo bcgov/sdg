@@ -67,10 +67,11 @@ done
 
 helm unittest --strict "${LEAF_CHARTS[@]}" sdg observability
 
-# helm-unittest can't select a disabled subchart's templates, so the umbrella condition is checked here.
+# helm-unittest can't select a disabled subchart's templates, so the umbrella condition is checked here. Only resource
+# labels count (metadata.labels, indented 4): the edge's egress still names the upstream's pods, which then match none.
 for chart in portal-web shared-ui; do
   # shellcheck disable=SC2046
-  if helm template sdg sdg $(umbrella_values) --set "${chart}.enabled=false" | grep -q "app.kubernetes.io/name: ${chart}"; then
+  if helm template sdg sdg $(umbrella_values) --set "${chart}.enabled=false" | grep -q "^    app.kubernetes.io/name: ${chart}$"; then
     echo "FAIL: sdg with ${chart}.enabled=false still renders ${chart} resources" >&2
     exit 1
   fi
@@ -84,10 +85,24 @@ validate() {
     -schema-location 'https://raw.githubusercontent.com/datreeio/CRDs-catalog/main/{{.Group}}/{{.ResourceKind}}_{{.ResourceAPIVersion}}.json'
 }
 
+# Every NetworkPolicy restricts egress too (SDG-777), so a new chart's policy can't leave outbound traffic open.
+# expect_egress <description> <manifests>
+expect_egress() {
+  local policies restricted
+  policies="$(grep -c '^kind: NetworkPolicy$' <<< "$2" || true)"
+  restricted="$(grep -cE '^  policyTypes: \[(Ingress, )?Egress\]$' <<< "$2" || true)"
+  if [ "$policies" -gt 0 ] && [ "$policies" = "$restricted" ]; then echo "PASS: $1 restricts egress in all ${policies} NetworkPolicies"
+  else echo "FAIL: $1 has ${policies} NetworkPolicies, ${restricted} with Egress" >&2; exit 1; fi
+}
+
 # shellcheck disable=SC2046
-helm template sdg sdg $(umbrella_values) | validate
+manifests="$(helm template sdg sdg $(umbrella_values))"
+validate <<< "$manifests"
+expect_egress sdg "$manifests"
 for values in values-tools.yaml values-prod.yaml; do
-  helm template observability observability -f "observability/${values}" "${OBSERVABILITY_VALUES[@]}" | validate
+  manifests="$(helm template observability observability -f "observability/${values}" "${OBSERVABILITY_VALUES[@]}")"
+  validate <<< "$manifests"
+  expect_egress "observability (${values})" "$manifests"
 done
 
 # The committed loaders.lock.json has only the dev keyset until a person generates pr, test and prod, so the rendered
@@ -108,15 +123,22 @@ for env in pr test prod; do
     pr) target=12 environment='' namespace=example-dev ;;
     *) target="$env" environment="$env" namespace="example-${env}" ;;
   esac
+  # Prod's deploy requires CONSOLE_ALLOWED_RANGES (SDG-786); PRs and test leave the console open without it.
+  ranges="$([ "$env" = prod ] && echo '198.51.100.0/24 2001:db8::/32' || true)"
+  # Prod's deploy requires the off-cluster backup bucket (SDG-758); test renders without it, PRs never back up.
+  s3_endpoint="$([ "$env" = prod ] && echo objects.example.gov.bc.ca || true)"
+  s3_bucket="$([ "$env" = prod ] && echo sdg-backups || true)"
   deploy_env=(TARGET="$target" ENVIRONMENT="$environment" TAG=0123abc REPOSITORY=example/sdg OC_NAMESPACE="$namespace"
     OC_SERVER=https://api.gold.devops.gov.bc.ca:6443 KEYCLOAK_ISSUER_URL=https://keycloak.example.com/realms/portal
     KEYCLOAK_CLIENT_ID=portal KEYCLOAK_CONSOLE_CLIENT_ID=console VAULT_SECRET_PATH='' OBSERVABILITY=true
-    LOADERS_LOCK="$LOADERS_LOCK")
+    LOADERS_LOCK="$LOADERS_LOCK" CONSOLE_ALLOWED_RANGES="$ranges"
+    PGBACKREST_S3_ENDPOINT="$s3_endpoint" PGBACKREST_S3_BUCKET="$s3_bucket")
   outputs="$(env "${deploy_env[@]}" ../scripts/deploy-values.sh outputs)"
   release="$(sed -n 's/^release=//p' <<< "$outputs")"
   values_file="../$(sed -n 's/^values_file=//p' <<< "$outputs")"
   manifests="$(helm template "$release" sdg -f "$values_file" -f <(env "${deploy_env[@]}" ../scripts/deploy-values.sh values))"
   validate <<< "$manifests"
+  expect_egress "$env" "$manifests"
   expect_rendered "$env" "$manifests" "image: ghcr.io/example/sdg/portal-api:0123abc" "deploys the tagged GHCR images"
   expect_rendered "$env" "$manifests" "image: ghcr.io/example/sdg/core-api:0123abc" "deploys core-api"
   expect_rendered "$env" "$manifests" 'PORTAL_CLIENT_ID: "?portal"?$' "gives core-api the portal client id"
@@ -132,14 +154,24 @@ for env in pr test prod; do
   expect_rendered "$env" "$manifests" "agent-inject-secret-console-api.env: \"?example-(non)?prod/console-api\"?$" "reads console-api's secrets from <role>/console-api"
   expect_rendered "$env" "$manifests" "value: \"?http://${release}-console-api:3000\"?$" "sends the console host's /api to console-api"
   expect_rendered "$env" "$manifests" "image: ghcr.io/example/sdg/gateway-api:0123abc" "deploys gateway-api"
+  if [ "$env" = prod ]; then
+    expect_rendered "$env" "$manifests" 'value: "?198\.51\.100\.0/24 2001:db8::/32"?$' "limits the console host to CONSOLE_ALLOWED_RANGES"
+  elif grep -q CONSOLE_ALLOWED_RANGES <<< "$manifests"; then
+    echo "FAIL: $env limits the console host without CONSOLE_ALLOWED_RANGES" >&2; exit 1
+  else echo "PASS: $env leaves the console host open"; fi
   expect_rendered "$env" "$manifests" "image: ghcr.io/example/sdg/shared-ui:0123abc" "deploys shared-ui"
   expect_rendered "$env" "$manifests" "value: \"?http://${release}-shared-ui:8080\"?$" "sends the portal host's /shared-ui/ to shared-ui"
-  expect_rendered "$env" "$(grep -A1 'name: HEADER_KEYSET$' <<< "$manifests")" "value: \"?${env}\"?$" \
-    "serves the ${env} keyset's loader (HEADER_KEYSET)"
+  expect_rendered "$env" "$(grep -A1 'name: SHARED_UI_KEYSET$' <<< "$manifests")" "value: \"?${env}\"?$" \
+    "serves the ${env} keyset's loader (SHARED_UI_KEYSET)"
   integrity="$(jq -r --arg k "$env" '.[$k].integrity' "$LOADERS_LOCK")"
-  expect_rendered "$env" "$(grep -A1 'name: HEADER_LOADER_INTEGRITY$' <<< "$manifests")" "value: \"?${integrity}\"?$" \
+  expect_rendered "$env" "$(grep -A1 'name: SHARED_UI_LOADER_INTEGRITY$' <<< "$manifests")" "value: \"?${integrity}\"?$" \
     "gives the edge the ${env} loader's integrity"
   expect_rendered "$env" "$manifests" "name: ${release}-shared-ui-manifest" "mounts the release's manifest ConfigMap"
+  if grep -Eq 'HEADER_KEYSET|HEADER_LOADER_INTEGRITY|/header/v[0-9]' <<< "$manifests"; then
+    echo "FAIL: ${env} renders a pre-SDG-774 header name or path" >&2
+    exit 1
+  fi
+  echo "PASS: ${env} renders no pre-SDG-774 header name or path"
   expect_rendered "$env" "$manifests" "value: \"?http://${release}-gateway-api:3000\"?$" "sends the gateway host's /api to gateway-api"
   expect_rendered "$env" "$manifests" "host: \"?${release}\.apps\.gold\.devops\.gov\.bc\.ca" "routes <release>.<apps domain>"
   expect_rendered "$env" "$manifests" "host: \"?${release}-console\.apps\.gold\.devops\.gov\.bc\.ca" "routes <release>-console.<apps domain>"
@@ -153,11 +185,11 @@ for env in pr test prod; do
   case "$env" in
     pr) storage=256Mi wal=64MB keep=16MB ;;
     test) storage=384Mi wal=96MB keep=32MB ;;
-    prod) storage=1Gi wal=256MB keep='' ;;
+    prod) storage=320Mi wal=80MB keep=32MB ;;
   esac
   expect_rendered "$env" "$manifests" "storage: ${storage}" "sizes Postgres at ${storage}"
   expect_rendered "$env" "$manifests" "max_wal_size: ${wal}" "caps WAL at ${wal}"
-  # Postgres keeps max(max_wal_size, wal_keep_size); prod keeps Patroni's 128MB standby reserve
+  # Postgres keeps max(max_wal_size, wal_keep_size)
   [ -z "$keep" ] || expect_rendered "$env" "$manifests" "wal_keep_size: ${keep}" "keeps ${keep} of WAL for standbys"
   # PR databases are throwaway: no pgBackRest repo, sidecars or backup Jobs
   if [ "$env" = pr ]; then
@@ -165,5 +197,16 @@ for env in pr test prod; do
     echo "PASS: pr runs Postgres without pgBackRest"
   else
     expect_rendered "$env" "$manifests" 'pgbackrest:' "backs Postgres up with pgBackRest"
+    expect_rendered "$env" "$manifests" 'repo1-cipher-type: aes-256-cbc' "encrypts repo1 (SDG-758)"
+    expect_rendered "$env" "$manifests" "name: ${release}-postgres-pgbackrest$" "reads the cipher passphrase from ${release}-postgres-pgbackrest"
+    expect_rendered "$env" "$manifests" "differential: '?0 9 \\* \\* 1-6'?$" "schedules daily differential backups"
   fi
+  if [ "$env" = prod ]; then
+    expect_rendered "$env" "$manifests" 'bucket: "?sdg-backups"?$' "backs up off the cluster to the S3 bucket"
+    expect_rendered "$env" "$manifests" 'repo2-cipher-type: aes-256-cbc' "encrypts the S3 repo"
+    expect_rendered "$env" "$manifests" "repo2-path: \"?/${release}-postgres\"?$" "keeps its S3 repo under /<release>-postgres"
+    expect_rendered "$env" "$(grep -A2 'name: db$' <<< "$manifests")" 'replicas: 2' "runs a Patroni standby"
+  elif grep -q 'repo2' <<< "$manifests"; then
+    echo "FAIL: $env renders an S3 repo without PGBACKREST_S3_*" >&2; exit 1
+  else echo "PASS: $env has no S3 repo without PGBACKREST_S3_*"; fi
 done

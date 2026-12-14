@@ -47,10 +47,26 @@ spec:
               value: {{ include "common.tplvalue" (dict "value" . "context" $) | quote }}
             {{- end }}
             {{- end }}
-            {{- with .Values.headerLoaderIntegrity }}
-            # /shared-ui/header/v1/loader.json for in-repo apps (common.caddy shared_ui_loader_config). Unset: 404.
-            - name: HEADER_LOADER_INTEGRITY
+            {{- with .Values.sharedUiLoaderIntegrity }}
+            # /shared-ui/v1/loader.json for in-repo apps (common.caddy shared_ui_loader_config). Unset: 404.
+            - name: SHARED_UI_LOADER_INTEGRITY
               value: {{ . | quote }}
+            {{- end }}
+            {{- if .Values.maintenanceMode }}
+            # Portal placeholder page and JSON 503 for portal and gateway /api* (common.caddy maintenance_on); never the console.
+            - name: MAINTENANCE_MODE
+              value: 'on'
+            {{- end }}
+            {{- with .Values.consoleAllowedRanges }}
+            {{- range . }}
+            {{- if not (regexMatch "^([0-9]{1,3}(\\.[0-9]{1,3}){3}(/[0-9]{1,2})?|[0-9A-Fa-f:]*:[0-9A-Fa-f:.]*(/[0-9]{1,3})?)$" (toString .)) }}
+            {{- fail (printf "consoleAllowedRanges: %q is not an IP address or CIDR" (toString .)) }}
+            {{- end }}
+            {{- end }}
+            # Only these networks reach the console host (common.caddy console_allowed_ranges). Never rendered empty,
+            # which would refuse everyone.
+            - name: CONSOLE_ALLOWED_RANGES
+              value: {{ join " " . | quote }}
             {{- end }}
             - name: LOG_LEVEL
               value: {{ .Values.logLevel | quote }}

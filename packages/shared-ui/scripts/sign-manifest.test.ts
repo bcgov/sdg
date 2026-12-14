@@ -20,7 +20,7 @@ const DAY = 86_400_000;
 const NOW = Date.UTC(2026, 10, 23, 3);
 const SEQUENCE = 1_795_000_000_000;
 const BUNDLE = {
-  path: '/shared-ui/header/v1/bundles/sdg-header-BeJDFGwY.js',
+  path: '/shared-ui/v1/bundles/shared-ui-BeJDFGwY.js',
   integrity: `sha384-${'A'.repeat(64)}`,
 };
 
@@ -65,10 +65,10 @@ afterEach(() => {
 
 function env(overrides: Record<string, string | undefined> = {}): NodeJS.ProcessEnv {
   return {
-    HEADER_SIGNING_KEY: JSON.stringify(primary.privateJwk),
-    HEADER_SIGNING_KEY_ID: primary.keyId,
-    HEADER_KEYSET: 'test',
-    HEADER_FLOOR: '0',
+    SHARED_UI_SIGNING_KEY: JSON.stringify(primary.privateJwk),
+    SHARED_UI_SIGNING_KEY_ID: primary.keyId,
+    SHARED_UI_KEYSET: 'test',
+    SHARED_UI_FLOOR: '0',
     ...overrides,
   };
 }
@@ -122,7 +122,7 @@ const resign = (file: string, ...extra: string[]): string[] => ['resign', '--rec
 
 describe('release mode', () => {
   it('writes an envelope that verifies, with the build sequence, a 90-day expiry and the input floor', async () => {
-    await runSignManifest(release(releaseJson()), env({ HEADER_FLOOR: '1700000000000' }), deps());
+    await runSignManifest(release(releaseJson()), env({ SHARED_UI_FLOOR: '1700000000000' }), deps());
 
     const result = await verifyManifest(JSON.parse(readFileSync(out, 'utf8')), {
       keys: KEYSETS['test']!,
@@ -147,16 +147,16 @@ describe('release mode', () => {
 
   it('refuses a release.json whose sequence is below the floor, naming both values, and writes nothing', async () => {
     const floor = SEQUENCE + 1;
-    await expect(runSignManifest(release(releaseJson()), env({ HEADER_FLOOR: String(floor) }), deps())).rejects.toThrow(
-      `floor ${floor} is above sequence ${SEQUENCE}`,
-    );
+    await expect(
+      runSignManifest(release(releaseJson()), env({ SHARED_UI_FLOOR: String(floor) }), deps()),
+    ).rejects.toThrow(`floor ${floor} is above sequence ${SEQUENCE}`);
     expect(existsSync(out)).toBe(false);
   });
 });
 
 describe('resign mode', () => {
   it('keeps sequence, version and bundle, and moves expiry and floor forward', async () => {
-    await runSignManifest(resign(record({ floor: 5 })), env({ HEADER_FLOOR: '7' }), deps());
+    await runSignManifest(resign(record({ floor: 5 })), env({ SHARED_UI_FLOOR: '7' }), deps());
     expect(written()).toEqual({
       schema: 1,
       keyset: 'test',
@@ -227,7 +227,7 @@ describe('either mode', () => {
     ['release', () => release(releaseJson())],
     ['resign', () => resign(record())],
   ])('%s exits non-zero when the floor is above the sequence, naming both values', async (_mode, argv) => {
-    const run = runSignManifest(argv(), env({ HEADER_FLOOR: String(SEQUENCE + 5) }), deps());
+    const run = runSignManifest(argv(), env({ SHARED_UI_FLOOR: String(SEQUENCE + 5) }), deps());
     await expect(run).rejects.toThrow(`floor ${SEQUENCE + 5} is above sequence ${SEQUENCE}`);
     expect(existsSync(out)).toBe(false);
   });
@@ -237,9 +237,9 @@ describe('either mode', () => {
     const secretLooking = 'SENTINEL-key-id-value';
     const childEnv = {
       PATH: process.env['PATH'],
-      HEADER_SIGNING_KEY_ID: secretLooking,
-      HEADER_KEYSET: 'test',
-      HEADER_FLOOR: 'SENTINEL-floor',
+      SHARED_UI_SIGNING_KEY_ID: secretLooking,
+      SHARED_UI_KEYSET: 'test',
+      SHARED_UI_FLOOR: 'SENTINEL-floor',
     };
     const child = promisify(execFile)(process.execPath, [script, ...release(releaseJson())], { env: childEnv });
     const failure = await child.then(
@@ -247,8 +247,24 @@ describe('either mode', () => {
       (error: { code?: number; stdout: string; stderr: string }) => error,
     );
     expect(failure?.code).toBe(1);
-    expect(failure?.stderr).toContain('HEADER_SIGNING_KEY is not set');
+    expect(failure?.stderr).toContain('SHARED_UI_SIGNING_KEY is not set');
     expect(`${failure?.stdout}${failure?.stderr}`).not.toContain('SENTINEL');
+    expect(existsSync(out)).toBe(false);
+  });
+
+  it('refuses to sign with an unset floor, and ignores the old HEADER_* names', async () => {
+    const legacy = {
+      HEADER_SIGNING_KEY: JSON.stringify(primary.privateJwk),
+      HEADER_SIGNING_KEY_ID: primary.keyId,
+      HEADER_KEYSET: 'test',
+      HEADER_FLOOR: '0',
+    };
+    await expect(runSignManifest(release(releaseJson()), env({ SHARED_UI_FLOOR: undefined }), deps())).rejects.toThrow(
+      'SHARED_UI_FLOOR is not set',
+    );
+    await expect(runSignManifest(release(releaseJson()), legacy, deps())).rejects.toThrow(
+      'SHARED_UI_SIGNING_KEY is not set',
+    );
     expect(existsSync(out)).toBe(false);
   });
 });
@@ -278,22 +294,22 @@ describe('input and self-check refusals', () => {
   it('rejects invalid environment settings without leaking values', async () => {
     const rsa = generateKeyPairSync('rsa', { modulusLength: 2048 }).privateKey.export({ format: 'jwk' });
     await expect(
-      runSignManifest(release(releaseJson()), env({ HEADER_SIGNING_KEY: 'not-json-SENTINEL' }), deps()),
-    ).rejects.toThrow('HEADER_SIGNING_KEY is not a private JWK');
+      runSignManifest(release(releaseJson()), env({ SHARED_UI_SIGNING_KEY: 'not-json-SENTINEL' }), deps()),
+    ).rejects.toThrow('SHARED_UI_SIGNING_KEY is not a private JWK');
     await expect(
-      runSignManifest(release(releaseJson()), env({ HEADER_SIGNING_KEY: JSON.stringify(rsa) }), deps()),
-    ).rejects.toThrow('HEADER_SIGNING_KEY is not a P-256 key');
-    await expect(runSignManifest(release(releaseJson()), env({ HEADER_SIGNING_KEY_ID: '' }), deps())).rejects.toThrow(
-      'HEADER_SIGNING_KEY_ID is not set',
+      runSignManifest(release(releaseJson()), env({ SHARED_UI_SIGNING_KEY: JSON.stringify(rsa) }), deps()),
+    ).rejects.toThrow('SHARED_UI_SIGNING_KEY is not a P-256 key');
+    await expect(
+      runSignManifest(release(releaseJson()), env({ SHARED_UI_SIGNING_KEY_ID: '' }), deps()),
+    ).rejects.toThrow('SHARED_UI_SIGNING_KEY_ID is not set');
+    await expect(runSignManifest(release(releaseJson()), env({ SHARED_UI_KEYSET: 'BAD!' }), deps())).rejects.toThrow(
+      'SHARED_UI_KEYSET is not set to a keyset name',
     );
-    await expect(runSignManifest(release(releaseJson()), env({ HEADER_KEYSET: 'BAD!' }), deps())).rejects.toThrow(
-      'HEADER_KEYSET is not set to a keyset name',
+    await expect(runSignManifest(release(releaseJson()), env({ SHARED_UI_FLOOR: 'abc' }), deps())).rejects.toThrow(
+      'SHARED_UI_FLOOR must be a non-negative integer',
     );
-    await expect(runSignManifest(release(releaseJson()), env({ HEADER_FLOOR: 'abc' }), deps())).rejects.toThrow(
-      'HEADER_FLOOR must be a non-negative integer',
-    );
-    await expect(runSignManifest(release(releaseJson()), env({ HEADER_TTL_DAYS: '0' }), deps())).rejects.toThrow(
-      'HEADER_TTL_DAYS must be at least 1',
+    await expect(runSignManifest(release(releaseJson()), env({ SHARED_UI_TTL_DAYS: '0' }), deps())).rejects.toThrow(
+      'SHARED_UI_TTL_DAYS must be at least 1',
     );
   });
 
@@ -302,7 +318,7 @@ describe('input and self-check refusals', () => {
     await expect(runSignManifest(release(badRelease), env(), deps())).rejects.toThrow('is not a release.json');
     await expect(runSignManifest(['bogus'], env(), deps())).rejects.toThrow('usage:');
     await expect(
-      runSignManifest(release(releaseJson()), env({ HEADER_SIGNING_KEY_ID: 'untrusted-id' }), deps()),
+      runSignManifest(release(releaseJson()), env({ SHARED_UI_SIGNING_KEY_ID: 'untrusted-id' }), deps()),
     ).rejects.toThrow('the signed manifest would not load (unknown-key)');
     expect(existsSync(out)).toBe(false);
   });

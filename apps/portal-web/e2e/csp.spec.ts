@@ -23,8 +23,8 @@ test.describe('portal-web under the edge CSP', () => {
     await page.goto('/');
     await expect(page.getByRole('contentinfo')).toBeVisible();
 
-    // The bcgov footer's own CSS turns it into a flex column; a <footer> is display: block without it.
-    await expect(page.locator('.bcds-footer')).toHaveCSS('display', 'flex');
+    // The shared footer's constructed sheet turns its <footer> into a flex column; it is display: block without it.
+    await expect(page.locator('sdg-footer footer')).toHaveCSS('display', 'flex');
 
     const state = await page.evaluate(() => ({
       // Fixed react-aria styles (allowed by hash) are the only <style> elements the app may add.

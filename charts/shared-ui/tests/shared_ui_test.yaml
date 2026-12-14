@@ -134,7 +134,7 @@ tests:
             app.kubernetes.io/instance: sdg
       - equal:
           path: spec.policyTypes
-          value: [Ingress]
+          value: [Ingress, Egress]
       - equal:
           path: spec.ingress
           value:
@@ -146,6 +146,13 @@ tests:
               ports:
                 - port: 8080
                   protocol: TCP
+
+  - it: allows no egress at all, not even DNS (a static server opens no connection)
+    template: templates/networkpolicy.yaml
+    asserts:
+      - equal:
+          path: spec.egress
+          value: []
 
   - it: omits the NetworkPolicy when disabled
     template: templates/networkpolicy.yaml
@@ -274,10 +281,10 @@ tests:
       - contains:
           path: spec.template.spec.containers[0].env
           content:
-            name: HEADER_KEYSET
+            name: SHARED_UI_KEYSET
             value: test
 
-  - it: leaves HEADER_KEYSET unset without a keyset, so the loader is a 404
+  - it: leaves SHARED_UI_KEYSET unset without a keyset, so the loader is a 404
     template: templates/deployment.yaml
     asserts:
       - notExists:

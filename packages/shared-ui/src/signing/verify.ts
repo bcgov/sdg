@@ -24,7 +24,7 @@ export interface VerifyOptions {
   now: number;
   /** The caller's floor (e.g. the visitor's remembered one); the effective floor is the higher of this and the manifest's. */
   floor: number;
-  /** Header major version whose bundle prefix is allowed (defaults to `HEADER_MAJOR`). */
+  /** shared-ui major version whose bundle prefix is allowed (defaults to `SHARED_UI_MAJOR`). */
   major?: number;
   /** Skip the expiry check. Only for re-signing CI's own verified record (KTD7); never in the loader. */
   acceptExpired?: boolean;

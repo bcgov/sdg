@@ -59,15 +59,15 @@ tests:
                 - port: 8080
                   protocol: TCP
 
-  - it: the umbrella passes edge.headerLoaderIntegrity to the edge
+  - it: the umbrella passes edge.sharedUiLoaderIntegrity to the edge
     template: charts/edge/templates/deployment.yaml
     set:
-      edge.headerLoaderIntegrity: sha384-AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA
+      edge.sharedUiLoaderIntegrity: sha384-AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA
     asserts:
       - contains:
           path: spec.template.spec.containers[0].env
           content:
-            name: HEADER_LOADER_INTEGRITY
+            name: SHARED_UI_LOADER_INTEGRITY
             value: sha384-AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA
 
   - it: the umbrella's shared-ui.manifest reaches the release's manifest ConfigMap
@@ -90,7 +90,7 @@ tests:
       - contains:
           path: spec.template.spec.containers[0].env
           content:
-            name: HEADER_KEYSET
+            name: SHARED_UI_KEYSET
             value: pr
 
   - it: values-test.yaml serves the test keyset's loader
@@ -101,7 +101,7 @@ tests:
       - contains:
           path: spec.template.spec.containers[0].env
           content:
-            name: HEADER_KEYSET
+            name: SHARED_UI_KEYSET
             value: test
 
   - it: values-prod.yaml serves the prod keyset's loader
@@ -112,5 +112,5 @@ tests:
       - contains:
           path: spec.template.spec.containers[0].env
           content:
-            name: HEADER_KEYSET
+            name: SHARED_UI_KEYSET
             value: prod

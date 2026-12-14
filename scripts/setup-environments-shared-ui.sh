@@ -1,6 +1,6 @@
 # shellcheck shell=bash
-# Sourced by setup-environments.sh, not run on its own: the shared-ui header signing setup (R6; KTD8, KTD9;
-# docs/runbooks/shared-ui-header-signing.md).  Uses that script's REPO, PLATE, SERVER, APPLY and MISSING and its
+# Sourced by setup-environments.sh, not run on its own: the shared-ui signing setup (R6; KTD8, KTD9;
+# docs/runbooks/shared-ui-signing.md).  Uses that script's REPO, PLATE, SERVER, APPLY and MISSING and its
 # status, get_var, has_secret and secret functions.
 
 # Exactly these refs may deploy to each environment, and so reach its signing key; any other rule is removed.
@@ -70,9 +70,9 @@ prod_resign() {
     status "OC_NAMESPACE variable for prod-resign" change "${have:-unset} -> ${PLATE}-prod"
     [ "$APPLY" = false ] || gh variable set OC_NAMESPACE -R "$REPO" --env prod-resign --body "${PLATE}-prod" >/dev/null
   fi
-  secret prod-resign OC_TOKEN_HEADER "${PLATE}-prod" header-resign-token
+  secret prod-resign OC_TOKEN_SHARED_UI "${PLATE}-prod" shared-ui-resign-token
   if has_secret prod-resign OC_TOKEN; then
-    fix "OC_TOKEN secret for prod-resign: found; it can do far more than OC_TOKEN_HEADER, delete it: gh secret delete OC_TOKEN -R ${REPO} --env prod-resign"
+    fix "OC_TOKEN secret for prod-resign: found; it can do far more than OC_TOKEN_SHARED_UI, delete it: gh secret delete OC_TOKEN -R ${REPO} --env prod-resign"
   fi
 }
 
@@ -99,18 +99,18 @@ signing() {
   fi
 }
 
-header_signing() {
+shared_ui_signing() {
   local name have target url
-  signing repo pr HEADER_SIGNING_KEY_PR HEADER_SIGNING_KEY_ID_PR
-  signing test test HEADER_SIGNING_KEY HEADER_SIGNING_KEY_ID
-  signing prod prod HEADER_SIGNING_KEY HEADER_SIGNING_KEY_ID
-  signing prod-resign prod HEADER_SIGNING_KEY HEADER_SIGNING_KEY_ID
+  signing repo pr SHARED_UI_SIGNING_KEY_PR SHARED_UI_SIGNING_KEY_ID_PR
+  signing test test SHARED_UI_SIGNING_KEY SHARED_UI_SIGNING_KEY_ID
+  signing prod prod SHARED_UI_SIGNING_KEY SHARED_UI_SIGNING_KEY_ID
+  signing prod-resign prod SHARED_UI_SIGNING_KEY SHARED_UI_SIGNING_KEY_ID
   # A repository secret reaches pull request workflows, which must never hold a TEST- or PROD-trusted key (R6)
-  if has_secret repo HEADER_SIGNING_KEY; then
-    fix "HEADER_SIGNING_KEY secret for repo: found; pull requests can read it, delete it: gh secret delete HEADER_SIGNING_KEY -R ${REPO}"
+  if has_secret repo SHARED_UI_SIGNING_KEY; then
+    fix "SHARED_UI_SIGNING_KEY secret for repo: found; pull requests can read it, delete it: gh secret delete SHARED_UI_SIGNING_KEY -R ${REPO}"
   fi
   # Floors (KTD8) start at 0 and are never changed here: a person raises one only to withdraw a release
-  for name in HEADER_FLOOR_TEST HEADER_FLOOR_PROD; do
+  for name in SHARED_UI_FLOOR_TEST SHARED_UI_FLOOR_PROD; do
     have="$(get_var repo "$name")"
     if [ -n "$have" ]; then
       status "${name} variable for repo" ok "$have"

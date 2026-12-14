@@ -35,7 +35,7 @@ afterEach(() => {
 
 describe('floorKey', () => {
   it('names the keyset and the major', () => {
-    expect(floorKey('prod', 1)).toBe('sdg-header:floor:prod:v1');
+    expect(floorKey('prod', 1)).toBe('sdg-shared-ui:floor:prod:v1');
   });
 });
 

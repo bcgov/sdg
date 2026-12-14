@@ -1,6 +1,6 @@
-# The signed header manifest (KTD6): the deploy job signs it and passes it with --set-file shared-ui.manifest=<file>; the
-# re-signer (header-resign.yml) patches this ConfigMap by its fixed name. Caddy serves it at /header/v1/manifest.json.
-# Without a manifest the ConfigMap is empty, so that URL is a 404 and the header fails closed (no header, never an
+# The signed shared-ui manifest (KTD6): the deploy job signs it and passes it with --set-file shared-ui.manifest=<file>; the
+# re-signer (shared-ui-resign.yml) patches this ConfigMap by its fixed name. Caddy serves it at /v1/manifest.json.
+# Without a manifest the ConfigMap is empty, so that URL is a 404 and shared-ui fails closed (nothing loads, never an
 # unverified one).
 apiVersion: v1
 kind: ConfigMap

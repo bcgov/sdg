@@ -7,16 +7,16 @@ import { dirname, join, resolve } from 'node:path';
 import { defineLibraryConfig } from '@repo/vite-config';
 import type { Plugin, UserConfig } from 'vite';
 
-import { HEADER_PATHS } from '../src/header/contract.ts';
+import { SHARED_UI_PATHS } from '../src/contract.ts';
 import { formatJson, PACKAGE_ROOT, type PublicKeys } from './keysets.ts';
 
 /** Overrides `release.json`'s build sequence (ms), e.g. to compare two builds of one commit byte for byte. */
-export const SEQUENCE_ENV = 'HEADER_BUILD_SEQUENCE';
+export const SEQUENCE_ENV = 'SHARED_UI_BUILD_SEQUENCE';
 
 /** `release.json`: what the signer needs from a build. Written outside the served tree. */
 export interface ReleaseRecord {
   schema: 1;
-  /** Build time in ms, or `HEADER_BUILD_SEQUENCE`; every signature of this build carries it. */
+  /** Build time in ms, or `SHARED_UI_BUILD_SEQUENCE`; every signature of this build carries it. */
   sequence: number;
   bundle: { path: string; integrity: string };
 }
@@ -97,14 +97,14 @@ export interface CdnBuildOptions {
 }
 
 /**
- * The release bundle: `<outDir>/header/v1/bundles/sdg-header-<hash>.js`, content-hashed so it can be cached as
- * immutable, plus `release.json`. No unsigned `header/v1/sdg-header.js`.
+ * The release bundle: `<outDir>/v1/bundles/shared-ui-<hash>.js`, one entry defining every shared-ui element,
+ * content-hashed so it can be cached as immutable, plus `release.json`. Nothing unsigned is served.
  */
 export function cdnBuildConfig({
   outDir = 'dist/cdn',
   releaseFile = DEFAULT_RELEASE_FILE,
 }: CdnBuildOptions = {}): UserConfig {
-  return iifeConfig('src/header/element/cdn.ts', outDir, `${HEADER_PATHS.bundles}sdg-header-[hash].js`, {
+  return iifeConfig('src/cdn.ts', outDir, `${SHARED_UI_PATHS.bundles}shared-ui-[hash].js`, {
     plugins: [releaseJson(resolve(PACKAGE_ROOT, releaseFile))],
   });
 }
@@ -118,6 +118,6 @@ export interface LoaderBuildOptions {
 /** A keyset's loader: `src/loader/cdn.ts` with the keyset and its public keys baked in, as `loader.js`. */
 export function loaderBuildConfig({ keyset, keys, outDir }: LoaderBuildOptions): UserConfig {
   return iifeConfig('src/loader/cdn.ts', outDir, 'loader.js', {
-    define: { SDG_HEADER_KEYSET: JSON.stringify(keyset), SDG_HEADER_KEYS: JSON.stringify(keys) },
+    define: { SDG_SHARED_UI_KEYSET: JSON.stringify(keyset), SDG_SHARED_UI_KEYS: JSON.stringify(keys) },
   });
 }

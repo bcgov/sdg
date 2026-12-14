@@ -39,6 +39,10 @@ resources:
 
 networkPolicy:
   enabled: true
+  # Egress (charts/README.md, Network policies). An empty value keeps the OpenShift default from charts/common; setting
+  # it, or global.networkPolicy.<key> for the whole release, replaces that default.
+  # Namespace selector of the cluster DNS pods. Empty: openshift-dns (ports 5353 and 53).
+  dnsNamespaceSelector: {}
 
 podDisruptionBudget:
   enabled: false

@@ -1,7 +1,7 @@
 // `pnpm dev`: the local stand-in for the shared-ui server. Rebuilds the release bundle on every change
 // (`vite build --mode cdn --watch`) and serves dist/cdn like the production image does, plus the dev loader at
-// /header/v1/loader.js, a manifest signed with the dev key and re-signed after every rebuild at /header/v1/manifest.json,
-// and /header/v1/loader.json (scripts/dev-header.ts). The loader resolves the manifest and bundle under /shared-ui/, so
+// /v1/loader.js, a manifest signed with the dev key and re-signed after every rebuild at /v1/manifest.json,
+// and /v1/loader.json (scripts/dev-shared-ui.ts). The loader resolves the manifest and bundle under /shared-ui/, so
 // it works behind portal-web's Vite proxy and compose's Caddy, which strip that prefix. `--host <addr>` listens beyond
 // localhost (compose).
 import { join } from 'node:path';
@@ -11,7 +11,7 @@ import { parseArgs } from 'node:util';
 import { build, preview, type Rolldown } from 'vite';
 
 import type { ManifestEnvelope } from '../src/signing/envelope.ts';
-import { devHeaderRoutes, signDevManifest } from './dev-header.ts';
+import { devSharedUiRoutes, signDevManifest } from './dev-shared-ui.ts';
 import { PACKAGE_ROOT } from './keysets.ts';
 import { DEFAULT_RELEASE_FILE } from './vite-builds.ts';
 
@@ -76,7 +76,7 @@ async function main(): Promise<void> {
     mode: 'cdn',
     // Serve all of dist/cdn, not just this major's directory; no SPA fallback, so a missing file is a 404.
     appType: 'custom',
-    plugins: [devHeaderRoutes(() => manifest)],
+    plugins: [devSharedUiRoutes(() => manifest)],
     build: { outDir: 'dist/cdn' },
     preview: { port: SHARED_UI_DEV_PORT, strictPort: true, host: values.host ?? 'localhost' },
   });

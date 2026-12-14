@@ -69,7 +69,9 @@ export async function expectTabOrder(
 ) {
   const tab = browserName === 'webkit' ? 'Alt+Tab' : 'Tab';
   const header = page.locator('sdg-header');
-  const footer = page.getByRole('contentinfo');
+  // The footer's own links are in its shadow root; the site's are slotted light-DOM children of <sdg-footer>, outside
+  // the shadow <footer>'s subtree, so links are found from the host.
+  const footer = page.locator('sdg-footer');
 
   const navLinks = NAV_LINKS.map((name) => header.getByRole('link', { name }));
 

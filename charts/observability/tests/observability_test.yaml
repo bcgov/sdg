@@ -122,8 +122,9 @@ tests:
   - it: admits Grafana only from the router, and the backends only from the stack's own pods
     template: templates/networkpolicy.yaml
     asserts:
+      # Alloy, Grafana, the backends, and Tempo's egress-only policy (egress_test.yaml).
       - hasDocuments:
-          count: 3
+          count: 4
       - equal:
           path: spec.ingress[0].from[0].namespaceSelector.matchLabels
           value:

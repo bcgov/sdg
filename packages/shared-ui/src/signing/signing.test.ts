@@ -37,7 +37,7 @@ function payload(overrides: Partial<ManifestPayload> = {}): ManifestPayload {
     floor: 0,
     issuedAt: NOW,
     expires: NOW + 90 * DAY,
-    bundle: { path: '/shared-ui/header/v1/bundles/sdg-header-abc123.js', integrity: `sha384-${'A'.repeat(64)}` },
+    bundle: { path: '/shared-ui/v1/bundles/shared-ui-abc123.js', integrity: `sha384-${'A'.repeat(64)}` },
     ...overrides,
   };
 }
@@ -123,12 +123,12 @@ describe('verifyManifest', () => {
   });
 
   it.each([
-    ['outside the bundles folder', '/shared-ui/header/v1/sdg-header.js'],
-    ['with a .. segment', '/shared-ui/header/v1/bundles/../sdg-header.js'],
-    ['with an encoded .. segment', '/shared-ui/header/v1/bundles/%2e%2e/sdg-header.js'],
-    ['on another origin', 'https://evil.example/shared-ui/header/v1/bundles/sdg-header-abc123.js'],
-    ['protocol-relative to another origin', '//evil.example/shared-ui/header/v1/bundles/sdg-header-abc123.js'],
-    ['relative', 'bundles/sdg-header-abc123.js'],
+    ['outside the bundles folder', '/shared-ui/v1/sdg-header.js'],
+    ['with a .. segment', '/shared-ui/v1/bundles/../sdg-header.js'],
+    ['with an encoded .. segment', '/shared-ui/v1/bundles/%2e%2e/sdg-header.js'],
+    ['on another origin', 'https://evil.example/shared-ui/v1/bundles/shared-ui-abc123.js'],
+    ['protocol-relative to another origin', '//evil.example/shared-ui/v1/bundles/shared-ui-abc123.js'],
+    ['relative', 'bundles/shared-ui-abc123.js'],
   ])('refuses a bundle path %s', async (_label, path) => {
     const signed = signManifest(payload({ bundle: { ...payload().bundle, path } }), primary);
     expect(await verifyManifest(signed, options())).toEqual({ ok: false, reason: 'bad-bundle-path' });
@@ -144,9 +144,16 @@ describe('verifyManifest', () => {
 
   it('refuses a validly signed payload that breaks the schema as malformed', async () => {
     const bytes = new TextEncoder().encode(JSON.stringify({ ...payload(), sequence: '1' }));
-    const signed = new Uint8Array([...new TextEncoder().encode('sdg-header-manifest-v1\n'), ...bytes]);
+    const signed = new Uint8Array([...new TextEncoder().encode('sdg-shared-ui-manifest-v1\n'), ...bytes]);
     const result = await verifyManifest(rawEnvelope(primary, signed, bytes), options());
     expect(result).toEqual({ ok: false, reason: 'malformed' });
+  });
+
+  it('refuses a payload signed by a trusted key under the old header domain', async () => {
+    const bytes = new TextEncoder().encode(JSON.stringify(payload()));
+    const signed = new Uint8Array([...new TextEncoder().encode('sdg-header-manifest-v1\n'), ...bytes]);
+    const result = await verifyManifest(rawEnvelope(primary, signed, bytes), options());
+    expect(result).toEqual({ ok: false, reason: 'bad-signature' });
   });
 
   it('returns crypto-unavailable without throwing when crypto.subtle is missing', async () => {

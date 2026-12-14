@@ -1,0 +1,108 @@
+# SDG-777: the edge reaches only cluster DNS, its upstreams and, when configured, Alloy's Faro receiver.
+suite: edge egress
+templates:
+  - templates/networkpolicy.yaml
+release:
+  name: sdg
+set:
+  global.image.registry: ghcr.io/acme/sdg
+  global.image.tag: pr-1
+  global.host: sdg.example.com
+tests:
+  - it: reaches only cluster DNS, portal-api and portal-web when the other upstreams are unset
+    asserts:
+      - equal:
+          path: spec.policyTypes
+          value: [Ingress, Egress]
+      - equal:
+          path: spec.egress
+          value:
+            - to:
+                - namespaceSelector:
+                    matchLabels:
+                      kubernetes.io/metadata.name: openshift-dns
+              ports:
+                - port: 53
+                  protocol: UDP
+                - port: 53
+                  protocol: TCP
+                - port: 5353
+                  protocol: UDP
+                - port: 5353
+                  protocol: TCP
+            - to:
+                - podSelector:
+                    matchLabels:
+                      app.kubernetes.io/name: portal-api
+                      app.kubernetes.io/instance: sdg
+              ports:
+                - port: 3000
+                  protocol: TCP
+            - to:
+                - podSelector:
+                    matchLabels:
+                      app.kubernetes.io/name: portal-web
+                      app.kubernetes.io/instance: sdg
+              ports:
+                - port: 8080
+                  protocol: TCP
+
+  - it: adds each upstream that is set, on its port
+    set:
+      upstreams.consoleApi: 'http://{{ .Release.Name }}-console-api:3000'
+      upstreams.consoleWeb: 'http://{{ .Release.Name }}-console-web:8080'
+      upstreams.gatewayApi: 'http://{{ .Release.Name }}-gateway-api:3000'
+      upstreams.sharedUi: 'http://{{ .Release.Name }}-shared-ui:8080'
+    asserts:
+      - lengthEqual:
+          path: spec.egress
+          count: 7
+      - equal:
+          path: spec.egress[2]
+          value:
+            to:
+              - podSelector:
+                  matchLabels:
+                    app.kubernetes.io/name: console-api
+                    app.kubernetes.io/instance: sdg
+            ports:
+              - port: 3000
+                protocol: TCP
+      - equal:
+          path: spec.egress[3].to[0].podSelector.matchLabels["app.kubernetes.io/name"]
+          value: gateway-api
+      - equal:
+          path: spec.egress[5]
+          value:
+            to:
+              - podSelector:
+                  matchLabels:
+                    app.kubernetes.io/name: console-web
+                    app.kubernetes.io/instance: sdg
+            ports:
+              - port: 8080
+                protocol: TCP
+      - equal:
+          path: spec.egress[6].to[0].podSelector.matchLabels["app.kubernetes.io/name"]
+          value: shared-ui
+
+  - it: adds Alloy's Faro port in the collector's namespace only when a collector is configured
+    set:
+      global.observability.collectorHost: observability-alloy.abc123-tools.svc
+    asserts:
+      - lengthEqual:
+          path: spec.egress
+          count: 4
+      - equal:
+          path: spec.egress[3]
+          value:
+            to:
+              - namespaceSelector:
+                  matchLabels:
+                    kubernetes.io/metadata.name: abc123-tools
+                podSelector:
+                  matchLabels:
+                    app.kubernetes.io/name: alloy
+            ports:
+              - port: 12347
+                protocol: TCP

@@ -1,0 +1,17 @@
+/*
+ * The content width every shared-ui element uses, so the header's and footer's contents line up at every viewport
+ * width. Each element's stylesheet starts with this file. A row's background and border stay full width; its contents
+ * sit in `.container`, centered and capped at portal-web's 1100px content column plus the side padding (the edges line
+ * up with the page), and shrinking with the viewport below that. `.container-fluid` (the `fluid` attribute) removes
+ * the cap.
+ */
+.container {
+  width: 100%;
+  max-width: calc(1100px + 2 * var(--layout-padding-medium, 1rem));
+  margin-inline: auto;
+  padding: var(--layout-padding-none, 0) var(--layout-padding-medium, 1rem);
+}
+
+.container-fluid {
+  max-width: none;
+}

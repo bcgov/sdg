@@ -1,0 +1,19 @@
+# Release notes (`gh release create --generate-notes`), grouped by the type labels PR Validate puts on every PR
+# (scripts/label-pr-types.sh). Not a workflow: release.yml in .github/workflows/ deploys the release.
+# A PR is listed under the first category whose labels it has.
+changelog:
+  categories:
+    - title: Breaking changes
+      labels: [breaking]
+    - title: Features
+      labels: [feat]
+    - title: Fixes
+      labels: [fix]
+    - title: Performance
+      labels: [perf]
+    - title: Documentation
+      labels: [docs]
+    - title: Dependencies
+      labels: [dependencies]
+    - title: Other changes
+      labels: ['*']

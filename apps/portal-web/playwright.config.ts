@@ -24,7 +24,7 @@ function localConfig(): PlaywrightTestConfig {
   const headerServer = {
     command: 'pnpm --filter @repo/shared-ui dev',
     // Ready once the first build is signed: the dev manifest is a 503 until then.
-    url: 'http://localhost:5180/header/v1/manifest.json',
+    url: 'http://localhost:5180/v1/manifest.json',
     reuseExistingServer: !process.env['CI'],
   };
   return { ...local, webServer: [...[local.webServer ?? []].flat(), headerServer] };

@@ -5,11 +5,11 @@
 /** Returns the storage to use. A getter, since merely reading `window.localStorage` can throw. */
 export type StorageProvider = () => Storage;
 
-const FALLBACK = 'shared-ui: no remembered header floor on this site; using the manifest floor alone';
+const FALLBACK = 'shared-ui: no remembered shared-ui floor on this site; using the manifest floor alone';
 
-/** The localStorage key for one keyset and major: `sdg-header:floor:<keyset>:v<major>`. */
+/** The localStorage key for one keyset and major: `sdg-shared-ui:floor:<keyset>:v<major>`. */
 export function floorKey(keyset: string, major: number): string {
-  return `sdg-header:floor:${keyset}:v${major}`;
+  return `sdg-shared-ui:floor:${keyset}:v${major}`;
 }
 
 /** The remembered floor, or `undefined` (logged) when there is none or storage can't be read. Never throws. */
@@ -38,6 +38,6 @@ export function rememberFloor(storage: StorageProvider, key: string, floor: numb
   try {
     storage().setItem(key, String(floor));
   } catch (error) {
-    console.warn('shared-ui: cannot remember the header floor on this site', { key, floor, error });
+    console.warn('shared-ui: cannot remember the shared-ui floor on this site', { key, floor, error });
   }
 }

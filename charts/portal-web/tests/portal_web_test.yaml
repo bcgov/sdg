@@ -134,7 +134,7 @@ tests:
             app.kubernetes.io/instance: sdg
       - equal:
           path: spec.policyTypes
-          value: [Ingress]
+          value: [Ingress, Egress]
       - equal:
           path: spec.ingress
           value:
@@ -146,6 +146,13 @@ tests:
               ports:
                 - port: 8080
                   protocol: TCP
+
+  - it: allows no egress at all, not even DNS (a static server opens no connection)
+    template: templates/networkpolicy.yaml
+    asserts:
+      - equal:
+          path: spec.egress
+          value: []
 
   - it: omits the NetworkPolicy when disabled
     template: templates/networkpolicy.yaml

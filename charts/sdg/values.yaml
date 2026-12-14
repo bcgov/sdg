@@ -20,6 +20,15 @@ global:
     scraperNamespace: ''
     # pr-<n> | test | prod
     environment: ''
+  # NetworkPolicy egress defaults for every chart (charts/README.md, Network policies); a chart's own networkPolicy.<key>
+  # wins. Empty: the OpenShift defaults in charts/common.
+  networkPolicy:
+    # Namespace selector of the cluster DNS pods. Empty: openshift-dns.
+    dnsNamespaceSelector: {}
+    # HTTPS out of the cluster (Keycloak, Vault), as [{ cidr, except, ports }]. Empty: TCP 443 outside private ranges.
+    externalEgress: []
+    # The Kubernetes API (Postgres), as [{ cidr, except, ports }]. Empty: TCP 6443 anywhere and 443 to 172.30.0.1/32.
+    kubeApiEgress: []
 
 portal-web:
   enabled: true
@@ -86,6 +95,13 @@ edge:
     consoleWeb: 'http://{{ .Release.Name }}-console-web:8080'
     gatewayApi: 'http://{{ .Release.Name }}-gateway-api:3000'
     sharedUi: 'http://{{ .Release.Name }}-shared-ui:8080'
+  # Maintenance mode (SDG-785; charts/edge): true puts the portal and gateway hosts behind the edge's placeholder page
+  # and JSON 503 for /api*; the console host is untouched. Off in every environment; scripts/deploy-values.sh turns it
+  # on from the MAINTENANCE_MODE variable.
+  maintenanceMode: false
+  # Networks that may reach the console host (SDG-786; charts/edge). Empty: every address. scripts/deploy-values.sh
+  # sets it from the CONSOLE_ALLOWED_RANGES variable, which prod requires.
+  consoleAllowedRanges: []
 
 postgres:
   enabled: true

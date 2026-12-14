@@ -1,4 +1,4 @@
-// Signs or verifies the header manifest, for every workflow that publishes or checks one:
+// Signs or verifies the shared-ui manifest, for every workflow that publishes or checks one:
 //
 //   sign-manifest.ts release --release <release.json> --version <label> --out <manifest.json>
 //   sign-manifest.ts resign --record <previous manifest.json> [--live-url <manifest URL>] --out <manifest.json>
@@ -11,8 +11,8 @@
 // content read back from the edge is never signed. Both refuse a floor above the sequence. `verify` checks an envelope
 // against keys/<keyset>.json and prints the verified payload as JSON.
 //
-// Environment (release/resign): HEADER_SIGNING_KEY (a P-256 private JWK as JSON), HEADER_SIGNING_KEY_ID, HEADER_KEYSET,
-// HEADER_FLOOR (a sequence, ms) and HEADER_TTL_DAYS (default 90). It prints only non-secret fields and never an env value.
+// Environment (release/resign): SHARED_UI_SIGNING_KEY (a P-256 private JWK as JSON), SHARED_UI_SIGNING_KEY_ID, SHARED_UI_KEYSET,
+// SHARED_UI_FLOOR (a sequence, ms) and SHARED_UI_TTL_DAYS (default 90). It prints only non-secret fields and never an env value.
 import { createPrivateKey, type KeyObject } from 'node:crypto';
 import { readFileSync, writeFileSync } from 'node:fs';
 import { parseArgs } from 'node:util';
@@ -65,30 +65,30 @@ function envInteger(env: NodeJS.ProcessEnv, name: string, fallback?: number): nu
 }
 
 function privateKey(env: NodeJS.ProcessEnv): KeyObject {
-  const text = env['HEADER_SIGNING_KEY'];
-  if (text === undefined || text === '') throw new SignError('HEADER_SIGNING_KEY is not set');
+  const text = env['SHARED_UI_SIGNING_KEY'];
+  if (text === undefined || text === '') throw new SignError('SHARED_UI_SIGNING_KEY is not set');
   let key: KeyObject;
   try {
     // JSON.parse and createPrivateKey errors can quote the input, so neither message is passed on.
     key = createPrivateKey({ key: JSON.parse(text), format: 'jwk' });
   } catch {
-    throw new SignError('HEADER_SIGNING_KEY is not a private JWK');
+    throw new SignError('SHARED_UI_SIGNING_KEY is not a private JWK');
   }
   if (key.asymmetricKeyType !== 'ec' || key.asymmetricKeyDetails?.namedCurve !== 'prime256v1') {
-    throw new SignError('HEADER_SIGNING_KEY is not a P-256 key');
+    throw new SignError('SHARED_UI_SIGNING_KEY is not a P-256 key');
   }
   return key;
 }
 
 function readSettings(env: NodeJS.ProcessEnv): Settings {
   const key = privateKey(env);
-  const keyId = env['HEADER_SIGNING_KEY_ID'];
-  if (!keyId) throw new SignError('HEADER_SIGNING_KEY_ID is not set');
-  const keyset = env['HEADER_KEYSET'] ?? '';
-  if (!isKeysetName(keyset)) throw new SignError('HEADER_KEYSET is not set to a keyset name');
-  const floor = envInteger(env, 'HEADER_FLOOR');
-  const ttlDays = envInteger(env, 'HEADER_TTL_DAYS', DEFAULT_TTL_DAYS);
-  if (ttlDays === 0) throw new SignError('HEADER_TTL_DAYS must be at least 1');
+  const keyId = env['SHARED_UI_SIGNING_KEY_ID'];
+  if (!keyId) throw new SignError('SHARED_UI_SIGNING_KEY_ID is not set');
+  const keyset = env['SHARED_UI_KEYSET'] ?? '';
+  if (!isKeysetName(keyset)) throw new SignError('SHARED_UI_KEYSET is not set to a keyset name');
+  const floor = envInteger(env, 'SHARED_UI_FLOOR');
+  const ttlDays = envInteger(env, 'SHARED_UI_TTL_DAYS', DEFAULT_TTL_DAYS);
+  if (ttlDays === 0) throw new SignError('SHARED_UI_TTL_DAYS must be at least 1');
   return { key: { keyId, privateKey: key }, keyset, floor, ttlDays };
 }
 
@@ -180,7 +180,7 @@ async function sign(
   const expires = issuedAt + settings.ttlDays * DAY_MS;
   const payload: ManifestPayload = { schema: MANIFEST_SCHEMA, keyset, ...unsigned, floor, issuedAt, expires };
   const envelope = signManifest(payload, settings.key);
-  // A key the keyset doesn't trust, or a bundle path the loader refuses, would take the header down once deployed.
+  // A key the keyset doesn't trust, or a bundle path the loader refuses, would take shared-ui down once deployed.
   const check = await verifyManifest(envelope, { keys: deps.readKeys(keyset), keyset, now: issuedAt, floor: 0 });
   if (!check.ok) throw new SignError(`the signed manifest would not load (${check.reason}); nothing written`);
   return { envelope, payload };

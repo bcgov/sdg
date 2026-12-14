@@ -1,6 +1,7 @@
-// The header loader (R4, R8–R12, KTD2, KTD4, KTD14): fetches the signed release manifest from the loader's own origin,
+// The shared-ui loader (R4, R8–R12, KTD2, KTD4, KTD14): fetches the signed release manifest from the loader's own origin,
 // verifies it, enforces expiry and the higher of the remembered and manifest floors, then injects the release's bundle
-// with the manifest's hash as its `integrity`. It holds no header code. Any failure means no header, logged.
+// with the manifest's hash as its `integrity`. It holds no element code. Any failure loads nothing, logged.
+import { sharedUiPaths } from '../contract.ts';
 import { HEADER_TAG } from '../header/contract.ts';
 import type { ManifestPayload } from '../signing/manifest.ts';
 import { verifyManifest, type TrustedKeys } from '../signing/verify.ts';
@@ -11,12 +12,12 @@ export interface LoaderConfig {
   keyset: string;
   /** The keyset's primary and backup public keys (R7). */
   keys: TrustedKeys;
-  /** The header major this loader belongs to. */
+  /** The shared-ui major this loader belongs to. */
   major: number;
 }
 
 export interface LoaderDeps {
-  /** The page's document; its `currentScript` must still be the loader when `loadHeader` is called. */
+  /** The page's document; its `currentScript` must still be the loader when `loadSharedUi` is called. */
   document: Document;
   fetch: typeof fetch;
   storage: StorageProvider;
@@ -24,8 +25,8 @@ export interface LoaderDeps {
   now: () => number;
 }
 
-/** How a run ended: the element was already there, a verified bundle loaded, or the page shows no header (R12). */
-export type LoaderOutcome = 'already-defined' | 'loaded' | 'no-header';
+/** How a run ended: the bundle was already there, a verified bundle loaded, or nothing loaded (R12). */
+export type LoaderOutcome = 'already-defined' | 'loaded' | 'not-loaded';
 
 interface Context {
   config: LoaderConfig;
@@ -47,7 +48,7 @@ async function fetchManifest(context: Context): Promise<{ value: unknown } | und
   try {
     const response = await context.deps.fetch(url, { credentials: 'omit', cache: 'no-cache' });
     if (!response.ok) {
-      console.error('shared-ui: header manifest request failed; the page shows no header', {
+      console.error('shared-ui: manifest request failed; nothing loaded', {
         url,
         status: response.status,
       });
@@ -55,7 +56,7 @@ async function fetchManifest(context: Context): Promise<{ value: unknown } | und
     }
     return { value: await response.json() };
   } catch (error) {
-    console.error('shared-ui: cannot fetch the header manifest; the page shows no header', { url, error });
+    console.error('shared-ui: cannot fetch the manifest; nothing loaded', { url, error });
     return undefined;
   }
 }
@@ -77,7 +78,7 @@ async function fetchRelease(
     major: config.major,
   });
   if (!result.ok) {
-    console.error('shared-ui: header manifest refused; the page shows no header', {
+    console.error('shared-ui: manifest refused; nothing loaded', {
       url: context.manifestUrl,
       reason: result.reason,
     });
@@ -98,7 +99,7 @@ function injectBundle(context: Context, release: ManifestPayload): Promise<boole
     script.addEventListener(
       'error',
       () => {
-        console.warn('shared-ui: header bundle failed to load', { src: script.src, version: release.version });
+        console.warn('shared-ui: bundle failed to load', { src: script.src, version: release.version });
         resolve(false);
       },
       { once: true },
@@ -125,33 +126,34 @@ async function attempt(context: Context): Promise<boolean | 'refused'> {
 async function run(context: Context): Promise<LoaderOutcome> {
   const first = await attempt(context);
   if (first === true) return 'loaded';
-  if (first === 'refused') return 'no-header';
+  if (first === 'refused') return 'not-loaded';
   const retry = await attempt(context);
   if (retry === true) return 'loaded';
-  if (retry === 'refused') return 'no-header';
-  console.error('shared-ui: header bundle failed to load after a retry; the page shows no header', {
+  if (retry === 'refused') return 'not-loaded';
+  console.error('shared-ui: bundle failed to load after a retry; nothing loaded', {
     url: context.manifestUrl,
   });
-  return 'no-header';
+  return 'not-loaded';
 }
 
 /**
- * Loads the verified header release unless `<sdg-header>` is already defined. Call it synchronously from the loader
- * script, while `document.currentScript` is the loader. Never rejects: every failure is logged and means no header.
+ * Loads the verified shared-ui release unless `<sdg-header>` is already defined (the bundle defines it, so it marks a
+ * bundle already on the page). Call it synchronously from the loader
+ * script, while `document.currentScript` is the loader. Never rejects: every failure is logged and loads nothing.
  */
-export async function loadHeader(config: LoaderConfig, deps: LoaderDeps): Promise<LoaderOutcome> {
+export async function loadSharedUi(config: LoaderConfig, deps: LoaderDeps): Promise<LoaderOutcome> {
   const registry = deps.document.defaultView?.customElements ?? globalThis.customElements;
   if (registry?.get(HEADER_TAG)) return 'already-defined';
   const origin = loaderOrigin(deps.document);
   if (!origin) {
-    console.error('shared-ui: the header loader cannot find its own script src; the page shows no header');
-    return 'no-header';
+    console.error('shared-ui: the loader cannot find its own script src; nothing loaded');
+    return 'not-loaded';
   }
-  const manifestUrl = new URL(`/shared-ui/header/v${config.major}/manifest.json`, origin).href;
+  const manifestUrl = new URL(`/shared-ui/${sharedUiPaths(config.major).manifest}`, origin).href;
   try {
     return await run({ config, deps, origin, manifestUrl });
   } catch (error) {
-    console.error('shared-ui: the header loader failed; the page shows no header', { url: manifestUrl, error });
-    return 'no-header';
+    console.error('shared-ui: the loader failed; nothing loaded', { url: manifestUrl, error });
+    return 'not-loaded';
   }
 }

@@ -4,7 +4,7 @@
 # only this image. Build from the repository root:
 #   podman build -f packages/shared-ui/Dockerfile -t shared-ui .
 
-FROM docker.io/library/node:26.13.1-slim AS base
+FROM docker.io/library/node:26.14.0-slim AS base
 ENV CI=true LEFTHOOK=0
 # Same pnpm as the host: the version comes from devEngines in package.json.
 COPY package.json /tmp/package.json
@@ -34,10 +34,10 @@ ENV XDG_CONFIG_HOME=/config XDG_DATA_HOME=/data
 RUN mkdir -p /config /data && chgrp -R 0 /config /data && chmod -R g=u /config /data
 COPY --from=caddy /usr/bin/caddy /usr/bin/caddy
 COPY packages/shared-ui/Caddyfile /etc/caddy/Caddyfile
-# dist/cdn holds header/v<major>/bundles/sdg-header-<hash>.js. COPY keeps the build's mtime, which Caddy's ETag needs
+# dist/cdn holds v<major>/bundles/shared-ui-<hash>.js. COPY keeps the build's mtime, which Caddy's ETag needs
 # (it omits the ETag for an mtime of 0 or 1, as reproducible-build tools set).
 COPY --from=build /app/packages/shared-ui/dist/cdn /srv
-# Committed loaders live outside /srv so only the active HEADER_KEYSET is served via /header/v1/loader.js.
+# Committed loaders live outside /srv so only the active SHARED_UI_KEYSET is served via /v1/loader.js.
 COPY packages/shared-ui/loaders /loaders
 # What the signer reads from this image: bundle path, integrity and build sequence. Outside /srv, never served.
 COPY --from=build /app/packages/shared-ui/dist/release.json /release/release.json

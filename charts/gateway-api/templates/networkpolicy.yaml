@@ -1,6 +1,6 @@
 {{- if .Values.networkPolicy.enabled }}
 # Only the edge proxies to gateway-api (the gateway host's /api); the observability stack's Alloy may scrape it when
-# configured.
+# configured. Outbound, it reaches only core-api (egress).
 apiVersion: networking.k8s.io/v1
 kind: NetworkPolicy
 metadata:
@@ -11,7 +11,7 @@ spec:
   podSelector:
     matchLabels:
       {{- include "common.selectorLabels" . | nindent 6 }}
-  policyTypes: [Ingress]
+  policyTypes: [Ingress, Egress]
   ingress:
     - from:
         - podSelector:
@@ -22,6 +22,14 @@ spec:
           protocol: TCP
     {{- with include "common.scraperIngressRule" (dict "context" . "port" 3000) }}
     # The observability stack's Alloy scrapes /metrics.
+    {{- . | nindent 4 }}
+    {{- end }}
+  # Out: cluster DNS, core-api and, when configured, the observability stack's Alloy (OTLP). No database, secret or
+  # Keycloak call (KTD12).
+  egress:
+    {{- include "common.dnsEgressRule" . | nindent 4 }}
+    {{- include "common.peerEgressRule" (dict "context" . "name" "core-api" "ports" (list 3000)) | nindent 4 }}
+    {{- with include "common.collectorEgressRule" (dict "context" . "port" 4318) }}
     {{- . | nindent 4 }}
     {{- end }}
 {{- end }}

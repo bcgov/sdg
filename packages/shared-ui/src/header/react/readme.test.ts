@@ -3,12 +3,14 @@ import { fileURLToPath } from 'node:url';
 
 import { describe, expect, it } from 'vitest';
 
-import { HEADER_ATTRIBUTES, HEADER_EVENTS, HEADER_PATHS, HEADER_TAG, RETURN_TO_PARAM } from '../contract.js';
+import { SHARED_UI_PATHS } from '../../contract.js';
+import { FOOTER_ATTRIBUTES, FOOTER_SLOTS, FOOTER_TAG } from '../../footer/contract.js';
+import { HEADER_ATTRIBUTES, HEADER_EVENTS, HEADER_TAG, RETURN_TO_PARAM } from '../contract.js';
 
 // A path, not a URL object: jsdom replaces the global URL, which node:fs does not accept.
 const read = (relative: string): string => readFileSync(fileURLToPath(new URL(relative, import.meta.url).href), 'utf8');
 const readme = read('../../../README.md');
-const preloadCss = read('../preload.css');
+const preloadCss = { header: read('../preload.css'), footer: read('../../footer/preload.css') };
 const lock: Record<string, { integrity: string } | undefined> = JSON.parse(read('../../../loaders.lock.json'));
 
 /** The keysets implementers embed, by README table row (`dev` is local only and not documented for embedding). */
@@ -21,9 +23,18 @@ const placeholder = (keyset: string): string => `sha384-PLACEHOLDER-${keyset}-lo
 describe('README', () => {
   it('documents the tag, the loader path, every attribute, every event and the return-to parameter', () => {
     expect(readme).toContain(`<${HEADER_TAG}`);
-    expect(readme).toContain(`/shared-ui/${HEADER_PATHS.loader}`);
+    expect(readme).toContain(`/shared-ui/${SHARED_UI_PATHS.loader}`);
     for (const name of [...Object.values(HEADER_ATTRIBUTES), ...Object.values(HEADER_EVENTS), RETURN_TO_PARAM]) {
       expect(readme).toContain(`\`${name}\``);
+    }
+  });
+
+  it("documents the footer's tag, attribute and slot", () => {
+    expect(readme).toContain(`<${FOOTER_TAG}`);
+    for (const name of Object.values(FOOTER_ATTRIBUTES)) expect(readme).toContain(`\`${name}\``);
+    for (const name of Object.values(FOOTER_SLOTS)) {
+      expect(readme).toContain(`\`${name}\` slot`);
+      expect(readme).toContain(`slot="${name}"`);
     }
   });
 
@@ -35,6 +46,8 @@ describe('README', () => {
       HEADER_TAG,
       ...Object.values(HEADER_ATTRIBUTES),
       ...Object.values(HEADER_EVENTS),
+      FOOTER_TAG,
+      ...Object.values(FOOTER_ATTRIBUTES),
     ]);
     expect([...documented].filter((name) => name !== undefined && !exported.has(name))).toEqual([]);
   });
@@ -54,8 +67,11 @@ describe('README', () => {
     expect(shown.filter((value) => !allowed.has(value))).toEqual([]);
   });
 
-  it('carries the pre-load rule exactly as the package ships it', () => {
-    const rules = preloadCss.replace(/\/\*[\s\S]*?\*\//g, '').trim();
-    expect(readme).toContain(rules);
-  });
+  it.each(['header', 'footer'] as const)(
+    "carries the %s's pre-load rule exactly as the package ships it",
+    (element) => {
+      const rules = preloadCss[element].replace(/\/\*[\s\S]*?\*\//g, '').trim();
+      expect(readme).toContain(rules);
+    },
+  );
 });

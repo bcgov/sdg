@@ -4,7 +4,7 @@
 import { isRecord } from './manifest.ts';
 
 /** Domain separation: a signature over these manifest bytes can't be mistaken for one over anything else. */
-export const SIGNATURE_DOMAIN = 'sdg-header-manifest-v1\n';
+export const SIGNATURE_DOMAIN = 'sdg-shared-ui-manifest-v1\n';
 
 export interface ManifestEnvelope {
   /** Names the trusted public key that made `sig`. Unsigned, so it only selects a key. */

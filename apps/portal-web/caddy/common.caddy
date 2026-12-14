@@ -50,6 +50,66 @@
 		JSON 404
 }
 
+# Console access by network (SDG-786): the console site imports this first, so a caller outside CONSOLE_ALLOWED_RANGES
+# (space-separated addresses or CIDRs; required in PROD) gets a 403 from the edge and never reaches
+# console-web or console-api; /api* answers in the Nest error shape. Unset allows every address. Never set it empty:
+# no ranges refuses everyone (the edge chart and compose never do). client_ip is the address the OpenShift router saw:
+# the production Caddyfile's trusted_proxies_strict skips any X-Forwarded-For entries the caller added in front.
+(console_allowed_ranges) {
+	@outside_console_ranges not client_ip {$CONSOLE_ALLOWED_RANGES:0.0.0.0/0 ::/0}
+	handle @outside_console_ranges {
+		handle /api* {
+			header Content-Type "application/json; charset=utf-8"
+			respond `{"message":"The console is available only on the B.C. government network.","error":"Forbidden","statusCode":403}` 403
+		}
+		handle {
+			header Content-Type "text/plain; charset=utf-8"
+			respond "The SDG console is available only on the B.C. government network. Connect to the VPN and try again." 403
+		}
+	}
+}
+
+# Maintenance mode (SDG-785): the portal site imports `maintenance_{$MAINTENANCE_MODE:off}` and the gateway site
+# `maintenance_api_{$MAINTENANCE_MODE:off}`, so a missing MAINTENANCE_MODE leaves the edge as it is (the edge chart sets
+# "on" from edge.maintenanceMode). On, /api* on those hosts is a JSON 503 and every other portal path is the static
+# placeholder in /etc/caddy/maintenance (503; its stylesheet 200). The console host imports neither: it is limited to
+# IDIR admins and is how PROD's setup gets finished (console_allowed_ranges limits who reaches it). /shared-ui/* stays open
+# (other sites load the header and footer from it, and the re-sign workflow reads its manifest), as do the metrics
+# listener and the TCP probes. Both respond inside `handle`, which runs before api_proxy's and the site's
+# reverse_proxy, so those never see the request.
+(maintenance_off) {
+}
+
+(maintenance_api_off) {
+}
+
+(maintenance_api_on) {
+	handle /api* {
+		header Content-Type "application/json; charset=utf-8"
+		header Retry-After 3600
+		respond `{"message":"This service is not available yet.","error":"Service Unavailable","statusCode":503}` 503
+	}
+}
+
+(maintenance_on) {
+	import maintenance_api_on
+	@maintenance_page not path /api* /shared-ui/*
+	handle @maintenance_page {
+		root * /etc/caddy/maintenance
+		header X-Robots-Tag "noindex, nofollow"
+		handle /maintenance.css {
+			file_server
+		}
+		handle {
+			header Retry-After 3600
+			rewrite * /index.html
+			file_server {
+				status 503
+			}
+		}
+	}
+}
+
 # Argument 1: extra script-src sources. Production passes "", Caddyfile.dev passes "'unsafe-inline'"
 # for Vite's React Refresh preamble.
 # Argument 2: extra style-src sources. Production passes the hashes of react-aria's fixed <style> elements
@@ -80,24 +140,24 @@
 	}
 }
 
-# The shared header's loader for in-repo apps: @repo/shared-ui's SdgHeader reads { src, integrity } here and
+# The shared-ui loader for in-repo apps: @repo/shared-ui's React wrappers read { src, integrity } here and
 # loads the loader with that integrity. Answered by the edge itself, so a compromised shared-ui pod can't choose the
-# loader: import it before `handle_path /shared-ui/*`. HEADER_LOADER_INTEGRITY is the environment keyset's sha384 from
-# packages/shared-ui/loaders.lock.json (charts/edge headerLoaderIntegrity, set by scripts/deploy-values.sh). Unset, the
-# answer is a 404 (no header) rather than an empty integrity, which a browser would treat as no check at all.
+# loader: import it before `handle_path /shared-ui/*`. SHARED_UI_LOADER_INTEGRITY is the environment keyset's sha384 from
+# packages/shared-ui/loaders.lock.json (charts/edge sharedUiLoaderIntegrity, set by scripts/deploy-values.sh). Unset, the
+# answer is a 404 (nothing loads) rather than an empty integrity, which a browser would treat as no check at all.
 (shared_ui_loader_config) {
-	@loader_config path /shared-ui/header/v1/loader.json
+	@loader_config path /shared-ui/v1/loader.json
 	handle @loader_config {
 		header Cache-Control "no-store"
-		@no_integrity expression `"{$HEADER_LOADER_INTEGRITY}" == ""`
+		@no_integrity expression `"{$SHARED_UI_LOADER_INTEGRITY}" == ""`
 		respond @no_integrity 404
 		header Content-Type "application/json"
-		respond `{"src":"/shared-ui/header/v1/loader.js","integrity":"{$HEADER_LOADER_INTEGRITY}"}` 200
+		respond `{"src":"/shared-ui/v1/loader.js","integrity":"{$SHARED_UI_LOADER_INTEGRITY}"}` 200
 	}
 }
 
-# Other origins may load and read only the header's real files, and only when they are served: the loader, the
-# manifest and the bundles under /shared-ui/header/v<N>/, answering 2xx (or 304, whose headers update a browser's
+# Other origins may load and read only shared-ui's real files, and only when they are served: the loader, the
+# manifest and the bundles under /shared-ui/v<N>/, answering 2xx (or 304, whose headers update a browser's
 # cached copy). Directories, missing files and the edge's same-origin loader.json keep security_headers'
 # same-origin values, so the CORS grant covers nothing that isn't a public, credential-free file (ZAP 40040). No
 # credentials, and simple GETs never preflight (WAF rule 1009 keeps OPTIONS at 405). Deferred and path-matched, Caddy
@@ -105,7 +165,7 @@
 # paths alone; /api*, portal-web and the other hosts keep Cross-Origin-Resource-Policy: same-origin (images-smoke.sh
 # checks both).
 (shared_ui_cross_origin) {
-	@shared_ui_public path_regexp ^/shared-ui/header/v[0-9]+/(loader\.js|manifest\.json|bundles/[^/]+)$
+	@shared_ui_public path_regexp ^/shared-ui/v[0-9]+/(loader\.js|manifest\.json|bundles/[^/]+)$
 	header @shared_ui_public {
 		Access-Control-Allow-Origin "*"
 		Cross-Origin-Resource-Policy "cross-origin"

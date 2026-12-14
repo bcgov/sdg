@@ -1,12 +1,12 @@
 #!/usr/bin/env bash
-# Header manifest helpers for the deploy, test and re-signing workflows (U6; KTD7, KTD10). Needs Node (type stripping)
+# shared-ui manifest helpers for the deploy, test and re-signing workflows (U6; KTD7, KTD10). Needs Node (type stripping)
 # but no `pnpm install`: the verifier and keyset reader import only Node built-ins and each other.
 #
 #   verify <keyset> <manifest.json>  verify the envelope with packages/shared-ui/keys/<keyset>.json as the loader would
 #                                    (signature, keyset, bundle path, expiry, the manifest's own floor) and print the
 #                                    payload as JSON; exit 1 naming the reason when it is refused
 #   record test|prod <dir>           download CI's newest signing record for that environment (the artifact
-#                                    header-manifest-<env> that a deploy or re-sign uploaded) to <dir>/manifest.json.
+#                                    shared-ui-manifest-<env> that a deploy or re-sign uploaded) to <dir>/manifest.json.
 #                                    Only artifacts from the workflows that sign with that environment's key count; the
 #                                    caller still verifies the record (sign-manifest.ts resign does), since an artifact
 #                                    name alone proves nothing. Needs GH_TOKEN (actions: read) and GITHUB_REPOSITORY.
@@ -23,11 +23,11 @@ verify() {
 record() {
   local target="$1" dir="$2" workflows name runs id run
   case "$target" in
-    test) workflows='merge.yml header-resign.yml' ;;
-    prod) workflows='release.yml header-resign.yml' ;;
+    test) workflows='merge.yml shared-ui-resign.yml' ;;
+    prod) workflows='release.yml shared-ui-resign.yml' ;;
     *) echo "record: environment must be test or prod, got '${target}'" >&2; exit 1 ;;
   esac
-  name="header-manifest-${target}"
+  name="shared-ui-manifest-${target}"
   # Newest first. An expired artifact can no longer be downloaded, so the chain of daily re-signs must not break for
   # longer than the artifact retention.
   runs="$(gh api "repos/${GITHUB_REPOSITORY}/actions/artifacts?name=${name}&per_page=50" \
