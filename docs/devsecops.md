@@ -25,17 +25,19 @@ HIGH stops, because that is the point at which it would reach residents.
 
 ## Coverage
 
-| Asset                                                                                                                  | Scanned by                                                                       | Gap                                                              |
-| :--------------------------------------------------------------------------------------------------------------------- | :------------------------------------------------------------------------------- | :--------------------------------------------------------------- |
-| Source repository `bcgov/sdg` (the only SDG repository)                                                                | CodeQL, SonarCloud, Trivy repository scan, secret scanning, Dependabot, Renovate | None                                                             |
-| SDG images in GHCR: portal-web, portal-api, console-web, console-api, gateway-api, core-api, shared-ui, database, edge | Trivy release image scan (blocks), Renovate (base images)                        | Images aren't scanned at PR time, only at release                |
-| Platform images: Crunchy Postgres (PGO), Grafana, Loki, Tempo, Alloy, Prometheus                                       | Renovate (observability versions) only                                           | Not scanned by the pipeline. Platform scanning (ACS) unconfirmed |
-| TEST portal host                                                                                                       | ZAP, weekly                                                                      | 11 URLs; authenticated pages aren't crawled                      |
-| Console and gateway hosts                                                                                              | None                                                                             | Not in the ZAP scan                                              |
+| Asset                                                                                                                  | Scanned by                                                                        | Gap                                               |
+| :--------------------------------------------------------------------------------------------------------------------- | :-------------------------------------------------------------------------------- | :------------------------------------------------ |
+| Source repository `bcgov/sdg` (the only SDG repository)                                                                | CodeQL, SonarCloud, Trivy repository scan, secret scanning, Dependabot, Renovate  | None                                              |
+| SDG images in GHCR: portal-web, portal-api, console-web, console-api, gateway-api, core-api, shared-ui, database, edge | Trivy release image scan (blocks), Red Hat ACS at runtime, Renovate (base images) | Images aren't scanned at PR time, only at release |
+| Platform images: Crunchy Postgres (PGO), Grafana, Loki, Tempo, Alloy, Prometheus                                       | Red Hat ACS at runtime, Renovate (observability versions)                         | Not scanned by the pipeline                       |
+| TEST portal host                                                                                                       | ZAP, weekly                                                                       | 11 URLs; authenticated pages aren't crawled       |
+| Console and gateway hosts                                                                                              | None                                                                              | Not in the ZAP scan                               |
 
-**Platform scanning:** the repository doesn't configure Red Hat ACS or Sysdig image scanning (`release.yml` uses Sysdig
-for PROD alerting only). Whether the Gold platform's ACS scans the `d62e77-*` namespaces is to be confirmed with the
-platform team and recorded here.
+**Platform scanning:** the Gold platform's Red Hat Advanced Cluster Security (ACS) scans every running workload in the
+`d62e77-*` namespaces, SDG's and the platform's images alike, against current advisories, so a vulnerability published
+after a release shows up there too. It is run by the platform team, not this repository: findings are on the
+[ACS dashboard](https://acs.developer.gov.bc.ca/main/dashboard) (confirmed 2026-12-14) and are triaged against the same
+[SLAs](../SECURITY.md#vulnerability-triage-slas). Sysdig in `release.yml` is PROD alerting only, not scanning.
 
 ## SBOMs
 
