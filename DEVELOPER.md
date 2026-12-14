@@ -221,11 +221,11 @@ Vanity URL hostname for the application (e.g., `myapp.gov.bc.ca` — hostname on
 
 ### PROD Deployment Branches and Tags (optional)
 
-| Environment   | Refs                    | Used by                                                                                       |
-| ------------- | ----------------------- | --------------------------------------------------------------------------------------------- |
-| `test`        | branch `main`           | `merge.yml`, Shared UI Re-sign (TEST)                                                         |
-| `prod`        | branch `main`, tag `v*` | `release.yml` (release tags and rollbacks), `route-tls.yml`, `observability.yml` (prod stack) |
-| `prod-resign` | branch `main`           | Shared UI Re-sign (PROD)                                                                      |
+| Environment   | Refs                    | Used by                                                                                         |
+| ------------- | ----------------------- | ----------------------------------------------------------------------------------------------- |
+| `test`        | branch `main`           | `merge.yml`, Shared UI Re-sign (TEST)                                                           |
+| `prod`        | branch `main`, tag `v*` | `release.yml` (release tags and rollbacks), `cert-keeper.yml`, `observability.yml` (prod stack) |
+| `prod-resign` | branch `main`           | Shared UI Re-sign (PROD)                                                                        |
 
 Release tags must match `v*`, or releases can't deploy.
 
