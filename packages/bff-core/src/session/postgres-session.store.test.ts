@@ -1,5 +1,5 @@
 import { eq } from 'drizzle-orm';
-import type { SessionData } from 'express-session';
+import { Cookie, type SessionData } from 'express-session';
 import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { createTestSessionDatabase, type TestSessionDatabase } from '../test-support/database.js';
@@ -12,7 +12,12 @@ const HOUR_MS = 3_600_000;
 
 function sessionExpiringIn(ms: number, accessToken = 'access-token-value'): SessionData {
   return {
-    cookie: { originalMaxAge: ms, expires: new Date(Date.now() + ms), httpOnly: true, path: '/' },
+    cookie: Object.assign(new Cookie(), {
+      originalMaxAge: ms,
+      expires: new Date(Date.now() + ms),
+      httpOnly: true,
+      path: '/',
+    }),
     auth: {
       principalId: 'principal-1',
       user: { name: 'Ada Lovelace', email: 'ada@example.com' },
@@ -152,7 +157,7 @@ describe('PostgresSessionStore', () => {
 
   it('falls back to ttlSeconds when session.cookie.expires is absent', async () => {
     const before = Date.now();
-    await set('sid-ttl', { cookie: { originalMaxAge: null } });
+    await set('sid-ttl', { cookie: Object.assign(new Cookie(), { originalMaxAge: null }) });
     const after = Date.now();
     const expiresAt = (await rowOf('sid-ttl'))?.expiresAt.getTime() ?? 0;
     expect(expiresAt).toBeGreaterThanOrEqual(before + HOUR_MS);

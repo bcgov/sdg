@@ -64,7 +64,8 @@ async function createProbe(
   class ProbeModule {}
 
   const moduleRef = await Test.createTestingModule({ imports: [ProbeModule] }).compile();
-  const app = moduleRef.createNestApplication<NestExpressApplication>({ logger: false });
+  const app = moduleRef.createNestApplication<NestExpressApplication>();
+  app.useLogger(false);
   configureApp(app, {
     swagger: {
       title: 'Core API',

@@ -48,7 +48,8 @@ async function createApp(): Promise<INestApplication> {
     ],
     controllers: [TestController],
   }).compile();
-  const app = moduleRef.createNestApplication({ logger: false });
+  const app = moduleRef.createNestApplication();
+  app.useLogger(false);
   await app.init();
   return app;
 }
