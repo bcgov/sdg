@@ -11,11 +11,23 @@ name: Release
 # expiry, current floor). Never `helm rollback` by hand. Releases cut before the
 # signed shared-ui (no /release/release.json in their shared-ui image) can't be
 # rolled back to.
+#
+# Image scan (SDG-760): before the deploy, Trivy scans every image the release
+# deploys and stops it on a CRITICAL or HIGH vulnerability that has a fix, and
+# attaches each image's CycloneDX SBOM to the release. Accepted findings go in
+# .github/.trivyignore with a reason and an exp: date (docs/devsecops.md).
+# A rollback is scanned too; in an emergency dispatch it with -f skip_scan=true,
+# which still waits for the prod approval.
 
 on:
   release:
     types: [published]
   workflow_dispatch:
+    inputs:
+      skip_scan:
+        description: Rollback only. Deploy without the image scan (still needs the prod approval).
+        type: boolean
+        default: false
 
 # Same group as merge.yml (its workflow name), so the two never deploy PROD at once
 concurrency:
@@ -71,9 +83,65 @@ jobs:
             echo "${RELEASE}: ${image} (${digest})" | tee -a "${GITHUB_STEP_SUMMARY}"
           done
 
+  # Scans the exact digests init found, so the scan covers what PROD will run
+  scan:
+    name: Image Scan (${{ matrix.package }})
+    needs: [init]
+    if: ${{ ! inputs.skip_scan }}
+    permissions:
+      contents: write # attach the SBOMs to the release
+    runs-on: ubuntu-26.04
+    strategy:
+      fail-fast: false
+      matrix:
+        package: [portal-web, portal-api, console-web, console-api, gateway-api, core-api, shared-ui, database, edge]
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          sparse-checkout: .github/.trivyignore
+          sparse-checkout-cone-mode: false
+
+      - name: Image digest
+        id: image
+        env:
+          IMAGE: ghcr.io/${{ github.repository }}/${{ matrix.package }}:${{ needs.init.outputs.pr }}
+        run: |
+          digest=$(docker buildx imagetools inspect "${IMAGE}" --format '{{.Manifest.Digest}}')
+          echo "ref=${IMAGE%:*}@${digest}" >> "$GITHUB_OUTPUT"
+
+      - name: SBOM
+        uses: aquasecurity/trivy-action@ed142fd0673e97e23eac54620cfb913e5ce36c25 # v0.36.0
+        with:
+          scan-type: image
+          image-ref: ${{ steps.image.outputs.ref }}
+          format: cyclonedx
+          output: ${{ matrix.package }}-${{ needs.init.outputs.tag }}.cdx.json
+
+      - name: Attach SBOM to the release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          FILE: ${{ matrix.package }}-${{ needs.init.outputs.tag }}.cdx.json
+          TAG: ${{ needs.init.outputs.tag }}
+        run: gh release upload "${TAG}" "${FILE}" --clobber --repo "${GITHUB_REPOSITORY}"
+
+      - name: Scan (fails on fixable CRITICAL or HIGH)
+        uses: aquasecurity/trivy-action@ed142fd0673e97e23eac54620cfb913e5ce36c25 # v0.36.0
+        with:
+          scan-type: image
+          image-ref: ${{ steps.image.outputs.ref }}
+          scanners: vuln
+          severity: CRITICAL,HIGH
+          ignore-unfixed: true
+          trivyignores: .github/.trivyignore
+          format: table
+          exit-code: '1'
+
   deploy-prod:
     name: PROD Deploys (${{ needs.init.outputs.pr }})
-    needs: [init]
+    needs: [init, scan]
+    # scan is skipped only for a rollback dispatched with skip_scan
+    if: ${{ !cancelled() && needs.init.result == 'success' && (needs.scan.result == 'success' || needs.scan.result == 'skipped') }}
     # A called workflow can only narrow these: grant what reusable-deploy.yml requests
     permissions:
       actions: read
@@ -92,6 +160,8 @@ jobs:
   monitor-prod:
     name: Sysdig Monitor (PROD)
     needs: [deploy-prod]
+    # A skipped scan would otherwise skip this job too
+    if: ${{ !cancelled() && needs.deploy-prod.result == 'success' }}
     runs-on: ubuntu-26.04
     environment: prod
     permissions:
@@ -117,6 +187,7 @@ jobs:
   promote:
     name: Promote Images
     needs: [deploy-prod, init]
+    if: ${{ !cancelled() && needs.deploy-prod.result == 'success' }}
     runs-on: ubuntu-slim
     permissions:
       packages: write
