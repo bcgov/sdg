@@ -74,12 +74,29 @@ jobs:
               fi
             done <<< "${RELEASES}"
 
+  # One host at a time, so TEST's small quota isn't scanned three ways at once. Each host keeps its own issue.
+  # Signed-in pages need BCSC or IDIR, so ZAP sees what an anonymous caller does: the portal and console sign-in
+  # pages, SPA shells and assets, and the gateway's 401s and JSON 404s, all through the edge (headers, TLS, WAF).
   zap:
-    name: ZAP Scans
+    name: ZAP Scan (${{ matrix.host }})
     permissions:
       contents: read
       issues: write
     runs-on: ubuntu-26.04
+    strategy:
+      fail-fast: false
+      max-parallel: 1
+      matrix:
+        include:
+          - host: portal
+            output: url
+            issue_title: 'ZAP Security Report'
+          - host: console
+            output: console_url
+            issue_title: 'ZAP Security Report (console)'
+          - host: gateway
+            output: gateway_url
+            issue_title: 'ZAP Security Report (gateway)'
     steps:
       - uses: actions/checkout@v7
         with:
@@ -98,9 +115,9 @@ jobs:
         uses: zaproxy/action-full-scan@3c58388149901b9a03b7718852c5ba889646c27c # v0.13.0
         with:
           allow_issue_writing: true
-          issue_title: 'ZAP Security Report'
+          issue_title: ${{ matrix.issue_title }}
           token: ${{ secrets.GITHUB_TOKEN }}
-          target: ${{ steps.test.outputs.url }}
+          target: ${{ steps.test.outputs[matrix.output] }}
           # By-design informational alerts, each with its reason.
           rules_file_name: .zap/rules.tsv
 
