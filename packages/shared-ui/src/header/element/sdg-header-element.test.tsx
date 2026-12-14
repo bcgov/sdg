@@ -296,7 +296,7 @@ describe('defineSdgHeader', () => {
   });
 
   it('registers <sdg-header> via the CDN entrypoint', async () => {
-    await import('./cdn.js');
+    await import('../../cdn.js');
     expect(customElements.get(HEADER_TAG)).toBe(SdgHeaderElement);
   });
 });

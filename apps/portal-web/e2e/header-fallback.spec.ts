@@ -47,10 +47,9 @@ test.describe('shared header failure & fallback', () => {
     baseURL,
   }, testInfo) => {
     await page.setViewportSize({ width: 390, height: 844 });
-    await page.route('**/shared-ui/header/v1/manifest.json', (route) => route.fulfill({ status: 503 }));
+    await page.route('**/shared-ui/v1/manifest.json', (route) => route.fulfill({ status: 503 }));
     const manifestFailed = page.waitForEvent('console', {
-      predicate: (entry) =>
-        entry.type() === 'error' && entry.text().startsWith('shared-ui: header manifest request failed'),
+      predicate: (entry) => entry.type() === 'error' && entry.text().startsWith('shared-ui: manifest request failed'),
     });
     const external = await serveExternalSite({ page, baseURL });
 
@@ -68,10 +67,11 @@ test.describe('shared header failure & fallback', () => {
     await page.route('**/api/auth/keep-alive', (route) =>
       route.fulfill({ json: { idleExpiresAt: Date.now() + 30 * 60_000 } }),
     );
-    await page.route('**/shared-ui/header/v1/**', (route) => route.abort('failed'));
+    await page.route('**/shared-ui/v1/**', (route) => route.abort('failed'));
 
     const configFailed = page.waitForEvent('console', {
-      predicate: (entry) => entry.type() === 'error' && entry.text().startsWith('shared-ui: header loader config'),
+      predicate: (entry) =>
+        entry.type() === 'error' && entry.text().startsWith('shared-ui: the loader config is unusable'),
     });
 
     await page.goto('/help');

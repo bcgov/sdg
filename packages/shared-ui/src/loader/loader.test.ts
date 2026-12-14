@@ -253,7 +253,7 @@ describe('loadSharedUi', () => {
     expect(bundleScripts()).toHaveLength(0);
   });
 
-  it('logs and returns no-header when document.currentScript has no usable src', async () => {
+  it('logs and returns not-loaded when document.currentScript has no usable src', async () => {
     const error = vi.spyOn(console, 'error').mockImplementation(() => undefined);
     const fetchFn = vi.fn<typeof fetch>();
 
@@ -265,22 +265,20 @@ describe('loadSharedUi', () => {
         Object.assign(Object.create(null), { src: 123 }),
       ].map((currentScript) => {
         Object.defineProperty(document, 'currentScript', { configurable: true, value: currentScript });
-        return loadHeader(
+        return loadSharedUi(
           { keyset: 'test', keys, major: 1 },
           { document, fetch: fetchFn, storage: () => window.localStorage, now: () => NOW },
         );
       }),
     );
-    expect(outcomes).toEqual(['no-header', 'no-header', 'no-header', 'no-header']);
+    expect(outcomes).toEqual(['not-loaded', 'not-loaded', 'not-loaded', 'not-loaded']);
 
     expect(error).toHaveBeenCalledTimes(4);
-    expect(error).toHaveBeenCalledWith(
-      'shared-ui: the header loader cannot find its own script src; the page shows no header',
-    );
+    expect(error).toHaveBeenCalledWith('shared-ui: the loader cannot find its own script src; nothing loaded');
     expect(fetchFn).not.toHaveBeenCalled();
   });
 
-  it('returns no-header when retry manifest is refused after a failed bundle', async () => {
+  it('returns not-loaded when retry manifest is refused after a failed bundle', async () => {
     vi.spyOn(console, 'warn').mockImplementation(() => undefined);
     vi.spyOn(console, 'error').mockImplementation(() => undefined);
     const first = signed();
@@ -292,17 +290,17 @@ describe('loadSharedUi', () => {
     const outcome = start(fetchFn);
     await settleBundle(0, 'error');
 
-    await expect(outcome).resolves.toBe('no-header');
+    await expect(outcome).resolves.toBe('not-loaded');
     expect(fetchFn).toHaveBeenCalledTimes(2);
   });
 
-  it('logs and returns no-header if an unexpected error is thrown during run', async () => {
+  it('logs and returns not-loaded if an unexpected error is thrown during run', async () => {
     const error = vi.spyOn(console, 'error').mockImplementation(() => undefined);
     const envelope = signed();
     const fetchFn = manifestFetch(envelope);
 
     await expect(
-      loadHeader(
+      loadSharedUi(
         { keyset: 'test', keys, major: 1 },
         {
           document,
@@ -313,10 +311,10 @@ describe('loadSharedUi', () => {
           },
         },
       ),
-    ).resolves.toBe('no-header');
+    ).resolves.toBe('not-loaded');
 
     expect(error).toHaveBeenCalledWith(
-      'shared-ui: the header loader failed; the page shows no header',
+      'shared-ui: the loader failed; nothing loaded',
       expect.objectContaining({ url: MANIFEST_URL }),
     );
   });
@@ -331,19 +329,19 @@ describe('loadSharedUi', () => {
 
     try {
       await expect(
-        loadHeader(
+        loadSharedUi(
           { keyset: 'test', keys, major: 1 },
           { document: fakeDoc, fetch: vi.fn<typeof fetch>(), storage: () => window.localStorage, now: () => NOW },
         ),
-      ).resolves.toBe('no-header');
+      ).resolves.toBe('not-loaded');
 
       vi.stubGlobal('customElements', undefined);
       await expect(
-        loadHeader(
+        loadSharedUi(
           { keyset: 'test', keys, major: 1 },
           { document: fakeDoc, fetch: vi.fn<typeof fetch>(), storage: () => window.localStorage, now: () => NOW },
         ),
-      ).resolves.toBe('no-header');
+      ).resolves.toBe('not-loaded');
     } finally {
       vi.stubGlobal('customElements', originalCustomElements);
     }
@@ -351,10 +349,10 @@ describe('loadSharedUi', () => {
 });
 
 describe('loader cdn entrypoint', () => {
-  it('invokes loadHeader with build-injected keyset, keys, and browser globals', async () => {
+  it('invokes loadSharedUi with build-injected keyset, keys, and browser globals', async () => {
     vi.resetModules();
     const fetchMock = vi.fn<typeof fetch>().mockResolvedValue(new Response('ok'));
-    const loadHeaderSpy = vi.fn<
+    const loadSharedUiSpy = vi.fn<
       (
         opts: unknown,
         deps: { document: Document; fetch: typeof fetch; storage: () => Storage; now: () => number },
@@ -365,16 +363,16 @@ describe('loader cdn entrypoint', () => {
       expect(deps.now()).toEqual(expect.any(Number));
       return 'loaded';
     });
-    vi.stubGlobal('SDG_HEADER_KEYSET', 'test-keyset');
-    vi.stubGlobal('SDG_HEADER_KEYS', { k1: 'pub-pem' });
+    vi.stubGlobal('SDG_SHARED_UI_KEYSET', 'test-keyset');
+    vi.stubGlobal('SDG_SHARED_UI_KEYS', { k1: 'pub-pem' });
     vi.stubGlobal('fetch', fetchMock);
-    vi.doMock('./loader.ts', () => ({ loadHeader: loadHeaderSpy }));
+    vi.doMock('./loader.ts', () => ({ loadSharedUi: loadSharedUiSpy }));
 
     try {
       const cdnPath = './cdn.ts';
       await import(/* @vite-ignore */ cdnPath);
-      expect(loadHeaderSpy).toHaveBeenCalledOnce();
-      expect(loadHeaderSpy.mock.calls[0]?.[0]).toEqual({
+      expect(loadSharedUiSpy).toHaveBeenCalledOnce();
+      expect(loadSharedUiSpy.mock.calls[0]?.[0]).toEqual({
         keyset: 'test-keyset',
         keys: { k1: 'pub-pem' },
         major: 1,
