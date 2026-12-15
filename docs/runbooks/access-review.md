@@ -61,5 +61,6 @@ an automated agent: the review reads, and may change, access in OpenShift, GitHu
 
 No names here: the ticket holds who did the review and what it found.
 
-| Date | Jira | Outcome |
-| ---- | ---- | ------- |
+| Date       | Jira    | Outcome                                                                                                                                                              |
+| ---------- | ------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| 2026-12-15 | SDG-764 | Baseline holder list recorded. Removed an unused deploy service account and a duplicate `edit` binding; set two PROD reviewers; reduced two people to `view` in PROD |
