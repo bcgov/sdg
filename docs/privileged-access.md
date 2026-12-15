@@ -41,7 +41,7 @@ Console staff without the `admin` role can't sign in to the console at all.
 
 | Role or account                            | Permits                                                                                                                                                                            | Justification                               | Granted and authenticated                                                                                       | Owner                      | Holders listed in                                                  |
 | :----------------------------------------- | :--------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | :------------------------------------------ | :-------------------------------------------------------------------------------------------------------------- | :------------------------- | :----------------------------------------------------------------- |
-| Repository admin and maintain              | Repository settings, branch rules, environments, **secrets and variables** (which reach every namespace through deploy tokens)                                                     | Administering the pipeline                  | Granted in GitHub by an organization owner or repository admin; GitHub sign-in under the organization's rules   | SDG team                   | GitHub, the repository's collaborators and teams                   |
+| Repository admin and maintain              | Repository settings, branch rules, environments, **secrets and variables** (which reach every namespace through deploy tokens)                                                     | Administering the pipeline                  | Granted in GitHub by an SDG team repository admin; GitHub sign-in under the organization's rules                | SDG team                   | GitHub, the repository's collaborators and teams                   |
 | Repository write                           | Push branches and open PRs; PR environments deploy to `<plate>-dev` automatically                                                                                                  | Development                                 | As above                                                                                                        | SDG team                   | As above                                                           |
 | `prod` environment reviewers               | Approve a PROD deploy                                                                                                                                                              | Separation of duties for PROD changes       | Set by a person with `scripts/setup-environments.sh --reviewers` (never committed)                              | SDG team                   | GitHub, the `prod` environment's required reviewers                |
 | Deploy tokens (`OC_TOKEN` per environment) | `edit` in that namespace (the `github-actions` service account)                                                                                                                    | Automated deploys                           | Service-account token copied to GitHub environment secrets                                                      | SDG team                   | `scripts/setup-openshift.sh`; GitHub environments                  |
@@ -88,12 +88,16 @@ after every use, and it gets a row here and in the access review.
 1. **Request:** a Jira ticket in the SDG project naming the role, the system, the environment and the reason. Service
    and partner accounts name the owning team.
 2. **Approve:** the product owner approves in the ticket. Nobody approves their own request: when the product owner
-   asks, another Product Registry admin approves.
-3. **Grant:** whoever holds the granting role (above) grants it in that system, and records the date in the ticket.
-4. **Revoke:** in the same system, on the day someone leaves the team or no longer needs it, or when a review finds it
-   unowned or unjustified. Then rotate every secret the person could read
-   ([secrets runbook](./runbooks/secrets-rotation.md), [backup runbook](./runbooks/database-backup-restore.md#rotation)).
-   Record it in the ticket.
+   asks, another SDG team member who is a Product Registry admin approves.
+3. **Grant:** an SDG team member who holds the granting role (above) grants it in that system, and records the date in
+   the ticket.
+
+Only SDG team members approve or grant. Admins from outside the team, such as bcgov organization owners, other teams'
+repository admins and Platform Services, may hold access to SDG's systems, and the access review lists them, but they
+take no part in approving or granting SDG's access. 4. **Revoke:** in the same system, on the day someone leaves the team or no longer needs it, or when a review finds it
+unowned or unjustified. Then rotate every secret the person could read
+([secrets runbook](./runbooks/secrets-rotation.md), [backup runbook](./runbooks/database-backup-restore.md#rotation)).
+Record it in the ticket.
 
 ## Review
 
