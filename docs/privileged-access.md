@@ -87,8 +87,8 @@ after every use, and it gets a row here and in the access review.
 
 1. **Request:** a Jira ticket in the SDG project naming the role, the system, the environment and the reason. Service
    and partner accounts name the owning team.
-2. **Approve:** the product owner approves in the ticket. PROD access, repository admin, SSO team admin and console
-   admin in PROD also need a second SDG team member's agreement in the ticket; nobody approves their own request.
+2. **Approve:** the product owner approves in the ticket. Nobody approves their own request: when the product owner
+   asks, another Product Registry admin approves.
 3. **Grant:** whoever holds the granting role (above) grants it in that system, and records the date in the ticket.
 4. **Revoke:** in the same system, on the day someone leaves the team or no longer needs it, or when a review finds it
    unowned or unjustified. Then rotate every secret the person could read
