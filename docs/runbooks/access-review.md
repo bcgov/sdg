@@ -8,7 +8,7 @@ cadence. It replaces the narrower backup-key review that used to be in the [secr
 granted and date last reviewed) is the review's Jira ticket. The [log](#review-log) below keeps only the date, the
 ticket key and the outcome.
 
-Who: an SDG team member with namespace access, a BC Gov SSO team role on SDG's integrations and repository admin. Never
+Who: the review owner named in SDG-764, or an SDG team member they delegate to, with namespace access, a BC Gov SSO team role on SDG's integrations and repository admin. Never
 an automated agent: the review reads, and may change, access in OpenShift, GitHub and BC Gov SSO.
 
 ## When
@@ -54,7 +54,7 @@ an automated agent: the review reads, and may change, access in OpenShift, GitHu
 6. **Inventory and register.** Update [`privileged-access.md`](../privileged-access.md) if a role, account or system
    was added or removed, and repeat the [asset register's reconciliation](../asset-register.md#keeping-it-current).
 
-7. **Sign-off and record.** The review ticket is signed off as SDG-764 sets out. Add a line to the log below in a PR.
+7. **Sign-off and record.** The sign-off named in SDG-764 signs off the review ticket. Add a line to the log below in a PR.
 
 ## Review log
 
