@@ -405,6 +405,8 @@ jobs:
         if: matrix.url != '' && matrix.run_client
         env:
           E2E_BASE_URL: ${{ matrix.url }}/
+          PLAYWRIGHT_CLIENT_USERNAME: ${{ inputs.playwright-client-username }}
+          PLAYWRIGHT_CLIENT_PASSWORD: ${{ secrets.playwright-client-password }}
           PLAYWRIGHT_HTML_REPORT: playwright-report/authenticated
           CI: 'true'
         run: pnpm --filter portal-web exec playwright test --project=client-tests --reporter=html

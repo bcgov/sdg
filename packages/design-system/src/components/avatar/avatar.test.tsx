@@ -1,7 +1,29 @@
 import { cleanup, fireEvent, render, screen } from '@testing-library/react';
-import { afterEach, describe, expect, it } from 'vitest';
+import type * as ReactType from 'react';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { Avatar, getInitials } from './avatar';
+
+const cbOverride = vi.hoisted((): { invokeOnce?: boolean } => ({}));
+
+vi.mock(import('react'), async (importOriginal) => {
+  const actual = await importOriginal();
+  const useCallback: typeof ReactType.useCallback = (fn, deps) => {
+    if (cbOverride.invokeOnce) {
+      cbOverride.invokeOnce = false;
+      fn();
+    }
+    return actual.useCallback(fn, deps);
+  };
+  return {
+    ...actual,
+    useCallback,
+  };
+});
+
+beforeEach(() => {
+  cbOverride.invokeOnce = false;
+});
 
 afterEach(cleanup);
 
@@ -23,6 +45,15 @@ describe('Avatar', () => {
       expect(getInitials('Émile zola')).toBe('ÉZ');
       expect(getInitials('𝒜da 𝒷yron')).toBe('𝒜𝒷');
       expect(getInitials('łukasz ŻAK')).toBe('ŁŻ');
+    });
+
+    it('falls back to empty string when firstLetter receives no code points', () => {
+      const spy = vi.spyOn(Array, 'from').mockReturnValueOnce([]);
+      try {
+        expect(getInitials('Ada')).toBe('');
+      } finally {
+        spy.mockRestore();
+      }
     });
   });
 
@@ -51,6 +82,17 @@ describe('Avatar', () => {
       const root = container.firstElementChild;
       expect(root?.getAttribute('aria-hidden')).toBe('true');
       expect(root?.getAttribute('aria-label')).toBeNull();
+    });
+
+    it('renders decorative img with empty alt and handles nullish src in error callback', () => {
+      const { container } = render(<Avatar name="Ada Lovelace" src="/ada.png" decorative />);
+      const root = container.firstElementChild;
+      expect(root?.getAttribute('aria-hidden')).toBe('true');
+      const image = root?.querySelector('img');
+      expect(image?.getAttribute('alt')).toBe('');
+
+      cbOverride.invokeOnce = true;
+      render(<Avatar name="Ada Lovelace" />);
     });
 
     it('applies the size class', () => {

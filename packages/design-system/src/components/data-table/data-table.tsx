@@ -252,7 +252,12 @@ function pagerProps(paging: DataTablePaging, state: TableState, rowCount: number
 }
 
 /** What the persistent status region says once a load settles (R10, KTD11). */
-function announcement(view: View, range: string | undefined, rowCount: number, messages: DataTableMessages): string {
+export function announcement(
+  view: View,
+  range: string | undefined,
+  rowCount: number,
+  messages: DataTableMessages,
+): string {
   if (view === 'rows') return range ?? `${rowCount} ${rowCount === 1 ? 'row' : 'rows'} shown`;
   if (view === 'loading') return '';
   return messages[view];

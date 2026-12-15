@@ -48,7 +48,8 @@ async function createApp(): Promise<INestApplication> {
     ],
     controllers: [TestController],
   }).compile();
-  const app = moduleRef.createNestApplication({ logger: false });
+  const app = moduleRef.createNestApplication();
+  app.useLogger(false);
   await app.init();
   return app;
 }
@@ -92,6 +93,24 @@ describe('@repo/auth/nestjs', () => {
       expect(url.searchParams.get('client_id')).toBe(CLIENT_ID);
       await moduleRef.close();
     });
+    it('supports forRootAsync without imports or inject', async () => {
+      const moduleRef = await Test.createTestingModule({
+        imports: [
+          OidcModule.forRootAsync({
+            useFactory: () => ({
+              issuerUrl: idp.issuer,
+              clientId: CLIENT_ID,
+              clientSecret: CLIENT_SECRET,
+              redirectUri: 'http://app.test/api/auth/callback',
+              postLogoutRedirectUri: 'http://app.test/',
+              fetch: idp.fetch,
+            }),
+          }),
+        ],
+      }).compile();
+      expect(typeof moduleRef.get<OidcClient>(OIDC_CLIENT).createAuthorizationRequest).toBe('function');
+      await moduleRef.close();
+    });
   });
 
   describe('JwtAuthGuard', () => {
@@ -104,6 +123,17 @@ describe('@repo/auth/nestjs', () => {
     it('exports JWT_VERIFIER and the guard', () => {
       expect(typeof app.get<JwtVerifier>(JWT_VERIFIER).verify).toBe('function');
       expect(app.get(JwtAuthGuard)).toBeInstanceOf(JwtAuthGuard);
+    });
+    it('supports forRootAsync without imports or inject', async () => {
+      const moduleRef = await Test.createTestingModule({
+        imports: [
+          JwtAuthModule.forRootAsync({
+            useFactory: () => ({ issuerUrl: idp.issuer, audience: CLIENT_ID, fetch: idp.fetch }),
+          }),
+        ],
+      }).compile();
+      expect(typeof moduleRef.get<JwtVerifier>(JWT_VERIFIER).verify).toBe('function');
+      await moduleRef.close();
     });
     it('sets request.user and allows a valid bearer token', async () => {
       const token = await idp.sign({ sub: 'svc-1', name: 'Service One' });
@@ -132,6 +162,23 @@ describe('@repo/auth/nestjs', () => {
       expect(logged).toMatch(/exp/);
       expect(logged).not.toContain(expired);
       debug.mockRestore();
+    });
+    it('logs "unknown" when verifier rejects with an error lacking an Error cause', async () => {
+      const debug = vi.spyOn(Logger.prototype, 'debug').mockImplementation(() => undefined);
+      const verify = vi
+        .spyOn(app.get<JwtVerifier>(JWT_VERIFIER), 'verify')
+        .mockRejectedValueOnce(new Error('no cause'))
+        .mockRejectedValueOnce('non-error');
+      try {
+        const first = await request(app.getHttpServer()).get('/protected').set('Authorization', 'Bearer token1');
+        const second = await request(app.getHttpServer()).get('/protected').set('Authorization', 'Bearer token2');
+        expect(first.status).toBe(401);
+        expect(second.status).toBe(401);
+        expect(debug).toHaveBeenCalledWith('Rejected bearer token: unknown');
+      } finally {
+        verify.mockRestore();
+        debug.mockRestore();
+      }
     });
   });
 

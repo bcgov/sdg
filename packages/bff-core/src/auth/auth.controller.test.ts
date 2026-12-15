@@ -1,4 +1,5 @@
 import { Logger } from '@nestjs/common';
+import { AuthError } from '@repo/auth';
 import { startFakeIdp, type FakeIdp } from '@repo/auth/testing';
 import { isNull } from 'drizzle-orm';
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
@@ -126,6 +127,27 @@ describe('AuthController', () => {
       expect((await agent.get('/api/auth/me')).status).toBe(401);
     });
 
+    it('falls back to authError=access_denied if the refusal hook throws or is omitted', async () => {
+      coreApi.respond = json(403, { message: 'Forbidden' });
+      const error = vi.spyOn(Logger.prototype, 'error').mockImplementation(() => undefined);
+      vi.spyOn(Logger.prototype, 'warn').mockImplementation(() => undefined);
+      onLoginRefused.mockRejectedValueOnce(new Error('hook exploded'));
+      const res = await completeCallback(t.http());
+      expect(res.headers['location']).toBe(`${APP_URL}/?authError=access_denied`);
+      expect(error).toHaveBeenCalledWith({
+        msg: 'Login refusal hook failed',
+        error: expect.objectContaining({ message: 'hook exploded' }),
+      });
+
+      const withoutHook = await createBffTestApp({ idp, coreApi, database });
+      try {
+        const res2 = await completeCallback(withoutHook.http());
+        expect(res2.headers['location']).toBe(`${APP_URL}/?authError=access_denied`);
+      } finally {
+        await withoutHook.close();
+      }
+    });
+
     it.each([
       ['an unexpected status', json(500, { message: 'boom' })],
       ['a body without a principal id', json(200, { id: 'not-a-principal' })],
@@ -149,6 +171,25 @@ describe('AuthController', () => {
       const replay = await agent.get('/api/auth/callback').query({ code: 'c', state: 'wrong' });
       expect(replay.headers['location']).toBe(`${APP_URL}/?authError=invalid_state`);
       expect(coreApi.received).toEqual([]);
+    });
+
+    it('redirects with access_denied or login_failed for callback AuthError details', async () => {
+      vi.spyOn(Logger.prototype, 'warn').mockImplementation(() => undefined);
+      const agent = t.http();
+
+      await agent.get('/api/auth/login');
+      vi.spyOn(t.oidc, 'handleCallback').mockRejectedValueOnce(
+        new AuthError('callback_failed', { detail: 'access_denied' }),
+      );
+      const denied = await agent.get('/api/auth/callback').query({ error: 'access_denied', state: 's' });
+      expect(denied.headers['location']).toBe(`${APP_URL}/?authError=access_denied`);
+
+      await agent.get('/api/auth/login');
+      vi.spyOn(t.oidc, 'handleCallback').mockRejectedValueOnce(
+        new AuthError('callback_failed', { detail: 'server_error' }),
+      );
+      const other = await agent.get('/api/auth/callback').query({ error: 'server_error', state: 's' });
+      expect(other.headers['location']).toBe(`${APP_URL}/?authError=login_failed`);
     });
 
     it('keeps a signed-in session when a callback arrives without a pending authorization', async () => {
@@ -218,6 +259,20 @@ describe('AuthController', () => {
       const res = await t.http().post('/api/auth/logout');
       expect(res.status).toBe(200);
       expect(res.body).toEqual({ redirectUrl: `${APP_URL}/` });
+    });
+
+    it('logs a warning and falls back to the app origin when buildEndSessionUrl fails', async () => {
+      const warn = vi.spyOn(Logger.prototype, 'warn').mockImplementation(() => undefined);
+      const { agent } = await signIn(t, idp);
+      vi.spyOn(t.oidc, 'buildEndSessionUrl').mockRejectedValueOnce(new Error('discovery down'));
+      const res = await agent.post('/api/auth/logout');
+      expect(res.status).toBe(200);
+      expect(res.body).toEqual({ redirectUrl: `${APP_URL}/` });
+      expect(warn).toHaveBeenCalledWith({
+        msg: 'Keycloak logout URL unavailable',
+        error: expect.objectContaining({ message: 'discovery down' }),
+      });
+      expect(await liveSessions()).toBe(0);
     });
   });
 
