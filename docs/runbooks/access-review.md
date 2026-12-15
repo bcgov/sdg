@@ -24,22 +24,23 @@ an automated agent: the review reads, and may change, access in OpenShift, GitHu
 
 2. **Collect each system's holders** into the ticket, per environment (`<plate>-dev`, `-test`, `-prod`, `-tools`):
 
-   | System                               | How to list the holders                                                                                                                                                                         |
-   | :----------------------------------- | :---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-   | Console admin                        | BC Gov SSO request app → the console integration → Roles → `admin` → users, for each environment                                                                                                |
-   | SSO team admins and members          | BC Gov SSO request app → the team behind SDG's integrations → members                                                                                                                           |
-   | Grafana roles                        | BC Gov SSO request app → the Grafana integration → Roles → `admin`, `editor`                                                                                                                    |
-   | Partner service accounts             | console-web → Service accounts, in each environment: every registered client, enabled or not                                                                                                    |
-   | Product Registry                     | The Product Registry entry for `<plate>`: product owner and technical leads                                                                                                                     |
-   | Namespace rolebindings               | `oc get rolebindings -n <plate>-<env> -o wide`: expect the Registry contacts, `github-actions`, `shared-ui-resign` (PROD), the Alloy discovery role (with observability) and PGO's own accounts |
-   | Repository admin, maintain and write | `gh api repos/<owner>/<repo>/collaborators --paginate --jq '.[] \| [.login, .role_name] \| @tsv'` and `gh api repos/<owner>/<repo>/teams --jq '.[] \| [.slug, .permission] \| @tsv'`            |
-   | PROD reviewers                       | `scripts/setup-environments.sh --plate <plate>` (no `--apply`): the "environment prod reviewers" line                                                                                           |
-   | Sysdig team managers                 | `oc get sysdigteam -n <plate>-tools -o yaml`: users with `ROLE_TEAM_MANAGER`                                                                                                                    |
-   | shared-ui backup key custodian       | Confirm with the custodian that the offline key is still held as the [signing runbook](./shared-ui-signing.md) describes                                                                        |
-   | E2E test login                       | The test account behind `PLAYWRIGHT_CLIENT_USERNAME`: confirm it is still a test identity and which client roles it holds                                                                       |
+   | System                               | How to list the holders                                                                                                                                                                       |
+   | :----------------------------------- | :-------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+   | Console admin                        | BC Gov SSO request app → the console integration → Roles → `admin` → users, for each environment                                                                                              |
+   | SSO team admins and members          | BC Gov SSO request app → the team behind SDG's integrations → members                                                                                                                         |
+   | Grafana roles                        | BC Gov SSO request app → the Grafana integration → Roles → `admin`, `editor`                                                                                                                  |
+   | Partner service accounts             | console-web → Service accounts, in each environment: every registered client, enabled or not                                                                                                  |
+   | Product Registry                     | The Product Registry entry for `<plate>`: its admins                                                                                                                                          |
+   | Namespace rolebindings               | `oc get rolebindings -n <plate>-<env> -o wide`: expect the Registry admins, `github-actions`, `shared-ui-resign` (PROD), the Alloy discovery role (with observability) and PGO's own accounts |
+   | Repository admin, maintain and write | `gh api repos/<owner>/<repo>/collaborators --paginate --jq '.[] \| [.login, .role_name] \| @tsv'` and `gh api repos/<owner>/<repo>/teams --jq '.[] \| [.slug, .permission] \| @tsv'`          |
+   | PROD reviewers                       | `scripts/setup-environments.sh --plate <plate>` (no `--apply`): the "environment prod reviewers" line                                                                                         |
+   | Sysdig team managers                 | `oc get sysdigteam -n <plate>-tools -o yaml`: users with `ROLE_TEAM_MANAGER`                                                                                                                  |
+   | shared-ui backup key custodian       | Confirm with the custodian that the offline key is still held as the [signing runbook](./shared-ui-signing.md) describes                                                                      |
+   | E2E test login                       | The test account behind `PLAYWRIGHT_CLIENT_USERNAME`: confirm it is still a test identity and which client roles it holds                                                                     |
 
 3. **Check every entry** against the inventory: it has an owner and a justification, the person or account still needs
-   it, and its level is the least that does the job. Fill in the date last reviewed for each.
+   it, and its level is the least that does the job. Fill in the date last reviewed for each. Repository admins and maintainers also hold the Postgres
+   superuser through `OC_TOKEN`: list them under it too.
 
 4. **Act on what doesn't pass:**
    - Remove access that is no longer needed, in the system that grants it.
@@ -48,7 +49,7 @@ an automated agent: the review reads, and may change, access in OpenShift, GitHu
      [backup runbook](./database-backup-restore.md#rotation)).
 
 5. **Backup keys.** Reading a backup needs its passphrase and, for repo2, the S3 keys, which live only in Vault and the
-   namespace Secret `<release>-postgres-pgbackrest`. Confirm from steps 2 and 4 that only the Registry contacts and the
+   namespace Secret `<release>-postgres-pgbackrest`. Confirm from steps 2 and 4 that only the Registry admins and the
    `github-actions` service account can read either in `<plate>-prod`.
 
 6. **Inventory and register.** Update [`privileged-access.md`](../privileged-access.md) if a role, account or system
