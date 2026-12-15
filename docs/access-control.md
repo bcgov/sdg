@@ -1,0 +1,183 @@
+# Access control: identities, roles and the route authorization matrix
+
+Who can call what in SDG, and how that is enforced and checked. Covers ISRA PR.AC-1 (identities and credentials are
+issued, managed, verified, revoked and audited) and PR.AC-4 (access permissions are managed with least privilege and
+separation of duties) (SDG-761). Who holds the privileged roles, and how that access is granted and revoked, is in
+[`privileged-access.md`](./privileged-access.md); the quarterly review of it is the
+[access review runbook](./runbooks/access-review.md).
+
+This document describes roles, never people. The people who hold each role are listed in the system that grants the
+role and recorded at each review in Jira, not in this repository.
+
+## Identities and credentials (PR.AC-1)
+
+Every identity comes from BC Gov SSO (Keycloak, `loginproxy.gov.bc.ca`, standard realm). SDG issues no passwords and
+keeps no credential store of its own.
+
+| Caller                           | Identity provider (through BC Gov SSO) | Keycloak client                                 | How it signs in                                                              |
+| :------------------------------- | :------------------------------------- | :---------------------------------------------- | :--------------------------------------------------------------------------- |
+| Resident (portal user)           | BC Services Card                       | `KEYCLOAK_CLIENT_ID` (confidential)             | portal-api's authorization-code flow with PKCE, state and nonce              |
+| Government staff (console user)  | IDIR                                   | `KEYCLOAK_CONSOLE_CLIENT_ID` (confidential)     | console-api's authorization-code flow, as above                              |
+| Console admin                    | IDIR                                   | as above, holding the client role `admin`       | as above; console-api refuses a sign-in without the role (`/not-authorized`) |
+| Partner system (service account) | None: a Keycloak client of its own     | The partner's client, registered in the console | Client-credentials grant; calls the gateway with the token as `Bearer`       |
+
+### Token checks
+
+core-api verifies every token it receives (`packages/auth/src/jwt-verifier.ts`, `apps/core-api/src/auth/principal.resolver.ts`):
+
+- **Signature** against the issuer's JWKS, found through OIDC discovery of `KEYCLOAK_ISSUER_URL`. Asymmetric algorithms
+  only (RS, PS and ES families); `none` and HMAC algorithms are refused.
+- **`iss`** must be the configured issuer; **`exp`** and **`nbf`** are checked with 30 seconds of clock tolerance.
+- **Audience:** the token must be classifiable. A token with a `client_id` claim, or a `service-account-` username, is a
+  service account (checked first, so a service-account token from the portal client is never taken for a resident).
+  Otherwise its `azp` must be the portal or the console client. Anything else is 401.
+- **Role:** for console-client tokens, `isAdmin` is the client role `admin` under `resource_access.<console client>`.
+- A missing or malformed `Authorization` header, or a token that fails any check, is 401. Keycloak's keys being out of
+  reach is 503, never an accept.
+
+### Sessions and tokens in the browser
+
+The BFFs (portal-api, console-api, on `@repo/bff-core`) keep the tokens server side; the browser holds only a signed
+session id (`portal.sid` or `console.sid`: `HttpOnly`, `Secure`, `SameSite=Lax`). Stored sessions are encrypted
+([data-at-rest](./data-at-rest.md#session-tokens)). Keycloak's refresh-token lifespan (30 minutes on gold) is the idle
+limit; a session lasts at most 8 hours. Sign-out ends the Keycloak session too. Every non-GET request to a BFF must carry
+the BFF's own `Origin`, or it is 403 before any handler runs (`packages/bff-core/src/origin/origin.guard.ts`).
+
+### Revoking access
+
+- **Resident or staff member:** disabling the account at its identity provider or removing the client role in BC Gov
+  SSO stops the next sign-in; an existing session ends at its next token refresh (within the refresh-token lifespan).
+- **Console admin:** removing the `admin` client role. core-api checks the role on every console call, from the
+  token, so it takes effect at the next access-token refresh (the access-token lifespan, 5 minutes on gold).
+- **Partner system:** disabling or deleting it in the console's service-account registry. The gateway guard reads the
+  registry, uncached, on every request, so the next call is refused even with an unexpired token.
+
+## Roles
+
+core-api classifies each verified caller (`apps/core-api/src/auth/caller.ts`) and authorizes by audience: every
+controller has one guard, set on the class, so no route is left unguarded by omission.
+
+| Caller kind (column below) | Who                                                              |
+| :------------------------- | :--------------------------------------------------------------- |
+| **Anon**                   | No `Authorization` header                                        |
+| **Portal**                 | A portal-client person token                                     |
+| **Console**                | A console-client person token without the `admin` client role    |
+| **Admin**                  | A console-client person token with the `admin` client role       |
+| **SA**                     | A service-account token whose client is registered and enabled   |
+| **SA off**                 | A service-account token whose client is unregistered or disabled |
+
+| Guard                 | File                                                 | Admits                                 |
+| :-------------------- | :--------------------------------------------------- | :------------------------------------- |
+| `PortalGuard`         | `apps/core-api/src/auth/audience.guards.ts`          | Portal                                 |
+| `ConsoleGuard`        | as above                                             | Admin                                  |
+| `SharedGuard`         | as above                                             | Portal, Console, Admin                 |
+| `OptionalSharedGuard` | as above                                             | Anon, and whoever `SharedGuard` admits |
+| `InternalGuard`       | as above (the `admin` check is in the login handler) | Portal, Admin                          |
+| `GatewayGuard`        | `apps/core-api/src/registry/gateway.guard.ts`        | SA                                     |
+
+## Route authorization matrix (PR.AC-4)
+
+### core-api
+
+core-api is reachable only from portal-api, console-api and gateway-api (its NetworkPolicy,
+`charts/core-api/templates/networkpolicy.yaml`); the edge never routes to it. "Reached through" is the forwarder that
+passes the route on from the edge; `/internal/*` and `/healthz/*` are never forwarded. ✅: the guard admits the caller
+and the handler answers. Any token that fails verification is 401, and Keycloak being unreachable is 503, on every row.
+
+This table is checked against the tests' matrix (`apps/core-api/test/e2e/route-matrix.ts`): keep one row per method
+and path, in the same order.
+
+| Route                                                              | Guard          | Reached through         | Anon | Portal | Console | Admin | SA  | SA off |
+| :----------------------------------------------------------------- | :------------- | :---------------------- | :--: | :----: | :-----: | :---: | :-: | :----: |
+| `GET /api/v1/shared/flags`                                         | OptionalShared | Portal BFF, Console BFF |  ✅  |   ✅   |   ✅    |  ✅   | 403 |  403   |
+| `GET /api/v1/shared/hello-world`                                   | OptionalShared | Portal BFF, Console BFF |  ✅  |   ✅   |   ✅    |  ✅   | 403 |  403   |
+| `GET /api/v1/shared/me`                                            | Shared         | Portal BFF, Console BFF | 401  |   ✅   |   ✅    |  ✅   | 403 |  403   |
+| `GET /api/v1/portal/profile`                                       | Portal         | Portal BFF              | 401  |   ✅   |   403   |  403  | 403 |  403   |
+| `GET /api/v1/console/feature-flags`                                | Console        | Console BFF             | 401  |  403   |   403   |  ✅   | 403 |  403   |
+| `POST /api/v1/console/feature-flags`                               | Console        | Console BFF             | 401  |  403   |   403   |  ✅   | 403 |  403   |
+| `GET /api/v1/console/feature-flags/:key`                           | Console        | Console BFF             | 401  |  403   |   403   |  ✅   | 403 |  403   |
+| `PATCH /api/v1/console/feature-flags/:key`                         | Console        | Console BFF             | 401  |  403   |   403   |  ✅   | 403 |  403   |
+| `DELETE /api/v1/console/feature-flags/:key`                        | Console        | Console BFF             | 401  |  403   |   403   |  ✅   | 403 |  403   |
+| `GET /api/v1/console/feature-flag-history`                         | Console        | Console BFF             | 401  |  403   |   403   |  ✅   | 403 |  403   |
+| `PUT /api/v1/console/feature-flags/:key/overrides/:principalId`    | Console        | Console BFF             | 401  |  403   |   403   |  ✅   | 403 |  403   |
+| `DELETE /api/v1/console/feature-flags/:key/overrides/:principalId` | Console        | Console BFF             | 401  |  403   |   403   |  ✅   | 403 |  403   |
+| `POST /api/v1/console/people/search`                               | Console        | Console BFF             | 401  |  403   |   403   |  ✅   | 403 |  403   |
+| `GET /api/v1/console/service-clients`                              | Console        | Console BFF             | 401  |  403   |   403   |  ✅   | 403 |  403   |
+| `POST /api/v1/console/service-clients`                             | Console        | Console BFF             | 401  |  403   |   403   |  ✅   | 403 |  403   |
+| `GET /api/v1/console/service-clients/history`                      | Console        | Console BFF             | 401  |  403   |   403   |  ✅   | 403 |  403   |
+| `POST /api/v1/console/service-clients/:clientId/disable`           | Console        | Console BFF             | 401  |  403   |   403   |  ✅   | 403 |  403   |
+| `POST /api/v1/console/service-clients/:clientId/enable`            | Console        | Console BFF             | 401  |  403   |   403   |  ✅   | 403 |  403   |
+| `DELETE /api/v1/console/service-clients/:clientId`                 | Console        | Console BFF             | 401  |  403   |   403   |  ✅   | 403 |  403   |
+| `POST /internal/principals/login`                                  | Internal       | None                    | 401  |   ✅   |   403   |  ✅   | 403 |  403   |
+| `GET /api/v1/gateway/me`                                           | Gateway        | Gateway                 | 401  |  403   |   403   |  403  | ✅  |  403   |
+| `GET /healthz/live`                                                | None           | None                    |  ✅  |   ✅   |   ✅    |  ✅   | ✅  |   ✅   |
+| `GET /healthz/ready`                                               | None           | None                    |  ✅  |   ✅   |   ✅    |  ✅   | ✅  |   ✅   |
+
+Health and `/metrics` (middleware, not a route) carry no data beyond liveness and counters and are reachable only
+inside the namespace (probes, and Alloy when observability is on). Swagger UI (`/api/docs`) exists only outside production.
+
+**Object-level authorization (BOLA/IDOR).** The only routes that take an object id (`:key`, `:principalId`,
+`:clientId`) are console-admin routes, and console admins manage every object by design. Resident-facing routes
+(`/api/v1/portal/*`, `/api/v1/shared/*`) take no object id: each answers for the caller's own principal, found from the token.
+
+### The BFFs (portal and console hosts)
+
+portal-api and console-api forward `/api/v<N>/<audience>/…` to core-api with the session's access token, and only their
+own audiences plus `shared` (`packages/bff-core/src/forward/bff-forward.controller.ts`, `packages/server-core/src/forwarding/`).
+
+| Request                                                | portal-api (portal host)                                         | console-api (console host)                 |
+| :----------------------------------------------------- | :--------------------------------------------------------------- | :----------------------------------------- |
+| `/api/v1/portal/*`                                     | Forwarded; 401 without a session                                 | 404                                        |
+| `/api/v1/console/*`                                    | 404                                                              | Forwarded; 401 without a session           |
+| `/api/v1/shared/*`                                     | Forwarded; `flags` and `hello-world` GETs also anonymously       | Forwarded; 401 without a session           |
+| `/api/v1/gateway/*`, `/api/internal/*`, any other path | 404 (never forwarded)                                            | 404                                        |
+| `GET /api/auth/login`, `/callback`                     | Open (starts and finishes sign-in)                               | Open; a sign-in without `admin` is refused |
+| `GET /api/auth/me`                                     | 401 without a session                                            | as portal                                  |
+| `POST /api/auth/logout`, `/keep-alive`                 | 403 without the app's `Origin`; keep-alive 401 without a session | as portal                                  |
+| Any non-GET, non-HEAD request                          | 403 without the app's own `Origin`                               | as portal                                  |
+
+A 401 from core-api to a forwarded call ends the BFF session, since the BFF sent a token it believed valid.
+
+### gateway-api (gateway host)
+
+gateway-api checks shape only and never calls core-api for a refusal
+(`apps/gateway-api/src/forward/gateway-forward.controller.ts`): a path outside `/api/v<N>/gateway/*` is 404, any method
+but GET is 405, and a missing or non-`Bearer` `Authorization` is 401. Everything else is forwarded with the caller's
+token unchanged, and core-api's answer (the `GET /v1/gateway/me` row above) is relayed as is.
+
+### The edge
+
+The edge (`apps/portal-web/caddy`) routes by host and adds network-level refusals before any app sees the request:
+
+| Host               | Refusal                                                                                        |
+| :----------------- | :--------------------------------------------------------------------------------------------- |
+| Console            | 403 to a caller outside `CONSOLE_ALLOWED_RANGES` (SDG-786), before console-web or console-api  |
+| Portal and gateway | 503 to `/api*` while `MAINTENANCE_MODE=on` (SDG-785); the console host is never in maintenance |
+| Gateway            | JSON 404 to anything outside `/api*`; health and metrics are never routed                      |
+| Every host         | core-api, health and metrics endpoints are not routed                                          |
+
+## How the matrix is checked
+
+| Check                                                                                                                                                                                   | Where                                                                                               | Status                                                                                 |
+| :-------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | :-------------------------------------------------------------------------------------------------- | :------------------------------------------------------------------------------------- |
+| Each guard against each caller kind                                                                                                                                                     | `apps/core-api/src/auth/audience.guards.test.ts`                                                    | In place                                                                               |
+| 401 and 403 through the real app, on probe routes                                                                                                                                       | `apps/core-api/test/e2e/auth.e2e.test.ts`                                                           | In place                                                                               |
+| BFF audiences, Origin check, sessions                                                                                                                                                   | `packages/bff-core` tests                                                                           | In place                                                                               |
+| gateway-api's 401, 404 and 405 without contacting core-api                                                                                                                              | `apps/gateway-api/test/e2e`                                                                         | In place                                                                               |
+| Edge console ranges and maintenance mode                                                                                                                                                | `apps/portal-web/src/console-access.test.ts`, `maintenance-mode.test.ts`, `scripts/images-smoke.sh` | In place                                                                               |
+| Every registered route (read from Express) is in the matrix, and every matrix entry is registered                                                                                       | `apps/core-api/test/e2e/route-matrix.e2e.test.ts` (SDG-761)                                         | In place                                                                               |
+| Every route against every caller kind; refusals carry no data                                                                                                                           | as above (SDG-766)                                                                                  | In place                                                                               |
+| Denied writes leave every `core` table unchanged                                                                                                                                        | as above (SDG-766)                                                                                  | In place                                                                               |
+| Each route is forwarded only by the front door the matrix names                                                                                                                         | as above, with the forwarders' `classifyPath`                                                       | In place                                                                               |
+| This document's core-api table equals the matrix                                                                                                                                        | as above                                                                                            | In place                                                                               |
+| Trailing slash, casing, HEAD, unregistered methods; expired, not-yet-valid, wrong-issuer, tampered, `alg: none`, HMAC-signed and unknown-client tokens; an unregistered service account | `apps/core-api/test/e2e/route-variants.e2e.test.ts` (SDG-766)                                       | In place                                                                               |
+| Two residents each get only their own `/shared/me` and `/portal/profile`, whatever id is sent in the query, headers, path or body                                                       | `apps/core-api/test/e2e/object-access.e2e.test.ts` (SDG-767)                                        | In place                                                                               |
+| ZAP Access Control add-on with per-role authenticated contexts                                                                                                                          | Scheduled ZAP scan                                                                                  | Not planned: needs real BCSC and IDIR test accounts; covered by the matrix tests above |
+
+The weekly ZAP full scan (`.github/workflows/scheduled.yml`) runs unauthenticated.
+
+## Keeping it current
+
+- **When a route is added or its guard changes:** add or change its entry in `apps/core-api/test/e2e/route-matrix.ts`
+  and its row in the core-api table above, in the same PR. `route-matrix.e2e.test.ts` fails until both match the app.
+- **Quarterly:** the [access review](./runbooks/access-review.md) checks who holds each privileged role.
