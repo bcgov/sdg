@@ -445,7 +445,7 @@ flowchart TB
 
 | U-ID | Title                              | Key files                                                                                | Depends on          |
 | ---- | ---------------------------------- | ---------------------------------------------------------------------------------------- | ------------------- |
-| U1   | Rewrite ADR 0002 in PR #162        | `docs/adr/0002-single-data-centre-recovery.md`                                           | none                |
+| U1   | Rewrite ADR 0002 in PR #162        | `docs/adr/0002-golddr-warm-standby.md`                                                   | none                |
 | U2   | Site- and role-aware deploy inputs | `scripts/deploy-values.sh`, `scripts/charts-test.sh`                                     | none                |
 | U3   | Custom Postgres TLS                | `charts/postgres`, `charts/*-api/values.yaml`                                            | U2                  |
 | U4   | Cross-cluster replication path     | `charts/postgres/templates/`                                                             | U2, U3              |
@@ -465,7 +465,7 @@ flowchart TB
 - **Goal:** ADR 0002 records the warm standby on GoldDR as the decision, while stating that SDG runs in one data centre until PROD's standby is enabled.
 - **Requirements:** R13.
 - **Dependencies:** none. Lands on `docs/sdg-781-recovery-plans` before #162 merges.
-- **Files:** `docs/adr/0002-single-data-centre-recovery.md` (retitled), `docs/adr/README.md` (index row).
+- **Files:** `docs/adr/0002-golddr-warm-standby.md` (retitled and renamed from `0002-single-data-centre-recovery.md`), `docs/adr/README.md` (index row), and the three runbook links to it. Done in #162 on 2026-12-16 (`708ce6a`).
 - **Approach:**
   1. Decision: a streaming warm standby on GoldDR, a person-approved promotion and failback, an active-site marker outside both clusters, no GSLB yet.
   2. Options: today's Option 2 becomes the choice, with its cons answered by this plan; single data centre and waiting for DBaaS stay as rejected options.
