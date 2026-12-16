@@ -2,7 +2,8 @@
 # Size production here, e.g. postgres.instances.storage, postgres.instances.replicas, portal-api.replicaCount,
 # *.podDisruptionBudget.enabled.
 
-# 320Mi + 320Mi (primary and standby) + 384Mi (repo1) fills <plate>-prod's 1Gi PVC quota exactly, until it is raised.
+# 320Mi + 320Mi (primary and Patroni replica) + 384Mi (repo1) of <plate>-prod's 5Gi PVC quota (requests.storage, checked
+# 2026-12-16; GoldDR's is the same). GoldDR's standby runs one 320Mi instance and its own 384Mi repo1 (SDG-801, KTD14).
 postgres:
   instances:
     # A Patroni standby: losing a pod or node fails over in under a minute, no restore (SDG-758, the RTO).

@@ -549,7 +549,8 @@ flowchart TB
 - **Goal:** a standby deploy renders a read-only PostgresCluster that follows the peer, sized for GoldDR, alongside a running edge and shared-ui.
 - **Requirements:** R2, R7; KTD2, KTD14.
 - **Dependencies:** U2.
-- **Files:** `charts/postgres/values.yaml`, `charts/postgres/templates/postgrescluster.yaml`, `charts/postgres/tests/postgres_test.yaml`, `charts/sdg/values-prod.yaml`, `charts/sdg/values-test.yaml`, `charts/sdg/tests/standby_values_test.yaml`, `charts/README.md`.
+- **Files:** `charts/postgres/values.yaml`, `charts/postgres/templates/postgrescluster.yaml`, `charts/postgres/tests/standby_test.yaml`, `charts/sdg/values-prod.yaml`, `charts/sdg/values-test.yaml`, `charts/sdg/tests/standby_values_test.yaml`, `charts/README.md`, `scripts/deploy-values.sh`, `scripts/deploy-values-dr.test.sh`, `scripts/charts-test.sh`.
+- **As built (2026-12-16):** the chart drops both repos' schedules on a standby. `scripts/deploy-values.sh` sets `postgres.instances.replicas: 1` with ROLE=standby, so the storage stays PROD's. The generation is `postgres.backups.s3.generation` (default 1; 0 fails), which U7 sets from the marker. The tests are in a new `standby_test.yaml`, because `postgres_test.yaml` is already over 300 lines. `charts-test.sh` checks the golddr render for a standby following the tunnel, one instance and no schedules, and scopes PROD's two-instance and schedule checks to the primaries.
 - **Approach:**
   1. `standby.enabled`, `standby.host`, `standby.port` and `standby.repoName` render `spec.standby` only when enabled; enabled with neither `host` nor `repoName` fails the render.
   2. A standby sets the backup schedules to null, `archive-get-queue-max: 32MiB` and `log-level-file: warn`, and keeps the PROD storage size with `replicas: 1`.

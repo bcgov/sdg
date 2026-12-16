@@ -39,6 +39,7 @@ expect "a standby enables the standby block" "$postgres" "    enabled: true"
 expect "a standby follows its own site's tunnel" "$postgres" '    host: "sdg-prod-pg-tunnel"'
 expect "a standby connects to the tunnel on 5432" "$postgres" "    port: 5432"
 expect "a standby falls back to repo2" "$postgres" "    repoName: repo2"
+expect "a standby runs one Postgres instance" "$(grep -A1 '^  instances:$' <<< "$postgres")" "    replicas: 1"
 expect "the DR block names the site" "$postgres" '    site: "golddr"'
 expect "the tunnel's peer address comes from DR_PEER_ADDRESS" "$postgres" '    peerAddress: "142.34.229.62"'
 expect "the tunnel's peer port comes from DR_PEER_PORT" "$postgres" "    peerPort: 37650"
@@ -64,7 +65,7 @@ values="$("$SCRIPT" values)"
 if grep -q 'replicaCount: 0' <<< "$values"; then echo "FAIL: a GoldDR primary scales apps to zero"; FAILED=1
 else echo "PASS: a GoldDR primary runs its apps"; fi
 expect "a GoldDR primary follows MAINTENANCE_MODE" "$(block edge "$values")" "  maintenanceMode: false"
-if grep -q 'standby:' <<< "$values"; then echo "FAIL: a primary renders a standby block"; FAILED=1
+if grep -Eq 'standby:|instances:' <<< "$values"; then echo "FAIL: a primary renders a standby block"; FAILED=1
 else echo "PASS: a primary renders no standby block"; fi
 
 # Gold as a DR primary before the claim exists: the DR block without a peer

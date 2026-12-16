@@ -1,0 +1,105 @@
+# SDG-801 (KTD2, KTD14): PROD's values as GoldDR's standby. Zero must stay zero: a chart defaulting replicaCount would
+# start apps against a read-only database.
+suite: sdg standby values
+release:
+  name: sdg-prod
+values:
+  - ../values-prod.yaml
+set:
+  global.image.registry: ghcr.io/acme/sdg
+  global.image.tag: 42
+  global.host: sdg-prod.apps.example.com
+  global.consoleHost: sdg-prod-console.apps.example.com
+  portal-api.keycloak.issuerUrl: https://keycloak.example.com/realms/portal
+  portal-api.keycloak.clientId: portal
+  portal-api.vault.role: abc123-prod
+  portal-api.vault.secretPath: abc123-prod/portal-api
+  portal-api.vault.serviceAccountName: abc123-vault
+  core-api.keycloak.issuerUrl: https://keycloak.example.com/realms/portal
+  core-api.keycloak.portalClientId: portal
+  core-api.keycloak.consoleClientId: sdg-console
+  console-api.keycloak.issuerUrl: https://keycloak.example.com/realms/portal
+  console-api.keycloak.clientId: sdg-console
+  console-api.vault.role: abc123-prod
+  console-api.vault.secretPath: abc123-prod/console-api
+  console-api.vault.serviceAccountName: abc123-vault
+  # What scripts/deploy-values.sh adds with ROLE=standby
+  portal-api.replicaCount: 0
+  console-api.replicaCount: 0
+  core-api.replicaCount: 0
+  gateway-api.replicaCount: 0
+  portal-web.replicaCount: 0
+  console-web.replicaCount: 0
+  edge.maintenanceMode: true
+  postgres.instances.replicas: 1
+  postgres.standby: { enabled: true, host: sdg-prod-pg-tunnel, port: 5432, repoName: repo2 }
+  postgres.backups.s3: { endpoint: objects.example.gov.bc.ca, bucket: sdg-backups }
+tests:
+  - it: runs no portal-api on a standby
+    template: charts/portal-api/templates/deployment.yaml
+    asserts:
+      - equal:
+          path: spec.replicas
+          value: 0
+
+  - it: runs no console-api on a standby
+    template: charts/console-api/templates/deployment.yaml
+    asserts:
+      - equal:
+          path: spec.replicas
+          value: 0
+
+  - it: runs no core-api on a standby
+    template: charts/core-api/templates/deployment.yaml
+    asserts:
+      - equal:
+          path: spec.replicas
+          value: 0
+
+  - it: runs no gateway-api on a standby
+    template: charts/gateway-api/templates/deployment.yaml
+    asserts:
+      - equal:
+          path: spec.replicas
+          value: 0
+
+  - it: runs no portal-web on a standby
+    template: charts/portal-web/templates/deployment.yaml
+    asserts:
+      - equal:
+          path: spec.replicas
+          value: 0
+
+  - it: runs no console-web on a standby
+    template: charts/console-web/templates/deployment.yaml
+    asserts:
+      - equal:
+          path: spec.replicas
+          value: 0
+
+  - it: keeps one edge on a standby (the placeholder, and /shared-ui/* for the re-signer)
+    template: charts/edge/templates/deployment.yaml
+    asserts:
+      - equal:
+          path: spec.replicas
+          value: 1
+
+  - it: keeps one shared-ui on a standby (the placeholder, and /shared-ui/* for the re-signer)
+    template: charts/shared-ui/templates/deployment.yaml
+    asserts:
+      - equal:
+          path: spec.replicas
+          value: 1
+
+  - it: runs one standby Postgres instance with PROD's storage
+    template: charts/postgres/templates/postgrescluster.yaml
+    asserts:
+      - equal:
+          path: spec.instances[0].replicas
+          value: 1
+      - equal:
+          path: spec.instances[0].dataVolumeClaimSpec.resources.requests.storage
+          value: 320Mi
+      - equal:
+          path: spec.standby.repoName
+          value: repo2

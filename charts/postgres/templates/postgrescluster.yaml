@@ -25,6 +25,22 @@ spec:
     - name: {{ .name }}
       databases: [{{ $.Values.database }}]
     {{- end }}
+  {{- $standby := .Values.standby | default dict }}
+  {{- if and $standby.enabled (not $standby.host) (not $standby.repoName) }}
+  {{- fail "postgres.standby needs standby.host or standby.repoName (or both): what it follows" }}
+  {{- end }}
+  {{- if $standby.enabled }}
+  # A standby of another site's leader (SDG-801, KTD2): read-only until promoted.
+  standby:
+    enabled: true
+    {{- with $standby.host }}
+    host: {{ . | quote }}
+    port: {{ $standby.port }}
+    {{- end }}
+    {{- with $standby.repoName }}
+    repoName: {{ . }}
+    {{- end }}
+  {{- end }}
   {{- $tls := .Values.tls | default dict }}
   {{- if and $tls.customSecret (not $tls.customReplicationSecret) }}
   {{- fail "postgres.tls.customReplicationSecret is required with tls.customSecret: PGO needs both from the same CA" }}
@@ -94,8 +110,20 @@ spec:
         {{- if $backups.encryption }}
         repo1-cipher-type: aes-256-cbc
         {{- end }}
+        {{- if $standby.enabled }}
+        archive-get-queue-max: 32MiB
+        log-level-file: warn
+        {{- end }}
         {{- if $s3.endpoint }}
-        repo2-path: {{ $s3.path | default (printf "/%s" (include "common.fullname" .)) | quote }}
+        {{- $generation := 1 }}
+        {{- if hasKey $s3 "generation" }}
+        {{- $generation = int $s3.generation }}
+        {{- end }}
+        {{- if lt $generation 1 }}
+        {{- fail "postgres.backups.s3.generation starts at 1" }}
+        {{- end }}
+        {{- $path := $s3.path | default (printf "/%s" (include "common.fullname" .)) }}
+        repo2-path: {{ ternary $path (printf "%s-g%d" $path $generation) (eq $generation 1) | quote }}
         repo2-s3-uri-style: path
         repo2-retention-full: {{ $s3.retentionDays | quote }}
         repo2-retention-full-type: time
@@ -116,7 +144,7 @@ spec:
           {{- toYaml .Values.backups.resources | nindent 10 }}
       repos:
         - name: repo1
-          {{- with $backups.schedules }}
+          {{- with (not $standby.enabled) | ternary $backups.schedules nil }}
           schedules:
             {{- toYaml . | nindent 12 }}
           {{- end }}
@@ -131,7 +159,7 @@ spec:
                   storage: {{ $backups.storage }}
         {{- if $s3.endpoint }}
         - name: repo2
-          {{- with $s3.schedules }}
+          {{- with (not $standby.enabled) | ternary $s3.schedules nil }}
           schedules:
             {{- toYaml . | nindent 12 }}
           {{- end }}

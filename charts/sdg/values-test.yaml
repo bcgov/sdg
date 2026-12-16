@@ -1,5 +1,5 @@
 # TEST (<plate>-test, release <repo>-test), layered on values.yaml by reusable-deploy.yml.
-# 384Mi + 384Mi + 256Mi fills BC Gov's 1Gi test PVC quota exactly.
+# 384Mi data + 384Mi repo1 of <plate>-test's 5Gi PVC quota (requests.storage, checked 2026-12-16; GoldDR's is the same).
 postgres:
   instances:
     storage: 384Mi

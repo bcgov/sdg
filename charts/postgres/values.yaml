@@ -99,6 +99,9 @@ backups:
     region: us-east-1
     # The repo's prefix in the bucket, so environments can share one. Empty: /<fullname>.
     path: ''
+    # The repo2 generation (SDG-801, KTD6), from the active-site marker: each promotion starts a new one, so the new
+    # timeline never writes into the old history. 1 keeps the path as is; N > 1 appends -g<N>.
+    generation: 1
     # Full backups are kept this many days; WAL and differentials as long as the full they depend on.
     retentionDays: 35
     # An hour after repo1's: pgBackRest backs up one repo of a stanza at a time, so a second Job at the same minute fails.
@@ -124,6 +127,17 @@ networkPolicy:
   # The Kubernetes API (Patroni's leader election, PGO's backup Jobs), as [{ cidr, except, ports }]. Empty: TCP 6443
   # anywhere (the control plane, after the kubernetes Service's DNAT) and TCP 443 to 172.30.0.1/32 (that Service).
   kubeApiEgress: []
+
+# A Patroni standby cluster following another site's leader (SDG-801, KTD2, KTD14): read-only, replaying WAL streamed
+# from host:port (the local tunnel's client frontend) and, when streaming stops, from repoName (repo2). At least one of
+# host and repoName. A standby runs no backup schedules (PGO suspends them on a standby anyway), fetches WAL in a
+# smaller queue than pgBackRest's 128MiB default (a large share of a 320Mi volume) and logs to file only warnings.
+# scripts/deploy-values.sh sets it with ROLE=standby.
+standby:
+  enabled: false
+  host: ''
+  port: 5432
+  repoName: ''
 
 # The GoldDR warm standby's cross-cluster replication path (SDG-801, KTD3 and KTD5): an mTLS HAProxy tunnel
 # (packages/database/pg-tunnel) on each site, <release>-pg-tunnel. Its server frontend, behind the NodePort

@@ -1,0 +1,103 @@
+# SDG-801 (KTD2, KTD6, KTD14): a standby PostgresCluster following another site, and repo2's generations.
+suite: postgres standby
+templates:
+  - templates/postgrescluster.yaml
+release:
+  name: sdg-prod
+set:
+  backups.encryption: true
+  backups.s3.endpoint: objects.example.gov.bc.ca
+  backups.s3.bucket: sdg-backups
+tests:
+  - it: renders no standby by default
+    asserts:
+      - notExists:
+          path: spec.standby
+
+  - it: follows the local tunnel, falling back to repo2
+    set:
+      standby: { enabled: true, host: sdg-prod-pg-tunnel, repoName: repo2 }
+    asserts:
+      - equal:
+          path: spec.standby
+          value:
+            enabled: true
+            host: sdg-prod-pg-tunnel
+            port: 5432
+            repoName: repo2
+
+  - it: can follow repo2 alone
+    set:
+      standby: { enabled: true, repoName: repo2 }
+    asserts:
+      - equal:
+          path: spec.standby
+          value: { enabled: true, repoName: repo2 }
+
+  - it: refuses a standby that follows nothing, naming both values
+    set:
+      standby.enabled: true
+    asserts:
+      - failedTemplate:
+          errorMessage: 'postgres.standby needs standby.host or standby.repoName (or both): what it follows'
+
+  - it: runs no backup schedules on a standby
+    set:
+      standby: { enabled: true, host: sdg-prod-pg-tunnel, repoName: repo2 }
+    asserts:
+      - notExists:
+          path: spec.backups.pgbackrest.repos[0].schedules
+      - notExists:
+          path: spec.backups.pgbackrest.repos[1].schedules
+
+  - it: fetches WAL in a 32MiB queue and logs only warnings to file on a standby
+    set:
+      standby: { enabled: true, host: sdg-prod-pg-tunnel, repoName: repo2 }
+    asserts:
+      - equal:
+          path: spec.backups.pgbackrest.global["archive-get-queue-max"]
+          value: 32MiB
+      - equal:
+          path: spec.backups.pgbackrest.global["log-level-file"]
+          value: warn
+
+  - it: keeps pgBackRest's defaults and its schedules on a primary
+    asserts:
+      - notExists:
+          path: spec.backups.pgbackrest.global["archive-get-queue-max"]
+      - notExists:
+          path: spec.backups.pgbackrest.global["log-level-file"]
+      - exists:
+          path: spec.backups.pgbackrest.repos[0].schedules
+      - exists:
+          path: spec.backups.pgbackrest.repos[1].schedules
+
+  - it: keeps today's repo2 path for generation 1
+    asserts:
+      - equal:
+          path: spec.backups.pgbackrest.global["repo2-path"]
+          value: /sdg-prod-postgres
+
+  - it: moves repo2 to -g<N> from generation 2
+    set:
+      backups.s3.generation: 3
+    asserts:
+      - equal:
+          path: spec.backups.pgbackrest.global["repo2-path"]
+          value: /sdg-prod-postgres-g3
+
+  - it: suffixes a set backups.s3.path too
+    set:
+      backups.s3.path: /shared/sdg-prod
+      backups.s3.generation: 2
+    asserts:
+      - equal:
+          path: spec.backups.pgbackrest.global["repo2-path"]
+          value: /shared/sdg-prod-g2
+
+  - it: refuses generation 0
+    set:
+      backups.s3.generation: 0
+    asserts:
+      - failedTemplate:
+          errorMessage: postgres.backups.s3.generation starts at 1

@@ -110,7 +110,10 @@ dr_fragments() {
     for app in gateway-api portal-web console-web; do
       standby_apps+=$'\n'"${app}:${standby_replicas}"
     done
+    # One instance, PROD's storage (KTD14): a standby needs no Patroni replica of its own.
     standby_values="
+  instances:
+    replicas: 1
   standby:
     enabled: true
     host: \"${release}-pg-tunnel\"

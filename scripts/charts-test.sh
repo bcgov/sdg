@@ -223,13 +223,17 @@ for env in pr test prod golddr prod-dr; do
     expect_rendered "$env" "$manifests" 'pgbackrest:' "backs Postgres up with pgBackRest"
     expect_rendered "$env" "$manifests" 'repo1-cipher-type: aes-256-cbc' "encrypts repo1 (SDG-758)"
     expect_rendered "$env" "$manifests" "name: ${release}-postgres-pgbackrest$" "reads the cipher passphrase from ${release}-postgres-pgbackrest"
-    expect_rendered "$env" "$manifests" "differential: '?0 9 \\* \\* 1-6'?$" "schedules daily differential backups"
+    # A standby schedules nothing (KTD14); checked with the golddr render below
+    [ "$env" = golddr ] || \
+      expect_rendered "$env" "$manifests" "differential: '?0 9 \\* \\* 1-6'?$" "schedules daily differential backups"
   fi
   if [ "$profile" = prod ]; then
     expect_rendered "$env" "$manifests" 'bucket: "?sdg-backups"?$' "backs up off the cluster to the S3 bucket"
     expect_rendered "$env" "$manifests" 'repo2-cipher-type: aes-256-cbc' "encrypts the S3 repo"
     expect_rendered "$env" "$manifests" "repo2-path: \"?/${release}-postgres\"?$" "keeps its S3 repo under /<release>-postgres"
-    expect_rendered "$env" "$(grep -A2 'name: db$' <<< "$manifests")" 'replicas: 2' "runs a Patroni standby"
+    # GoldDR's standby runs one instance (KTD14); checked with the golddr render below
+    [ "$env" = golddr ] || \
+      expect_rendered "$env" "$(grep -A2 'name: db$' <<< "$manifests")" 'replicas: 2' "runs a Patroni replica"
   elif grep -q 'repo2' <<< "$manifests"; then
     echo "FAIL: $env renders an S3 repo without PGBACKREST_S3_*" >&2; exit 1
   else echo "PASS: $env has no S3 repo without PGBACKREST_S3_*"; fi
@@ -240,6 +244,10 @@ for env in pr test prod golddr prod-dr; do
     for app in core-api portal-api console-api gateway-api portal-web console-web; do
       expect_rendered "$env" "$(deployment_replicas "$manifests" "${release}-${app}")" '^0$' "runs no ${app}"
     done
+    # A standby PostgresCluster (KTD2, KTD14): one instance following the tunnel, no backup schedules
+    expect_rendered "$env" "$(grep -A2 '^  standby:$' <<< "$manifests")" "host: \"${release}-pg-tunnel\"$" "runs a standby PostgresCluster following its tunnel"
+    expect_rendered "$env" "$(grep -A3 '^    - name: db$' <<< "$manifests")" '^      replicas: 1$' "runs one standby instance"
+    if grep -q '^          schedules:$' <<< "$manifests"; then echo "FAIL: $env schedules backups on a standby" >&2; exit 1; fi
   fi
   # The replication tunnel (KTD3) with DR; the claim only on Gold
   claims="$(grep -c '^kind: TransportServerClaim$' <<< "$manifests" || true)"
