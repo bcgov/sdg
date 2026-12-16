@@ -1,0 +1,36 @@
+# dr-agent (SDG-801, KTD7; packages/database/dr-agent): every minute, fences this site when the signed active-site marker
+# names the other one, and writes <release>-dr-status. Reads global.dr (site, target, markerUrl, publicKeys), which
+# scripts/deploy-values.sh sets with DR_ENABLED=true, as it does dr-agent.enabled.
+fullnameOverride: ''
+
+image:
+  name: dr-agent
+  # Empty: global.image.registry and global.image.tag, like the app images.
+  registry: ''
+  tag: ''
+  pullPolicy: IfNotPresent
+
+schedule: '* * * * *'
+
+# Created with its Role by scripts/setup-openshift.sh (charts never create RBAC): get and patch on the PostgresCluster,
+# the APIs' and the edge's Deployments (and their scale) and the status ConfigMap; list pods.
+serviceAccountName: dr-agent
+
+# GoldDR only: Gold's public portal URL, which the agent checks from GoldDR's network for the promote decision.
+peerProbeUrl: ''
+
+resources:
+  requests:
+    cpu: 10m
+    memory: 32Mi
+  limits:
+    memory: 128Mi
+
+networkPolicy:
+  enabled: true
+  # Egress (charts/README.md, Network policies). Empty keeps the OpenShift defaults from charts/common.
+  dnsNamespaceSelector: {}
+  # The Kubernetes API (patches, the status ConfigMap), as [{ cidr, except, ports }].
+  kubeApiEgress: []
+  # HTTPS out: the marker on raw.githubusercontent.com and, on GoldDR, Gold's public URL.
+  externalEgress: []

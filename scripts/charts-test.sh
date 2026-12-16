@@ -10,7 +10,7 @@
 set -euo pipefail
 
 cd "$(dirname "$0")/../charts"
-LEAF_CHARTS=(portal-web portal-api console-web console-api gateway-api core-api shared-ui edge postgres)
+LEAF_CHARTS=(portal-web portal-api console-web console-api gateway-api core-api shared-ui edge postgres dr-agent)
 
 KUBERNETES_VERSION="${KUBERNETES_VERSION:-1.31.0}"
 
@@ -52,9 +52,14 @@ for chart in "${LEAF_CHARTS[@]}" sdg observability; do
   helm dependency build "$chart" >/dev/null
 done
 
+# dr-agent needs global.dr (SDG-801), which only a DR deploy sets
+DR_LINT=(--set global.dr.site=gold --set global.dr.target=prod --set global.dr.markerUrl=https://example.com/prod.json
+  --set-string global.dr.publicKeys=PEM)
 for chart in "${LEAF_CHARTS[@]}"; do
+  extra=()
+  [ "$chart" != dr-agent ] || extra=("${DR_LINT[@]}")
   # shellcheck disable=SC2046 # word splitting of the --set flags is intended
-  helm lint --strict "$chart" $(lint_values "")
+  helm lint --strict "$chart" $(lint_values "") ${extra[@]+"${extra[@]}"}
 done
 # shellcheck disable=SC2046
 helm lint --strict sdg $(umbrella_values)
@@ -133,6 +138,7 @@ expect_rendered() {
 }
 # golddr is PROD's warm standby on GoldDR (SDG-801): prod's values on the golddr cluster, as a standby. prod-dr is PROD
 # on Gold as its primary with DR on, which adds the tunnel and the claim.
+DR_KEY="$(openssl genpkey -algorithm EC -pkeyopt ec_paramgen_curve:P-256 2>/dev/null | openssl pkey -pubout 2>/dev/null)"
 for env in pr test prod golddr prod-dr; do
   # profile: the environment whose values, keyset and sizes apply; cluster: OC_SERVER's, which hosts and Vault follow
   profile="${env%-dr}"
@@ -148,9 +154,9 @@ for env in pr test prod golddr prod-dr; do
   s3_endpoint="$([ "$profile" = prod ] && echo objects.example.gov.bc.ca || true)"
   s3_bucket="$([ "$profile" = prod ] && echo sdg-backups || true)"
   dr_env=()
-  [ "$env" != golddr ] || dr_env=(SITE=golddr ROLE=standby DR_ENABLED=true POSTGRES_CUSTOM_TLS=true
+  [ "$env" != golddr ] || dr_env=(SITE=golddr ROLE=standby DR_ENABLED=true POSTGRES_CUSTOM_TLS=true DR_STATE_PUBLIC_KEYS="$DR_KEY"
     DR_PEER_ADDRESS=192.0.2.10 DR_PEER_PORT=37650)
-  [ "$env" != prod-dr ] || dr_env=(SITE=gold ROLE=primary DR_ENABLED=true POSTGRES_CUSTOM_TLS=true
+  [ "$env" != prod-dr ] || dr_env=(SITE=gold ROLE=primary DR_ENABLED=true POSTGRES_CUSTOM_TLS=true DR_STATE_PUBLIC_KEYS="$DR_KEY"
     DR_PEER_ADDRESS=192.0.2.20 DR_PEER_PORT=37651)
   deploy_env=(TARGET="$target" ENVIRONMENT="$environment" TAG=0123abc REPOSITORY=example/sdg OC_NAMESPACE="$namespace"
     OC_SERVER="https://api.${cluster}.devops.gov.bc.ca:6443" KEYCLOAK_ISSUER_URL=https://keycloak.example.com/realms/portal
@@ -255,8 +261,11 @@ for env in pr test prod golddr prod-dr; do
     expect_rendered "$env" "$(deployment_replicas "$manifests" "${release}-pg-tunnel")" '^2$' "runs two tunnel pods"
     expect_rendered "$env" "$manifests" "value: \"192\.0\.2\.[0-9]+:3765[01]\"$" "points the tunnel at the peer"
     expect_rendered "$env" "$claims" "^$([ "$cluster" = gold ] && echo 1 || echo 0)$" "claims the F5 only on Gold"
-  elif grep -q 'pg-tunnel' <<< "$manifests" || [ "$claims" -ne 0 ]; then
-    echo "FAIL: $env renders the tunnel without DR_ENABLED" >&2; exit 1
+    # The marker's gate on the three APIs and the agent (KTD7)
+    expect_rendered "$env" "$(grep -c '^        - name: dr-gate$' <<< "$manifests")" '^3$' "gates the three APIs on the marker"
+    expect_rendered "$env" "$manifests" "^  name: ${release}-dr-agent$" "runs the dr-agent"
+  elif grep -qE 'pg-tunnel|dr-gate|dr-agent' <<< "$manifests" || [ "$claims" -ne 0 ]; then
+    echo "FAIL: $env renders the tunnel, gate or agent without DR_ENABLED" >&2; exit 1
   else
     echo "PASS: $env renders no tunnel"
   fi

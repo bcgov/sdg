@@ -12,6 +12,18 @@ global:
   # (its APP_URL is https://<consoleHost>).
   consoleHost: ''
   gatewayHost: ''
+  # The GoldDR active-site marker (SDG-801, KTD1, KTD7). Off: no dr-gate on the APIs. scripts/deploy-values.sh sets it
+  # with DR_ENABLED=true, with dr-agent.enabled.
+  dr:
+    enabled: false
+    # gold | golddr: this deploy's site
+    site: ''
+    # test | prod
+    target: ''
+    # The signed marker, e.g. https://raw.githubusercontent.com/<owner>/<repo>/dr-state/prod.json
+    markerUrl: ''
+    # The trusted PEM public keys (DR_STATE_PUBLIC_KEYS)
+    publicKeys: ''
   # Secret holding the CA the APIs trust for Postgres (key ca.crt). Empty: PGO's <release>-postgres-cluster-cert.
   # scripts/deploy-values.sh sets it to postgres.tls.customSecret with POSTGRES_CUSTOM_TLS=true (SDG-801, KTD4).
   postgresCaSecretName: ''
@@ -108,3 +120,7 @@ edge:
 
 postgres:
   enabled: true
+
+# The GoldDR fence and status reporter (SDG-801; charts/dr-agent). Off unless DR is enabled for the target.
+dr-agent:
+  enabled: false

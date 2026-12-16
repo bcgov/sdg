@@ -1,0 +1,9 @@
+# The agent's status (SDG-801, KTD7): created empty; the agent patches its data each minute (the last verified marker,
+# the highest sequence accepted, Patroni's state, GoldDR's check of Gold) and the APIs' dr-gate reads the cached marker.
+# The deploy's server-side apply never owns data, so an upgrade keeps it.
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: {{ .Release.Name }}-dr-status
+  labels:
+    {{- include "common.labels" (dict "context" . "component" "dr") | nindent 4 }}

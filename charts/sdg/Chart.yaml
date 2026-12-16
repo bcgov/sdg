@@ -1,6 +1,6 @@
 apiVersion: v2
 name: sdg
-description: 'Umbrella chart installing portal-web, portal-api, console-web, console-api, gateway-api, core-api, shared-ui, edge and postgres as one release.'
+description: 'Umbrella chart installing portal-web, portal-api, console-web, console-api, gateway-api, core-api, shared-ui, edge, postgres and (with GoldDR) dr-agent as one release.'
 type: application
 version: 0.1.0
 appVersion: '0.1.0'
@@ -41,3 +41,7 @@ dependencies:
     version: 0.1.0
     repository: file://../postgres
     condition: postgres.enabled
+  - name: dr-agent
+    version: 0.1.0
+    repository: file://../dr-agent
+    condition: dr-agent.enabled

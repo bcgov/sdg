@@ -39,6 +39,8 @@
 #   DR_ENABLED           true renders the cross-cluster path (charts/postgres dr); test and prod only. A standby needs it.
 #   DR_PEER_ADDRESS, DR_PEER_PORT  the peer cluster's F5 address and the port Porter gave the claim; both or neither,
 #                        and both for a standby. Unset on Gold until the claim exists.
+#   DR_STATE_PUBLIC_KEYS the active-site marker's trusted PEM public keys; required with DR_ENABLED, which adds the
+#                        APIs' dr-gate and the dr-agent (KTD7) reading the marker from the repository's dr-state branch.
 #   POSTGRES_CUSTOM_TLS  true points Postgres at <release>-postgres-tls and <release>-postgres-replication-tls (Secrets
 #                        from the target's CA); DR_ENABLED needs it.
 # `outputs` needs only TARGET, ENVIRONMENT, REPOSITORY, OC_SERVER and SITE.
@@ -79,64 +81,9 @@ host="${release}.apps.${server}"
 console_host="${release}-console.apps.${server}"
 gateway_host="${release}-gateway.apps.${server}"
 
-# dr_fragments: validate the GoldDR inputs and set role and the YAML fragments, each empty when unused: standby_replicas
-# (a line for the blocks below that already exist), standby_apps (blocks for the apps that have none), standby_values,
-# dr_values, tls_values and tls_global (the global the APIs' CA follows). Needs release, site and backup_s3.
-dr_fragments() {
-  check ROLE '^(primary|standby)?$'
-  check DR_ENABLED '^(true|false)?$'
-  check POSTGRES_CUSTOM_TLS '^(true|false)?$'
-  check DR_PEER_ADDRESS '^(((25[0-5]|2[0-4][0-9]|1?[0-9]?[0-9])\.){3}(25[0-5]|2[0-4][0-9]|1?[0-9]?[0-9]))?$'
-  check DR_PEER_PORT '^([1-9][0-9]{0,4})?$'
-  [ "${DR_PEER_PORT:-0}" -le 65535 ] || { echo "Invalid DR_PEER_PORT: '${DR_PEER_PORT}'" >&2; exit 1; }
-  role="${ROLE:-primary}"
-  local dr="${DR_ENABLED:-false}" address="${DR_PEER_ADDRESS:-}" port="${DR_PEER_PORT:-}"
-  if { [ -n "$address" ] && [ -z "$port" ]; } || { [ -z "$address" ] && [ -n "$port" ]; }; then
-    echo "DR_PEER_ADDRESS and DR_PEER_PORT go together: set both or neither" >&2; exit 1
-  fi
-  if [ "$dr" = true ] && [ -z "$ENVIRONMENT" ]; then
-    echo "DR_ENABLED is for test and prod only, not PRs" >&2; exit 1
-  fi
-  if [ "$dr" = true ] && [ "${POSTGRES_CUSTOM_TLS:-}" != true ]; then
-    echo "DR_ENABLED needs POSTGRES_CUSTOM_TLS=true: both sites must trust the target's CA (KTD4)" >&2; exit 1
-  fi
-  standby_replicas='' standby_apps='' standby_values='' dr_values='' tls_values='' tls_global=''
-  if [ "$role" = standby ]; then
-    [ "$dr" = true ] || { echo "ROLE=standby needs DR_ENABLED=true" >&2; exit 1; }
-    [ -n "$address" ] || { echo "ROLE=standby needs DR_PEER_ADDRESS and DR_PEER_PORT: the peer it follows" >&2; exit 1; }
-    [ -n "$backup_s3" ] || { echo "ROLE=standby needs PGBACKREST_S3_ENDPOINT and PGBACKREST_S3_BUCKET: repo2 is its fallback" >&2; exit 1; }
-    standby_replicas=$'\n'"  replicaCount: 0"
-    local app
-    for app in gateway-api portal-web console-web; do
-      standby_apps+=$'\n'"${app}:${standby_replicas}"
-    done
-    # One instance, PROD's storage (KTD14): a standby needs no Patroni replica of its own.
-    standby_values="
-  instances:
-    replicas: 1
-  standby:
-    enabled: true
-    host: \"${release}-pg-tunnel\"
-    port: 5432
-    repoName: repo2"
-  fi
-  if [ "$dr" = true ]; then
-    dr_values="
-  dr:
-    enabled: true
-    site: \"${site}\""
-    [ -z "$address" ] || dr_values+="
-    peerAddress: \"${address}\"
-    peerPort: ${port}"
-  fi
-  if [ "${POSTGRES_CUSTOM_TLS:-}" = true ]; then
-    tls_values="
-  tls:
-    customSecret: \"${release}-postgres-tls\"
-    customReplicationSecret: \"${release}-postgres-replication-tls\""
-    tls_global=$'\n'"  postgresCaSecretName: \"${release}-postgres-tls\""
-  fi
-}
+# GoldDR inputs and fragments: dr_fragments
+# shellcheck source=scripts/deploy-values-dr.sh
+. "$(dirname "$0")/deploy-values-dr.sh"
 
 case "${1:-}" in
   values)
@@ -222,7 +169,7 @@ global:
     tag: "${TAG}"
   host: "${host}"
   consoleHost: "${console_host}"
-  gatewayHost: "${gateway_host}"${tls_global}${observability}
+  gatewayHost: "${gateway_host}"${tls_global}${dr_global}${observability}
 portal-api:
   keycloak:
     issuerUrl: "${KEYCLOAK_ISSUER_URL}"
@@ -248,7 +195,7 @@ core-api:
     consoleClientId: "${KEYCLOAK_CONSOLE_CLIENT_ID}"${standby_replicas}
 edge:
   sharedUiLoaderIntegrity: "${loader_integrity}"
-  maintenanceMode: ${maintenance_mode}${console_ranges}${standby_apps}${postgres_values}
+  maintenanceMode: ${maintenance_mode}${console_ranges}${standby_apps}${postgres_values}${dr_agent}
 EOF
     ;;
   outputs)

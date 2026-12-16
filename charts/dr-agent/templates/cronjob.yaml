@@ -1,0 +1,63 @@
+{{- $dr := (.Values.global | default dict).dr | default dict }}
+apiVersion: batch/v1
+kind: CronJob
+metadata:
+  name: {{ include "common.fullname" . }}
+  labels:
+    {{- include "common.labels" (dict "context" . "component" "dr") | nindent 4 }}
+spec:
+  schedule: {{ .Values.schedule | quote }}
+  # One run at a time; a run that can't start within the minute is skipped, not queued. Never rendered: suspend,
+  # which only promote and failback set (KTD7).
+  concurrencyPolicy: Forbid
+  startingDeadlineSeconds: 50
+  successfulJobsHistoryLimit: 1
+  failedJobsHistoryLimit: 3
+  jobTemplate:
+    spec:
+      backoffLimit: 0
+      activeDeadlineSeconds: 55
+      ttlSecondsAfterFinished: 600
+      template:
+        metadata:
+          labels:
+            {{- include "common.labels" (dict "context" . "component" "dr") | nindent 12 }}
+        spec:
+          restartPolicy: Never
+          serviceAccountName: {{ .Values.serviceAccountName }}
+          securityContext:
+            {{- include "common.podSecurityContext" . | nindent 12 }}
+          containers:
+            - name: dr-agent
+              image: {{ include "common.image" (dict "image" .Values.image "context" $) }}
+              imagePullPolicy: {{ .Values.image.pullPolicy }}
+              command: [dr-agent]
+              env:
+                - name: DR_SITE
+                  value: {{ $dr.site | required "global.dr.site is required for dr-agent" | quote }}
+                - name: DR_TARGET
+                  value: {{ $dr.target | required "global.dr.target is required for dr-agent" | quote }}
+                - name: DR_MARKER_URL
+                  value: {{ $dr.markerUrl | required "global.dr.markerUrl is required for dr-agent" | quote }}
+                - name: DR_STATE_PUBLIC_KEYS
+                  value: {{ $dr.publicKeys | required "global.dr.publicKeys is required for dr-agent" | quote }}
+                - name: DR_RELEASE
+                  value: {{ .Release.Name | quote }}
+                {{- with .Values.peerProbeUrl }}
+                - name: DR_PEER_PROBE_URL
+                  value: {{ . | quote }}
+                {{- end }}
+                # kubectl's cache
+                - name: HOME
+                  value: /tmp
+              securityContext:
+                {{- include "common.containerSecurityContext" . | nindent 16 }}
+              resources:
+                {{- toYaml .Values.resources | nindent 16 }}
+              volumeMounts:
+                - name: tmp
+                  mountPath: /tmp
+          volumes:
+            - name: tmp
+              emptyDir:
+                sizeLimit: 16Mi

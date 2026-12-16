@@ -32,6 +32,14 @@ spec:
       ports:
         - port: 5432
           protocol: TCP
+    # The dr-agent reads the local leader's state from Patroni's REST API (SDG-801, KTD7).
+    - from:
+        - podSelector:
+            matchLabels:
+              {{- include "common.peerSelectorLabels" (dict "name" "dr-agent" "context" $) | nindent 14 }}
+      ports:
+        - port: 8008
+          protocol: TCP
     {{- end }}
     - from:
         - podSelector:

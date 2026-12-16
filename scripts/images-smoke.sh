@@ -1,8 +1,8 @@
 #!/usr/bin/env bash
 # Smoke test for the production images (DEVELOPER.md, Production Images).
-# Builds database, core-api, portal-api, console-api, gateway-api, portal-web, console-web, shared-ui, pg-tunnel and the
-# edge, then runs them the way OpenShift's restricted SCC does (arbitrary UID in group 0, no capabilities, no privilege
-# escalation) against the compose postgis.
+# Builds database, core-api, portal-api, console-api, gateway-api, portal-web, console-web, shared-ui, pg-tunnel,
+# dr-agent and the edge, then runs them the way OpenShift's restricted SCC does (arbitrary UID in group 0, no
+# capabilities, no privilege escalation) against the compose postgis.
 #
 # Usage: scripts/images-smoke.sh [--no-build]
 #   --no-build  reuse images built by an earlier run
@@ -57,6 +57,7 @@ if $BUILD; then
   "$ENGINE" build -q -t "$(image shared-ui)" -f packages/shared-ui/Dockerfile . >/dev/null
   "$ENGINE" build -q -t "$(image edge)" apps/portal-web/caddy >/dev/null
   "$ENGINE" build -q -t "$(image pg-tunnel)" -f packages/database/pg-tunnel/Dockerfile . >/dev/null
+  "$ENGINE" build -q -t "$(image dr-agent)" -f packages/database/dr-agent/Dockerfile . >/dev/null
 fi
 
 echo "Image contents"
@@ -75,7 +76,7 @@ check "database ships dist/migrate.js and the migrations" node_in database \
   "const fs = require('fs'); process.exit(fs.existsSync('dist/migrate.js') && fs.existsSync('migrations/meta/_journal.json') ? 0 : 1)"
 check "no .env files in the Node images" bash -c "! for i in core-api portal-api console-api gateway-api database; do \
   $ENGINE run --rm \"localhost/$PREFIX/\$i:latest\" find / -xdev -name '.env*' -not -name '.env.example'; done | grep -q ."
-check "no package manager in the final images" bash -c "for i in core-api portal-api console-api gateway-api database portal-web console-web shared-ui edge pg-tunnel; do \
+check "no package manager in the final images" bash -c "for i in core-api portal-api console-api gateway-api database portal-web console-web shared-ui edge pg-tunnel dr-agent; do \
   ! $ENGINE run --rm \"localhost/$PREFIX/\$i:latest\" sh -c 'command -v apk || command -v npm || command -v pnpm' || exit 1; done"
 echo "Waiting for compose postgis"
 $COMPOSE up -d postgis >/dev/null
@@ -105,6 +106,11 @@ CONSOLE_DATABASE_URL="postgres://console:console@postgis:5432/$SMOKE_DB"
 # and limits. Here: it runs under the restricted SCC (so its binary carries no file capability).
 check "pg-tunnel's HAProxy runs with every capability dropped" \
   "$ENGINE" run --rm "${OCP[@]}" --read-only "$(image pg-tunnel)" haproxy -v
+# The GoldDR gate and agent (SDG-801): dr-agent.test.sh checks their logic; here, they and their tools run as the pods
+# do (read-only root, /tmp an emptyDir).
+check "dr-agent's gate, agent, marker tool and kubectl run with every capability dropped" \
+  "$ENGINE" run --rm "${OCP[@]}" --read-only --tmpfs /tmp "$(image dr-agent)" \
+  sh -c 'command -v dr-gate && command -v dr-agent && dr-state initial prod && kubectl version --client'
 
 echo "database (initContainer)"
 # Runs the migrator once; its output goes to $TMP/<name>.log and its exit code to $TMP/<name>.code.

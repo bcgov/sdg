@@ -1,0 +1,99 @@
+# SDG-801 (KTD7): the dr-agent CronJob, its status ConfigMap and its NetworkPolicy.
+suite: dr-agent
+release:
+  name: sdg-prod
+set:
+  global.image.registry: ghcr.io/bcgov/sdg
+  global.image.tag: '42'
+  global.dr:
+    {
+      site: gold,
+      target: prod,
+      markerUrl: 'https://raw.githubusercontent.com/bcgov/sdg/dr-state/prod.json',
+      publicKeys: PEM,
+    }
+tests:
+  - it: runs every minute, one run at a time, as the dr-agent ServiceAccount, never suspended by the chart
+    template: templates/cronjob.yaml
+    asserts:
+      - equal:
+          path: spec.schedule
+          value: '* * * * *'
+      - equal:
+          path: spec.concurrencyPolicy
+          value: Forbid
+      - notExists:
+          path: spec.suspend
+      - equal:
+          path: spec.jobTemplate.spec.template.spec.serviceAccountName
+          value: dr-agent
+      - equal:
+          path: spec.jobTemplate.spec.template.spec.containers[0].image
+          value: ghcr.io/bcgov/sdg/dr-agent:42
+      - equal:
+          path: spec.jobTemplate.spec.template.spec.containers[0].command
+          value: [dr-agent]
+      - equal:
+          path: spec.jobTemplate.spec.template.spec.containers[0].securityContext
+          value: { allowPrivilegeEscalation: false, capabilities: { drop: [ALL] }, readOnlyRootFilesystem: true }
+
+  - it: reads its site, target, marker and keys from global.dr, and its release
+    template: templates/cronjob.yaml
+    asserts:
+      - equal:
+          path: spec.jobTemplate.spec.template.spec.containers[0].env
+          value:
+            - { name: DR_SITE, value: gold }
+            - { name: DR_TARGET, value: prod }
+            - { name: DR_MARKER_URL, value: 'https://raw.githubusercontent.com/bcgov/sdg/dr-state/prod.json' }
+            - { name: DR_STATE_PUBLIC_KEYS, value: PEM }
+            - { name: DR_RELEASE, value: sdg-prod }
+            - { name: HOME, value: /tmp }
+
+  - it: probes Gold's public URL when given one (GoldDR)
+    template: templates/cronjob.yaml
+    set:
+      peerProbeUrl: https://sdg-prod.apps.gold.example/
+    asserts:
+      - contains:
+          path: spec.jobTemplate.spec.template.spec.containers[0].env
+          content: { name: DR_PEER_PROBE_URL, value: https://sdg-prod.apps.gold.example/ }
+
+  - it: refuses to render without the marker's keys
+    template: templates/cronjob.yaml
+    set:
+      global.dr.publicKeys: ''
+    asserts:
+      - failedTemplate:
+          errorMessage: global.dr.publicKeys is required for dr-agent
+
+  - it: creates the status ConfigMap empty, so the agent owns its data
+    template: templates/configmap.yaml
+    asserts:
+      - equal:
+          path: metadata.name
+          value: sdg-prod-dr-status
+      - notExists:
+          path: data
+
+  - it: admits nothing, and reaches only DNS, the Kubernetes API, Patroni and HTTPS out
+    template: templates/networkpolicy.yaml
+    asserts:
+      - equal:
+          path: spec.policyTypes
+          value: [Ingress, Egress]
+      - equal:
+          path: spec.ingress
+          value: []
+      # DNS, the Kubernetes API's two default rules (6443, and 443 to its Service address), Patroni, HTTPS out
+      - lengthEqual:
+          path: spec.egress
+          count: 5
+      - equal:
+          path: spec.egress[3]
+          value:
+            to: [{ podSelector: { matchLabels: { postgres-operator.crunchydata.com/cluster: sdg-prod-postgres } } }]
+            ports: [{ port: 8008, protocol: TCP }]
+      - equal:
+          path: spec.egress[4].ports
+          value: [{ port: 443, protocol: TCP }]

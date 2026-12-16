@@ -28,6 +28,10 @@ spec:
       securityContext:
         {{- include "common.podSecurityContext" . | nindent 8 }}
       initContainers:
+        {{- with include "common.drGate" . }}
+        # First: no migration or start while the active-site marker names the other site (SDG-801)
+        {{- . | nindent 8 }}
+        {{- end }}
         # Applies pending core schema migrations as the core login; a non-zero exit keeps core-api from starting.
         - name: migrate
           image: {{ include "common.image" (dict "image" .Values.migrator.image "context" $) }}
@@ -86,6 +90,9 @@ spec:
       volumes:
         - name: tmp
           emptyDir: {}
+        {{- with include "common.drStatusVolume" . }}
+        {{- . | nindent 8 }}
+        {{- end }}
         {{- with include "common.postgresCaVolume" . }}
         {{- . | nindent 8 }}
         {{- end }}

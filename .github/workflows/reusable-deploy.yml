@@ -101,6 +101,8 @@ jobs:
       # scripts/deploy-values.sh). Both unset: PGO's certificates and no DR path, as before.
       POSTGRES_CUSTOM_TLS: ${{ vars.POSTGRES_CUSTOM_TLS }}
       DR_ENABLED: ${{ vars.DR_ENABLED }}
+      # The active-site marker's trusted public keys (PEM), for the APIs' dr-gate and the dr-agent (KTD1, KTD7)
+      DR_STATE_PUBLIC_KEYS: ${{ vars.DR_STATE_PUBLIC_KEYS }}
       # The keyset whose loader the environment serves (KTD5) and whose key signs its manifest
       SHARED_UI_KEYSET: ${{ inputs.environment || 'pr' }}
       SHARED_UI_FLOOR: ${{ inputs.shared_ui_floor }}
@@ -207,7 +209,7 @@ jobs:
             scripts/deploy-preflight.sh
 
             # file:// dependencies: leaf charts before the umbrella, which packages them
-            for chart in portal-web portal-api console-web console-api gateway-api core-api shared-ui edge postgres sdg; do
+            for chart in portal-web portal-api console-web console-api gateway-api core-api shared-ui edge postgres dr-agent sdg; do
               helm dependency build "charts/${chart}" > /dev/null
             done
 

@@ -14,6 +14,7 @@ Deploy the portal to Kubernetes/OpenShift. Deploy workflows: DEVELOPER.md, Workf
 | `shared-ui`     | The header script on Caddy (:8080): `/shared-ui/` on the portal host, the one path other origins may read |
 | `edge`          | Caddy + Coraza WAF (:3000; metrics :3003 on `<release>-edge-metrics`) and the Ingress                     |
 | `postgres`      | A Crunchy PGO `PostgresCluster` (PostgreSQL 17, PostGIS 3.5)                                              |
+| `dr-agent`      | GoldDR (SDG-801): a one-minute CronJob that fences this site when the signed marker names the other one   |
 | `sdg`           | Umbrella: all of the above in one release (`<chart>.enabled` toggles each)                                |
 | `observability` | Separate release: Grafana, Prometheus, Loki, Tempo and Alloy in `<plate>-tools` / `<plate>-prod` (doc 20) |
 
@@ -28,7 +29,7 @@ Only standard Kubernetes objects are used, apart from Crunchy's `PostgresCluster
 ## Install
 
 ```sh
-helm dependency build charts/portal-web   # likewise portal-api, console-web, console-api, gateway-api, core-api, shared-ui, edge, postgres, then:
+helm dependency build charts/portal-web   # likewise portal-api, console-web, console-api, gateway-api, core-api, shared-ui, edge, postgres, dr-agent, then:
 helm dependency build charts/sdg
 helm upgrade --install sdg-12 charts/sdg -n abc123-dev \
   --set global.image.registry=ghcr.io/<owner>/sdg \
@@ -61,7 +62,7 @@ Console access by network (SDG-786): `edge.consoleAllowedRanges` (addresses or C
 
 Without Vault, create a Secret with `SESSION_SECRET` and `KEYCLOAK_CLIENT_SECRET` and pass `--set portal-api.vault.enabled=false --set portal-api.existingSecret=<name>` (likewise for `console-api`).
 
-Environment sizes live in `charts/sdg/values-{pr,test,prod}.yaml`. PR environments are throwaway: `postgres.backups.enabled: false` (no pgBackRest), smaller requests and `strategy: { type: Recreate }` on portal-web, portal-api, console-web, console-api, gateway-api, core-api, shared-ui and edge, so a PR takes about 150m CPU, 822Mi memory and 256Mi of PVC. New service charts default to PR-level requests (core-api, console-api and gateway-api 20m / 128Mi, console-web and shared-ui 10m / 32Mi), which TEST and PROD inherit. `postgres.parameters` go to Patroni; Postgres keeps about `max(max_wal_size, wal_keep_size)` of WAL, so keep both at about a quarter of `postgres.instances.storage` or less (`max_wal_size` 256MB default, 80MB PROD, 96MB TEST, 64MB PR; `wal_keep_size` Patroni's 128MB, 32MB PROD and TEST, 16MB PR). TEST and PROD each have 5Gi of PVC quota (`requests.storage`, the same on GoldDR; checked 2026-12-16): TEST uses 384Mi data and 384Mi repo1, PROD 320Mi for each of its two instances and 384Mi repo1. A standby (`postgres.standby`, SDG-801) runs one instance with PROD's storage, no backup schedules, a 32MiB `archive-get-queue-max` and `log-level-file: warn`; `postgres.backups.s3.generation` moves repo2 to `-g<N>` after a promotion.
+Environment sizes live in `charts/sdg/values-{pr,test,prod}.yaml`. PR environments are throwaway: `postgres.backups.enabled: false` (no pgBackRest), smaller requests and `strategy: { type: Recreate }` on portal-web, portal-api, console-web, console-api, gateway-api, core-api, shared-ui and edge, so a PR takes about 150m CPU, 822Mi memory and 256Mi of PVC. New service charts default to PR-level requests (core-api, console-api and gateway-api 20m / 128Mi, console-web and shared-ui 10m / 32Mi), which TEST and PROD inherit. `postgres.parameters` go to Patroni; Postgres keeps about `max(max_wal_size, wal_keep_size)` of WAL, so keep both at about a quarter of `postgres.instances.storage` or less (`max_wal_size` 256MB default, 80MB PROD, 96MB TEST, 64MB PR; `wal_keep_size` Patroni's 128MB, 32MB PROD and TEST, 16MB PR). TEST and PROD each have 5Gi of PVC quota (`requests.storage`, the same on GoldDR; checked 2026-12-16): TEST uses 384Mi data and 384Mi repo1, PROD 320Mi for each of its two instances and 384Mi repo1. With DR on (SDG-801), `global.dr` adds the `dr-gate` initContainer (`common.drGate`, before any migration) to core-api, portal-api and console-api, which starts them only while the signed active-site marker names their site, and `dr-agent.enabled` adds the agent; `scripts/deploy-values.sh` sets both from `DR_ENABLED` and `DR_STATE_PUBLIC_KEYS`, and `scripts/dr-state.sh` signs, verifies and guards the marker. A standby (`postgres.standby`, SDG-801) runs one instance with PROD's storage, no backup schedules, a 32MiB `archive-get-queue-max` and `log-level-file: warn`; `postgres.backups.s3.generation` moves repo2 to `-g<N>` after a promotion.
 
 On first install portal-api, console-api and core-api pods wait (`CreateContainerConfigError`) until PGO has created the user Secrets; their migrate initContainers then retry until the database accepts connections.
 

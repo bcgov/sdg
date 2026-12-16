@@ -11,10 +11,13 @@ set -uo pipefail
 GOLDDR=https://api.golddr.devops.gov.bc.ca:6443
 STANDBY_APPS=(core-api portal-api console-api gateway-api portal-web console-web)
 
+# The marker's trusted public key (a throwaway)
+DR_KEY="$(openssl genpkey -algorithm EC -pkeyopt ec_paramgen_curve:P-256 2>/dev/null | openssl pkey -pubout 2>/dev/null)"
+
 # golddr_standby_env: PROD's standby on GoldDR, everything it needs set
 golddr_standby_env() {
   prod_env
-  export OC_SERVER="$GOLDDR" SITE=golddr ROLE=standby DR_ENABLED=true POSTGRES_CUSTOM_TLS=true
+  export OC_SERVER="$GOLDDR" SITE=golddr ROLE=standby DR_ENABLED=true POSTGRES_CUSTOM_TLS=true DR_STATE_PUBLIC_KEYS="$DR_KEY"
   export DR_PEER_ADDRESS=142.34.229.62 DR_PEER_PORT=37650
 }
 
@@ -39,6 +42,16 @@ expect "a standby enables the standby block" "$postgres" "    enabled: true"
 expect "a standby follows its own site's tunnel" "$postgres" '    host: "sdg-prod-pg-tunnel"'
 expect "a standby connects to the tunnel on 5432" "$postgres" "    port: 5432"
 expect "a standby falls back to repo2" "$postgres" "    repoName: repo2"
+# The gate and agent (KTD7): global.dr for the APIs' dr-gate, and the dr-agent chart
+dr_global="$(sed -n '/^  dr:$/,/^  [a-zA-Z]/p' <<< "$(block global "$values")")"
+expect "the gate knows its site" "$dr_global" '    site: "golddr"'
+expect "the gate knows its target" "$dr_global" '    target: "prod"'
+expect "the gate reads the repository's dr-state branch" "$dr_global" \
+  '    markerUrl: "https://raw.githubusercontent.com/Acme/sdg/dr-state/prod.json"'
+expect "the gate trusts DR_STATE_PUBLIC_KEYS" "$dr_global" "      $(sed -n 2p <<< "$DR_KEY")"
+expect "a standby runs the dr-agent" "$(block dr-agent "$values")" "  enabled: true"
+expect "GoldDR's agent probes Gold's public URL" "$(block dr-agent "$values")" \
+  '  peerProbeUrl: "https://sdg-prod.apps.gold.devops.gov.bc.ca/"'
 expect "a standby runs one Postgres instance" "$(grep -A1 '^  instances:$' <<< "$postgres")" "    replicas: 1"
 expect "the DR block names the site" "$postgres" '    site: "golddr"'
 expect "the tunnel's peer address comes from DR_PEER_ADDRESS" "$postgres" '    peerAddress: "142.34.229.62"'
@@ -70,16 +83,20 @@ else echo "PASS: a primary renders no standby block"; fi
 
 # Gold as a DR primary before the claim exists: the DR block without a peer
 prod_env
-export SITE=gold DR_ENABLED=true POSTGRES_CUSTOM_TLS=true
-postgres="$(block postgres "$("$SCRIPT" values)")"
+export SITE=gold DR_ENABLED=true POSTGRES_CUSTOM_TLS=true DR_STATE_PUBLIC_KEYS="$DR_KEY"
+values="$("$SCRIPT" values)"
+postgres="$(block postgres "$values")"
 expect "Gold's DR block names gold" "$postgres" '    site: "gold"'
+expect "Gold runs the dr-agent" "$(block dr-agent "$values")" "  enabled: true"
+if grep -q peerProbeUrl <<< "$values"; then echo "FAIL: Gold probes itself"; FAILED=1
+else echo "PASS: only GoldDR probes Gold's public URL"; fi
 if grep -q peerAddress <<< "$postgres"; then echo "FAIL: a peer rendered without DR_PEER_ADDRESS"; FAILED=1
 else echo "PASS: Gold renders no peer until DR_PEER_ADDRESS is set"; fi
 
 # Unset GoldDR variables leave Gold as it was: no new keys
 prod_env
 values="$("$SCRIPT" values)"
-if grep -Eq 'replicaCount|standby:|dr:|tls:|peerAddress|postgresCaSecretName' <<< "$values"; then
+if grep -Eq 'replicaCount|standby:|dr:|tls:|peerAddress|postgresCaSecretName|dr-agent|PUBLIC KEY' <<< "$values"; then
   echo "FAIL: Gold with no GoldDR variables renders GoldDR values"; FAILED=1
 else echo "PASS: Gold with no GoldDR variables renders none of them"; fi
 expect "Gold's outputs name the site gold" "$("$SCRIPT" outputs)" "site=gold"
@@ -118,5 +135,14 @@ fails_naming "a standby without repo2 fails" PGBACKREST_S3_ENDPOINT
 base_env
 export DR_ENABLED=true POSTGRES_CUSTOM_TLS=true
 fails_naming "DR_ENABLED on a PR fails" DR_ENABLED
+golddr_standby_env
+export DR_STATE_PUBLIC_KEYS=''
+fails_naming "DR_ENABLED without the marker's public keys fails" DR_STATE_PUBLIC_KEYS
+golddr_standby_env
+export DR_STATE_PUBLIC_KEYS='not a key'
+fails_naming "DR_STATE_PUBLIC_KEYS without a PEM key fails" DR_STATE_PUBLIC_KEYS
+golddr_standby_env
+export DR_STATE_PUBLIC_KEYS="${DR_KEY}"$'\n''  injected: true'
+fails_naming "DR_STATE_PUBLIC_KEYS with anything but PEM lines fails" DR_STATE_PUBLIC_KEYS
 
 exit "$FAILED"

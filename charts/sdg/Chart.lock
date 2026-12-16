@@ -26,5 +26,8 @@ dependencies:
 - name: postgres
   repository: file://../postgres
   version: 0.1.0
-digest: sha256:173ec61fc8c2e1c531e47c37ded16437952f85236b736a4b5832cadba32ba989
-generated: "2026-11-17T14:46:47.603174-07:00"
+- name: dr-agent
+  repository: file://../dr-agent
+  version: 0.1.0
+digest: sha256:447d2c8a57b3d05c19719c3ecf854f11b01cf11dae86d642fc79a8dac7a7880d
+generated: "2026-12-16T14:32:48.063805-07:00"

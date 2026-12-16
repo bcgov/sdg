@@ -570,7 +570,7 @@ flowchart TB
 - **Goal:** the signed marker exists with a tested read, verify and write helper, and Gold can't serve writes while the marker names GoldDR.
 - **Requirements:** R3, R5; KTD1, KTD6, KTD7.
 - **Dependencies:** U2.
-- **Files:** `scripts/dr-state.sh`, `scripts/dr-state.test.sh`, `charts/common/templates/_helpers.tpl`, `charts/core-api/templates/deployment.yaml`, `charts/portal-api/templates/deployment.yaml`, `charts/console-api/templates/deployment.yaml`, `charts/core-api/tests/deployment_test.yaml`, `charts/postgres/templates/networkpolicy.yaml`, `charts/dr-agent/` (new chart: CronJob, status ConfigMap, NetworkPolicy, `tests/dr_agent_test.yaml`), `charts/sdg/Chart.yaml`, `charts/sdg/values.yaml`, `scripts/charts-test.sh`, `scripts/images-smoke.sh`, `.github/workflows/reusable-deploy.yml`, `.github/workflows/analysis.yml`.
+- **Files:** `scripts/dr-state.sh`, `scripts/dr-state.test.sh`, `scripts/deploy-values.sh`, `scripts/deploy-values-dr.sh`, `scripts/deploy-values-dr.test.sh`, `packages/database/dr-agent/` (Dockerfile, `dr-gate.sh`, `dr-agent.sh`, `dr-agent.test.sh`), `charts/common/templates/_dr.tpl`, `charts/core-api/templates/deployment.yaml`, `charts/portal-api/templates/deployment.yaml`, `charts/console-api/templates/deployment.yaml`, `charts/core-api/tests/deployment_test.yaml`, `charts/postgres/templates/networkpolicy.yaml`, `charts/dr-agent/` (new chart: CronJob, status ConfigMap, NetworkPolicy, `tests/dr_agent_test.yaml`), `charts/sdg/Chart.yaml`, `charts/sdg/values.yaml`, `scripts/charts-test.sh`, `scripts/images-smoke.sh`, `.github/workflows/reusable-deploy.yml`, `.github/workflows/analysis.yml`.
 - **Approach:**
   1. `scripts/dr-state.sh`:
      - Reads, verifies (signature, target, schema) and resolves the marker: which site is active, which is standby, and the generation.
@@ -601,6 +601,12 @@ flowchart TB
   - Given its own site, an invalid marker or an unreadable URL, it issues none.
   - The `dr-agent` NetworkPolicy has both `Ingress` and `Egress` types, and egress only for DNS, the Kubernetes API, Patroni and 443.
 - **Verification:** `pnpm test:charts` and `scripts/dr-state.test.sh` pass; DR off renders no gate and no agent.
+- **As built (2026-12-16):**
+  - The marker is bash and openssl, with no Node, so the gate and agent image is Alpine with `bash`, `curl`, `jq`, `openssl` and `kubectl` (`packages/database/dr-agent/`, built on GHCR). The envelope is shared-ui's shape with a DER signature over the domain `sdg-dr-state-v1`. `keyId` is the first 16 hex digits of the public key's SHA-256, so `DR_STATE_PUBLIC_KEYS` can hold several PEM keys for a rotation.
+  - The public keys are the `DR_STATE_PUBLIC_KEYS` GitHub variable, which `scripts/deploy-values.sh` requires with `DR_ENABLED` and renders into `global.dr.publicKeys`; U9's setup check should report it. The marker URL is `raw.githubusercontent.com/<repository>/dr-state/<target>.json`. GoldDR's agent probes `https://<release>.apps.gold.<domain>/`.
+  - The agent keeps the highest sequence it accepted in `<release>-dr-status`, an empty ConfigMap the chart creates and the agent patches. The gate refuses any marker below that sequence. The fence scales the three APIs and sets `MAINTENANCE_MODE=on` on the edge Deployment. Patroni's state is read with `curl -k`, because it's informational and never a fencing input.
+  - The DR fragments moved from `scripts/deploy-values.sh` to the sourced `scripts/deploy-values-dr.sh` to keep both under 300 lines.
+  - Tests: `scripts/dr-state.test.sh` covers the marker, the compare-and-swap write against a local bare repository, the head check and the guard. `packages/database/dr-agent/dr-agent.test.sh` covers the gate and agent with stub `curl` and `kubectl`. Both run in Analysis's Workflows job with `deploy-preflight.test.sh`.
 
 ### U7. Site-aware deploy pipeline
 

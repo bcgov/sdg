@@ -59,6 +59,11 @@ jobs:
             build_context: .
             build_file: packages/database/pg-tunnel/Dockerfile
             triggers: ('packages/database/pg-tunnel/' '.github/workflows/pr-open.yml')
+          # The GoldDR gate and agent (SDG-801, KTD7): the APIs' dr-gate initContainer and the dr-agent CronJob
+          - package: dr-agent
+            build_context: .
+            build_file: packages/database/dr-agent/Dockerfile
+            triggers: ('packages/database/dr-agent/' 'scripts/dr-state.sh' '.github/workflows/pr-open.yml')
           # The edge image builds from its own directory, not the repo root
           - package: edge
             build_context: apps/portal-web/caddy

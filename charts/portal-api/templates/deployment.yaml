@@ -39,6 +39,10 @@ spec:
       securityContext:
         {{- include "common.podSecurityContext" . | nindent 8 }}
       initContainers:
+        {{- with include "common.drGate" . }}
+        # First: no migration or start while the active-site marker names the other site (SDG-801)
+        {{- . | nindent 8 }}
+        {{- end }}
         # Applies pending sessions migrations as the portal login (bff-core); a non-zero exit keeps portal-api
         # from starting. No secrets beyond DATABASE_URL, so it runs without the Vault env file.
         - name: migrate
@@ -105,6 +109,9 @@ spec:
       volumes:
         - name: tmp
           emptyDir: {}
+        {{- with include "common.drStatusVolume" . }}
+        {{- . | nindent 8 }}
+        {{- end }}
         {{- if .Values.database.caSecretName }}
         - name: postgres-ca
           secret:

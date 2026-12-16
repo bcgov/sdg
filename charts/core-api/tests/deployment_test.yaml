@@ -191,3 +191,46 @@ tests:
       - equal:
           path: spec.minAvailable
           value: 1
+
+  - it: runs the dr-gate first, before migrate, when DR is enabled (SDG-801, KTD7)
+    template: templates/deployment.yaml
+    set:
+      global.dr:
+        {
+          enabled: true,
+          site: golddr,
+          target: prod,
+          markerUrl: 'https://raw.githubusercontent.com/bcgov/sdg/dr-state/prod.json',
+          publicKeys: PEM,
+        }
+    asserts:
+      - equal:
+          path: spec.template.spec.initContainers[0].name
+          value: dr-gate
+      - equal:
+          path: spec.template.spec.initContainers[1].name
+          value: migrate
+      - equal:
+          path: spec.template.spec.initContainers[0].env
+          value:
+            - { name: DR_SITE, value: golddr }
+            - { name: DR_TARGET, value: prod }
+            - { name: DR_MARKER_URL, value: 'https://raw.githubusercontent.com/bcgov/sdg/dr-state/prod.json' }
+            - { name: DR_STATE_PUBLIC_KEYS, value: PEM }
+      - contains:
+          path: spec.template.spec.volumes
+          content: { name: dr-status, configMap: { name: sdg-dr-status, optional: true } }
+
+  - it: has no dr-gate without DR
+    template: templates/deployment.yaml
+    asserts:
+      - notContains:
+          path: spec.template.spec.initContainers
+          any: true
+          content:
+            name: dr-gate
+      - notContains:
+          path: spec.template.spec.volumes
+          any: true
+          content:
+            name: dr-status

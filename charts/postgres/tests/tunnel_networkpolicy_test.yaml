@@ -66,7 +66,7 @@ tests:
           path: spec.egress
           count: 2
 
-  - it: admits the tunnel to Postgres on 5432 beside the APIs and the cluster's own pods, and nothing by namespace
+  - it: admits the tunnel on 5432 and the dr-agent on Patroni's 8008 beside the APIs and the cluster's own pods, nothing by namespace
     set:
       dr: { enabled: true, site: gold }
     documentIndex: 0
@@ -82,6 +82,9 @@ tests:
             - from:
                 - podSelector: { matchLabels: { app.kubernetes.io/name: pg-tunnel, app.kubernetes.io/instance: sdg } }
               ports: [{ port: 5432, protocol: TCP }]
+            - from:
+                - podSelector: { matchLabels: { app.kubernetes.io/name: dr-agent, app.kubernetes.io/instance: sdg } }
+              ports: [{ port: 8008, protocol: TCP }]
             - from:
                 - podSelector: { matchLabels: { postgres-operator.crunchydata.com/cluster: sdg-postgres } }
 
