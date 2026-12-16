@@ -120,7 +120,7 @@ These gate enabling PROD (U14 and after), not the build.
   - PGO #4142 (the standby's archive-get log grows without bound) is also still open; Scope Boundaries already covers it.
   - Still open: whether Gold and GoldDR are always upgraded together. U14's standby bootstrap compares the images each cluster's operator picks for the same values, and a mismatch stops the rehearsal.
 - Q5. ~~Is GoldDR's router address inside the edge's `trusted_proxies` private ranges, so `CONSOLE_ALLOWED_RANGES` sees the real client address there?~~ **Answered yes, 2026-12-16:** GoldDR's router reaches pods from `10.95.6.2`, its node's OVN address, as Gold's does from `10.97.18.2`. Both are inside `private_ranges`, and both clusters run OpenShift 4.18.53.
-- Q6. ~~Who are the required reviewers for `prod-failover`, and who may create or move `v*` tags?~~ **Decided 2026-12-16:** `prod-failover` has the same required reviewers as the `prod` environment, and the `v*` tag ruleset's bypass list is those same people. Jira records who they are; the repository names neither.
+- Q6. ~~Who are the required reviewers for `prod-failover`, and who may create or move `v*` tags?~~ **Decided 2026-12-16:** `prod-failover` has the same required reviewers as the `prod` environment, and the `v*` tag ruleset's bypass list is those same people. Jira records who they are; the repository names neither. **Refined 2026-12-16 (U9):** a ruleset can't name users, so the prod reviewers become one GitHub team, which is `prod`'s (and so `prod-failover`'s) required reviewer and the `release-tags` ruleset's bypass actor.
 - Q7. R3 can't be fully met without a third-site witness, which was ruled out. A Gold that residents can still reach, but that neither GitHub nor GoldDR can reach, isn't fenced by the marker or detected by the preflight. Its writes diverge until failback reports and preserves them (KTD13). Recommended: accept this residual and state it in ADR 0002. The requester decides.
   - **Decided 2026-12-16:** accepted as a residual and stated in ADR 0002 (U1). Gold's dr-agent still fences it once it can read the marker, and the preflight's two vantage points still apply. Sysdig as a third-site witness was considered and rejected by the requester. Revisit with the GSLB and automatic-failover follow-up.
 
@@ -690,6 +690,18 @@ flowchart TB
   - Run against Gold with `--cluster golddr`, it stops and says which login it needs.
   - `setup-github.sh`'s preview shows both rulesets and their bypass lists.
 - **Verification:** the previews on both clusters and GitHub list exactly the expected missing items.
+- **As built (2026-12-16):**
+  - The GoldDR parts live in sourced files: `scripts/setup-environments-dr.sh`, `scripts/setup-openshift-dr.sh` and `scripts/setup-github-dr.sh`. Each setup script is opt-in: `--cluster golddr` on the first two, and `--dr` on Gold and on `setup-github.sh`. Without them, each prints exactly what it did before (diffed against the committed script on Gold).
+  - Both cluster-aware scripts stop when the login isn't on the named cluster, either way round. A GoldDR run branches off before any Gold scope, so it can't write the repository `OC_SERVER`.
+  - Names the later units use:
+    - `-failover` and `-dr-monitor`: `OC_NAMESPACE`, `OC_SERVER_GOLD`, `OC_SERVER_GOLDDR`, `OC_TOKEN_GOLD` and `OC_TOKEN_GOLDDR`; the monitor tokens come from `dr-monitor-token`.
+    - The `-failover` environments also hold `DR_STATE_SIGNING_KEY` and `DR_STATE_DEPLOY_KEY`.
+    - The deploy keys are titled `dr-state <target>`.
+  - `test-dr` and `prod-dr` copy their counterpart's deploy variables (values not printed). `prod-dr` takes `prod`'s refs (`main`, `v*`).
+  - The dr-agent Role covers only what `dr-agent.sh` does: the three API Deployments and their scale, and the edge Deployment. The plan also listed portal-web and console-web, which the agent never touches.
+  - Roles are applied from JSON and replaced when their normalized rules differ. Both passed a server-side dry run on GoldDR's TEST namespace.
+  - **Q6 needs a team:** rulesets can't name users as bypass actors, and `prod`'s reviewers are users today. Decided: the prod reviewers become one GitHub team (Q6). `release_tags_ruleset` uses `prod`'s reviewing teams; until the team reviews `prod`, it reports the users and creates nothing. A person creates the team, runs `scripts/setup-environments.sh --reviewers <org>/<team> --apply`, then `scripts/setup-github.sh --dr --apply`.
+  - Previews run 2026-12-16 without `--apply`: GoldDR (48 changes, 18 to fix by hand), Gold `--dr` (20 changes, 18 to fix), OpenShift GoldDR (24 creations), OpenShift Gold `--dr` (14), GitHub `--dr` (create `dr-state`, plus 2 to fix for `release-tags`).
 
 ### U10. Scheduled DR checks
 

@@ -9,29 +9,39 @@
 # In <plate>-prod, also the shared-ui re-signer's account (KTD9): service account `shared-ui-resign`, a Role and
 # RoleBinding `shared-ui-resign` that can only get and patch the ConfigMap `<repo>-prod-shared-ui-manifest`, and a
 # token Secret `shared-ui-resign-token`, which setup-environments.sh copies to the `prod-resign` environment.
+# GoldDR (SDG-801; scripts/setup-openshift-dr.sh): --cluster golddr sets up GoldDR's <plate>-test and <plate>-prod with
+# the same deploy and re-signer accounts, and with the dr-agent and dr-monitor accounts; --dr adds those two on Gold.
+# The login must be on the named cluster.
 #
 # Uses your own `oc login`.  Without --apply it checks the setup and exits
 # non-zero if anything is missing; --apply makes the changes.  Without --plate,
 # the plate comes from the repo's OC_NAMESPACE variable.  Safe to re-run:
 # existing objects are left alone, except a `shared-ui-resign` Role whose rules differ.
 #
-# Usage: scripts/setup-openshift.sh [--plate abc123] [--repo OWNER/NAME] [--observability] [--apply]
+# Usage: scripts/setup-openshift.sh [--plate abc123] [--repo OWNER/NAME] [--observability] [--cluster gold|golddr]
+#                                    [--dr] [--apply]
 #   --plate          licence plate; namespaces are <plate>-dev, <plate>-test, <plate>-prod
 #   --repo           the GitHub repository, whose name names the PROD release (default: the current one)
-#   --observability  also <plate>-tools and pod discovery for charts/observability
+#   --observability  also <plate>-tools and pod discovery for charts/observability (Gold only)
+#   --cluster        gold (default) or golddr: GoldDR has only <plate>-test and <plate>-prod
+#   --dr             the dr-agent and dr-monitor accounts in <plate>-test and <plate>-prod (implied by golddr)
 set -euo pipefail
 
 APPLY=false
 OBSERVABILITY=false
 PLATE=""
 REPO=""
+CLUSTER=gold
+DR=false
 while [ $# -gt 0 ]; do
   case "$1" in
     --apply) APPLY=true ;;
+    --cluster) CLUSTER="${2:-}"; shift ;;
+    --dr) DR=true ;;
     --plate) PLATE="${2:-}"; shift ;;
     --repo) REPO="${2:-}"; shift ;;
     --observability) OBSERVABILITY=true ;;
-    -h|--help) sed -n '2,21p' "$0" | sed 's/^# \{0,1\}//'; exit 0 ;;
+    -h|--help) sed -n '2,29p' "$0" | sed 's/^# \{0,1\}//'; exit 0 ;;
     *) echo "Unknown option: $1" >&2; exit 1 ;;
   esac
   shift
@@ -47,8 +57,19 @@ if [ -z "$PLATE" ] && command -v gh >/dev/null; then
 fi
 [ -n "$PLATE" ] || read -rp "Licence plate (e.g. abc123): " PLATE
 [[ "$PLATE" =~ ^[a-z0-9]+$ ]] || { echo "Invalid licence plate: '${PLATE}'" >&2; exit 1; }
-NAMESPACES=("${PLATE}-dev" "${PLATE}-test" "${PLATE}-prod")
+[[ "$CLUSTER" =~ ^(gold|golddr)$ ]] || { echo "--cluster must be gold or golddr, got '${CLUSTER}'" >&2; exit 1; }
+if [ "$CLUSTER" = golddr ]; then
+  [ "$OBSERVABILITY" = false ] || { echo "--observability is for Gold: GoldDR has no observability stack" >&2; exit 1; }
+  DR=true
+  NAMESPACES=("${PLATE}-test" "${PLATE}-prod")
+else
+  NAMESPACES=("${PLATE}-dev" "${PLATE}-test" "${PLATE}-prod")
+fi
 [ "$OBSERVABILITY" = false ] || NAMESPACES+=("${PLATE}-tools")
+# check_cluster, dr_accounts
+# shellcheck source=scripts/setup-openshift-dr.sh
+. "$(dirname "$0")/setup-openshift-dr.sh"
+is_dr_namespace() { [ "$DR" = true ] && { [ "$1" = "${PLATE}-test" ] || [ "$1" = "${PLATE}-prod" ]; }; }
 SA=github-actions
 # The shared-ui re-signer (KTD9) patches only PROD's manifest ConfigMap; release <repo>-prod as scripts/deploy-values.sh names it
 RESIGN=shared-ui-resign
@@ -60,12 +81,13 @@ if ! user="$(oc whoami 2>/dev/null)"; then
   exit 1
 fi
 echo "Logged in as ${user} on $(oc whoami --show-server)"
+check_cluster "$CLUSTER"
 failed=false
 for ns in "${NAMESPACES[@]}"; do
   missing=""
   oc get project "$ns" >/dev/null 2>&1 || missing+=" no access to the project;"
   checks=(serviceaccounts rolebindings secrets)
-  if [ "$ns" = "${PLATE}-prod" ] || { [ "$OBSERVABILITY" = true ] && [ "$ns" != "${PLATE}-tools" ]; }; then
+  if [ "$ns" = "${PLATE}-prod" ] || is_dr_namespace "$ns" || { [ "$OBSERVABILITY" = true ] && [ "$ns" != "${PLATE}-tools" ]; }; then
     checks+=(roles)
   fi
   for what in "${checks[@]}"; do
@@ -161,5 +183,6 @@ for ns in "${NAMESPACES[@]}"; do
       oc create rolebinding "$DISCOVERY" --role="$DISCOVERY" --serviceaccount="$(stack_namespace "$ns"):observability-alloy" -n "$ns"
   fi
   [ "$ns" != "${PLATE}-prod" ] || resign_account "$ns"
+  ! is_dr_namespace "$ns" || dr_accounts "$ns"
 done
 summary

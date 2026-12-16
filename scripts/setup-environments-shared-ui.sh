@@ -7,7 +7,7 @@
 # prod keeps main for cert-keeper.yml and observability.yml (both dispatched from main, behind prod's reviewers).
 wanted_refs() { # <env>
   case "$1" in
-    prod) echo '[{"type": "branch", "name": "main"}, {"type": "tag", "name": "v*"}]' ;;
+    prod | prod-dr) echo '[{"type": "branch", "name": "main"}, {"type": "tag", "name": "v*"}]' ;;
     *) echo '[{"type": "branch", "name": "main"}]' ;;
   esac
 }

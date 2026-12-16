@@ -18,6 +18,10 @@
 # reported with the command that sets it.  So is the <release>-postgres-pgbackrest Secret in test and prod (the backups'
 # cipher passphrases and S3 keys, docs/runbooks/database-backup-restore.md), which only a person creates, from Vault.
 #
+# GoldDR (SDG-801; scripts/setup-environments-dr.sh): --cluster golddr, with an oc login on GoldDR, sets up test-dr,
+# prod-dr, prod-dr-resign and GoldDR's half of the -failover and -dr-monitor environments, and never touches the
+# repository OC_SERVER or Gold's environments. --dr on Gold adds Gold's half and checks the marker's keys.
+#
 # Uses your own `gh` (repo admin) and `oc` logins.  Without --apply it checks the
 # setup and exits non-zero if anything is missing; it confirms secrets exist but
 # can't verify their values.  --apply makes the changes.  Without --plate, the
@@ -25,7 +29,7 @@
 # are already set are never overwritten.
 #
 # Usage: scripts/setup-environments.sh [--plate abc123] [--reviewers user,org/team] [--repo OWNER/NAME]
-#                                      [--observability] [--apply]
+#                                      [--observability] [--cluster gold|golddr] [--dr] [--apply]
 set -euo pipefail
 
 APPLY=false
@@ -33,14 +37,18 @@ OBSERVABILITY=false
 PLATE=""
 REVIEWERS=""
 REPO=""
+CLUSTER=gold
+DR=false
 while [ $# -gt 0 ]; do
   case "$1" in
     --apply) APPLY=true ;;
+    --cluster) CLUSTER="${2:-}"; shift ;;
+    --dr) DR=true ;;
     --plate) PLATE="${2:-}"; shift ;;
     --reviewers) REVIEWERS="${2:-}"; shift ;;
     --repo) REPO="${2:-}"; shift ;;
     --observability) OBSERVABILITY=true ;;
-    -h|--help) sed -n '2,26p' "$0" | sed 's/^# \{0,1\}//'; exit 0 ;;
+    -h|--help) sed -n '2,31p' "$0" | sed 's/^# \{0,1\}//'; exit 0 ;;
     *) echo "Unknown option: $1" >&2; exit 1 ;;
   esac
   shift
@@ -81,6 +89,7 @@ if ! oc whoami >/dev/null 2>&1; then
 fi
 SERVER="$(oc whoami --show-server)"
 echo "Repository: ${REPO}, OpenShift: ${SERVER}"
+[[ "$CLUSTER" =~ ^(gold|golddr)$ ]] || { echo "--cluster must be gold or golddr, got '${CLUSTER}'" >&2; exit 1; }
 
 CHANGES=0
 MISSING=0
@@ -108,12 +117,51 @@ has_secret() { # <scope> <name>
   gh secret list -R "$REPO" ${args[@]+"${args[@]}"} --json name --jq '.[].name' 2>/dev/null | grep -qx "$2"
 }
 namespace() { if [ "$1" = repo ]; then echo "${PLATE}-dev"; else echo "${PLATE}-$1"; fi; }
+
+#
+# Secret values are never printed, kept in variables or written to disk: each
+# one is piped from its source (oc) straight into `gh secret set` on
+# stdin, which stops on any failure (pipefail).  Previews name the secret only.  Don't add `set -x` here.
+# secret <scope: repo|test|prod|tools|prod-resign> <name: OC_TOKEN|OC_TOKEN_SHARED_UI> <namespace> [token Secret]
+secret() {
+  local scope="$1" name="$2" ns="$3" from="${4:-github-actions-token}" args=()
+  [ "$scope" = repo ] || args=(--env "$scope")
+  if has_secret "$scope" "$name"; then
+    echo "  ${name} for ${scope}: ok (already set)"
+    # Values can't be read back. A token from another namespace fails the deploy with
+    # "cannot create resource serviceaccounts/token ... in the namespace <ns>": delete the secret and re-run.
+    [ "$scope" != tools ] || echo "  note: if the Observability deploy can't log in to ${ns}, OC_TOKEN for tools holds another namespace's token; gh secret delete OC_TOKEN -R ${REPO} --env tools, then re-run with --apply"
+    return
+  fi
+  CHANGES=$((CHANGES + 1))
+  if [ "$APPLY" = false ]; then
+    echo "  ${name} for ${scope}: would set"
+    return
+  fi
+  # Count the token's bytes only, so an empty one fails before anything is set
+  if [ "$(oc get secret "$from" -n "$ns" -o jsonpath='{.data.token}' | wc -c)" -eq 0 ]; then
+    echo "  ${name} for ${scope}: the token Secret in ${ns} has no token yet; re-run shortly" >&2
+    exit 1
+  fi
+  oc get secret "$from" -n "$ns" -o jsonpath='{.data.token}' | base64 -d \
+    | gh secret set "$name" -R "$REPO" ${args[@]+"${args[@]}"} >/dev/null
+  echo "  ${name} for ${scope}: set"
+}
 # deployment_refs, prod_resign and shared_ui_signing
 # shellcheck source=scripts/setup-environments-shared-ui.sh
 . "$(dirname "$0")/setup-environments-shared-ui.sh"
 SCOPES=(repo test prod)
 ENVIRONMENTS=(test prod prod-resign)
 if [ "$OBSERVABILITY" = true ]; then SCOPES+=(tools); ENVIRONMENTS+=(tools); fi
+# golddr_setup, gold_dr_setup and check_cluster (the login must be on --cluster's cluster)
+# shellcheck source=scripts/setup-environments-dr.sh
+. "$(dirname "$0")/setup-environments-dr.sh"
+check_cluster "$CLUSTER"
+if [ "$CLUSTER" = golddr ]; then
+  golddr_setup
+  summary
+  exit 0
+fi
 
 # Tokens come from setup-openshift.sh; check before changing anything
 for scope in "${SCOPES[@]}"; do
@@ -176,35 +224,6 @@ fi
 deployment_refs
 
 # 3. Variables, secrets (only when missing)
-#
-# Secret values are never printed, kept in variables or written to disk: each
-# one is piped from its source (oc) straight into `gh secret set` on
-# stdin, which stops on any failure (pipefail).  Previews name the secret only.  Don't add `set -x` here.
-# secret <scope: repo|test|prod|tools|prod-resign> <name: OC_TOKEN|OC_TOKEN_SHARED_UI> <namespace> [token Secret]
-secret() {
-  local scope="$1" name="$2" ns="$3" from="${4:-github-actions-token}" args=()
-  [ "$scope" = repo ] || args=(--env "$scope")
-  if has_secret "$scope" "$name"; then
-    echo "  ${name} for ${scope}: ok (already set)"
-    # Values can't be read back. A token from another namespace fails the deploy with
-    # "cannot create resource serviceaccounts/token ... in the namespace <ns>": delete the secret and re-run.
-    [ "$scope" != tools ] || echo "  note: if the Observability deploy can't log in to ${ns}, OC_TOKEN for tools holds another namespace's token; gh secret delete OC_TOKEN -R ${REPO} --env tools, then re-run with --apply"
-    return
-  fi
-  CHANGES=$((CHANGES + 1))
-  if [ "$APPLY" = false ]; then
-    echo "  ${name} for ${scope}: would set"
-    return
-  fi
-  # Count the token's bytes only, so an empty one fails before anything is set
-  if [ "$(oc get secret "$from" -n "$ns" -o jsonpath='{.data.token}' | wc -c)" -eq 0 ]; then
-    echo "  ${name} for ${scope}: the token Secret in ${ns} has no token yet; re-run shortly" >&2
-    exit 1
-  fi
-  oc get secret "$from" -n "$ns" -o jsonpath='{.data.token}' | base64 -d \
-    | gh secret set "$name" -R "$REPO" ${args[@]+"${args[@]}"} >/dev/null
-  echo "  ${name} for ${scope}: set"
-}
 for scope in "${SCOPES[@]}"; do
   ns="$(namespace "$scope")"
   have="$(get_var "$scope" OC_NAMESPACE)"
@@ -261,4 +280,5 @@ fi
 # 4. prod-resign, then 5. the shared-ui signing keys and floors (KTD8, KTD9)
 prod_resign
 shared_ui_signing
+[ "$DR" = false ] || gold_dr_setup
 summary

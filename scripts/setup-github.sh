@@ -12,7 +12,10 @@
 # changes.  Safe to re-run: it only changes what differs, and leaves rules and
 # settings it doesn't manage alone.
 #
-# Usage: scripts/setup-github.sh [--repo OWNER/NAME] [--apply]
+# --dr (GoldDR, SDG-801; scripts/setup-github-dr.sh) also manages the dr-state ruleset on the marker branch and the
+# release-tags ruleset, which lets only the prod environment's reviewing teams create or move v* tags.
+#
+# Usage: scripts/setup-github.sh [--repo OWNER/NAME] [--dr] [--apply]
 set -euo pipefail
 
 # Required checks: the summary job of each workflow that runs on every PR
@@ -24,11 +27,13 @@ SETTINGS='{"allow_merge_commit": false, "allow_squash_merge": true, "allow_rebas
 
 APPLY=false
 REPO=""
+DR=false
 while [ $# -gt 0 ]; do
   case "$1" in
     --apply) APPLY=true ;;
+    --dr) DR=true ;;
     --repo) REPO="${2:-}"; shift ;;
-    -h|--help) sed -n '2,14p' "$0" | sed 's/^# \{0,1\}//'; exit 0 ;;
+    -h|--help) sed -n '2,18p' "$0" | sed 's/^# \{0,1\}//'; exit 0 ;;
     *) echo "Unknown option: $1" >&2; exit 1 ;;
   esac
   shift
@@ -41,6 +46,9 @@ fi
 echo "Repository: ${REPO}"
 
 CHANGES=0
+MISSING=0
+# fix <message>: something only a person can put right; counted, so the run exits non-zero
+fix() { MISSING=$((MISSING + 1)); echo "  $1"; }
 # status <item> <ok|change> [details]; counts each change
 status() {
   if [ "$2" = ok ]; then echo "  $1: ok${3:+ ($3)}"; return; fi
@@ -50,6 +58,11 @@ status() {
 }
 # Verdict; a preview exits 1 when anything needs changing, so it works as a check
 summary() {
+  if [ "$MISSING" -gt 0 ]; then
+    echo "${MISSING} item(s) to fix by hand (above)."
+    [ "$APPLY" = false ] || { echo "Done: ${CHANGES} changed."; exit 1; }
+    [ "$CHANGES" -gt 0 ] || exit 1
+  fi
   if [ "$APPLY" = true ]; then echo "Done: ${CHANGES} changed."
   elif [ "$CHANGES" -eq 0 ]; then echo "All set: nothing to change."
   else echo "${CHANGES} to change; re-run with --apply to make these changes."; exit 1; fi
@@ -121,5 +134,13 @@ if [ "$(gh api "repos/${REPO}/private-vulnerability-reporting" --jq .enabled)" =
 else
   status "private vulnerability reporting" change "enable"
   [ "$APPLY" = false ] || gh api -X PUT "repos/${REPO}/private-vulnerability-reporting" >/dev/null
+fi
+
+# 4. GoldDR's rulesets (--dr)
+if [ "$DR" = true ]; then
+  # shellcheck source=scripts/setup-github-dr.sh
+  . "$(dirname "$0")/setup-github-dr.sh"
+  dr_state_ruleset
+  release_tags_ruleset
 fi
 summary
