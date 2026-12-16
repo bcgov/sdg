@@ -22,6 +22,7 @@ command -v kubeconform >/dev/null || { echo "kubeconform is missing: https://git
 
 # The deploy workflow's values come from this script; its own tests run first
 ../scripts/deploy-values.test.sh
+../scripts/deploy-values-dr.test.sh
 
 # Values every required field needs, shaped for the umbrella; leaf charts get the same keys without the prefix.
 LINT_GLOBALS=(--set global.image.registry=ghcr.io/example/sdg --set global.image.tag=lint --set global.host=sdg.example.com
@@ -112,27 +113,44 @@ trap 'rm -f "$LOADERS_LOCK"' EXIT
 jq -n '{pr: {integrity: ("sha384-" + "p" * 64)}, test: {integrity: ("sha384-" + "t" * 64)},
   prod: {integrity: ("sha384-" + "P" * 64)}}' > "$LOADERS_LOCK"
 
+# deployment_replicas <manifests> <name>: spec.replicas of the Deployment with that name, or nothing. Line by line, since
+# macOS awk takes only one character of RS.
+deployment_replicas() {
+  awk -v name="$2" '
+    /^---/ { kind = ""; found = 0; next }
+    /^kind: / { kind = $2 }
+    kind == "Deployment" && $0 == "  name: " name { found = 1 }
+    found && /^  replicas: / { print $2; exit }' <<< "$1"
+}
+
 # What reusable-deploy.yml installs: values-<env>.yaml plus scripts/deploy-values.sh output (DEVELOPER.md, Workflows).
 # expect_rendered <env> <manifests> <grep -E pattern> <description>
 expect_rendered() {
   if grep -qE -- "$3" <<< "$2"; then echo "PASS: $1 $4"
   else echo "FAIL: $1 $4" >&2; exit 1; fi
 }
-for env in pr test prod; do
-  case "$env" in
+# golddr is PROD's warm standby on GoldDR (SDG-801): prod's values on the golddr cluster, as a standby.
+for env in pr test prod golddr; do
+  # profile: the environment whose values, keyset and sizes apply; cluster: OC_SERVER's, which hosts and Vault follow
+  profile="$([ "$env" = golddr ] && echo prod || echo "$env")"
+  cluster="$([ "$env" = golddr ] && echo golddr || echo gold)"
+  case "$profile" in
     pr) target=12 environment='' namespace=example-dev ;;
-    *) target="$env" environment="$env" namespace="example-${env}" ;;
+    *) target="$profile" environment="$profile" namespace="example-${profile}" ;;
   esac
   # Prod's deploy requires CONSOLE_ALLOWED_RANGES (SDG-786); PRs and test leave the console open without it.
-  ranges="$([ "$env" = prod ] && echo '198.51.100.0/24 2001:db8::/32' || true)"
+  ranges="$([ "$profile" = prod ] && echo '198.51.100.0/24 2001:db8::/32' || true)"
   # Prod's deploy requires the off-cluster backup bucket (SDG-758); test renders without it, PRs never back up.
-  s3_endpoint="$([ "$env" = prod ] && echo objects.example.gov.bc.ca || true)"
-  s3_bucket="$([ "$env" = prod ] && echo sdg-backups || true)"
+  s3_endpoint="$([ "$profile" = prod ] && echo objects.example.gov.bc.ca || true)"
+  s3_bucket="$([ "$profile" = prod ] && echo sdg-backups || true)"
+  dr_env=()
+  [ "$env" != golddr ] || dr_env=(SITE=golddr ROLE=standby DR_ENABLED=true POSTGRES_CUSTOM_TLS=true
+    DR_PEER_ADDRESS=192.0.2.10 DR_PEER_PORT=37650)
   deploy_env=(TARGET="$target" ENVIRONMENT="$environment" TAG=0123abc REPOSITORY=example/sdg OC_NAMESPACE="$namespace"
-    OC_SERVER=https://api.gold.devops.gov.bc.ca:6443 KEYCLOAK_ISSUER_URL=https://keycloak.example.com/realms/portal
+    OC_SERVER="https://api.${cluster}.devops.gov.bc.ca:6443" KEYCLOAK_ISSUER_URL=https://keycloak.example.com/realms/portal
     KEYCLOAK_CLIENT_ID=portal KEYCLOAK_CONSOLE_CLIENT_ID=console VAULT_SECRET_PATH='' OBSERVABILITY=true
     LOADERS_LOCK="$LOADERS_LOCK" CONSOLE_ALLOWED_RANGES="$ranges"
-    PGBACKREST_S3_ENDPOINT="$s3_endpoint" PGBACKREST_S3_BUCKET="$s3_bucket")
+    PGBACKREST_S3_ENDPOINT="$s3_endpoint" PGBACKREST_S3_BUCKET="$s3_bucket" ${dr_env[@]+"${dr_env[@]}"})
   outputs="$(env "${deploy_env[@]}" ../scripts/deploy-values.sh outputs)"
   release="$(sed -n 's/^release=//p' <<< "$outputs")"
   values_file="../$(sed -n 's/^values_file=//p' <<< "$outputs")"
@@ -149,23 +167,23 @@ for env in pr test prod; do
   expect_rendered "$env" "$manifests" "value: \"?http://${release}-console-web:8080\"?$" "sends the rest of the console host to console-web"
   expect_rendered "$env" "$manifests" 'CONSOLE_CLIENT_ID: "?console"?$' "gives core-api the console client id"
   expect_rendered "$env" "$manifests" 'KEYCLOAK_CLIENT_ID: "?console"?$' "signs console-api in with the console client"
-  expect_rendered "$env" "$manifests" "APP_URL: \"?https://${release}-console\.apps\.gold\.devops\.gov\.bc\.ca\"?$" "serves console-api on the console host"
+  expect_rendered "$env" "$manifests" "APP_URL: \"?https://${release}-console\.apps\.${cluster}\.devops\.gov\.bc\.ca\"?$" "serves console-api on the console host"
   expect_rendered "$env" "$manifests" "name: ${release}-postgres-pguser-console" "connects console-api as the console login"
   expect_rendered "$env" "$manifests" "agent-inject-secret-console-api.env: \"?example-(non)?prod/console-api\"?$" "reads console-api's secrets from <role>/console-api"
   expect_rendered "$env" "$manifests" "value: \"?http://${release}-console-api:3000\"?$" "sends the console host's /api to console-api"
   expect_rendered "$env" "$manifests" "image: ghcr.io/example/sdg/gateway-api:0123abc" "deploys gateway-api"
-  if [ "$env" = prod ]; then
+  if [ "$profile" = prod ]; then
     expect_rendered "$env" "$manifests" 'value: "?198\.51\.100\.0/24 2001:db8::/32"?$' "limits the console host to CONSOLE_ALLOWED_RANGES"
   elif grep -q CONSOLE_ALLOWED_RANGES <<< "$manifests"; then
     echo "FAIL: $env limits the console host without CONSOLE_ALLOWED_RANGES" >&2; exit 1
   else echo "PASS: $env leaves the console host open"; fi
   expect_rendered "$env" "$manifests" "image: ghcr.io/example/sdg/shared-ui:0123abc" "deploys shared-ui"
   expect_rendered "$env" "$manifests" "value: \"?http://${release}-shared-ui:8080\"?$" "sends the portal host's /shared-ui/ to shared-ui"
-  expect_rendered "$env" "$(grep -A1 'name: SHARED_UI_KEYSET$' <<< "$manifests")" "value: \"?${env}\"?$" \
-    "serves the ${env} keyset's loader (SHARED_UI_KEYSET)"
-  integrity="$(jq -r --arg k "$env" '.[$k].integrity' "$LOADERS_LOCK")"
+  expect_rendered "$env" "$(grep -A1 'name: SHARED_UI_KEYSET$' <<< "$manifests")" "value: \"?${profile}\"?$" \
+    "serves the ${profile} keyset's loader (SHARED_UI_KEYSET)"
+  integrity="$(jq -r --arg k "$profile" '.[$k].integrity' "$LOADERS_LOCK")"
   expect_rendered "$env" "$(grep -A1 'name: SHARED_UI_LOADER_INTEGRITY$' <<< "$manifests")" "value: \"?${integrity}\"?$" \
-    "gives the edge the ${env} loader's integrity"
+    "gives the edge the ${profile} loader's integrity"
   expect_rendered "$env" "$manifests" "name: ${release}-shared-ui-manifest" "mounts the release's manifest ConfigMap"
   if grep -Eq 'HEADER_KEYSET|HEADER_LOADER_INTEGRITY|/header/v[0-9]' <<< "$manifests"; then
     echo "FAIL: ${env} renders a pre-SDG-774 header name or path" >&2
@@ -173,16 +191,16 @@ for env in pr test prod; do
   fi
   echo "PASS: ${env} renders no pre-SDG-774 header name or path"
   expect_rendered "$env" "$manifests" "value: \"?http://${release}-gateway-api:3000\"?$" "sends the gateway host's /api to gateway-api"
-  expect_rendered "$env" "$manifests" "host: \"?${release}\.apps\.gold\.devops\.gov\.bc\.ca" "routes <release>.<apps domain>"
-  expect_rendered "$env" "$manifests" "host: \"?${release}-console\.apps\.gold\.devops\.gov\.bc\.ca" "routes <release>-console.<apps domain>"
-  expect_rendered "$env" "$manifests" "host: \"?${release}-gateway\.apps\.gold\.devops\.gov\.bc\.ca" "routes <release>-gateway.<apps domain>"
-  expect_rendered "$env" "$manifests" "value: \"?${release}-console\.apps\.gold\.devops\.gov\.bc\.ca\"?$" "gives the edge its console host"
-  expect_rendered "$env" "$manifests" "value: \"?${release}-gateway\.apps\.gold\.devops\.gov\.bc\.ca\"?$" "gives the edge its gateway host"
-  expect_rendered "$env" "$manifests" 'vault.hashicorp.com/auth-path: "?auth/k8s-gold' "uses the cluster's Vault auth path"
-  stack="example-$([ "$env" = prod ] && echo prod || echo tools)"
+  expect_rendered "$env" "$manifests" "host: \"?${release}\.apps\.${cluster}\.devops\.gov\.bc\.ca" "routes <release>.<apps domain>"
+  expect_rendered "$env" "$manifests" "host: \"?${release}-console\.apps\.${cluster}\.devops\.gov\.bc\.ca" "routes <release>-console.<apps domain>"
+  expect_rendered "$env" "$manifests" "host: \"?${release}-gateway\.apps\.${cluster}\.devops\.gov\.bc\.ca" "routes <release>-gateway.<apps domain>"
+  expect_rendered "$env" "$manifests" "value: \"?${release}-console\.apps\.${cluster}\.devops\.gov\.bc\.ca\"?$" "gives the edge its console host"
+  expect_rendered "$env" "$manifests" "value: \"?${release}-gateway\.apps\.${cluster}\.devops\.gov\.bc\.ca\"?$" "gives the edge its gateway host"
+  expect_rendered "$env" "$manifests" "vault.hashicorp.com/auth-path: \"?auth/k8s-${cluster}\"?$" "uses the cluster's Vault auth path"
+  stack="example-$([ "$profile" = prod ] && echo prod || echo tools)"
   expect_rendered "$env" "$manifests" "OTEL_EXPORTER_OTLP_ENDPOINT: \"?http://observability-alloy\.${stack}\.svc:4318" "sends OTLP to Alloy in ${stack}"
   expect_rendered "$env" "$manifests" "kubernetes.io/metadata.name: ${stack}" "lets Alloy in ${stack} scrape its pods"
-  case "$env" in
+  case "$profile" in
     pr) storage=256Mi wal=64MB keep=16MB ;;
     test) storage=384Mi wal=96MB keep=32MB ;;
     prod) storage=320Mi wal=80MB keep=32MB ;;
@@ -192,7 +210,7 @@ for env in pr test prod; do
   # Postgres keeps max(max_wal_size, wal_keep_size)
   [ -z "$keep" ] || expect_rendered "$env" "$manifests" "wal_keep_size: ${keep}" "keeps ${keep} of WAL for standbys"
   # PR databases are throwaway: no pgBackRest repo, sidecars or backup Jobs
-  if [ "$env" = pr ]; then
+  if [ "$profile" = pr ]; then
     if grep -q 'pgbackrest:' <<< "$manifests"; then echo "FAIL: pr renders pgBackRest" >&2; exit 1; fi
     echo "PASS: pr runs Postgres without pgBackRest"
   else
@@ -201,7 +219,7 @@ for env in pr test prod; do
     expect_rendered "$env" "$manifests" "name: ${release}-postgres-pgbackrest$" "reads the cipher passphrase from ${release}-postgres-pgbackrest"
     expect_rendered "$env" "$manifests" "differential: '?0 9 \\* \\* 1-6'?$" "schedules daily differential backups"
   fi
-  if [ "$env" = prod ]; then
+  if [ "$profile" = prod ]; then
     expect_rendered "$env" "$manifests" 'bucket: "?sdg-backups"?$' "backs up off the cluster to the S3 bucket"
     expect_rendered "$env" "$manifests" 'repo2-cipher-type: aes-256-cbc' "encrypts the S3 repo"
     expect_rendered "$env" "$manifests" "repo2-path: \"?/${release}-postgres\"?$" "keeps its S3 repo under /<release>-postgres"
@@ -209,4 +227,14 @@ for env in pr test prod; do
   elif grep -q 'repo2' <<< "$manifests"; then
     echo "FAIL: $env renders an S3 repo without PGBACKREST_S3_*" >&2; exit 1
   else echo "PASS: $env has no S3 repo without PGBACKREST_S3_*"; fi
+  # A standby (KTD2): no APIs or web apps running, and the edge stays in maintenance
+  edge_maintenance="$(grep -c "name: MAINTENANCE_MODE$" <<< "$manifests" || true)"
+  if [ "$env" = golddr ]; then
+    expect_rendered "$env" "$(grep -B3 -A1 'name: MAINTENANCE_MODE$' <<< "$manifests")" "value: '?on'?$" "keeps the edge in maintenance"
+    for app in core-api portal-api console-api gateway-api portal-web console-web; do
+      expect_rendered "$env" "$(deployment_replicas "$manifests" "${release}-${app}")" '^0$' "runs no ${app}"
+    done
+  elif [ "$profile" = prod ] && [ "$edge_maintenance" -eq 0 ]; then
+    echo "FAIL: $env leaves prod out of maintenance by default" >&2; exit 1
+  fi
 done

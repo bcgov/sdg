@@ -480,7 +480,7 @@ flowchart TB
 - **Goal:** one script derives every value a GoldDR deploy needs, from `SITE`, `ROLE` and GoldDR's `OC_SERVER`, without disturbing Gold's existing values.
 - **Requirements:** R6, R7, R8; KTD2, KTD9.
 - **Dependencies:** none.
-- **Files:** `scripts/deploy-values.sh`, `scripts/deploy-values.test.sh`, `scripts/charts-test.sh`.
+- **Files:** `scripts/deploy-values.sh`, `scripts/deploy-values.test.sh`, `scripts/deploy-values-dr.test.sh` (the GoldDR cases, so neither test file passes 300 lines), `scripts/deploy-values.test-lib.sh` (their shared helpers), `scripts/charts-test.sh`.
 - **Approach:**
   1. Add `SITE` (`gold|golddr`, default `gold`), `ROLE` (`primary|standby`, default `primary`), `POSTGRES_CUSTOM_TLS`, `DR_ENABLED` and the peer F5 variables (`DR_PEER_ADDRESS`, `DR_PEER_PORT`), each validated with `check`.
   2. Emit one `postgres:` block that merges the S3 fragment with the standby and TLS fragments; two top-level `postgres:` keys must never be emitted.
