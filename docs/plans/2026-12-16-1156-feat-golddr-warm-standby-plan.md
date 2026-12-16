@@ -19,7 +19,7 @@ execution: code
 - **Stop conditions:**
   - Stop and ask before any step changes a GitHub, OpenShift, Vault or Keycloak setting, or runs a workflow against TEST or PROD. Setup scripts run only without `--apply`.
   - Stop and ask before anything outside the promote and failback workflows deletes or rewrites a TEST or PROD PostgresCluster, PVC or repo2 path.
-  - Stop and report if Platform Services or OCIO answer Q1 by saying a service promotion depends on is hosted only in Kamloops: GoldDR could then not recover a Gold-wide loss, and the user decides what follows.
+  - Stop and report if Platform Services answer Q1 by saying Vault, Artifactory, or Keycloak's loginproxy or BCSC is hosted only in Kamloops: GoldDR could then not recover a Gold-wide loss, and the user decides what follows. OCIO Object Storage is not part of this stop condition, because promotion can run without repo2 (KTD6, degraded path).
 - **Execution profile:** Deep. U1 lands in the open PR #162 before it merges. U2–U13 ship as one pull request; everything in it is off until a person configures the GoldDR environments, so merging changes nothing for TEST or PROD. U14 is the TEST rehearsal, run by a person after merge.
 - **Ownership:** An agent builds U1–U13 and their tests. A person answers the open questions with Platform Services and OCIO, creates the CA and Secrets from Vault, creates the GitHub environments and variables (setup scripts with `--apply`), registers the Keycloak redirect URIs, runs the U14 rehearsal, and enables PROD.
 
@@ -42,10 +42,10 @@ GoldDR is Gold's fallback cluster in Calgary. As of 2026-12-16 the `d62e77` name
 **Recovery**
 
 - R1. When Gold is unavailable, a person brings PROD up on GoldDR with one approved workflow run, and residents can use it within minutes of approval at the GoldDR URLs.
-- R2. Data lost at failover is bounded by replication lag: seconds while streaming, at most `archive_timeout` (300 s) when streaming had already fallen back to repo2.
+- R2. Data lost at failover is bounded by replication lag: seconds while streaming, at most `archive_timeout` (300 s) when streaming had already fallen back to repo2. The exception is a promotion run with OCIO unreachable and an override recorded: the loss is then whatever had not streamed, and the run reports it.
 - R3. Failover never leaves two writable primaries: after a promotion, Gold stays fenced even if it comes back unattended.
 - R4. A person moves PROD back to Gold with one approved workflow run, losing nothing in the switchover. Anything Gold committed that never reached GoldDR stays recoverable and is reported before Gold is rebuilt.
-- R5. Promote and failback runs refuse to start when a precondition fails, saying which, and each run can be resumed or aborted at every step.
+- R5. Promote and failback runs refuse to start when a precondition fails, saying which. Each run can be resumed at every step. It can be aborted at every step before its point of no return, which is the database promotion; after that it only moves forward.
 
 **Steady state**
 
@@ -78,7 +78,7 @@ GoldDR is Gold's fallback cluster in Calgary. As of 2026-12-16 the `d62e77` name
 ### Success Criteria
 
 - The U14 rehearsal on TEST logs a failover RPO measured in seconds, an RTO in minutes from approval, and a failback with no lost writes.
-- PROD's GoldDR standby reports `streaming` in the lag check for a full day after it is enabled.
+- Checked after this work, once Q1 is answered and PROD is enabled: PROD's GoldDR standby reports `streaming` in the lag check for a full day. Whoever enables PROD logs this result in the run-through log.
 
 ### Scope Boundaries
 
@@ -101,19 +101,34 @@ GoldDR is Gold's fallback cluster in Calgary. As of 2026-12-16 the `d62e77` name
 
 These gate enabling PROD (U14 and after), not the build.
 
-- Q1. Do Vault, Artifactory (`artifacts.developer.gov.bc.ca`), Keycloak's loginproxy and BCSC, and OCIO Object Storage keep serving GoldDR while Kamloops is down? Ask Platform Services and OCIO. If any doesn't, promotion can't complete (stop condition).
-- Q2. Do Platform Services approve a `CrossCluster` TransportServerClaim carrying Postgres replication? Is `100.64.0.0/16` the range F5 traffic arrives from with `externalTrafficPolicy: Cluster` (KTD5)? Can the claim's virtual server admit only the peer cluster's egress addresses? That is required before PROD is enabled; if Platform Services can't, the requester accepts connection-slot exhaustion from SPAN-BC as a residual in ADR 0002.
-- Q3. Is Vault's `auth/k8s-golddr` mount bound to the `d62e77-prod` and `d62e77-nonprod` roles and the `d62e77-vault` service account?
-- Q4. Which PGO version runs on Gold and on GoldDR? The project account can't read it; the images suggest 5.7.9 or 5.7.10. Both must match, and PGO #4567 (`standby.signal` surviving a restart) must not affect it.
-- Q5. Is GoldDR's router address inside the edge's `trusted_proxies` private ranges, so `CONSOLE_ALLOWED_RANGES` sees the real client address there?
-- Q6. Who are the required reviewers for `prod-failover`, and who may create or move `v*` tags? The accountable owner and alternate from PR #162; their names live in Jira, never in the repository.
+- Q1. ~~Do Vault, Artifactory (`artifacts.developer.gov.bc.ca`), Keycloak's loginproxy and BCSC, and OCIO Object Storage keep serving GoldDR while Kamloops is down?~~ **Answered 2026-12-16: each has a Calgary instance.** What remains open is listed per service.
+  - **Vault:** a DR instance runs in the Calgary data centre (Platform Services' Vault product page, <https://digital.gov.bc.ca/technology/cloud/private/products-tools/vault/>, updated 2024-04-16). The page doesn't say whether failover is automatic or how current the copy is. A pod on GoldDR already logs in today through the GSLB name `vault.developer.gov.bc.ca` (Q3).
+  - **Artifactory:** an "Artifactory Gold DR" instance exists. Project repositories are federated, so their contents sync between Gold and Gold DR, and project settings sync from Gold to Gold DR only (`bcgov/platform-developer-docs`, `setup-artifactory-project-repository.md`). SDG's app images come from GHCR; Artifactory serves the Crunchy images.
+  - **Keycloak (loginproxy):** fails over automatically to a DR cluster in Calgary, typically within 15 minutes (<https://bcgov.github.io/sso-docs/uptime>). The DR cluster runs from a backup snapshot, so integration changes made after the last snapshot aren't there, and changes made during DR are lost on return. U13's runbook therefore registers the GoldDR redirect URIs well before PROD is enabled, and never changes the integration while SSO is in DR mode. Promotion's preflight `authorize` request checks the URIs against whichever cluster is serving.
+  - **BCSC and IDIR:** the SSO page lists them as upstream providers run by other teams and says nothing about their behaviour during a Kamloops outage. Residents can't sign in while BCSC is down, whatever SDG does. Recorded as a residual in ADR 0002, not a blocker.
+  - **OCIO Object Storage:** the requester reports that OCIO's Confluence page (pageId 1025474564, behind a login) says data is mirrored from Kamloops to Calgary. A Calgary endpoint, `cal-s3ext.objectstore.gov.bc.ca`, exists. The GSLB name `nrs.objectstore.gov.bc.ca` resolves to `kam-s3ext` today. Still to confirm with OCIO: whether `sdgtst` and `sdgprd` are mirrored, the mirror's lag, whether `nrs` moves to Calgary in an outage, and whether the Calgary copy can be written. KTD6's degraded path covers every answer, so this doesn't block PROD.
+- Q2. Three parts, checked 2026-12-16 against the platform's TCP connectivity doc (Sources), Gold's live TransportServerClaim schema and `bcgov/moh-pidp`:
+  - ~~Do Platform Services approve a `CrossCluster` TransportServerClaim carrying Postgres replication?~~ **No approval needed.** Claims are self-service, created only in Gold. `mode` defaults to `CrossCluster`, and the doc names database replication as a use. A firewall request is needed only if the connectivity test from each cluster fails.
+  - ~~Is `100.64.0.0/16` the range F5 traffic arrives from with `externalTrafficPolicy: Cluster`?~~ **Backed by prior art, not by Platform Services.** `bcgov/moh-pidp`'s DR readme (`docs/distaster_recovery/Readme.md`) records Postgres seeing `100.64.0.x`, OVN-Kubernetes' join subnet, for F5 → NodePort traffic on both Gold and GoldDR, and allows replication from `100.64.0.0/16` in its `pg_hba`. U14 step 2 confirms it for SDG.
+  - ~~Can the claim's virtual server admit only the peer cluster's egress addresses?~~ **Very likely not, and no longer needed.** The doc says a claim works like a Route: you can't limit who connects with a NetworkPolicy, every SPAN-BC user in the data centre can reach it, and you secure it with strong authentication or mutual TLS. Decided 2026-12-16: the F5 reaches an mTLS tunnel, not Postgres (KTD3, KTD5). A flood can only delay replication, which is accepted in ADR 0002. With Postgres off the F5 path, nothing depends on the `100.64.0.0/16` range any more; U14 records it for the runbook.
+- Q3. ~~Is Vault's `auth/k8s-golddr` mount bound to the `d62e77-prod` and `d62e77-nonprod` roles and the `d62e77-vault` service account?~~ **Answered yes for both roles.** Nonprod, 2026-12-16: a pod in GoldDR's `d62e77-test`, running as `d62e77-vault` with role `d62e77-nonprod` on `auth/k8s-golddr`, logged in and rendered `d62e77-nonprod/portal-api`. **Answered for prod, 2026-12-16:** the same one-pod check in GoldDR's `d62e77-prod`, with role `d62e77-prod`, logged in and rendered both `d62e77-prod/portal-api` and `d62e77-prod/console-api`.
+- Q4. ~~Which PGO version runs on Gold and on GoldDR?~~ **Answered 2026-12-16:** 5.8.x, confirmed by Platform Services in #OpenShift-howto-crunchydb. The plan's design was first checked against 5.7.9 and has been re-checked against 5.8.10, the latest 5.8 release (Sources):
+  - Replication still uses `sslmode=verify-ca` with `use_slots: false` (`internal/patroni/config.go`).
+  - `archive_command` still pushes to every configured repo (`internal/pgbackrest/postgres.go`), which is why KTD6's degraded path leaves repo2 out of the spec.
+  - The custom TLS docs for 5.8 still describe `ca.crt`/`tls.crt`/`tls.key` Secrets and the `_crunchyrepl` replication certificate.
+  - PGO #4567 is still open. It was reported on 5.8.9 and the code is unchanged in 5.8.10: `standby.signal` survives a restart when the startup script recreates the data directory. That happens only when the directory's owner differs from the pod's UID, which a fresh bootstrap on either cluster doesn't produce. U14 restarts each newly promoted leader to prove it.
+  - PGO #4142 (the standby's archive-get log grows without bound) is also still open; Scope Boundaries already covers it.
+  - Still open: whether Gold and GoldDR are always upgraded together. U14's standby bootstrap compares the images each cluster's operator picks for the same values, and a mismatch stops the rehearsal.
+- Q5. ~~Is GoldDR's router address inside the edge's `trusted_proxies` private ranges, so `CONSOLE_ALLOWED_RANGES` sees the real client address there?~~ **Answered yes, 2026-12-16:** GoldDR's router reaches pods from `10.95.6.2`, its node's OVN address, as Gold's does from `10.97.18.2`. Both are inside `private_ranges`, and both clusters run OpenShift 4.18.53.
+- Q6. ~~Who are the required reviewers for `prod-failover`, and who may create or move `v*` tags?~~ **Decided 2026-12-16:** `prod-failover` has the same required reviewers as the `prod` environment, and the `v*` tag ruleset's bypass list is those same people. Jira records who they are; the repository names neither.
 - Q7. R3 can't be fully met without a third-site witness, which was ruled out. A Gold that residents can still reach, but that neither GitHub nor GoldDR can reach, isn't fenced by the marker or detected by the preflight. Its writes diverge until failback reports and preserves them (KTD13). Recommended: accept this residual and state it in ADR 0002. The requester decides.
+  - **Decided 2026-12-16:** accepted as a residual and stated in ADR 0002 (U1). Gold's dr-agent still fences it once it can read the marker, and the preflight's two vantage points still apply. Sysdig as a third-site witness was considered and rejected by the requester. Revisit with the GSLB and automatic-failover follow-up.
 
 ### Sources
 
 - PGO disaster recovery and standby clusters: <https://access.crunchydata.com/documentation/postgres-operator/latest/architecture/disaster-recovery> and the DR tutorial <https://access.crunchydata.com/documentation/postgres-operator/latest/tutorials/backups-disaster-recovery/disaster-recovery>.
-- PGO custom TLS and its rotation (5.7): <https://access.crunchydata.com/documentation/postgres-operator/5.7/tutorials/day-two/customize-cluster#customize-tls>.
-- PGO source v5.7.9, `internal/patroni/config.go` (replication uses `sslmode=verify-ca`, no slots) and `internal/pgbackrest/postgres.go` (archive-push to every repo): <https://github.com/CrunchyData/postgres-operator/tree/v5.7.9>.
+- PGO custom TLS and its rotation (5.8): <https://access.crunchydata.com/documentation/postgres-operator/5.8/tutorials/day-two/customize-cluster#customize-tls>.
+- PGO source v5.8.10 (first checked against v5.7.9), `internal/patroni/config.go` (replication uses `sslmode=verify-ca`, no slots) and `internal/pgbackrest/postgres.go` (archive-push to every repo): <https://github.com/CrunchyData/postgres-operator/tree/v5.8.10>. Open issues: #4567 (`standby.signal` after a data-directory recreate) and #4142 (archive-get log growth).
 - Patroni multi-data-centre HA and standby clusters: <https://patroni.readthedocs.io/en/latest/ha_multi_dc.html>, <https://patroni.readthedocs.io/en/latest/standby_cluster.html>.
 - BC Gov TCP connectivity and TransportServerClaim: <https://github.com/bcgov/platform-developer-docs/blob/main/src/docs/platform-architecture-reference/set-up-tcp-connectivity-on-private-cloud-openshift-platform.md>.
 - Prior art: `bcgov/moh-pidp` (streaming both ways through one Gold-side claim) <https://github.com/bcgov/moh-pidp/tree/main/infra/patroni-gold-golddr>; `bcgov/DriveBC.ca` (PGO repo standby and its failover workflow) <https://github.com/bcgov/DriveBC.ca/blob/main/.github/workflows/crunchy-dr-failover.yaml>.
@@ -126,7 +141,7 @@ These gate enabling PROD (U14 and after), not the build.
 ### Key Technical Decisions
 
 - KTD1. **The marker is one signed JSON file per target on a protected `dr-state` branch of `bcgov/sdg`, and only the approved promote and failback runs write it.**
-  - **Contents:** the target (`test` or `prod`), the active site, the repo2 generation, a sequence number that rises on every write, and the step of any promote or failback run in progress, signed with a key held only in `<target>-failover`. It reuses the shared-ui manifest signing scheme; the public key ships in chart values.
+  - **Contents:** the target (`test` or `prod`), the active site, the repo2 generation and whether repo2 is attached or detached (KTD6), a sequence number that rises on every write, and the step of any promote or failback run in progress, signed with a key held only in `<target>-failover`. It reuses the shared-ui manifest signing scheme; the public key ships in chart values.
   - **Writing:** the runs push with a deploy key held only in that environment; a `dr-state` ruleset blocks every other update, force-push and deletion (U9). A one-time `init` action of the promote workflow writes each target's first marker (Gold active, generation 1) and refuses when one exists. A ruleset's deploy-key bypass covers every deploy key on the repository, so the per-target signature, not the ruleset, keeps TEST's key from writing PROD's marker. Free text such as an override reason never enters the file; the run summary records it.
   - **Reading:** pods read it from `raw.githubusercontent.com` without credentials, accepting its cache of about 5 minutes. Workflows read the branch head through the GitHub API.
   - **Invalid markers:** a marker that fails its signature, names another target, doesn't parse, or carries a lower sequence than one already accepted counts as unreadable. The agent keeps the highest sequence it has accepted, and workflows reject a branch head whose sequence isn't greater than its parent's, so an old signed marker can't be replayed.
@@ -144,29 +159,34 @@ These gate enabling PROD (U14 and after), not the build.
 
   Governs R5, R8.
 
-- KTD3. **Replication runs through one Gold-side TransportServerClaim, usable in both directions.**
-  - Each site renders a team-owned NodePort Service, `<release>-postgres-xc`, with `externalTrafficPolicy: Cluster`. It selects the PostgresCluster's leader (`role=master`, which a standby leader carries too) and outlives a PostgresCluster rebuild.
-  - Only Gold renders the claim (`overrideServicePort: true`, TCP monitor). Porter then gives GoldDR a `<release>-postgres-xc-gold` Service and Gold a `<release>-postgres-xc-golddr` Service, so failback can stream as well.
-  - A standby sets `standby.host` to the peer Service, port 5432, with `repoName: repo2` as its fallback. There is no replication slot (Scope Boundaries).
-  - NetworkPolicy admits port 5432 from the platform's `policy-group: ingress` namespaces on both sites. It allows egress to the peer's F5 address and port, which are deploy variables set once the claim exists.
+- KTD3. **Replication runs through an mTLS tunnel behind one Gold-side TransportServerClaim, usable in both directions; the F5 never reaches Postgres.**
+  - **Why a tunnel:** a claim's virtual server admits every SPAN-BC host, and a NetworkPolicy can't narrow it (Q2). Postgres gives a connection a slot before it authenticates, so exposing Postgres there would let anyone on SPAN-BC fill its connection slots and take PROD's database away from the APIs. The tunnel requires a client certificate before it opens anything to Postgres.
+  - **The tunnel:** a `<release>-pg-tunnel` Deployment (HAProxy in TCP mode, two replicas spread across nodes with a `common.pdb` budget of `minAvailable: 1`, so a drain never takes both and a reconnect goes straight to the other pod) runs on each site whenever DR is enabled for the target, with two frontends:
+    - **Server frontend**, behind a team-owned NodePort Service, `<release>-pg-tunnel-xc`, with `externalTrafficPolicy: Cluster`. It terminates TLS and requires a client certificate from the target's CA with the tunnel client CN (`tcp-request session reject` on any other). Its connections are cheap, unlike Postgres's, so it takes up to 500 per pod (`maxconn`) and closes any that don't finish TLS within 5 s (`timeout client-hs`). Only a verified connection is forwarded, at most 5 per pod (the backend server's `maxconn`). It forwards raw TCP to a ClusterIP Service, `<release>-postgres-xc`, that selects the PostgresCluster's leader (`role=master`, which a standby leader carries too) and outlives a PostgresCluster rebuild.
+    - **Client frontend**, behind a ClusterIP Service, `<release>-pg-tunnel`, on 5432. It forwards to the peer through Porter's Service on `DR_PEER_PORT`, presenting the tunnel client certificate and verifying the peer's tunnel server certificate (`verify required`, `verifyhost` on the tunnel server name).
+    - Postgres's own TLS runs unchanged inside the tunnel: the standby still connects with `sslmode=verify-ca` and the `_crunchyrepl` certificate (KTD4), so PGO's `pg_hba` and Patroni configuration stay as PGO renders them.
+  - Only Gold renders the claim, for `<release>-pg-tunnel-xc` (`mode: CrossCluster`, TCP monitor); GoldDR has no TransportServerClaim type. The platform doc describes `overrideServicePort`, but Gold's live schema has no such field (checked 2026-12-16), so Porter picks the F5 port and the peer Services listen on that port, not 5432. Porter then gives GoldDR a `<release>-pg-tunnel-xc-gold` Service and Gold a `<release>-pg-tunnel-xc-golddr` Service, so failback can stream as well.
+  - A standby sets `standby.host` to its own site's `<release>-pg-tunnel`, port 5432, with `repoName: repo2` as its fallback. There is no replication slot (Scope Boundaries).
+  - **NetworkPolicy:** only the tunnel's server port admits the platform's `policy-group: ingress` namespaces. Postgres admits the tunnel pod on 5432, beside its existing callers, and nothing from the F5. The tunnel's client port admits only the PostgresCluster's pods. The tunnel pod's egress allows the peer's F5 address and port, which are deploy variables set once the claim exists, and the local `<release>-postgres-xc` on 5432.
+  - **What a flood can still do:** an established replication stream isn't cut by a flood. To block a reconnect, a SPAN-BC host must keep both pods' 500 connections full, about 100 new connections a second per pod sustained, since each stalled one closes after 5 s. If it does, the standby falls back to repo2 (RPO up to `archive_timeout`) and the lag check alerts. Postgres never sees more than 5 connections per tunnel pod, so the APIs are unaffected. Accepted as a residual in ADR 0002.
 
   Governs R2.
 
 - KTD4. **Postgres TLS moves to certificates from a CA per target, on Gold first.**
-  - **Certificates:** a person creates TEST's and PROD's CAs separately, then each target's server certificate (SANs for the cluster's primary and replica Service names) and replication certificate (CN `_crunchyrepl`), both with a bounded lifetime.
+  - **Certificates:** a person creates TEST's and PROD's CAs separately, then each target's server certificate (SANs for the cluster's primary and replica Service names) and replication certificate (CN `_crunchyrepl`), and the tunnel's server certificate (SAN `<release>-pg-tunnel`, which `verifyhost` checks) and client certificate (CN `<release>-pg-tunnel-client`), all with a bounded lifetime.
   - **Custody:** a CA's private key is never in a Vault path a namespace role can read, and never in a Secret. Its custody is recorded in the asset register.
   - **Secrets:** they hold only `ca.crt`, `tls.crt` and `tls.key`, created from Vault in each namespace as the pgBackRest Secret is.
-  - **No F5 SANs:** PGO checks replication certificates with `verify-ca`, so the F5 address isn't in any SAN.
+  - **No F5 SANs:** PGO checks replication certificates with `verify-ca`, and the tunnel checks a fixed server name, so the F5 address isn't in any SAN.
   - **The switch on Gold:** `ca.crt` carries both the new CA and PGO's current root, so in-cluster replication and the APIs keep verifying through the rolling restart. A restarted replica's new replication certificate is accepted only after the switchover, so the switch runs in a quiet window and ends with both members streaming. A content-only update then drops the old root without a restart. The APIs' `database.caSecretName` follows the custom Secret in the same change.
   - **Enabling it:** per environment, with `POSTGRES_CUSTOM_TLS=true`, before DR is enabled. The deploy stops when that's set and either Secret is missing.
 
   Governs R2.
 
-- KTD5. **Postgres refuses every login arriving through the F5 except replication with a certificate.** The claim exposes Postgres to the whole SPAN-BC network.
-  - Setting `pg_hba` replaces PGO's default rules. The list is PGO's mandatory rules (the `_crunchyrepl` certificate rule first), then a reject for other connections from `100.64.0.0/16` (Q2), the range `externalTrafficPolicy: Cluster` translates F5 traffic into, then PGO's default `hostssl all all all md5`.
-  - `authentication_timeout` drops to 10 s, which shortens how long an unauthenticated connection holds a slot. Only a source restriction on the F5 (Q2) stops SPAN-BC hosts exhausting slots.
-  - Both render only when DR is enabled for the target.
-  - U14 proves the rejection from a SPAN-BC host outside both clusters, because other node-originated traffic could share that range.
+- KTD5. **Nothing reaching the F5 gets a Postgres connection without the tunnel's client certificate.** The claim exposes the tunnel's server frontend, not Postgres, to the whole SPAN-BC network (KTD3).
+  - A TLS handshake without a client certificate from the target's CA, or with any CN but the tunnel client's, ends at HAProxy and never opens an upstream connection.
+  - PGO's default `pg_hba` and `authentication_timeout` are unchanged: Postgres sees replication arrive from the tunnel pod's address, and the `_crunchyrepl` certificate rule accepts it as it accepts in-cluster replicas.
+  - U14 proves this from a SPAN-BC host outside both clusters: no certificate, a certificate from the other target's CA, and a held flood of idle connections, while the APIs keep their database connections.
+  - **Considered and not built:** exposing Postgres directly with a custom `pg_hba` rejecting `100.64.0.0/16` (OVN-Kubernetes' join subnet, the source F5 traffic arrives from) and a 10 s `authentication_timeout`. That stops logins but not slot exhaustion, and replacing PGO's `pg_hba` list is fragile across operator upgrades. ghostunnel was considered for the tunnel; HAProxy's `timeout client-hs` bounds a stalled handshake, which ghostunnel's options don't.
 
   Governs R3.
 
@@ -176,7 +196,15 @@ These gate enabling PROD (U14 and after), not the build.
   3. The cluster is promoted.
   4. Stanza-create and a full backup run on N+1.
 
-  No write from the new timeline ever lands in generation N. An unfenced old primary can't touch the new primary's history, and anything it alone committed stays recoverable from N (R4). Frozen generations are kept until a person expires them after a successful failback and the retention period. `scripts/restore-check.sh` and the runbooks read the generation from the marker. Governs R3, R4.
+  No write from the new timeline ever lands in generation N. An unfenced old primary can't touch the new primary's history, and anything it alone committed stays recoverable from N (R4). Frozen generations are kept until a person expires them after a successful failback and the retention period. `scripts/restore-check.sh` and the runbooks read the generation from the marker.
+
+  **Degraded path, when OCIO can't be read from GoldDR:** promotion continues only with a recorded override reason.
+  - The run deploys the promoted site with repo2 left out of the PostgresCluster, not pointed at an unreachable bucket. pgBackRest's archive-push fails while any configured repo fails, and Postgres would then keep its WAL until the 320Mi data volume fills.
+  - The site keeps only repo1, its namespace PVC, and takes a full backup there before the deploy. The marker records `repo2: detached` with N+1 as the pending generation. The pre-Helm guard (KTD2) expects no repo2 while the marker says detached.
+  - Once OCIO answers again, a person runs promote's `attach-repo2` action. It re-adds repo2 at N+1, then runs stanza-create and a full backup, and sets the marker's `repo2` back to attached. N+1 starts empty, and nothing from the new timeline goes to generation N, so the invariant still holds.
+  - While repo2 is detached, the lag check alerts once a day. Failback refuses to start, because it needs generation N for Gold's tail and as the rebuild's fallback.
+
+  Governs R3, R4.
 
 - KTD7. **The fence has two layers, both reading the marker, and a run suspends a site's fence before promoting it.**
   - **Gate:** a `dr-gate` initContainer on core-api, portal-api and console-api waits until the marker names its own site. It fails closed and retries with capped backoff and jitter, so a pod never starts against the wrong database; it renders only when DR is enabled for the target. It first reads the last verified marker the agent wrote into its status ConfigMap, mounted as an optional volume, and accepts it after re-verifying when it names its own site and is under 10 minutes old; otherwise it fetches from GitHub. gateway-api has no database and is covered through core-api.
@@ -202,7 +230,7 @@ These gate enabling PROD (U14 and after), not the build.
 - KTD9. **GoldDR gets its own GitHub environments, every new environment has an explicit deployment policy, and setup scripts become cluster-aware.**
   - `test-dr` and `prod-dr` hold GoldDR's deploy credentials: environment-level `OC_SERVER`, `OC_NAMESPACE`, `OC_TOKEN` and the peer F5 variables. They also hold their counterparts' deploy variables and secrets (Keycloak, Vault paths, console ranges, pgBackRest S3, maintenance mode, `DR_ENABLED`, `POSTGRES_CUSTOM_TLS`, the shared-ui signing key and key ID). They have no reviewers, because every path that uses them waits on the release's approval job (KTD8), and they take their counterparts' ref policies. Gold's `test` and `prod` environments get the peer variables too (GoldDR's F5 address), for failback.
   - That reasoning holds only with a `v*` tag ruleset limiting who can create or move release tags. `scripts/setup-github.sh` adds it, and a person applies it.
-  - `test-failover` and `prod-failover` hold both clusters' deploy tokens, the marker deploy key and the marker signing key for promote and failback. Both are main only, and `prod-failover` requires a reviewer (Q6).
+  - `test-failover` and `prod-failover` hold both clusters' deploy tokens, the marker deploy key and the marker signing key for promote and failback. Both are main only, and `prod-failover` has the `prod` environment's required reviewers (Q6).
   - `test-dr-monitor` and `prod-dr-monitor` hold narrow `dr-monitor` tokens for both clusters: `get` on the agent's status ConfigMap and the PostgresCluster, nothing else. `prod-dr-resign` holds GoldDR's narrow re-sign token. All three are main only.
   - `scripts/setup-environments.sh` gains `--cluster gold|golddr` and never writes the repository-level `OC_SERVER` when run against GoldDR.
 
@@ -220,12 +248,12 @@ These gate enabling PROD (U14 and after), not the build.
   - **Preflight**, which reports every failed precondition:
     - The marker names Gold active and no run is in progress.
     - Gold's public URLs don't serve the app, neither from GitHub's runners nor from inside GoldDR (the agent's status). Override only with a stated reason, recorded in the run summary.
-    - Vault, the image registries, the Keycloak redirect URIs (an `authorize` request) and OCIO answer from GoldDR.
+    - Vault, the image registries and the Keycloak redirect URIs (an `authorize` request) answer from GoldDR. OCIO is checked separately: when it doesn't answer, the preflight stops unless an override reason is given, and the run then takes KTD6's degraded path.
     - The active site's last `deployed-images` artifact gives its digests.
     - It reports the database's latest applied migration against that release, for the approver.
   - **Catching up with Gold:**
     - **Gold reachable:** maintenance on and APIs at zero on Gold, `pg_switch_wal()`, then wait until GoldDR has replayed past that position before shutting Gold down. RPO 0. Gold counts as reachable only when `pg_switch_wal()` returns within 1 minute and GoldDR replays past it within 5; otherwise the run keeps the fence it applied and continues on the unreachable branch.
-    - **Gold unreachable:** wait until GoldDR has replayed the newest WAL in generation N and held there for two archive-get polls, then record the estimated loss window from Gold's last successful probe. It refuses only when generation N can't be read.
+    - **Gold unreachable:** wait until GoldDR has replayed the newest WAL in generation N and held there for two archive-get polls, then record the estimated loss window from Gold's last successful probe. If generation N can't be read because OCIO is down, and the override reason is recorded, it promotes from the last WAL position GoldDR received by streaming. It records that position and Gold's last successful probe as the loss window. That window has no `archive_timeout` bound if streaming had already fallen back to repo2. It refuses when generation N can't be read and there is no override.
   - **Then** it flips the marker, suspends GoldDR's agent and promotes (sequence in High-Level Technical Design).
   - **Abort and resume:** before the database patch, `abort` restores GoldDR's `repo2-path` if the run changed it, suspends Gold's agent, restores the marker, and un-fences Gold if this run fenced it; Gold's agent is un-suspended under KTD7's rule. After the patch, the run only moves forward with `resume`.
   - **Concurrency:** promote and failback use their own `dr-<target>` group. A run records its step in the marker first, then waits, up to the deploy timeout, for any running Merge-group run; the release and merge init steps stop while the marker records a run in progress.
@@ -234,10 +262,11 @@ These gate enabling PROD (U14 and after), not the build.
 
 - KTD12. **After either promotion, the APIs log in through PGO's own password reconcile.** On its first writable reconcile PGO sets each role's password from the local `-pguser-*` Secrets. The workflow waits for that reconcile, tests a login with each app's Secret, and blanks `password` and `verifier` only for a Secret that fails, as procedure C does. Then it restarts the APIs. Governs R1, R4.
 - KTD13. **Failback archives Gold's tail, rebuilds Gold as a standby of GoldDR, and switches over with every writer stopped.**
+  - **Precondition:** repo2 is attached (KTD6); failback refuses while the marker records it detached.
   - **Gold's tail first:** with Gold's agent suspended, its APIs at zero and its edge in maintenance, the run starts Gold's database, runs `pg_switch_wal()` and waits until generation N holds that segment.
   - **The approval summary** reports Gold's end position against the fork point from GoldDR's timeline history, in bytes, so the approver knows what only Gold held and can recover it from generation N (procedure A). If Gold can't start or archive, failback stops unless an override reason is recorded.
   - **Override path:** if Gold can't start or archive and an override reason is recorded, the run detaches Gold's former leader data PVC (owner reference and PGO labels removed, labelled with the run and generation) so the rebuild keeps it, and the summary names it.
-  - **Rebuild:** Gold's PostgresCluster is deleted (generation N stays) and redeployed as a standby following `<release>-postgres-xc-golddr`, with GoldDR's generation as fallback.
+  - **Rebuild:** Gold's PostgresCluster is deleted (generation N stays) and redeployed as a standby following GoldDR through Gold's own `<release>-pg-tunnel` (to `<release>-pg-tunnel-xc-golddr`), with GoldDR's generation as fallback.
   - **Switchover:** GoldDR's three APIs go to zero, the run captures GoldDR's position after `pg_switch_wal()`, shuts GoldDR down, and checks that Gold received past it before flipping the marker and promoting Gold.
   - **Gold's generation:** Gold's promotion starts a new generation, one past GoldDR's, in KTD6's order.
   - **Abort and resume:** the point of no return is Gold's promotion. Until then `abort` restores GoldDR as primary, suspending GoldDR's agent first and un-suspending it under KTD7's rule; after it, the run only moves forward.
@@ -267,7 +296,7 @@ flowchart TB
     GE[edge, shared-ui]
     GA[core, portal, console APIs + dr-gate]
     GP[(PostgresCluster)]
-    GX[postgres-xc NodePort]
+    GT[pg-tunnel: mTLS server and client]
     TSC[TransportServerClaim]
     GF[dr-agent CronJob: fence, status]
   end
@@ -275,13 +304,14 @@ flowchart TB
     DE[edge in maintenance, shared-ui]
     DA[APIs at 0 + dr-gate]
     DP[(PostgresCluster standby)]
-    DX[postgres-xc NodePort]
+    DT[pg-tunnel: mTLS server and client]
     DF[dr-agent CronJob: fence, status]
   end
   R2[(OCIO Object Storage: repo2 generations)]
-  TSC --> GX
-  GX --> GP
-  DP -- streams via postgres-xc-gold --> GX
+  TSC -- F5 VIP, any SPAN-BC host --> GT
+  GT -- client certificate checked, then TCP --> GP
+  DP -- streams via its local tunnel --> DT
+  DT -- mTLS through the F5 --> GT
   DP -. fallback archive-get .-> R2
   GP -- archive-push --> R2
   PF -- signed writes --> M
@@ -316,12 +346,15 @@ flowchart TB
   P0[Preflight: every failed check listed] -->|any fail| X[Stop, nothing changed]
   P0 -->|all pass| PR{Gold reachable?}
   PR -->|yes| P1a[Gold: maintenance on, APIs 0, pg_switch_wal; GoldDR replays past it; Gold spec.shutdown]
-  PR -->|no| P1b[GoldDR replays newest WAL in generation N; record loss window]
+  PR -->|no| OC{Generation N readable?}
+  OC -->|yes| P1b[GoldDR replays newest WAL in generation N; record loss window]
+  OC -->|no, override recorded| P1c[Promote from the last streamed position; record loss window; repo2 detached]
   P1a --> P2[Marker: GoldDR active, step recorded; suspend GoldDR's agent]
   P1b --> P2
+  P1c --> P2
   P2 --> P3[GoldDR still standby: repo2-path to generation N+1, confirmed]
   P3 --> P4[Patch GoldDR standby.enabled false; wait for a writable leader]
-  P4 --> P5[Stanza-create and full backup on N+1]
+  P4 --> P5[Stanza-create and full backup on N+1, or on repo1 only when repo2 is detached]
   P5 --> P6[Deploy GoldDR as primary at the active site's last digests, no rollback]
   P6 --> P7[PGO password reconcile; test each app login; reset only failures]
   P7 --> P8[Smoke the GoldDR hosts; print URLs]
@@ -329,6 +362,8 @@ flowchart TB
   P2 -. abort .-> A0[Suspend Gold's agent; marker back to Gold; un-fence Gold if this run fenced it]
   P3 -. abort .-> A0b[Restore repo2-path to N, then as A0]
 ```
+
+With repo2 detached, `attach-repo2` runs later, once OCIO answers: it re-adds repo2 at N+1, runs stanza-create and a full backup, and marks repo2 attached (KTD6).
 
 Failback run, directional:
 
@@ -341,7 +376,7 @@ flowchart TB
   K --> F3
   F2 --> F3[Approval summary shows the gap]
   F3 --> F4[Delete Gold PostgresCluster, keep generation N; wait for PVCs gone]
-  F4 --> F5[Deploy Gold as standby of postgres-xc-golddr; wait until streaming and caught up]
+  F4 --> F5[Deploy Gold as standby of GoldDR through the tunnel; wait until streaming and caught up]
   F5 --> F6[GoldDR: maintenance on, APIs 0, pg_switch_wal; capture position]
   F6 --> F7[Shut down GoldDR; check Gold received past the captured position]
   F7 --> F8[Marker: Gold active; Gold still standby: repo2-path to GoldDR's generation + 1]
@@ -371,7 +406,7 @@ flowchart TB
 
 ### Assumptions
 
-- The PGO standby, TLS and promotion behaviour described in Sources holds for the 5.7.x operator on both clusters (Q4).
+- The PGO standby, TLS and promotion behaviour described in Sources holds for PGO 5.8.x on both clusters (Q4).
 - GitHub's raw file service answers from both data centres' egress on TCP 443, which the APIs' external egress rule already allows. Its cache of about 5 minutes and its per-address limits for unauthenticated requests apply to the gate and agent; U14 measures both.
 
 ### System-Wide Impact
@@ -384,23 +419,25 @@ flowchart TB
 
 ### Risks & Dependencies
 
-| Risk                                                                      | Decision                                                                                                             |
-| ------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------- |
-| A repo writer edits the marker and fences PROD, or un-fences Gold         | Only the approved runs can write; the marker is signed and the branch protected (KTD1, U9)                           |
-| A writer pushes a `v*` tag to reach GoldDR PROD's deploy token            | Explicit deployment policies and a `v*` tag ruleset (KTD9)                                                           |
-| A run's own fence shuts down the database it just promoted                | The run suspends the agent and flips the marker before the patch (KTD7, KTD11, KTD13)                                |
-| The new timeline's WAL lands in the old generation                        | The path changes while still a standby (KTD6)                                                                        |
-| Gold's unarchived tail is lost at failback                                | Failback archives it first and reports the gap (KTD13)                                                               |
-| A deploy demotes a primary or points it at the wrong generation           | The pre-Helm guard (KTD2), tested in U6                                                                              |
-| GoldDR starts code older than the schema Gold migrated to                 | The preflight shows the migration head and release; the approver decides (KTD11)                                     |
-| GitHub's raw service is down or rate-limited when API pods start          | The gate uses the agent's recent verified copy, so starts block only when that copy is stale (KTD7). U14 measures it |
-| An old signed marker is replayed with a deploy key                        | A rising sequence number; lower ones are unreadable (KTD1)                                                           |
-| PROD deploys skip approval while GoldDR is active                         | The release's approval job runs before either site (KTD8)                                                            |
-| A Gold partition fenced from GitHub and GoldDR but reachable by residents | Residual, Q7                                                                                                         |
-| A Kamloops-only service blocks promotion                                  | Q1 gates PROD; the preflight checks each one                                                                         |
-| Gold's TLS switch stalls or breaks replication in PROD                    | Dual-CA bundle, rehearsed on TEST first (KTD4, U14)                                                                  |
-| The F5 health monitor marks the pool down while no leader exists          | Accepted: no leader means nothing to stream from; the lag check reports it                                           |
-| A replication certificate from one target authenticates to another        | A CA per target, with its key outside namespace-readable Vault paths (KTD4)                                          |
+| Risk                                                                      | Decision                                                                                                                   |
+| ------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------- |
+| A repo writer edits the marker and fences PROD, or un-fences Gold         | Only the approved runs can write; the marker is signed and the branch protected (KTD1, U9)                                 |
+| A writer pushes a `v*` tag to reach GoldDR PROD's deploy token            | Explicit deployment policies and a `v*` tag ruleset (KTD9)                                                                 |
+| A run's own fence shuts down the database it just promoted                | The run suspends the agent and flips the marker before the patch (KTD7, KTD11, KTD13)                                      |
+| The new timeline's WAL lands in the old generation                        | The path changes while still a standby (KTD6)                                                                              |
+| Gold's unarchived tail is lost at failback                                | Failback archives it first and reports the gap (KTD13)                                                                     |
+| A deploy demotes a primary or points it at the wrong generation           | The pre-Helm guard (KTD2), tested in U6                                                                                    |
+| GoldDR starts code older than the schema Gold migrated to                 | The preflight shows the migration head and release; the approver decides (KTD11)                                           |
+| GitHub's raw service is down or rate-limited when API pods start          | The gate uses the agent's recent verified copy, so starts block only when that copy is stale (KTD7). U14 measures it       |
+| An old signed marker is replayed with a deploy key                        | A rising sequence number; lower ones are unreadable (KTD1)                                                                 |
+| PROD deploys skip approval while GoldDR is active                         | The release's approval job runs before either site (KTD8)                                                                  |
+| A Gold partition fenced from GitHub and GoldDR but reachable by residents | Accepted residual, stated in ADR 0002 (Q7)                                                                                 |
+| A Kamloops-only service blocks promotion                                  | Q1 gates PROD; the preflight checks each one                                                                               |
+| OCIO is down along with Kamloops                                          | Promotion with an override and repo2 detached, repo1 only until `attach-repo2` (KTD6)                                      |
+| Gold's TLS switch stalls or breaks replication in PROD                    | Dual-CA bundle, rehearsed on TEST first (KTD4, U14)                                                                        |
+| The F5 health monitor marks the pool down while no leader exists          | Accepted: no leader means nothing to stream from; the lag check reports it                                                 |
+| A SPAN-BC host fills Postgres's connection slots through the F5           | The F5 reaches only the mTLS tunnel; a flood can only delay replication, which falls back to repo2 and alerts (KTD3, KTD5) |
+| A replication certificate from one target authenticates to another        | A CA per target, with its key outside namespace-readable Vault paths (KTD4)                                                |
 
 ---
 
@@ -432,7 +469,7 @@ flowchart TB
 - **Approach:**
   1. Decision: a streaming warm standby on GoldDR, a person-approved promotion and failback, an active-site marker outside both clusters, no GSLB yet.
   2. Options: today's Option 2 becomes the choice, with its cons answered by this plan; single data centre and waiting for DBaaS stay as rejected options.
-  3. Consequences: until U14 passes and PROD is enabled, a Gold-wide outage still means SDG is down; failover changes URLs; partner sites don't follow; GoldDR runs one database instance while active; a Gold that residents can reach but GitHub and GoldDR can't isn't fenced (Q7).
+  3. Consequences: until U14 passes and PROD is enabled, a Gold-wide outage still means SDG is down; failover changes URLs; partner sites don't follow; GoldDR runs one database instance while active; residents can't sign in while BCSC is down, and BCSC's behaviour in a Kamloops outage is undocumented (Q1); a Gold that residents can reach but GitHub and GoldDR can't isn't fenced (Q7); a SPAN-BC host flooding the tunnel can delay replication to repo2's pace, but can't reach Postgres (Q2, KTD3).
   4. Keep Status `Proposed`; the team moves it to `Accepted`.
 - **Patterns to follow:** `docs/adr/template.md`; the repo's ADR README rules.
 - **Test expectation:** none -- documentation only.
@@ -453,7 +490,7 @@ flowchart TB
 - **Patterns to follow:** the `backup_s3` and `console_ranges` fragments and fail-closed checks in `scripts/deploy-values.sh`; the Silver `OC_SERVER` case in `scripts/deploy-values.test.sh`.
 - **Test scenarios:**
   - `OC_SERVER=https://api.golddr.devops.gov.bc.ca:6443` with prod yields hosts `sdg-prod.apps.golddr.devops.gov.bc.ca` (and `-console`, `-gateway`) and Vault `authPath: "auth/k8s-golddr"`.
-  - `SITE=golddr ROLE=standby` yields `replicaCount: 0` for each listed app, `maintenanceMode: true`, and a `postgres.standby` block with `host: sdg-prod-postgres-xc-gold`, port 5432 and `repoName: repo2`.
+  - `SITE=golddr ROLE=standby` yields `replicaCount: 0` for each listed app, `maintenanceMode: true`, and a `postgres.standby` block with `host: sdg-prod-pg-tunnel`, port 5432 and `repoName: repo2`, and the tunnel's peer set from `DR_PEER_ADDRESS` and `DR_PEER_PORT`.
   - `ROLE=standby` with `MAINTENANCE_MODE=false` still yields `maintenanceMode: true`.
   - `SITE=gold ROLE=primary` with no DR variables renders exactly what it does today.
   - Rejects `SITE=silver`, `ROLE=leader`, a non-numeric `DR_PEER_PORT` and a malformed `DR_PEER_ADDRESS`, each naming the variable.
@@ -471,7 +508,7 @@ flowchart TB
   1. New values `tls.customSecret` and `tls.customReplicationSecret`, empty by default. Empty renders nothing; one without the other fails the render.
   2. When set, the umbrella points every API's `database.caSecretName` at the custom server Secret, which carries `ca.crt`.
   3. `scripts/deploy-values.sh` sets both names from `POSTGRES_CUSTOM_TLS=true`, using `<release>-postgres-tls` and `<release>-postgres-replication-tls`.
-  4. A pre-Helm guard in `reusable-deploy.yml`, beside the pgBackRest one, stops when either Secret is missing.
+  4. A pre-Helm guard in `reusable-deploy.yml`, beside the pgBackRest one, stops when either Secret is missing, and, with `DR_ENABLED=true`, when the tunnel's `<release>-pg-tunnel-tls` Secret (`ca.crt`, server and client certificates and keys) is missing.
 - **Execution note:** the in-place switch on a live cluster is the risk; U14 rehearses it on TEST with the dual-CA bundle before PROD.
 - **Patterns to follow:** the `with`-guarded optional blocks and `fail` validations in `postgrescluster.yaml`; the pgBackRest Secret guard in `reusable-deploy.yml`.
 - **Test scenarios:**
@@ -483,26 +520,28 @@ flowchart TB
 
 ### U4. Cross-cluster replication path
 
-- **Goal:** a standby on either site can reach the other site's leader on 5432 through the claim, and nothing else can log in that way.
+- **Goal:** a standby on either site can reach the other site's leader through the tunnel and the claim, and nothing without the tunnel's client certificate gets a Postgres connection that way.
 - **Requirements:** R2, R3, R4; KTD3, KTD5.
 - **Dependencies:** U2, U3.
-- **Files:** `charts/postgres/templates/xc-service.yaml`, `charts/postgres/templates/transportserverclaim.yaml`, `charts/postgres/templates/networkpolicy.yaml`, `charts/postgres/templates/postgrescluster.yaml`, `charts/postgres/values.yaml`, `charts/postgres/tests/postgres_test.yaml`, `charts/postgres/tests/egress_test.yaml`, `scripts/charts-test.sh`.
+- **Files:** `packages/database/pg-tunnel/Dockerfile`, `packages/database/pg-tunnel/haproxy.cfg`, `.github/workflows/pr-open.yml`, `scripts/images-smoke.sh`, `charts/postgres/templates/pg-tunnel.yaml`, `charts/postgres/templates/xc-service.yaml`, `charts/postgres/templates/transportserverclaim.yaml`, `charts/postgres/templates/networkpolicy.yaml`, `charts/postgres/templates/postgrescluster.yaml`, `charts/postgres/values.yaml`, `charts/postgres/tests/postgres_test.yaml`, `charts/postgres/tests/egress_test.yaml`, `scripts/charts-test.sh`.
 - **Approach:**
-  1. `<release>-postgres-xc` NodePort Service with `externalTrafficPolicy: Cluster`, selecting the cluster and leader labels, rendered when `dr.enabled` is set.
-  2. The TransportServerClaim, rendered only on `site: gold`.
-  3. NetworkPolicy ingress on 5432 from `network.openshift.io/policy-group: ingress` namespaces when `dr.enabled` is set. Egress to `dr.peerAddress`/32 on `dr.peerPort` through `common.ipBlockEgressRules`, since `common.externalEgressRule` is 443-only.
-  4. When `dr.enabled`, `patroni.dynamicConfiguration.postgresql` sets the `pg_hba` list and `authentication_timeout` from KTD5.
+  1. **Image:** `packages/database/pg-tunnel/Dockerfile`, built from the repo root like the other images: the official HAProxy Alpine image pinned by digest, with `setcap -r` on the binary so it starts with every capability dropped, plus `haproxy.cfg`. The config reads the peer, ports and certificate paths from the environment. Added to `pr-open.yml`'s build matrix, deployed by digest, and checked by `scripts/images-smoke.sh`.
+  2. **Workload:** the `<release>-pg-tunnel` Deployment (two replicas, a topology spread across nodes, `common.pdb` with `minAvailable: 1`, and requests sized from the container test's memory reading at 500 connections), its ClusterIP `<release>-pg-tunnel` (client frontend, 5432) and NodePort `<release>-pg-tunnel-xc` (server frontend, `externalTrafficPolicy: Cluster`), and the ClusterIP `<release>-postgres-xc` selecting the cluster and leader labels, all rendered when `dr.enabled` is set. It mounts `<release>-pg-tunnel-tls`.
+  3. The TransportServerClaim for `<release>-pg-tunnel-xc`, rendered only on `site: gold`.
+  4. **NetworkPolicy (KTD3):** the tunnel's server port admits `network.openshift.io/policy-group: ingress` namespaces; its client port admits the PostgresCluster's pods; Postgres admits the tunnel pod on 5432. The tunnel's egress allows `dr.peerAddress`/32 on `dr.peerPort` through `common.ipBlockEgressRules` (since `common.externalEgressRule` is 443-only) and `<release>-postgres-xc` through `common.peerEgressRule`. Postgres gains no F5 ingress.
   5. kubeconform in `scripts/charts-test.sh` skips `TransportServerClaim`, which isn't in the CRD catalog.
 - **Patterns to follow:** `common.ipBlockEgressRules` in `charts/common/templates/_egress.tpl`; the egress suite's whole-list assertions in `charts/postgres/tests/egress_test.yaml`.
 - **Test scenarios:**
-  - `dr.enabled` with `site: gold` renders the NodePort Service with `externalTrafficPolicy: Cluster` and the claim (`overrideServicePort: true`, `servicePort: 5432`, TCP monitor).
-  - `site: golddr` renders the Service but no claim.
-  - DR off renders neither, and the NetworkPolicy equals today's.
-  - The egress list gains exactly one rule, the peer /32 on the peer port; the HTTPS-out rule count is unchanged.
-  - The ingress rule selects the `policy-group: ingress` namespaces on 5432 only.
-  - With `dr.enabled`, `pg_hba` is the reject for `100.64.0.0/16` followed by `hostssl all all all md5`, and `authentication_timeout` is 10 s.
-  - With DR off, the Patroni dynamic configuration is unchanged.
-- **Verification:** `pnpm test:charts` passes, including kubeconform with the skip.
+  - `dr.enabled` with `site: gold` renders the tunnel Deployment, its two Services (`<release>-pg-tunnel-xc` a NodePort with `externalTrafficPolicy: Cluster`), `<release>-postgres-xc`, and the claim (`mode: CrossCluster`, service `<release>-pg-tunnel-xc`, TCP monitor, no `overrideServicePort`).
+  - `site: golddr` renders the tunnel and Services but no claim.
+  - DR off renders none of them, and the NetworkPolicies equal today's.
+  - The `policy-group: ingress` rule selects only the tunnel pod, on its server port; no rule admits it to Postgres.
+  - The tunnel's egress is exactly the peer /32 on the peer port and `<release>-postgres-xc` on 5432; Postgres's HTTPS-out rule count is unchanged.
+  - The rendered tunnel config requires a client certificate, rejects any CN but `<release>-pg-tunnel-client`, sets the frontend's `maxconn` to 500, the backend server's `maxconn` to 5 and `timeout client-hs` to 5 s, and verifies the peer with `verifyhost <release>-pg-tunnel`.
+  - A container test (`packages/database/pg-tunnel/tunnel.test.sh`, run in CI) starts the image against a throwaway Postgres. A client with no certificate, or a certificate from another CA, is refused without a backend appearing in `pg_stat_activity`. One with the client certificate reaches Postgres. 520 stalled connections leave the 501st refused, are closed after 5 s, and leave Postgres's connection count unchanged. Eight verified clients at once get no more than 5 backends. The test records the pod's memory at 500 connections.
+  - The tunnel renders two replicas with a topology spread across nodes and a PodDisruptionBudget of `minAvailable: 1`.
+  - With DR on or off, the Patroni dynamic configuration and `pg_hba` are PGO's defaults.
+- **Verification:** `pnpm test:charts` passes, including kubeconform with the skip; `tunnel.test.sh` passes in CI; `scripts/images-smoke.sh` passes with the tunnel image.
 
 ### U5. Standby role in the charts
 
@@ -590,6 +629,7 @@ flowchart TB
 ### U8. shared-ui re-signing on both sites
 
 - **Goal:** GoldDR's shared-ui manifest stays fresh, so the header and footer work the moment GoldDR becomes active.
+- **Why it stays:** releases and promotion already sign GoldDR's manifest, so this covers only GoldDR staying active for more than 90 days without a release. The review on 2026-12-16 kept it anyway, accepting that `prod-dr-resign` holds another copy of PROD's signing key, so the header and footer can't expire during a long stay on GoldDR.
 - **Requirements:** R1, R6; KTD8, KTD14.
 - **Dependencies:** U7.
 - **Files:** `.github/workflows/shared-ui-resign.yml`, `scripts/setup-environments-shared-ui.sh`.
@@ -610,7 +650,7 @@ flowchart TB
 - **Approach:**
   1. `setup-environments.sh --cluster golddr` manages the environments in KTD9, writing their variables at environment level.
      - It sets each environment's deployment policy explicitly and refuses to touch the repository `OC_SERVER` unless the current login is Gold.
-     - `prod-failover` gets required reviewers (Q6).
+     - `prod-failover` gets the `prod` environment's required reviewers, and the `v*` tag ruleset's bypass list is the same people (Q6).
      - The marker deploy key and signing key go only into the `-failover` environments. Their public halves go into chart values and the deploy key list.
   2. `setup-openshift.sh` gains `--cluster` and creates, per namespace:
      - the `dr-agent` ServiceAccount and Role, limited by name to the one PostgresCluster (`patch`), the API, portal-web, console-web and edge Deployments (`patch` and `deployments/scale`) and the status ConfigMap, plus `list` on pods to find the leader;
@@ -643,6 +683,7 @@ flowchart TB
   - Three failed probes spanning 16 minutes alert; three spanning 9 minutes don't.
   - A standby 40MB behind in two consecutive runs alerts; once at 40MB, then 1MB, doesn't.
   - A standby reporting not streaming for 30 minutes alerts.
+  - With the marker recording `repo2: detached`, the lag job alerts once a day and names `attach-repo2`.
   - A stale status ConfigMap, older than three agent runs, alerts as unknown rather than passing.
   - A lag state found while a Merge-group run is active doesn't alert.
   - With the marker naming Gold, the ready job posts nothing.
@@ -656,7 +697,7 @@ flowchart TB
 - **Dependencies:** U6, U7, U9.
 - **Files:** `.github/workflows/dr-promote.yml`, `scripts/dr-promote.sh`, `scripts/dr-promote.test.sh`.
 - **Approach:**
-  1. `workflow_dispatch` with `target` (`test` or `prod`), `action` (`init`, `start`, `resume` or `abort`), `override_reason`, and a TEST-only `assume_gold_lost` that skips every Gold-side action and takes the unreachable branch. Inputs reach commands and JSON only through quoted variables and `jq --arg`.
+  1. `workflow_dispatch` with `target` (`test` or `prod`), `action` (`init`, `start`, `resume`, `abort` or `attach-repo2`), `override_reason`, a TEST-only `assume_gold_lost` that skips every Gold-side action and takes the unreachable branch, and a TEST-only `assume_repo2_lost` that treats OCIO as unreadable. Inputs reach commands and JSON only through quoted variables and `jq --arg`.
   2. It runs as one job in `<target>-failover`, under KTD11's concurrency rule.
   3. Every action is pinned by SHA, and `actions/checkout` uses `persist-credentials: false`.
   4. `scripts/dr-promote.sh` runs the steps in the High-Level Technical Design. It records each step in the marker before acting and checks state first, so `resume` repeats nothing.
@@ -673,7 +714,11 @@ flowchart TB
   - With a run already in progress, the preflight stops unless the action is `resume`.
   - Gold reachable: the run switches WAL on Gold and waits for GoldDR's replay past it before shutting Gold down, and records RPO 0.
   - Gold unreachable: the run waits for the newest generation N segment to replay, and records the loss window.
-  - Gold unreachable and generation N unreadable: the run stops.
+  - Gold unreachable and generation N unreadable, with no override reason: the run stops, naming OCIO.
+  - Gold unreachable and generation N unreadable, with an override reason: the run promotes from the last streamed position, deploys without repo2, takes a full backup on repo1, and records `repo2: detached` and the loss window.
+  - With repo2 detached, the pre-Helm guard passes a deploy without repo2 and stops one that would render it.
+  - `attach-repo2` while OCIO is still unreadable refuses; once it answers, it re-adds repo2 at N+1, runs stanza-create and a full backup, and marks repo2 attached; a second run does nothing.
+  - `assume_repo2_lost` on `prod` is refused.
   - The run suspends GoldDR's agent before the database patch.
   - The run patches `repo2-path` to N+1 before `standby.enabled`.
   - `resume` after the path patch doesn't patch it again.
@@ -696,6 +741,7 @@ flowchart TB
 - **Patterns to follow:** U11.
 - **Test scenarios:**
   - The preflight with the marker naming Gold stops.
+  - The preflight with the marker recording `repo2: detached` stops and names `attach-repo2`.
   - With no ready report and no override reason, the preflight stops.
   - Gold's tail: with Gold's end position ahead of the fork point, the summary reports the gap in bytes.
   - When Gold's archiving fails and no override reason is given, the run stops before deleting anything.
@@ -721,14 +767,15 @@ flowchart TB
   1. **Backup runbook:**
      - First-time GoldDR setup: CA and Secrets from Vault, the pgBackRest Secret with Gold's repo2 cipher pass, environments, the claim and the peer variables.
      - Procedure D (promote) and E (failback), and reduced HA while GoldDR is active.
+     - Promotion with OCIO down: the override, what the loss window means, repo1-only protection, and `attach-repo2` once OCIO is back.
      - Repo2 generations, including expiring a frozen one after a successful failback and the retention period.
      - Procedure A pins the target timeline when it restores from a frozen generation.
      - Running promote's `init` before `DR_ENABLED` is set, and mounting or deleting a PVC kept by a failback override.
      - Repeating the F5 login-rejection check after each OpenShift or PGO upgrade.
   2. **Incident response:** the "Gold cluster unavailable" row points at procedure D, its invocation criteria (who approves, what the probe alert means) and the partner-notification step.
-  3. **Secrets rotation:** each target's CA and where its private key is kept, the server and replication certificates and their lifetimes, the dual-CA rotation, the marker signing and deploy keys, and the new token kinds.
+  3. **Secrets rotation:** each target's CA and where its private key is kept, the server, replication and tunnel certificates and their lifetimes, the dual-CA rotation, the marker signing and deploy keys, and the new token kinds.
   4. **Reference docs:** the asset register, architecture and data-at-rest inventories list the GoldDR hosts, the claim, the marker branch and its rulesets, the CA key custody, and the new Secrets and certificates.
-  5. **DEVELOPER.md:** new variables and environments in its tables, plus the Keycloak redirect URIs for the GoldDR hosts.
+  5. **DEVELOPER.md:** new variables and environments in its tables, plus the Keycloak redirect URIs for the GoldDR hosts. Register those URIs well before PROD is enabled, because SSO's DR cluster runs from a snapshot, and never change the integration while SSO is in DR mode (Q1).
   6. **AGENTS.md:** a GoldDR bullet beside the backups bullet. **charts/README.md:** the standby role. **shared-ui README:** the GoldDR hosts for partners' CSP.
   7. **restore-check.sh** reads the repo2 generation from the marker.
 - **Patterns to follow:** the existing runbook procedure format and run-through log; AGENTS.md's one-dense-bullet-per-rule style.
@@ -743,15 +790,16 @@ flowchart TB
 - **Files:** `docs/runbooks/database-backup-restore.md` (run-through log rows).
 - **Approach:** a person, with a second person watching, runs:
   1. TEST's TLS switch on Gold with the dual-CA bundle, with TEST temporarily at `replicas: 2` so in-cluster replication is exercised.
-  2. The claim and both-way connectivity. From a SPAN-BC host outside both clusters, through the F5, a password login as each app role and as `postgres` fails with a pg_hba rejection, and `_crunchyrepl` without a certificate fails.
-  3. GoldDR's standby bootstrap, confirming `streaming`.
+  2. The claim and both-way connectivity through the tunnel. From a SPAN-BC host outside both clusters, through the F5: a TLS connection without a client certificate, and one with a certificate from the other target's CA, are both refused by the tunnel with no new backend in `pg_stat_activity`. While that host holds 1,200 stalled connections against the VIP, more than both pods' 500 each, the APIs keep working, Postgres's connection count stays put, and an established replication stream keeps streaming. Delete one tunnel pod while streaming: the standby reconnects through the other within a minute, and the drain respects the budget. Record the source address the tunnel logs for F5 traffic (expected `100.64.0.x`, Q2).
+  3. GoldDR's standby bootstrap, confirming `streaming`, and that GoldDR's operator picked the same Postgres and pgBackRest images as Gold's for the same values (Q4).
   4. A link cut longer than `wal_keep_size`, confirming the repo2 fallback and the return to streaming.
-  5. A write marker just before the `postgres-xc` link is cut, then promote with `assume_gold_lost` while Gold keeps running: measure RPO from the marker and RTO from approval, including the marker cache's share. Confirm generation N holds no `00000002.history`.
-  6. A deploy while GoldDR is active, proving the role holds.
+  5. A write marker just before the tunnel link is cut, then promote with `assume_gold_lost` while Gold keeps running: measure RPO from the marker and RTO from approval, including the marker cache's share. Confirm generation N holds no `00000002.history`.
+  6. A deploy while GoldDR is active, proving the role holds. Delete GoldDR's leader pod once and confirm it returns as a writable leader, not a standby (PGO #4567).
   7. With the marker naming GoldDR, Gold's agent and gate fence the still-running Gold.
   8. Failback, with zero lost writes, and the end-against-fork gap reported.
-  9. A deploy after failback.
-  10. Record the raw marker endpoint's observed cache lifetime, and any rate limiting seen from each cluster's egress.
+  9. A deploy after failback, then the same leader-pod restart check on Gold.
+  10. A second promotion with `assume_gold_lost` and `assume_repo2_lost` and an override reason, confirming the repo1 backup, `repo2: detached` and a deploy that keeps repo2 out. Then `attach-repo2`, confirming N+1's stanza and full backup, and a failback.
+  11. Record the raw marker endpoint's observed cache lifetime, and any rate limiting seen from each cluster's egress.
 
   Each passing step is logged in the run-through log. PROD is enabled only after this passes and Q1 is answered.
 
@@ -785,26 +833,11 @@ flowchart TB
 
 ## Deferred / Open Questions
 
-These entries are review items left for the author; they don't block implementation.
+None open.
 
-### From 2026-12-16 review
+### Resolved in the 2026-12-16 review
 
-- **R5 promises abort at every step, which the workflows can't honour after a promotion** — Product Contract, Requirements (P2, coherence, confidence 100)
-
-  An implementer reading R5 literally would treat the workflows' refusal to abort after the database promotion as a contract violation. Nothing can safely abort past that point.
-
-  Change: reword R5 so each run can be resumed at every step, and aborted at every step before its point of no return (the database promotion), after which it only moves forward.
-
-- **A success criterion can only be met after this work ends** — Product Contract, Success Criteria (P3, coherence, confidence 75)
-
-  "PROD's standby streams for a full day" needs PROD enabled, but this work ends at the TEST rehearsal, so nobody owns checking it.
-
-  Change: reword it as a check made once PROD is enabled after this work, with Q1 answered.
-
-- **Promotion makes OCIO Object Storage a hard dependency the streaming standby doesn't need** — Planning Contract, promotion catch-up and generation steps (P2, adversarial, confidence 75)
-
-  If OCIO turns out to be hosted only in Kamloops, the plan as written can't recover a Gold-wide loss, even though the standby already holds Gold's data to within seconds. The unreachable branch refuses when generation N can't be read, and the new generation's backup must finish before residents get the deploy. Decide whether promotion may run with repo2 unavailable, using GoldDR's own PVC backups until OCIO returns. If yes, Q1 and the stop condition would treat OCIO separately from Vault, Keycloak and Artifactory.
-
-- **Scheduled re-signing on GoldDR may be redundant** — U8 (P2, scope-guardian, confidence 75)
-
-  Every release's standby deploy signs GoldDR's shared-ui manifest, and promotion signs a fresh one when GoldDR becomes active. Manifests last 90 days, so U8 only covers GoldDR staying active that long without a release, and costs another environment holding a copy of PROD's signing key. Decide whether to drop U8 and `prod-dr-resign`, recording "scheduled re-signing on GoldDR" as considered and not built.
+- R5 now limits abort to steps before the database promotion; after it, a run only resumes.
+- The full-day streaming criterion is checked once PROD is enabled, after this work.
+- Promotion may run without OCIO, with an override: repo2 is detached, repo1 alone protects the site, and `attach-repo2` restores it (KTD6, KTD11). Q1's stop condition no longer covers OCIO.
+- U8 is kept (see U8, Why it stays).
