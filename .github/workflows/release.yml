@@ -248,15 +248,11 @@ jobs:
       contents: read
       issues: write
     steps:
-      # workflow-notifier reads CODEOWNERS from the workspace
-      - uses: actions/checkout@v7
-        with:
-          persist-credentials: false
       - uses: bcgov/actions/workflow-notifier@32a9fac5afe745cca5b5ea52daf84261eaadf4b4 # v0.17.1
         with:
           title: 'PROD standby deploy failed'
           notify_author: 'false'
-          notify_codeowners: 'true'
+          notify_codeowners: 'always'
 
   # Same as merge.yml's monitor-prod; no-ops if SYSDIG_API_TOKEN is unset. Gold only: GoldDR's namespace has the same
   # name, so its alerts would replace Gold's (SDG-801).

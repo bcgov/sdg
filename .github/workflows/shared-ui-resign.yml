@@ -228,12 +228,8 @@ jobs:
       contents: read
       issues: write
     steps:
-      # workflow-notifier reads CODEOWNERS from the workspace
-      - uses: actions/checkout@v7
-        with:
-          persist-credentials: false
       - uses: bcgov/actions/workflow-notifier@32a9fac5afe745cca5b5ea52daf84261eaadf4b4 # v0.17.1
         with:
           title: 'Shared UI manifest re-signing failed'
           notify_author: 'false'
-          notify_codeowners: 'true'
+          notify_codeowners: 'always'

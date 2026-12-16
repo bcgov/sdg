@@ -1,0 +1,235 @@
+name: DR Checks
+
+# GoldDR's scheduled checks (SDG-801, KTD10; docs/runbooks/database-backup-restore.md). The decisions are in
+# scripts/dr-check.sh; each check carries a rolling history from run to run as a 2-day artifact, dr-check-<check>-<target>.
+#   probe  every 10 minutes, no token: Gold's portal edge, portal API and OpenShift API. Alerts once Gold has failed
+#          every probe for 15 minutes; the maintenance placeholder counts as up.
+#   lag    every 15 minutes, in <target>-dr-monitor (narrow tokens for both clusters): the dr-agents' status ConfigMaps.
+#          Alerts when the standby is over 32MiB behind twice in a row, not streaming for 30 minutes, or a report is
+#          missing or stale, and once a day while repo2 is detached; quiet while a deploy or failover run is active.
+#   ready  hourly, no token, silent unless the marker names GoldDR: posts once Gold has been healthy for 24 hours.
+# A target is checked only once its marker exists on the dr-state branch; the lag check also needs its environment.
+# Alerts go through bcgov/actions/workflow-notifier, one open issue per check and target, assigned to CODEOWNERS.
+
+on:
+  schedule:
+    - cron: '*/10 * * * *'
+    - cron: '5,20,35,50 * * * *'
+    - cron: '45 * * * *'
+  workflow_dispatch:
+    inputs:
+      check:
+        description: Which check to run
+        type: choice
+        options: [probe, lag, ready]
+        default: lag
+
+concurrency:
+  group: dr-checks-${{ github.event.schedule || inputs.check }}
+  cancel-in-progress: false
+
+permissions: {}
+
+jobs:
+  setup:
+    name: Targets
+    runs-on: ubuntu-26.04
+    timeout-minutes: 5
+    permissions:
+      # actions: read lists environments and the deploy and failover runs
+      actions: read
+      contents: read
+    outputs:
+      check: ${{ steps.targets.outputs.check }}
+      busy: ${{ steps.targets.outputs.busy }}
+      targets: ${{ steps.targets.outputs.targets }}
+      lag_targets: ${{ steps.targets.outputs.lag_targets }}
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - id: targets
+        env:
+          GH_TOKEN: ${{ github.token }}
+          SCHEDULE: ${{ github.event.schedule }}
+          INPUT: ${{ inputs.check }}
+          KEYS_TEST: ${{ vars.DR_STATE_PUBLIC_KEYS_TEST }}
+          KEYS_PROD: ${{ vars.DR_STATE_PUBLIC_KEYS_PROD }}
+          REPOSITORY: ${{ github.repository }}
+          OC_SERVER: ${{ vars.OC_SERVER }}
+        run: |
+          case "$SCHEDULE" in
+            '*/10 * * * *') check=probe ;;
+            '5,20,35,50 * * * *') check=lag ;;
+            '45 * * * *') check=ready ;;
+            *) check="$INPUT" ;;
+          esac
+          echo "check=${check}" >> "$GITHUB_OUTPUT"
+          # A deploy or failover run is active: the lag check stays quiet
+          busy=false
+          for workflow in merge.yml release.yml dr-promote.yml dr-failback.yml; do
+            runs="$(gh api "repos/${GITHUB_REPOSITORY}/actions/workflows/${workflow}/runs?per_page=50" \
+              --jq '[.workflow_runs[] | select(.status != "completed")] | length' 2>/dev/null || echo 0)"
+            [ "$runs" = 0 ] || busy=true
+          done
+          echo "busy=${busy}" >> "$GITHUB_OUTPUT"
+          environments="$(gh api --paginate "repos/${GITHUB_REPOSITORY}/environments" --jq '.environments[].name' | jq -R . | jq -sc .)"
+          targets='[]'
+          for target in test prod; do
+            # No marker: DR isn't set up for the target, so nothing to check
+            if ! gh api -H 'Accept: application/vnd.github.raw' "repos/${GITHUB_REPOSITORY}/contents/${target}.json?ref=dr-state" \
+              > "${RUNNER_TEMP}/${target}.json" 2>/dev/null; then
+              echo "No ${target} marker: not checking ${target}"
+              continue
+            fi
+            keys="$([ "$target" = prod ] && echo "$KEYS_PROD" || echo "$KEYS_TEST")"
+            state="$(DR_STATE_PUBLIC_KEYS="$keys" scripts/dr-state.sh resolve "$target" "${RUNNER_TEMP}/${target}.json")"
+            url="$(TARGET="$target" ENVIRONMENT="$target" SITE=gold scripts/deploy-values.sh outputs | sed -n 's/^url=//p')"
+            release="$(TARGET="$target" ENVIRONMENT="$target" SITE=gold scripts/deploy-values.sh outputs | sed -n 's/^release=//p')"
+            targets="$(jq -c --arg t "$target" --arg url "$url" --arg release "$release" --arg server "$OC_SERVER" \
+              --arg active "$(sed -n 's/^active=//p' <<< "$state")" --arg repo2 "$(sed -n 's/^repo2=//p' <<< "$state")" \
+              '. + [{target: $t, url: $url, release: $release, server: $server, active: $active, repo2: $repo2}]' <<< "$targets")"
+          done
+          lag_targets="$(jq -c --argjson have "$environments" \
+            '[.[] | select((.target + "-dr-monitor") as $e | $have | index($e))]' <<< "$targets")"
+          echo "targets=${targets}" >> "$GITHUB_OUTPUT"
+          echo "lag_targets=${lag_targets}" >> "$GITHUB_OUTPUT"
+          jq -r '.[] | "\(.target): \(.active) active, repo2 \(.repo2)"' <<< "$targets"
+
+  # The outage probe and the ready check: Gold from GitHub's runners, without a token
+  probe:
+    name: ${{ needs.setup.outputs.check == 'ready' && 'Ready to fail back' || 'Gold outage' }} (${{ matrix.target }})
+    needs: [setup]
+    if: (needs.setup.outputs.check == 'probe' || needs.setup.outputs.check == 'ready') && needs.setup.outputs.targets != '[]'
+    runs-on: ubuntu-26.04
+    timeout-minutes: 5
+    permissions:
+      actions: read
+      contents: read
+      issues: write
+    strategy:
+      fail-fast: false
+      matrix:
+        include: ${{ fromJSON(needs.setup.outputs.targets) }}
+    env:
+      CHECK: ${{ needs.setup.outputs.check }}
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - name: History
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: scripts/dr-check.sh history "dr-check-${CHECK}-${{ matrix.target }}" "${RUNNER_TEMP}/history"
+      - name: Decide
+        id: decide
+        env:
+          URL: ${{ matrix.url }}
+          SERVER: ${{ matrix.server }}
+          ACTIVE: ${{ matrix.active }}
+        run: |
+          scripts/dr-check.sh probe "$URL" "$SERVER" > "${RUNNER_TEMP}/probe.json"
+          cat "${RUNNER_TEMP}/probe.json"
+          mkdir -p "${RUNNER_TEMP}/history/next"
+          if [ "$CHECK" = ready ]; then
+            scripts/dr-check.sh ready "${RUNNER_TEMP}/history/history.json" "$ACTIVE" "${RUNNER_TEMP}/probe.json" "${RUNNER_TEMP}/history/next/history.json"
+          else
+            scripts/dr-check.sh outage "${RUNNER_TEMP}/history/history.json" "${RUNNER_TEMP}/probe.json" "${RUNNER_TEMP}/history/next/history.json"
+          fi | tee -a "$GITHUB_OUTPUT" "$GITHUB_STEP_SUMMARY"
+      - uses: actions/upload-artifact@v7
+        with:
+          name: dr-check-${{ needs.setup.outputs.check }}-${{ matrix.target }}
+          path: ${{ runner.temp }}/history/next/history.json
+          retention-days: 2
+          if-no-files-found: error
+      - uses: bcgov/actions/workflow-notifier@32a9fac5afe745cca5b5ea52daf84261eaadf4b4 # v0.17.1
+        if: steps.decide.outputs.alert == 'true'
+        with:
+          title: "${{ needs.setup.outputs.check == 'ready' && 'GoldDR: Gold ready to fail back' || 'GoldDR: Gold outage' }} (${{ matrix.target }})"
+          body: '${{ steps.decide.outputs.summary }} ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}'
+          notify_author: 'false'
+          notify_codeowners: 'always'
+
+  # Replication lag, from both sites' dr-agent reports, with the target's narrow dr-monitor tokens
+  lag:
+    name: Standby lag (${{ matrix.target }})
+    needs: [setup]
+    if: needs.setup.outputs.check == 'lag' && needs.setup.outputs.lag_targets != '[]'
+    environment: ${{ matrix.target }}-dr-monitor
+    runs-on: ubuntu-26.04
+    timeout-minutes: 5
+    permissions:
+      actions: read
+      contents: read
+      issues: write
+    strategy:
+      fail-fast: false
+      matrix:
+        include: ${{ fromJSON(needs.setup.outputs.lag_targets) }}
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - name: History
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: scripts/dr-check.sh history "dr-check-lag-${{ matrix.target }}" "${RUNNER_TEMP}/history"
+      # The narrow tokens can get the status ConfigMap and the PostgresCluster, nothing else. An unreadable site leaves
+      # its file empty, which the decision reports as unknown.
+      - name: Read both sites
+        env:
+          KUBECONFIG: ${{ runner.temp }}/kubeconfig
+          RELEASE: ${{ matrix.release }}
+          OC_NAMESPACE: ${{ vars.OC_NAMESPACE }}
+          OC_SERVER_GOLD: ${{ vars.OC_SERVER_GOLD }}
+          OC_SERVER_GOLDDR: ${{ vars.OC_SERVER_GOLDDR }}
+          OC_TOKEN_GOLD: ${{ secrets.OC_TOKEN_GOLD }}
+          OC_TOKEN_GOLDDR: ${{ secrets.OC_TOKEN_GOLDDR }}
+        run: |
+          read_site() { # <site> <server> <token>
+            kubectl get configmap "${RELEASE}-dr-status" -o json --request-timeout=20s \
+              --server="$2" --token="$3" --namespace="$OC_NAMESPACE" > "${RUNNER_TEMP}/$1.json" \
+              || { echo "::warning::Can't read ${RELEASE}-dr-status on $1"; : > "${RUNNER_TEMP}/$1.json"; }
+          }
+          read_site gold "$OC_SERVER_GOLD" "$OC_TOKEN_GOLD"
+          read_site golddr "$OC_SERVER_GOLDDR" "$OC_TOKEN_GOLDDR"
+      - name: Decide
+        id: decide
+        env:
+          ACTIVE: ${{ matrix.active }}
+          REPO2: ${{ matrix.repo2 }}
+          BUSY: ${{ needs.setup.outputs.busy }}
+        run: |
+          mkdir -p "${RUNNER_TEMP}/history/next"
+          scripts/dr-check.sh lag "${RUNNER_TEMP}/history/history.json" "$ACTIVE" "${RUNNER_TEMP}/gold.json" "${RUNNER_TEMP}/golddr.json" \
+            "$REPO2" "$BUSY" "${RUNNER_TEMP}/history/next/history.json" | tee -a "$GITHUB_OUTPUT" "$GITHUB_STEP_SUMMARY"
+      - uses: actions/upload-artifact@v7
+        with:
+          name: dr-check-lag-${{ matrix.target }}
+          path: ${{ runner.temp }}/history/next/history.json
+          retention-days: 2
+          if-no-files-found: error
+      - uses: bcgov/actions/workflow-notifier@32a9fac5afe745cca5b5ea52daf84261eaadf4b4 # v0.17.1
+        if: steps.decide.outputs.alert == 'true'
+        with:
+          title: 'GoldDR: standby replication (${{ matrix.target }})'
+          body: '${{ steps.decide.outputs.summary }} ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}'
+          notify_author: 'false'
+          notify_codeowners: 'always'
+
+  # A check that couldn't run is itself an alert: a silent check looks like a healthy one
+  notify:
+    name: Notify
+    needs: [setup, probe, lag]
+    if: failure()
+    runs-on: ubuntu-slim
+    timeout-minutes: 5
+    permissions:
+      contents: read
+      issues: write
+    steps:
+      - uses: bcgov/actions/workflow-notifier@32a9fac5afe745cca5b5ea52daf84261eaadf4b4 # v0.17.1
+        with:
+          title: 'GoldDR checks failed'
+          notify_author: 'false'
+          notify_codeowners: 'always'

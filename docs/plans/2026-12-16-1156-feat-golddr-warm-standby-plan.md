@@ -724,6 +724,14 @@ flowchart TB
   - With the marker naming Gold, the ready job posts nothing.
   - With GoldDR active and 24 healthy hourly runs, it posts ready; with 23, or one failure among 24, it doesn't.
 - **Verification:** `scripts/dr-check.test.sh` and actionlint pass; a dispatched run against TEST's pair reports streaming.
+- **As built (2026-12-16):**
+  - **History:** each check keeps a rolling history (26 hours) in a 2-day artifact, `dr-check-<check>-<target>`. Each run downloads the newest one from `dr-checks.yml`'s own scheduled or dispatched runs on main, appends its result and uploads it again. A missing history starts a new count, which only delays an alert.
+  - **Alerts:** each reason alerts once a streak, or once a day for a detached repo2, so the notifier's issue gets one comment per incident rather than one per run. Busy runs are left out of streaks and never alert. A run that fails alerts as "GoldDR checks failed".
+  - **Probes:** the edge answers `/` (a 503 with `X-Robots-Tag: noindex` is the placeholder), and `GET /api/auth/me` stands for the portal API, since the edge doesn't serve `/healthz`. A 401 there means portal-api answered, and a 503 with `Retry-After` is maintenance. The OpenShift API counts as up on any HTTP answer.
+  - **Lag:** compares the primary's `xlog.location` with the standby's `xlog.replayed_location` and `replication_state` from the agents' `patroni.json`. A report over 180 s old is unknown.
+  - **Targets:** a target is checked only once its marker exists and verifies (`DR_STATE_PUBLIC_KEYS_<TARGET>`); the lag job also needs its `-dr-monitor` environment. Busy means an unfinished `merge.yml`, `release.yml`, `dr-promote.yml` or `dr-failback.yml` run.
+  - **Notifier:** `notify_codeowners` at the pinned v0.17.1 takes `always`, `fallback` or `never`, so the `'true'` that `shared-ui-resign.yml` had on main (and U7's standby notify jobs copied) failed the step. They now use `always`, and `.github/codeowners` names the owners in place of the template's comments. The notifier reads it through the contents API, so the jobs need `contents: read` but no checkout.
+  - `scripts/dr-check.test.sh` (29 cases) runs in Analysis. A probe of Gold's TEST hosts on 2026-12-16 classified all three as up.
 
 ### U11. Promote workflow
 

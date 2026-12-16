@@ -174,6 +174,7 @@ jobs:
           scripts/deploy-preflight.test.sh
           scripts/shared-ui-manifest.test.sh
           scripts/dr-state.test.sh
+          scripts/dr-check.test.sh
           packages/database/dr-agent/dr-agent.test.sh
 
   # https://github.com/marketplace/actions/aqua-security-trivy
