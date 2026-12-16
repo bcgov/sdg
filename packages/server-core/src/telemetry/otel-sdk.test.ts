@@ -9,7 +9,7 @@ import type { NodeSDK } from '@opentelemetry/sdk-node';
 import { InMemorySpanExporter, TracerProvider } from '@opentelemetry/sdk-trace';
 import { afterEach, describe, expect, it } from 'vitest';
 
-import { createInstrumentations, createSdk } from './otel-sdk.js';
+import { createInstrumentations, createSdk, startOtel } from './otel-sdk.js';
 
 const config = {
   endpoint: 'http://127.0.0.1:9',
@@ -21,7 +21,7 @@ let sdk: NodeSDK | undefined;
 
 function request(url?: string): IncomingMessage {
   const message = new IncomingMessage(new Socket());
-  if (url !== undefined) message.url = url;
+  message.url = url;
   return message;
 }
 
@@ -103,6 +103,12 @@ describe('startOtel without an OTLP endpoint', () => {
     expect(span.isRecording()).toBe(false);
     span.end();
     expect(sdkTracerProvider()).toBeUndefined();
+  });
+
+  it('starts without OTLP via startOtel using fallback serviceName for process memory', async () => {
+    const handle = startOtel('core-api', null);
+    expect(handle.exportsTelemetry).toBe(false);
+    await handle.shutdown();
   });
 });
 

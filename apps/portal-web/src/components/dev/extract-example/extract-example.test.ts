@@ -32,4 +32,8 @@ describe('extractExample', () => {
   it('throws when the end marker is missing', () => {
     expect(() => extractExample('// #region open\nconst a = 1;', 'open')).toThrow('no matching "#endregion open"');
   });
+
+  it('returns an empty string when the region has no non-empty lines', () => {
+    expect(extractExample('// #region empty\n   \n// #endregion empty', 'empty')).toBe('');
+  });
 });

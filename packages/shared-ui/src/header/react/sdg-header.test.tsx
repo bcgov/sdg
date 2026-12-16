@@ -146,4 +146,13 @@ describe('SdgHeader', () => {
 
     await vi.waitFor(() => expect(fetchMock).toHaveBeenCalledWith('/elsewhere/loader.json', expect.anything()));
   });
+
+  it('swallows loader rejection in useEffect without throwing', async () => {
+    vi.spyOn(console, 'error').mockImplementation(() => undefined);
+    const { SdgHeader } = await freshWrapper();
+    fetchMock.mockResolvedValueOnce(new Response('Not Found', { status: 404 }));
+    render(<SdgHeader configUrl="/missing/loader.json" />);
+
+    await vi.waitFor(() => expect(fetchMock).toHaveBeenCalledWith('/missing/loader.json', expect.anything()));
+  });
 });

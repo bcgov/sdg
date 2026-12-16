@@ -202,4 +202,14 @@ describe('DataTable URL corrections (R14, KTD8)', () => {
     });
     expect(onSearchChange).not.toHaveBeenCalled();
   });
+
+  it('Should visually hide the caption when hideCaption is true while keeping the grid labelled', () => {
+    const { rerender } = renderTable({ hideCaption: true });
+    const caption = screen.getByText('Feature flags');
+    expect(caption.className).toMatch(/visuallyHidden/);
+    expect(grid().getAttribute('aria-labelledby')).toBe(caption.id);
+
+    rerender({ hideCaption: false });
+    expect(screen.getByText('Feature flags').className).toMatch(/caption/);
+  });
 });

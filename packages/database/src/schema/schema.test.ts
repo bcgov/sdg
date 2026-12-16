@@ -69,6 +69,7 @@ describe('database schema', () => {
         expect(columns.get(name)?.getSQLType()).toBe('timestamp with time zone');
       }
       expect(columns.get('updated_at')?.onUpdateFn).toBeTypeOf('function');
+      expect(columns.get('updated_at')?.onUpdateFn?.()).toBeInstanceOf(Date);
     });
 
     it('requires display_name and allows a null email', () => {
@@ -121,6 +122,7 @@ describe('database schema', () => {
       expect(columns.get('claims')).toMatchObject({ notNull: true, default: {}, columnType: 'PgJsonb' });
       expect(columns.get('email_verified')).toMatchObject({ notNull: true, default: false, columnType: 'PgBoolean' });
       expect(columns.get('updated_at')?.onUpdateFn).toBeTypeOf('function');
+      expect(columns.get('updated_at')?.onUpdateFn?.()).toBeInstanceOf(Date);
       expectTypeOf<Identity['claims']>().toEqualTypeOf<Record<string, unknown>>();
       expectTypeOf<Identity['emailVerified']>().toEqualTypeOf<boolean>();
     });
@@ -146,6 +148,7 @@ describe('database schema', () => {
       expect(columns.get('display_name')?.notNull).toBe(true);
       expect(columns.get('enabled')).toMatchObject({ notNull: true, default: true, columnType: 'PgBoolean' });
       expect(columns.get('updated_at')?.onUpdateFn).toBeTypeOf('function');
+      expect(columns.get('updated_at')?.onUpdateFn?.()).toBeInstanceOf(Date);
       expectTypeOf<ServiceClient>().toEqualTypeOf<{
         clientId: string;
         displayName: string;

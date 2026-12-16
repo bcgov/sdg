@@ -82,4 +82,12 @@ describe('bootstrapTelemetry', () => {
     await vi.waitFor(() => expect(deps.report).toHaveBeenCalledWith('flush on SIGINT failed: exporter down'));
     expect(shutdown).toHaveBeenCalledTimes(2);
   });
+
+  it('defaults to process.env when env is omitted and formats non-Error flush rejections', async () => {
+    const shutdown = vi.fn<() => Promise<void>>().mockRejectedValueOnce('flush timeout');
+    const { deps, handlers } = fakeDeps(shutdown);
+    await bootstrapTelemetry({ serviceName: 'core-api' }, deps);
+    handlers.get('SIGTERM')?.();
+    await vi.waitFor(() => expect(deps.report).toHaveBeenCalledWith('flush on SIGTERM failed: flush timeout'));
+  });
 });

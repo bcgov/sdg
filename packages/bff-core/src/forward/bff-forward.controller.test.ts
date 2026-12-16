@@ -1,11 +1,23 @@
 import { Logger } from '@nestjs/common';
 import { AuthError, type OidcClient } from '@repo/auth';
 import { startFakeIdp, type FakeIdp } from '@repo/auth/testing';
+import { Forwarder } from '@repo/server-core/forwarding';
 import { eq } from 'drizzle-orm';
 import type supertest from 'supertest';
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { TokenRefreshService } from '../refresh/token-refresh.service.js';
+import type { requestBody } from './request-body.js';
+
+const requestBodyOverride = vi.hoisted((): { fn?: typeof requestBody } => ({}));
+
+vi.mock(import('./request-body.js'), async (importOriginal) => {
+  const actual = await importOriginal();
+  return {
+    ...actual,
+    requestBody: (...args) => (requestBodyOverride.fn ? requestBodyOverride.fn(...args) : actual.requestBody(...args)),
+  };
+});
 import { sessions } from '../session/sessions.schema.js';
 import {
   createBffTestApp,
@@ -43,6 +55,7 @@ describe('BffForwardController (KTD3)', () => {
   });
 
   afterEach(() => {
+    requestBodyOverride.fn = undefined;
     vi.restoreAllMocks();
   });
 
@@ -183,6 +196,7 @@ describe('BffForwardController on optional-session paths (KTD2, R4, R5)', () => 
   });
 
   afterEach(() => {
+    requestBodyOverride.fn = undefined;
     vi.restoreAllMocks();
   });
 
@@ -269,5 +283,23 @@ describe('BffForwardController on optional-session paths (KTD2, R4, R5)', () => 
     expect(clearsCookie(res)).toBe(false);
     expect(endSession).not.toHaveBeenCalled();
     expect(error).not.toHaveBeenCalled();
+  });
+
+  it('logs and rethrows when reading the request body fails', async () => {
+    const error = vi.spyOn(Logger.prototype, 'error').mockImplementation(() => undefined);
+    requestBodyOverride.fn = () => Promise.reject(new Error('stream aborted'));
+    const res = await t.http().post('/api/v1/portal/items').send({ ok: true });
+    expect(res.status).toBe(500);
+    expect(error).toHaveBeenCalledWith({
+      msg: 'Could not read the request body to forward',
+      error: expect.objectContaining({ message: 'stream aborted' }),
+    });
+  });
+
+  it('falls back to "Error" when Forwarder rejects with an unknown HTTP status code', async () => {
+    vi.spyOn(Forwarder.prototype, 'forward').mockResolvedValueOnce({ kind: 'rejected', status: 599 });
+    const res = await t.http().get(FLAGS);
+    expect(res.status).toBe(599);
+    expect(res.body).toEqual({ statusCode: 599, message: 'Error' });
   });
 });

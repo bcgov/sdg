@@ -4,6 +4,31 @@ import { join } from 'node:path';
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { defineSdgHeader, SdgHeaderElement } from './sdg-header-element.js';
+import { hostOf, isInside, isPlainPrimaryClick } from './shadow.js';
+
+const refHook = vi.hoisted((): { nullOnce?: boolean } => ({}));
+
+function wrapUseRef(actual: typeof import('preact/hooks')): typeof actual.useRef {
+  return (initial: unknown) => {
+    if (refHook.nullOnce) {
+      refHook.nullOnce = false;
+      return {
+        get current() {
+          return null;
+        },
+        set current(_value: unknown) {
+          // Intentionally keep slotRef.current null for the defensive guard test.
+        },
+      };
+    }
+    return actual.useRef(initial);
+  };
+}
+
+vi.mock(import('preact/hooks'), async (importOriginal) => {
+  const actual = await importOriginal();
+  return { ...actual, useRef: wrapUseRef(actual) };
+});
 
 // Read from disk: Vitest does not process CSS, so a ?inline or ?raw import is empty here.
 const css = readFileSync(join(import.meta.dirname, 'nav.css'), 'utf8');
@@ -204,6 +229,24 @@ describe('<sdg-header> narrow-screen menu', () => {
     expect(shadow(element).activeElement).toBe(button);
   });
 
+  it('keeps the menu open on non-Escape keydown and non-link clicks inside nav', async () => {
+    const links = [link('Home')];
+    const element = await mount(links);
+    const button = await openMenu(element);
+
+    links[0]?.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true, composed: true }));
+    panel(element).dispatchEvent(new MouseEvent('click', { bubbles: true }));
+    await settle();
+
+    expect(button.getAttribute('aria-expanded')).toBe('true');
+  });
+
+  it('ignores slot effect when slotRef.current is null', async () => {
+    refHook.nullOnce = true;
+    const element = await mount([]);
+    expect(shadow(element).querySelector('[data-part="nav"]')).not.toBeNull();
+  });
+
   it('closes on a pointerdown outside the element but not inside it', async () => {
     const links = [link('Home')];
     const element = await mount(links);
@@ -254,5 +297,34 @@ describe('<sdg-header> narrow-screen menu', () => {
 
     expect(requireButton(element)).toBeDefined();
     expect(shadow(element).querySelector('[data-part="utility"] [data-part="login"]')?.textContent).toBe('Log In');
+  });
+});
+
+describe('shadow helpers', () => {
+  it('covers hostOf, isInside, and isPlainPrimaryClick branches', () => {
+    const light = document.createElement('div');
+    const child = document.createElement('span');
+    light.append(child);
+    expect(hostOf(null)).toBeNull();
+    expect(hostOf(light)).toBeNull();
+
+    const host = document.createElement('div');
+    const sr = host.attachShadow({ mode: 'open' });
+    const shadowChild = document.createElement('span');
+    sr.append(shadowChild);
+    expect(hostOf(shadowChild)).toBe(host);
+
+    expect(isInside(null, child)).toBe(false);
+    expect(isInside(light, child)).toBe(true);
+    expect(isInside(light, shadowChild)).toBe(false);
+    expect(isInside(host, shadowChild)).toBe(true);
+    expect(isInside(host, child)).toBe(false);
+
+    expect(isPlainPrimaryClick(new MouseEvent('click', { button: 0 }))).toBe(true);
+    expect(isPlainPrimaryClick(new MouseEvent('click', { button: 1 }))).toBe(false);
+    expect(isPlainPrimaryClick(new MouseEvent('click', { ctrlKey: true }))).toBe(false);
+    expect(isPlainPrimaryClick(new MouseEvent('click', { metaKey: true }))).toBe(false);
+    expect(isPlainPrimaryClick(new MouseEvent('click', { shiftKey: true }))).toBe(false);
+    expect(isPlainPrimaryClick(new MouseEvent('click', { altKey: true }))).toBe(false);
   });
 });

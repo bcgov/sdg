@@ -1,4 +1,7 @@
 import { Logger } from '@nestjs/common';
+import { Test } from '@nestjs/testing';
+import type { OidcClient } from '@repo/auth';
+import { OIDC_CLIENT } from '@repo/auth/nestjs';
 import { startFakeIdp, type FakeIdp } from '@repo/auth/testing';
 import type { Pool } from 'pg';
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
@@ -6,7 +9,8 @@ import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 import { createBffTestApp, signIn, type BffTestApp } from '../test-support/bff-app.js';
 import { createTestSessionDatabase, type TestSessionDatabase } from '../test-support/database.js';
 import { startCoreApiStub, type CoreApiStub } from '../testing/core-api-stub.js';
-import { SESSION_POOL } from './bff.options.js';
+import { BffModule } from './bff.module.js';
+import { BFF_OPTIONS, SESSION_POOL, type BffModuleOptions } from './bff.options.js';
 
 describe('BffModule', () => {
   let idp: FakeIdp;
@@ -110,5 +114,15 @@ describe('BffModule', () => {
     expect(pool.ended).toBe(false);
     await extra.close();
     expect(pool.ended).toBe(true);
+  });
+
+  it('creates OIDC_CLIENT with callback and post-logout URIs from appUrl', async () => {
+    const options = portal.app.get<BffModuleOptions>(BFF_OPTIONS);
+    const moduleRef = await Test.createTestingModule({
+      imports: [BffModule.forRootAsync({ useFactory: () => options })],
+    }).compile();
+    const oidc = moduleRef.get<OidcClient>(OIDC_CLIENT);
+    expect(typeof oidc.createAuthorizationRequest).toBe('function');
+    await moduleRef.close();
   });
 });

@@ -16,6 +16,8 @@ export interface TestIdp {
   fetch: AuthFetch;
   /** Profile claims userinfo returns, with the token's `sub`. */
   profile: Record<string, unknown>;
+  /** Per-subject profiles, used instead of `profile` for that `sub` (e.g. two residents at once). */
+  profiles: Record<string, Record<string, unknown>>;
   userinfoMode: UserinfoMode;
   userinfoRequests: number;
   /** A person token issued to the portal client. */
@@ -57,7 +59,10 @@ function userinfo(state: TestIdp, init: RequestInit): Response {
   if (state.userinfoMode === 'down') throw new TypeError('fetch failed: connect ECONNREFUSED');
   const sub = tokenSubject(new Headers(init.headers).get('authorization'));
   if (state.userinfoMode === 'reject' || sub === undefined) return json(401, { error: 'invalid_token' });
-  return json(200, { ...state.profile, sub: state.userinfoMode === 'wrong-subject' ? 'someone-else' : sub });
+  return json(200, {
+    ...(state.profiles[sub] ?? state.profile),
+    sub: state.userinfoMode === 'wrong-subject' ? 'someone-else' : sub,
+  });
 }
 
 function withUserinfo(state: TestIdp): AuthFetch {
@@ -81,6 +86,7 @@ export async function startTestIdp(): Promise<TestIdp> {
     issuer: idp.issuer,
     fetch: (url, init) => withUserinfo(state)(url, init),
     profile: { ...DEFAULT_PROFILE },
+    profiles: {},
     userinfoMode: 'ok',
     userinfoRequests: 0,
     portalToken: (claims = {}) => person(PORTAL_CLIENT_ID, claims),
@@ -93,6 +99,7 @@ export async function startTestIdp(): Promise<TestIdp> {
     unknownClientToken: () => person('someone-else', {}),
     reset: () => {
       state.profile = { ...DEFAULT_PROFILE };
+      state.profiles = {};
       state.userinfoMode = 'ok';
       state.userinfoRequests = 0;
       idp.failDiscovery = false;
