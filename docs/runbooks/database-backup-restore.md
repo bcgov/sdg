@@ -9,7 +9,7 @@ Vault. Automated agents only edit this runbook, the charts and the setup scripts
 
 Who may run a restore on PROD (procedures B and C) and who owns this runbook:
 [incident response](./incident-response.md#authorizing-a-prod-restore). Recovery from the loss of the whole Gold cluster
-is not covered here: [ADR 0002](../adr/0002-single-data-centre-recovery.md).
+is not covered here: [ADR 0002](../adr/0002-golddr-warm-standby.md).
 
 ## What is backed up
 
@@ -268,7 +268,7 @@ state at `<time>`.
 ### C. Rebuild after losing the namespace or its volumes
 
 Rebuilds in the same namespace, on the same cluster; it doesn't cover moving to another cluster
-([ADR 0002](../adr/0002-single-data-centre-recovery.md)). Rehearsed on a PR environment
+([ADR 0002](../adr/0002-golddr-warm-standby.md)). Rehearsed on a PR environment
 ([log](#restore-run-through-log)); not covered there: recreating the namespace's
 OpenShift setup and Vault access (the dev namespace kept them), and maintenance mode (PRs have none).
 
