@@ -1,0 +1,176 @@
+# SDG-801 (KTD3, KTD5): the cross-cluster replication tunnel, its Services and Gold's TransportServerClaim.
+suite: postgres replication tunnel
+templates:
+  - templates/pg-tunnel.yaml
+release:
+  name: sdg
+  namespace: abc123-prod
+set:
+  global.image.registry: ghcr.io/bcgov/sdg
+  global.image.tag: '42'
+tests:
+  - it: renders nothing without dr.enabled
+    asserts:
+      - hasDocuments:
+          count: 0
+
+  - it: on Gold renders the tunnel, its PDB, its two Services, the leader Service and the claim
+    set:
+      dr: { enabled: true, site: gold }
+    asserts:
+      - hasDocuments:
+          count: 6
+      - isKind:
+          of: Deployment
+        documentIndex: 0
+      - isKind:
+          of: PodDisruptionBudget
+        documentIndex: 1
+      - isKind:
+          of: TransportServerClaim
+        documentIndex: 5
+
+  - it: on GoldDR renders the same but no claim (GoldDR has no TransportServerClaim type)
+    set:
+      dr: { enabled: true, site: golddr }
+    asserts:
+      - hasDocuments:
+          count: 5
+      - notExists:
+          path: spec.mode
+        documentIndex: 4
+
+  - it: claims the F5 for the server frontend's NodePort only, with a TCP monitor and no port override
+    set:
+      dr: { enabled: true, site: gold }
+    documentIndex: 5
+    asserts:
+      - isAPIVersion:
+          of: porter.devops.gov.bc.ca/v1alpha1
+      - equal:
+          path: metadata.name
+          value: sdg-pg-tunnel-xc
+      - equal:
+          path: spec
+          value:
+            mode: CrossCluster
+            service: sdg-pg-tunnel-xc
+            servicePort: 15432
+            monitor: { type: tcp, interval: 10, timeout: 10 }
+
+  - it: runs two tunnel pods on different nodes, never both disrupted, as the restricted SCC requires
+    set:
+      dr: { enabled: true, site: gold }
+    asserts:
+      - equal:
+          path: spec.replicas
+          value: 2
+        documentIndex: 0
+      - equal:
+          path: spec.template.spec.topologySpreadConstraints[0]
+          value:
+            maxSkew: 1
+            topologyKey: kubernetes.io/hostname
+            whenUnsatisfiable: DoNotSchedule
+            labelSelector:
+              matchLabels:
+                app.kubernetes.io/name: pg-tunnel
+                app.kubernetes.io/instance: sdg
+        documentIndex: 0
+      - equal:
+          path: spec.template.spec.containers[0].securityContext
+          value:
+            allowPrivilegeEscalation: false
+            capabilities: { drop: [ALL] }
+            readOnlyRootFilesystem: true
+        documentIndex: 0
+      - equal:
+          path: spec.template.spec.automountServiceAccountToken
+          value: false
+        documentIndex: 0
+      - equal:
+          path: spec.minAvailable
+          value: 1
+        documentIndex: 1
+
+  - it: runs the pg-tunnel image with the target's tunnel Secret, the client CN and the local leader
+    set:
+      dr: { enabled: true, site: golddr }
+    documentIndex: 0
+    asserts:
+      - equal:
+          path: spec.template.spec.containers[0].image
+          value: ghcr.io/bcgov/sdg/pg-tunnel:42
+      - equal:
+          path: spec.template.spec.volumes[0].secret.secretName
+          value: sdg-pg-tunnel-tls
+      - equal:
+          path: spec.template.spec.containers[0].env
+          value:
+            - { name: PG_TUNNEL_CLIENT_CN, value: sdg-pg-tunnel-client }
+            - { name: PG_TUNNEL_SERVER_NAME, value: sdg-pg-tunnel }
+            - { name: PG_TUNNEL_POSTGRES, value: 'sdg-postgres-xc:5432' }
+
+  - it: forwards the client frontend to the peer's F5 address and port when set
+    set:
+      dr: { enabled: true, site: golddr, peerAddress: 142.34.229.10, peerPort: 31234 }
+    documentIndex: 0
+    asserts:
+      - contains:
+          path: spec.template.spec.containers[0].env
+          content: { name: PG_TUNNEL_PEER, value: '142.34.229.10:31234' }
+
+  - it: exposes the server frontend as a NodePort routed cluster-wide, and the client frontend on 5432
+    set:
+      dr: { enabled: true, site: gold }
+    asserts:
+      - equal:
+          path: spec
+          value:
+            type: ClusterIP
+            selector: { app.kubernetes.io/name: pg-tunnel, app.kubernetes.io/instance: sdg }
+            ports: [{ name: client, port: 5432, targetPort: client, protocol: TCP }]
+        documentIndex: 2
+      - equal:
+          path: spec
+          value:
+            type: NodePort
+            externalTrafficPolicy: Cluster
+            selector: { app.kubernetes.io/name: pg-tunnel, app.kubernetes.io/instance: sdg }
+            ports: [{ name: xc, port: 15432, targetPort: xc, protocol: TCP }]
+        documentIndex: 3
+
+  - it: points the tunnel's upstream at the PostgresCluster's leader, standby leader included
+    set:
+      dr: { enabled: true, site: gold }
+    documentIndex: 4
+    asserts:
+      - equal:
+          path: metadata.name
+          value: sdg-postgres-xc
+      - equal:
+          path: spec.selector
+          value:
+            postgres-operator.crunchydata.com/cluster: sdg-postgres
+            postgres-operator.crunchydata.com/role: master
+
+  - it: refuses DR without a site
+    set:
+      dr.enabled: true
+    asserts:
+      - failedTemplate:
+          errorMessage: postgres.dr.site must be gold or golddr while dr.enabled
+
+  - it: refuses a peer address without a port
+    set:
+      dr: { enabled: true, site: gold, peerAddress: 142.34.229.10 }
+    asserts:
+      - failedTemplate:
+          errorMessage: postgres.dr.peerPort is required with dr.peerAddress
+
+  - it: refuses a peer port without an address
+    set:
+      dr: { enabled: true, site: gold, peerPort: 31234 }
+    asserts:
+      - failedTemplate:
+          errorMessage: postgres.dr.peerAddress is required with dr.peerPort

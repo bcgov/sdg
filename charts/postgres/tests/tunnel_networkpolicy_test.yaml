@@ -1,0 +1,103 @@
+# SDG-801 (KTD3, KTD5): only the tunnel's server port is open to the F5; Postgres admits the tunnel, never the F5.
+suite: postgres replication tunnel network policy
+templates:
+  - templates/networkpolicy.yaml
+release:
+  name: sdg
+tests:
+  - it: renders only the PostgresCluster's policy without dr.enabled
+    asserts:
+      - hasDocuments:
+          count: 1
+
+  - it: admits the platform's ingress group to the server port only, and the cluster's pods to the client port
+    set:
+      dr: { enabled: true, site: gold }
+    documentIndex: 1
+    asserts:
+      - equal:
+          path: spec.podSelector.matchLabels
+          value: { app.kubernetes.io/name: pg-tunnel, app.kubernetes.io/instance: sdg }
+      - equal:
+          path: spec.policyTypes
+          value: [Ingress, Egress]
+      - equal:
+          path: spec.ingress
+          value:
+            - from:
+                - namespaceSelector:
+                    matchLabels:
+                      network.openshift.io/policy-group: ingress
+              ports: [{ port: 15432, protocol: TCP }]
+            - from:
+                - podSelector:
+                    matchLabels:
+                      postgres-operator.crunchydata.com/cluster: sdg-postgres
+              ports: [{ port: 5432, protocol: TCP }]
+
+  - it: lets the tunnel reach only DNS, the local leader and the peer's F5 address and port
+    set:
+      dr: { enabled: true, site: golddr, peerAddress: 142.34.229.10, peerPort: 31234 }
+    documentIndex: 1
+    asserts:
+      - lengthEqual:
+          path: spec.egress
+          count: 3
+      - equal:
+          path: spec.egress[1]
+          value:
+            to:
+              - podSelector:
+                  matchLabels:
+                    postgres-operator.crunchydata.com/cluster: sdg-postgres
+            ports: [{ port: 5432, protocol: TCP }]
+      - equal:
+          path: spec.egress[2]
+          value:
+            to: [{ ipBlock: { cidr: 142.34.229.10/32 } }]
+            ports: [{ port: 31234, protocol: TCP }]
+
+  - it: has no peer rule until the peer is known
+    set:
+      dr: { enabled: true, site: gold }
+    documentIndex: 1
+    asserts:
+      - lengthEqual:
+          path: spec.egress
+          count: 2
+
+  - it: admits the tunnel to Postgres on 5432 beside the APIs and the cluster's own pods, and nothing by namespace
+    set:
+      dr: { enabled: true, site: gold }
+    documentIndex: 0
+    asserts:
+      - equal:
+          path: spec.ingress
+          value:
+            - from:
+                - podSelector: { matchLabels: { app.kubernetes.io/name: core-api, app.kubernetes.io/instance: sdg } }
+                - podSelector: { matchLabels: { app.kubernetes.io/name: portal-api, app.kubernetes.io/instance: sdg } }
+                - podSelector: { matchLabels: { app.kubernetes.io/name: console-api, app.kubernetes.io/instance: sdg } }
+              ports: [{ port: 5432, protocol: TCP }]
+            - from:
+                - podSelector: { matchLabels: { app.kubernetes.io/name: pg-tunnel, app.kubernetes.io/instance: sdg } }
+              ports: [{ port: 5432, protocol: TCP }]
+            - from:
+                - podSelector: { matchLabels: { postgres-operator.crunchydata.com/cluster: sdg-postgres } }
+
+  - it: lets a standby reach the tunnel's client port, with HTTPS out still only for repo2
+    set:
+      dr: { enabled: true, site: golddr }
+      backups: { encryption: true, s3: { endpoint: objects.example.gov.bc.ca, bucket: sdg } }
+    documentIndex: 0
+    asserts:
+      - contains:
+          path: spec.egress
+          content:
+            to:
+              - podSelector:
+                  matchLabels: { app.kubernetes.io/name: pg-tunnel, app.kubernetes.io/instance: sdg }
+            ports: [{ port: 5432, protocol: TCP }]
+      - lengthEqual:
+          path: spec.egress
+          count: 6

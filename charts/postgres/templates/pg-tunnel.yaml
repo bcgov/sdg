@@ -1,0 +1,163 @@
+{{- include "postgres.drCheck" . }}
+{{- if .Values.dr.enabled }}
+{{- $name := include "postgres.tunnelName" . }}
+{{- $tunnel := .Values.dr.tunnel }}
+# The replication tunnel (SDG-801, KTD3): see dr in values.yaml and packages/database/pg-tunnel/haproxy.cfg.
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: {{ $name }}
+  labels:
+    {{- include "postgres.tunnelLabels" . | nindent 4 }}
+spec:
+  replicas: {{ $tunnel.replicas }}
+  selector:
+    matchLabels:
+      {{- include "postgres.tunnelSelectorLabels" . | nindent 6 }}
+  template:
+    metadata:
+      labels:
+        {{- include "postgres.tunnelLabels" . | nindent 8 }}
+    spec:
+      automountServiceAccountToken: false
+      securityContext:
+        {{- include "common.podSecurityContext" . | nindent 8 }}
+      # Never both on one node, so a node's loss or drain leaves one to reconnect to
+      topologySpreadConstraints:
+        - maxSkew: 1
+          topologyKey: kubernetes.io/hostname
+          whenUnsatisfiable: DoNotSchedule
+          labelSelector:
+            matchLabels:
+              {{- include "postgres.tunnelSelectorLabels" . | nindent 14 }}
+      containers:
+        - name: haproxy
+          image: {{ include "common.image" (dict "image" $tunnel.image "context" $) }}
+          env:
+            - name: PG_TUNNEL_CLIENT_CN
+              value: {{ printf "%s-client" $name | quote }}
+            - name: PG_TUNNEL_SERVER_NAME
+              value: {{ $name | quote }}
+            - name: PG_TUNNEL_POSTGRES
+              value: {{ printf "%s-postgres-xc:5432" .Release.Name | quote }}
+            {{- if .Values.dr.peerAddress }}
+            - name: PG_TUNNEL_PEER
+              value: {{ printf "%s:%v" .Values.dr.peerAddress .Values.dr.peerPort | quote }}
+            {{- end }}
+          ports:
+            - name: client
+              containerPort: 5432
+              protocol: TCP
+            - name: xc
+              containerPort: 15432
+              protocol: TCP
+            - name: health
+              containerPort: 8404
+              protocol: TCP
+          readinessProbe:
+            httpGet:
+              path: /healthz
+              port: health
+            periodSeconds: 10
+          livenessProbe:
+            httpGet:
+              path: /healthz
+              port: health
+            periodSeconds: 20
+            failureThreshold: 3
+          resources:
+            {{- toYaml $tunnel.resources | nindent 12 }}
+          securityContext:
+            {{- include "common.containerSecurityContext" . | nindent 12 }}
+          volumeMounts:
+            - name: tls
+              mountPath: /etc/pg-tunnel/tls
+              readOnly: true
+      volumes:
+        - name: tls
+          secret:
+            secretName: {{ $name }}-tls
+---
+apiVersion: policy/v1
+kind: PodDisruptionBudget
+metadata:
+  name: {{ $name }}
+  labels:
+    {{- include "postgres.tunnelLabels" . | nindent 4 }}
+spec:
+  minAvailable: 1
+  selector:
+    matchLabels:
+      {{- include "postgres.tunnelSelectorLabels" . | nindent 6 }}
+---
+# The client frontend: the local standby's standby.host
+apiVersion: v1
+kind: Service
+metadata:
+  name: {{ $name }}
+  labels:
+    {{- include "postgres.tunnelLabels" . | nindent 4 }}
+spec:
+  type: ClusterIP
+  selector:
+    {{- include "postgres.tunnelSelectorLabels" . | nindent 4 }}
+  ports:
+    - name: client
+      port: 5432
+      targetPort: client
+      protocol: TCP
+---
+# The server frontend, for the F5 (the claim's pool on Gold; GoldDR's is set up by Porter from Gold's claim)
+apiVersion: v1
+kind: Service
+metadata:
+  name: {{ $name }}-xc
+  labels:
+    {{- include "postgres.tunnelLabels" . | nindent 4 }}
+spec:
+  type: NodePort
+  externalTrafficPolicy: Cluster
+  selector:
+    {{- include "postgres.tunnelSelectorLabels" . | nindent 4 }}
+  ports:
+    - name: xc
+      port: 15432
+      targetPort: xc
+      protocol: TCP
+---
+# The server frontend's upstream: the PostgresCluster's leader (Patroni labels a standby leader master too). The
+# chart's, not PGO's, so it outlives a PostgresCluster rebuild.
+apiVersion: v1
+kind: Service
+metadata:
+  name: {{ .Release.Name }}-postgres-xc
+  labels:
+    {{- include "common.labels" (dict "context" . "component" "database") | nindent 4 }}
+spec:
+  type: ClusterIP
+  selector:
+    postgres-operator.crunchydata.com/cluster: {{ include "common.fullname" . }}
+    postgres-operator.crunchydata.com/role: master
+  ports:
+    - name: postgres
+      port: 5432
+      targetPort: 5432
+      protocol: TCP
+{{- if eq .Values.dr.site "gold" }}
+---
+# The F5 virtual server for the server frontend (Porter, self-service). GoldDR has no TransportServerClaim type: Porter
+# gives it a <name>-xc-gold Service from this claim, and Gold a <name>-xc-golddr one. Porter picks the F5 port.
+apiVersion: porter.devops.gov.bc.ca/v1alpha1
+kind: TransportServerClaim
+metadata:
+  name: {{ $name }}-xc
+  labels:
+    {{- include "postgres.tunnelLabels" . | nindent 4 }}
+spec:
+  mode: CrossCluster
+  service: {{ $name }}-xc
+  servicePort: 15432
+  monitor:
+    {{- toYaml $tunnel.monitor | nindent 4 }}
+{{- end }}
+{{- end }}

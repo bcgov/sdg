@@ -108,7 +108,7 @@ jobs:
   #     packages: write
   #   strategy:
   #     matrix:
-  #       package: [portal-web, portal-api, console-web, console-api, gateway-api, core-api, shared-ui, database, edge]
+  #       package: [portal-web, portal-api, console-web, console-api, gateway-api, core-api, shared-ui, database, edge, pg-tunnel]
   #   timeout-minutes: 1
   #   steps:
   #     - uses: shrink/actions-docker-registry-tag@e6aaef25c595b6e0edd18bf4c7dbfea3abd43299 # v5

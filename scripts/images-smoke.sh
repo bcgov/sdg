@@ -1,8 +1,8 @@
 #!/usr/bin/env bash
 # Smoke test for the production images (DEVELOPER.md, Production Images).
-# Builds database, core-api, portal-api, console-api, gateway-api, portal-web, console-web, shared-ui and the edge, then
-# runs them the way OpenShift's restricted SCC does (arbitrary UID in group 0, no capabilities, no privilege escalation)
-# against the compose postgis.
+# Builds database, core-api, portal-api, console-api, gateway-api, portal-web, console-web, shared-ui, pg-tunnel and the
+# edge, then runs them the way OpenShift's restricted SCC does (arbitrary UID in group 0, no capabilities, no privilege
+# escalation) against the compose postgis.
 #
 # Usage: scripts/images-smoke.sh [--no-build]
 #   --no-build  reuse images built by an earlier run
@@ -56,6 +56,7 @@ if $BUILD; then
   "$ENGINE" build -q -t "$(image console-web)" -f apps/console-web/Dockerfile . >/dev/null
   "$ENGINE" build -q -t "$(image shared-ui)" -f packages/shared-ui/Dockerfile . >/dev/null
   "$ENGINE" build -q -t "$(image edge)" apps/portal-web/caddy >/dev/null
+  "$ENGINE" build -q -t "$(image pg-tunnel)" -f packages/database/pg-tunnel/Dockerfile . >/dev/null
 fi
 
 echo "Image contents"
@@ -74,9 +75,8 @@ check "database ships dist/migrate.js and the migrations" node_in database \
   "const fs = require('fs'); process.exit(fs.existsSync('dist/migrate.js') && fs.existsSync('migrations/meta/_journal.json') ? 0 : 1)"
 check "no .env files in the Node images" bash -c "! for i in core-api portal-api console-api gateway-api database; do \
   $ENGINE run --rm \"localhost/$PREFIX/\$i:latest\" find / -xdev -name '.env*' -not -name '.env.example'; done | grep -q ."
-check "no package manager in the final images" bash -c "for i in core-api portal-api console-api gateway-api database portal-web console-web shared-ui edge; do \
+check "no package manager in the final images" bash -c "for i in core-api portal-api console-api gateway-api database portal-web console-web shared-ui edge pg-tunnel; do \
   ! $ENGINE run --rm \"localhost/$PREFIX/\$i:latest\" sh -c 'command -v apk || command -v npm || command -v pnpm' || exit 1; done"
-
 echo "Waiting for compose postgis"
 $COMPOSE up -d postgis >/dev/null
 POSTGIS="$("$ENGINE" ps -q --filter "label=com.docker.compose.project=$PROJECT" --filter label=com.docker.compose.service=postgis)"
@@ -100,6 +100,11 @@ psql_smoke "create schema cron; grant usage on schema cron to portal, console; c
 CORE_URL="postgres://core:core@postgis:5432/$SMOKE_DB"
 DATABASE_URL="postgres://portal:portal@postgis:5432/$SMOKE_DB"
 CONSOLE_DATABASE_URL="postgres://console:console@postgis:5432/$SMOKE_DB"
+
+# The replication tunnel (SDG-801): its own container test, packages/database/pg-tunnel/tunnel.test.sh, checks the mTLS
+# and limits. Here: it runs under the restricted SCC (so its binary carries no file capability).
+check "pg-tunnel's HAProxy runs with every capability dropped" \
+  "$ENGINE" run --rm "${OCP[@]}" --read-only "$(image pg-tunnel)" haproxy -v
 
 echo "database (initContainer)"
 # Runs the migrator once; its output goes to $TMP/<name>.log and its exit code to $TMP/<name>.code.

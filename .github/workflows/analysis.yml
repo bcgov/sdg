@@ -104,6 +104,23 @@ jobs:
           echo "${RUNNER_TEMP}/bin" >> "$GITHUB_PATH"
       - run: scripts/charts-test.sh
 
+  # The GoldDR replication tunnel's image against a throwaway Postgres: mTLS, the stalled-handshake limit and the backend
+  # cap (SDG-801, KTD5; packages/database/pg-tunnel/tunnel.test.sh)
+  pg-tunnel:
+    name: Replication Tunnel
+    if: (! github.event.pull_request.draft)
+    permissions:
+      contents: read
+    runs-on: ubuntu-26.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - run: packages/database/pg-tunnel/tunnel.test.sh
+        env:
+          ENGINE: docker
+
   # k6 load scripts: options per profile and input validation via `k6 inspect`, no traffic (DEVELOPER.md, Load tests)
   load-scripts:
     name: Load Scripts

@@ -124,3 +124,44 @@ networkPolicy:
   # The Kubernetes API (Patroni's leader election, PGO's backup Jobs), as [{ cidr, except, ports }]. Empty: TCP 6443
   # anywhere (the control plane, after the kubernetes Service's DNAT) and TCP 443 to 172.30.0.1/32 (that Service).
   kubeApiEgress: []
+
+# The GoldDR warm standby's cross-cluster replication path (SDG-801, KTD3 and KTD5): an mTLS HAProxy tunnel
+# (packages/database/pg-tunnel) on each site, <release>-pg-tunnel. Its server frontend, behind the NodePort
+# <release>-pg-tunnel-xc and the F5, admits only the tunnel's client certificate and forwards to the local leader
+# (<release>-postgres-xc); its client frontend, the <release>-pg-tunnel Service, takes the local standby to the peer.
+# Certificates come from the Secret <release>-pg-tunnel-tls (ca.crt, server.crt, server.key, client.crt, client.key),
+# created from Vault; this chart never renders it. scripts/deploy-values.sh sets enabled, site and the peer from
+# DR_ENABLED, SITE, DR_PEER_ADDRESS and DR_PEER_PORT. Off: none of it renders.
+dr:
+  enabled: false
+  # gold | golddr. Only gold renders the TransportServerClaim (GoldDR has no such type); Porter creates the peer
+  # Services on both clusters from it.
+  site: ''
+  # The peer site's tunnel, as the F5 address and the port Porter assigned. Empty: no client frontend.
+  peerAddress: ''
+  peerPort: ''
+  tunnel:
+    image:
+      name: pg-tunnel
+      # Empty: global.image.registry and global.image.tag, like the app images.
+      registry: ''
+      tag: ''
+    # Two, on different nodes, with a PodDisruptionBudget of one, so a drain never takes both.
+    replicas: 2
+    # tunnel.test.sh reads about 55Mi with the server frontend's 500 connections held.
+    resources:
+      requests:
+        cpu: 10m
+        memory: 64Mi
+      limits:
+        memory: 128Mi
+    # Peers admitted to the server frontend: the F5's traffic arrives through the platform's ingress policy group.
+    serverFrom:
+      - namespaceSelector:
+          matchLabels:
+            network.openshift.io/policy-group: ingress
+    # The F5's health check of the claim's pool.
+    monitor:
+      type: tcp
+      interval: 10
+      timeout: 10

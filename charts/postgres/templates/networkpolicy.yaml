@@ -23,6 +23,16 @@ spec:
       ports:
         - port: 5432
           protocol: TCP
+    {{- if .Values.dr.enabled }}
+    # The replication tunnel's server frontend forwards the peer's standby here (SDG-801, KTD3); nothing from the F5.
+    - from:
+        - podSelector:
+            matchLabels:
+              {{- include "postgres.tunnelSelectorLabels" . | nindent 14 }}
+      ports:
+        - port: 5432
+          protocol: TCP
+    {{- end }}
     - from:
         - podSelector:
             matchLabels:
@@ -34,8 +44,60 @@ spec:
             matchLabels:
               postgres-operator.crunchydata.com/cluster: {{ include "common.fullname" . }}
     {{- include "common.kubeApiEgressRule" . | nindent 4 }}
+    {{- if .Values.dr.enabled }}
+    # A standby follows the peer's leader through the tunnel's client frontend.
+    - to:
+        - podSelector:
+            matchLabels:
+              {{- include "postgres.tunnelSelectorLabels" . | nindent 14 }}
+      ports:
+        - port: 5432
+          protocol: TCP
+    {{- end }}
     {{- if and .Values.backups.enabled (.Values.backups.s3 | default dict).endpoint }}
     # repo2 on OCIO Object Storage: the instances push WAL, the repo host and backup Jobs push backups.
     {{- include "common.externalEgressRule" . | nindent 4 }}
+    {{- end }}
+{{- end }}
+{{- if and .Values.networkPolicy.enabled .Values.dr.enabled }}
+---
+# The replication tunnel (SDG-801, KTD3): the F5's traffic reaches only its server frontend, which forwards only
+# verified connections; the local PostgresCluster's pods reach its client frontend. Out, it reaches DNS, the local
+# leader and the peer site's F5 address and port, nothing else.
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: {{ include "postgres.tunnelName" . }}
+  labels:
+    {{- include "postgres.tunnelLabels" . | nindent 4 }}
+spec:
+  podSelector:
+    matchLabels:
+      {{- include "postgres.tunnelSelectorLabels" . | nindent 6 }}
+  policyTypes: [Ingress, Egress]
+  ingress:
+    - from:
+        {{- toYaml .Values.dr.tunnel.serverFrom | nindent 8 }}
+      ports:
+        - port: 15432
+          protocol: TCP
+    - from:
+        - podSelector:
+            matchLabels:
+              postgres-operator.crunchydata.com/cluster: {{ include "common.fullname" . }}
+      ports:
+        - port: 5432
+          protocol: TCP
+  egress:
+    {{- include "common.dnsEgressRule" . | nindent 4 }}
+    - to:
+        - podSelector:
+            matchLabels:
+              postgres-operator.crunchydata.com/cluster: {{ include "common.fullname" . }}
+      ports:
+        - port: 5432
+          protocol: TCP
+    {{- with .Values.dr.peerAddress }}
+    {{- include "common.ipBlockEgressRules" (dict "rules" (list (dict "cidr" (printf "%s/32" .) "ports" (list $.Values.dr.peerPort)))) | trim | nindent 4 }}
     {{- end }}
 {{- end }}

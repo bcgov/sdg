@@ -81,7 +81,8 @@ done
 echo "PASS: a disabled subchart renders nothing"
 
 validate() {
-  kubeconform -strict -summary \
+  # Porter's TransportServerClaim (SDG-801) is in no CRD catalog; tunnel_test.yaml pins its fields to Gold's live schema.
+  kubeconform -strict -summary -skip TransportServerClaim \
     -kubernetes-version "$KUBERNETES_VERSION" \
     -schema-location default \
     -schema-location 'https://raw.githubusercontent.com/datreeio/CRDs-catalog/main/{{.Group}}/{{.ResourceKind}}_{{.ResourceAPIVersion}}.json'
@@ -130,10 +131,12 @@ expect_rendered() {
   if grep -qE -- "$3" <<< "$2"; then echo "PASS: $1 $4"
   else echo "FAIL: $1 $4" >&2; exit 1; fi
 }
-# golddr is PROD's warm standby on GoldDR (SDG-801): prod's values on the golddr cluster, as a standby.
-for env in pr test prod golddr; do
+# golddr is PROD's warm standby on GoldDR (SDG-801): prod's values on the golddr cluster, as a standby. prod-dr is PROD
+# on Gold as its primary with DR on, which adds the tunnel and the claim.
+for env in pr test prod golddr prod-dr; do
   # profile: the environment whose values, keyset and sizes apply; cluster: OC_SERVER's, which hosts and Vault follow
-  profile="$([ "$env" = golddr ] && echo prod || echo "$env")"
+  profile="${env%-dr}"
+  [ "$env" != golddr ] || profile=prod
   cluster="$([ "$env" = golddr ] && echo golddr || echo gold)"
   case "$profile" in
     pr) target=12 environment='' namespace=example-dev ;;
@@ -147,6 +150,8 @@ for env in pr test prod golddr; do
   dr_env=()
   [ "$env" != golddr ] || dr_env=(SITE=golddr ROLE=standby DR_ENABLED=true POSTGRES_CUSTOM_TLS=true
     DR_PEER_ADDRESS=192.0.2.10 DR_PEER_PORT=37650)
+  [ "$env" != prod-dr ] || dr_env=(SITE=gold ROLE=primary DR_ENABLED=true POSTGRES_CUSTOM_TLS=true
+    DR_PEER_ADDRESS=192.0.2.20 DR_PEER_PORT=37651)
   deploy_env=(TARGET="$target" ENVIRONMENT="$environment" TAG=0123abc REPOSITORY=example/sdg OC_NAMESPACE="$namespace"
     OC_SERVER="https://api.${cluster}.devops.gov.bc.ca:6443" KEYCLOAK_ISSUER_URL=https://keycloak.example.com/realms/portal
     KEYCLOAK_CLIENT_ID=portal KEYCLOAK_CONSOLE_CLIENT_ID=console VAULT_SECRET_PATH='' OBSERVABILITY=true
@@ -235,6 +240,19 @@ for env in pr test prod golddr; do
     for app in core-api portal-api console-api gateway-api portal-web console-web; do
       expect_rendered "$env" "$(deployment_replicas "$manifests" "${release}-${app}")" '^0$' "runs no ${app}"
     done
+  fi
+  # The replication tunnel (KTD3) with DR; the claim only on Gold
+  claims="$(grep -c '^kind: TransportServerClaim$' <<< "$manifests" || true)"
+  if [ ${#dr_env[@]} -gt 0 ]; then
+    expect_rendered "$env" "$(deployment_replicas "$manifests" "${release}-pg-tunnel")" '^2$' "runs two tunnel pods"
+    expect_rendered "$env" "$manifests" "value: \"192\.0\.2\.[0-9]+:3765[01]\"$" "points the tunnel at the peer"
+    expect_rendered "$env" "$claims" "^$([ "$cluster" = gold ] && echo 1 || echo 0)$" "claims the F5 only on Gold"
+  elif grep -q 'pg-tunnel' <<< "$manifests" || [ "$claims" -ne 0 ]; then
+    echo "FAIL: $env renders the tunnel without DR_ENABLED" >&2; exit 1
+  else
+    echo "PASS: $env renders no tunnel"
+  fi
+  if [ ${#dr_env[@]} -gt 0 ]; then
     # The target's CA (KTD4): PGO uses its Secrets and the APIs trust the same CA
     expect_rendered "$env" "$(grep -A1 'customTLSSecret:$' <<< "$manifests")" "name: ${release}-postgres-tls$" "gives PGO the target's server Secret"
     expect_rendered "$env" "$(grep -A1 'customReplicationTLSSecret:$' <<< "$manifests")" "name: ${release}-postgres-replication-tls$" \
