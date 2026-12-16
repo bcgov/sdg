@@ -25,6 +25,20 @@ spec:
     - name: {{ .name }}
       databases: [{{ $.Values.database }}]
     {{- end }}
+  {{- $tls := .Values.tls | default dict }}
+  {{- if and $tls.customSecret (not $tls.customReplicationSecret) }}
+  {{- fail "postgres.tls.customReplicationSecret is required with tls.customSecret: PGO needs both from the same CA" }}
+  {{- end }}
+  {{- if and $tls.customReplicationSecret (not $tls.customSecret) }}
+  {{- fail "postgres.tls.customSecret is required with tls.customReplicationSecret: PGO needs both from the same CA" }}
+  {{- end }}
+  {{- with $tls.customSecret }}
+  # The target's CA (SDG-801, KTD4): Secrets from Vault, never rendered by this chart.
+  customTLSSecret:
+    name: {{ . }}
+  customReplicationTLSSecret:
+    name: {{ $tls.customReplicationSecret }}
+  {{- end }}
   instances:
     - name: {{ .Values.instances.name }}
       replicas: {{ .Values.instances.replicas }}

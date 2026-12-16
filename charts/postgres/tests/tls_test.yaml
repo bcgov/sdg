@@ -1,0 +1,40 @@
+suite: postgres custom TLS (SDG-801, KTD4)
+release:
+  name: sdg
+templates:
+  - templates/postgrescluster.yaml
+tests:
+  - it: keeps PGO's generated certificates by default
+    asserts:
+      - notExists:
+          path: spec.customTLSSecret
+      - notExists:
+          path: spec.customReplicationTLSSecret
+
+  - it: uses the target's CA Secrets when both are set
+    set:
+      tls.customSecret: sdg-postgres-tls
+      tls.customReplicationSecret: sdg-postgres-replication-tls
+    asserts:
+      - equal:
+          path: spec.customTLSSecret
+          value:
+            name: sdg-postgres-tls
+      - equal:
+          path: spec.customReplicationTLSSecret
+          value:
+            name: sdg-postgres-replication-tls
+
+  - it: refuses a server Secret without a replication Secret
+    set:
+      tls.customSecret: sdg-postgres-tls
+    asserts:
+      - failedTemplate:
+          errorPattern: postgres.tls.customReplicationSecret is required
+
+  - it: refuses a replication Secret without a server Secret
+    set:
+      tls.customReplicationSecret: sdg-postgres-replication-tls
+    asserts:
+      - failedTemplate:
+          errorPattern: postgres.tls.customSecret is required

@@ -94,6 +94,21 @@ tests:
                 - key: ca.crt
                   path: ca.crt
 
+  - it: trusts the target's CA from global.postgresCaSecretName (SDG-801, KTD4)
+    template: templates/deployment.yaml
+    set:
+      global.postgresCaSecretName: sdg-postgres-tls
+    asserts:
+      - contains:
+          path: spec.template.spec.volumes
+          content:
+            name: postgres-ca
+            secret:
+              secretName: sdg-postgres-tls
+              items:
+                - key: ca.crt
+                  path: ca.crt
+
   - it: drops the CA volume and env without a CA Secret
     template: templates/deployment.yaml
     set:

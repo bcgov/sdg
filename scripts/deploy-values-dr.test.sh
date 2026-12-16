@@ -44,6 +44,8 @@ expect "the tunnel's peer address comes from DR_PEER_ADDRESS" "$postgres" '    p
 expect "the tunnel's peer port comes from DR_PEER_PORT" "$postgres" "    peerPort: 37650"
 expect "custom TLS names the server Secret" "$postgres" '    customSecret: "sdg-prod-postgres-tls"'
 expect "custom TLS names the replication Secret" "$postgres" '    customReplicationSecret: "sdg-prod-postgres-replication-tls"'
+expect "custom TLS points the APIs' CA at the server Secret" "$(block global "$values")" \
+  '  postgresCaSecretName: "sdg-prod-postgres-tls"'
 expect "S3 and standby share one postgres block" "$postgres" '      bucket: "sdg-backups"'
 count="$(grep -c '^postgres:' <<< "$values")"
 if [ "$count" -eq 1 ]; then echo "PASS: exactly one top-level postgres: key"
@@ -76,7 +78,7 @@ else echo "PASS: Gold renders no peer until DR_PEER_ADDRESS is set"; fi
 # Unset GoldDR variables leave Gold as it was: no new keys
 prod_env
 values="$("$SCRIPT" values)"
-if grep -Eq 'replicaCount|standby:|dr:|tls:|peerAddress' <<< "$values"; then
+if grep -Eq 'replicaCount|standby:|dr:|tls:|peerAddress|postgresCaSecretName' <<< "$values"; then
   echo "FAIL: Gold with no GoldDR variables renders GoldDR values"; FAILED=1
 else echo "PASS: Gold with no GoldDR variables renders none of them"; fi
 expect "Gold's outputs name the site gold" "$("$SCRIPT" outputs)" "site=gold"

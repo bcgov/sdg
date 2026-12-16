@@ -43,6 +43,15 @@ instances:
     limits:
       memory: 32Mi
 
+# Postgres TLS from the target's CA (SDG-801, KTD4) in place of PGO's generated one. Both Secrets hold ca.crt, tls.crt and
+# tls.key, created from Vault in the namespace; this chart never renders them. customSecret is the server certificate
+# (SANs for the cluster's primary and replica Services) and customReplicationSecret the replication one (CN
+# _crunchyrepl). Both or neither; empty keeps PGO's. scripts/deploy-values.sh sets both from POSTGRES_CUSTOM_TLS=true,
+# and global.postgresCaSecretName to customSecret, so the APIs trust the same CA.
+tls:
+  customSecret: ''
+  customReplicationSecret: ''
+
 # PostgreSQL settings, applied by Patroni (spec.patroni.dynamicConfiguration). Postgres keeps about
 # max(max_wal_size, wal_keep_size) of WAL (Patroni's wal_keep_size is 128MB); keep both at about a quarter of
 # instances.storage or less. Without max_wal_size Postgres keeps up to 1GB, which can fill a small data volume.

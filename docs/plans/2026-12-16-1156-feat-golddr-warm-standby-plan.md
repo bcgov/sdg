@@ -503,12 +503,12 @@ flowchart TB
 - **Goal:** each environment can switch its PostgresCluster to Secrets from its target's CA without breaking the APIs' certificate check.
 - **Requirements:** R2; KTD4.
 - **Dependencies:** U2.
-- **Files:** `charts/postgres/values.yaml`, `charts/postgres/templates/postgrescluster.yaml`, `charts/postgres/tests/postgres_test.yaml`, `charts/core-api/values.yaml`, `charts/portal-api/values.yaml`, `charts/console-api/values.yaml`, `charts/core-api/tests/deployment_test.yaml`, `charts/sdg/values.yaml`, `.github/workflows/reusable-deploy.yml`.
+- **Files:** `charts/postgres/values.yaml`, `charts/postgres/templates/postgrescluster.yaml`, `charts/postgres/tests/tls_test.yaml`, `charts/core-api/values.yaml`, `charts/portal-api/values.yaml`, `charts/console-api/values.yaml`, `charts/core-api/tests/deployment_test.yaml`, `charts/sdg/values.yaml`, `scripts/deploy-preflight.sh`, `scripts/deploy-preflight.test.sh`, `.github/workflows/reusable-deploy.yml`.
 - **Approach:**
   1. New values `tls.customSecret` and `tls.customReplicationSecret`, empty by default. Empty renders nothing; one without the other fails the render.
-  2. When set, the umbrella points every API's `database.caSecretName` at the custom server Secret, which carries `ca.crt`.
+  2. When set, every API's `database.caSecretName` follows it: the APIs' default reads `global.postgresCaSecretName` and falls back to `<release>-postgres-cluster-cert`, and `scripts/deploy-values.sh` sets that global to the custom server Secret, which carries `ca.crt`.
   3. `scripts/deploy-values.sh` sets both names from `POSTGRES_CUSTOM_TLS=true`, using `<release>-postgres-tls` and `<release>-postgres-replication-tls`.
-  4. A pre-Helm guard in `reusable-deploy.yml`, beside the pgBackRest one, stops when either Secret is missing, and, with `DR_ENABLED=true`, when the tunnel's `<release>-pg-tunnel-tls` Secret (`ca.crt`, server and client certificates and keys) is missing.
+  4. A pre-Helm guard, `scripts/deploy-preflight.sh` (which also takes over the pgBackRest check, keeping `reusable-deploy.yml` under 300 lines and the checks testable with a stub `oc`), stops when either Secret is missing, and, with `DR_ENABLED=true`, when the tunnel's `<release>-pg-tunnel-tls` Secret (`ca.crt`, server and client certificates and keys) is missing.
 - **Execution note:** the in-place switch on a live cluster is the risk; U14 rehearses it on TEST with the dual-CA bundle before PROD.
 - **Patterns to follow:** the `with`-guarded optional blocks and `fail` validations in `postgrescluster.yaml`; the pgBackRest Secret guard in `reusable-deploy.yml`.
 - **Test scenarios:**

@@ -97,6 +97,10 @@ jobs:
       PGBACKREST_S3_BUCKET: ${{ vars.PGBACKREST_S3_BUCKET }}
       PGBACKREST_S3_REGION: ${{ vars.PGBACKREST_S3_REGION }}
       PGBACKREST_S3_PATH: ${{ vars.PGBACKREST_S3_PATH }}
+      # Postgres TLS from the target's CA, and the GoldDR warm standby's cross-cluster path (SDG-801,
+      # scripts/deploy-values.sh). Both unset: PGO's certificates and no DR path, as before.
+      POSTGRES_CUSTOM_TLS: ${{ vars.POSTGRES_CUSTOM_TLS }}
+      DR_ENABLED: ${{ vars.DR_ENABLED }}
       # The keyset whose loader the environment serves (KTD5) and whose key signs its manifest
       SHARED_UI_KEYSET: ${{ inputs.environment || 'pr' }}
       SHARED_UI_FLOOR: ${{ inputs.shared_ui_floor }}
@@ -198,13 +202,9 @@ jobs:
                 || helm uninstall "$release" --wait --timeout 5m
             fi
 
-            # TEST and PROD encrypt their backups (SDG-758): PGO's pods can't start without the pgBackRest Secret, so stop
-            # before Helm touches the database (docs/runbooks/database-backup-restore.md, First-time setup)
-            if [ -n "$ENVIRONMENT" ] \
-              && [ -z "$(oc get secret "${release}-postgres-pgbackrest" -o jsonpath='{.data.s3\.conf}' 2>/dev/null)" ]; then
-              echo "::error::Secret ${release}-postgres-pgbackrest (key s3.conf) is missing: see docs/runbooks/database-backup-restore.md"
-              exit 1
-            fi
+            # Secrets no chart renders (pgBackRest, the target's CA, the DR tunnel): PGO and the tunnel can't start without
+            # them, so stop before Helm touches the database (docs/runbooks/database-backup-restore.md)
+            scripts/deploy-preflight.sh
 
             # file:// dependencies: leaf charts before the umbrella, which packages them
             for chart in portal-web portal-api console-web console-api gateway-api core-api shared-ui edge postgres sdg; do

@@ -12,6 +12,9 @@ global:
   # (its APP_URL is https://<consoleHost>).
   consoleHost: ''
   gatewayHost: ''
+  # Secret holding the CA the APIs trust for Postgres (key ca.crt). Empty: PGO's <release>-postgres-cluster-cert.
+  # scripts/deploy-values.sh sets it to postgres.tls.customSecret with POSTGRES_CUSTOM_TLS=true (SDG-801, KTD4).
+  postgresCaSecretName: ''
   # Observability stack this release reports to (doc 20; charts/observability). All empty: telemetry off.
   observability:
     # Alloy's Service host, e.g. observability-alloy.abc123-tools.svc

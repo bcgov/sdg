@@ -81,7 +81,7 @@ gateway_host="${release}-gateway.apps.${server}"
 
 # dr_fragments: validate the GoldDR inputs and set role and the YAML fragments, each empty when unused: standby_replicas
 # (a line for the blocks below that already exist), standby_apps (blocks for the apps that have none), standby_values,
-# dr_values and tls_values. Needs release, site and backup_s3.
+# dr_values, tls_values and tls_global (the global the APIs' CA follows). Needs release, site and backup_s3.
 dr_fragments() {
   check ROLE '^(primary|standby)?$'
   check DR_ENABLED '^(true|false)?$'
@@ -100,7 +100,7 @@ dr_fragments() {
   if [ "$dr" = true ] && [ "${POSTGRES_CUSTOM_TLS:-}" != true ]; then
     echo "DR_ENABLED needs POSTGRES_CUSTOM_TLS=true: both sites must trust the target's CA (KTD4)" >&2; exit 1
   fi
-  standby_replicas='' standby_apps='' standby_values='' dr_values='' tls_values=''
+  standby_replicas='' standby_apps='' standby_values='' dr_values='' tls_values='' tls_global=''
   if [ "$role" = standby ]; then
     [ "$dr" = true ] || { echo "ROLE=standby needs DR_ENABLED=true" >&2; exit 1; }
     [ -n "$address" ] || { echo "ROLE=standby needs DR_PEER_ADDRESS and DR_PEER_PORT: the peer it follows" >&2; exit 1; }
@@ -131,6 +131,7 @@ dr_fragments() {
   tls:
     customSecret: \"${release}-postgres-tls\"
     customReplicationSecret: \"${release}-postgres-replication-tls\""
+    tls_global=$'\n'"  postgresCaSecretName: \"${release}-postgres-tls\""
   fi
 }
 
@@ -218,7 +219,7 @@ global:
     tag: "${TAG}"
   host: "${host}"
   consoleHost: "${console_host}"
-  gatewayHost: "${gateway_host}"${observability}
+  gatewayHost: "${gateway_host}"${tls_global}${observability}
 portal-api:
   keycloak:
     issuerUrl: "${KEYCLOAK_ISSUER_URL}"

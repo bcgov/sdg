@@ -20,9 +20,10 @@ if ! helm unittest --help >/dev/null 2>&1; then
 fi
 command -v kubeconform >/dev/null || { echo "kubeconform is missing: https://github.com/yannh/kubeconform" >&2; exit 1; }
 
-# The deploy workflow's values come from this script; its own tests run first
+# The deploy workflow's values and Secret checks come from these scripts; their own tests run first
 ../scripts/deploy-values.test.sh
 ../scripts/deploy-values-dr.test.sh
+../scripts/deploy-preflight.test.sh
 
 # Values every required field needs, shaped for the umbrella; leaf charts get the same keys without the prefix.
 LINT_GLOBALS=(--set global.image.registry=ghcr.io/example/sdg --set global.image.tag=lint --set global.host=sdg.example.com
@@ -234,7 +235,19 @@ for env in pr test prod golddr; do
     for app in core-api portal-api console-api gateway-api portal-web console-web; do
       expect_rendered "$env" "$(deployment_replicas "$manifests" "${release}-${app}")" '^0$' "runs no ${app}"
     done
-  elif [ "$profile" = prod ] && [ "$edge_maintenance" -eq 0 ]; then
-    echo "FAIL: $env leaves prod out of maintenance by default" >&2; exit 1
+    # The target's CA (KTD4): PGO uses its Secrets and the APIs trust the same CA
+    expect_rendered "$env" "$(grep -A1 'customTLSSecret:$' <<< "$manifests")" "name: ${release}-postgres-tls$" "gives PGO the target's server Secret"
+    expect_rendered "$env" "$(grep -A1 'customReplicationTLSSecret:$' <<< "$manifests")" "name: ${release}-postgres-replication-tls$" \
+      "gives PGO the target's replication Secret"
+    if grep -q "secretName: ${release}-postgres-cluster-cert$" <<< "$manifests"; then
+      echo "FAIL: $env still mounts PGO's CA" >&2; exit 1
+    fi
+    expect_rendered "$env" "$manifests" "secretName: ${release}-postgres-tls$" "mounts the target's CA in the APIs"
+  else
+    if [ "$profile" = prod ] && [ "$edge_maintenance" -eq 0 ]; then
+      echo "FAIL: $env leaves prod out of maintenance by default" >&2; exit 1
+    fi
+    if grep -q 'customTLSSecret' <<< "$manifests"; then echo "FAIL: $env uses custom TLS without POSTGRES_CUSTOM_TLS" >&2; exit 1; fi
+    expect_rendered "$env" "$manifests" "secretName: ${release}-postgres-cluster-cert$" "keeps the APIs on PGO's CA"
   fi
 done

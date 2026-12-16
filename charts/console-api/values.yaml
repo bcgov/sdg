@@ -58,8 +58,9 @@ database:
   secretKey: uri
   # PGO only accepts TLS and its uri has no sslmode: node-postgres reads PGSSLMODE (require = verified TLS).
   sslMode: require
-  # PGO's CA (<cluster>-cluster-cert), trusted through NODE_EXTRA_CA_CERTS. Empty: the system trust store.
-  caSecretName: '{{ .Release.Name }}-postgres-cluster-cert'
+  # The CA Postgres's certificate chains to, trusted through NODE_EXTRA_CA_CERTS: global.postgresCaSecretName when set
+  # (the target's CA, SDG-801), otherwise PGO's (<cluster>-cluster-cert). Empty: the system trust store.
+  caSecretName: '{{ (.Values.global).postgresCaSecretName | default (printf "%s-postgres-cluster-cert" .Release.Name) }}'
   caSecretKey: ca.crt
   # The PGO PostgresCluster these pods may connect to (egress to its postgres-operator.crunchydata.com/cluster pods).
   # Empty: <release>-postgres.
