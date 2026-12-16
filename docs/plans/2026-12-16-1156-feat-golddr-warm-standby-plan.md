@@ -658,6 +658,11 @@ flowchart TB
 - **Patterns to follow:** the PROD entry's narrow token and throwaway kubeconfig in `shared-ui-resign.yml`.
 - **Test expectation:** none -- workflow matrix change; `pnpm lint:workflows` and U14's observation of a scheduled run cover it.
 - **Verification:** actionlint passes, and a scheduled run with GoldDR configured patches GoldDR's ConfigMap.
+- **As built (2026-12-16):**
+  - The `check` job builds the matrix: Gold's two entries always, and GoldDR's (`test` in `test-dr`, `prod` in `prod-dr-resign`) only once their environments exist. A job naming a missing environment would create it, and a job's `if:` can't read `matrix`.
+  - A GoldDR entry whose API doesn't answer skips its steps with a warning. A failure notifies, as Gold's do. Records are `shared-ui-manifest-<target>-golddr`.
+  - A GoldDR entry fails until its site's first deploy has uploaded a record.
+  - `scripts/setup-environments-shared-ui.sh` is unchanged. Setting up `prod-dr-resign` needs GoldDR's narrow token and an environment-level `OC_SERVER`, so it moved to U9 with `--cluster golddr`.
 
 ### U9. Setup scripts for GoldDR
 

@@ -10,6 +10,11 @@ name: Shared UI Re-sign
 #
 # PROD runs in `prod-resign` (no reviewers, main only) with its own copy of the PROD signing key and OC_TOKEN_SHARED_UI,
 # a token whose Role can only get and patch the manifest ConfigMap. TEST runs in `test` with its deploy token.
+#
+# GoldDR (SDG-801, U8): the same for each target's GoldDR site, so its header and footer work the moment it becomes
+# active: TEST in `test-dr` with its deploy token, PROD in `prod-dr-resign` with GoldDR's narrow token. Each GoldDR entry
+# runs only once its environment exists, and is skipped with a warning when GoldDR's API doesn't answer. Its record is
+# shared-ui-manifest-<env>-golddr.
 
 on:
   schedule:
@@ -35,6 +40,7 @@ jobs:
       actions: read
     outputs:
       busy: ${{ steps.busy.outputs.busy }}
+      matrix: ${{ steps.matrix.outputs.matrix }}
     steps:
       - id: busy
         env:
@@ -51,8 +57,25 @@ jobs:
           done
           echo "busy=${busy}" >> "$GITHUB_OUTPUT"
 
+      # Gold's entries always; GoldDR's only once their environment exists (naming a missing one would create it)
+      - id: matrix
+        env:
+          GH_TOKEN: ${{ github.token }}
+          FLOOR_TEST: ${{ vars.SHARED_UI_FLOOR_TEST }}
+          FLOOR_PROD: ${{ vars.SHARED_UI_FLOOR_PROD }}
+        run: |
+          environments="$(gh api --paginate "repos/${GITHUB_REPOSITORY}/environments" --jq '.environments[].name' | jq -R . | jq -sc .)"
+          matrix="$(jq -cn --argjson have "$environments" --arg test "$FLOOR_TEST" --arg prod "$FLOOR_PROD" '{include: [
+            {target: "test", site: "gold", environment: "test", floor: $test},
+            {target: "prod", site: "gold", environment: "prod-resign", floor: $prod},
+            {target: "test", site: "golddr", environment: "test-dr", floor: $test},
+            {target: "prod", site: "golddr", environment: "prod-dr-resign", floor: $prod}
+          ] | map(select(.site == "gold" or (.environment as $e | $have | index($e))))}')"
+          echo "matrix=${matrix}" >> "$GITHUB_OUTPUT"
+          jq -r '.include[] | "\(.target) on \(.site) (\(.environment))"' <<< "$matrix"
+
   resign:
-    name: Re-sign (${{ matrix.target }})
+    name: Re-sign (${{ matrix.target }}${{ matrix.site == 'golddr' && ', GoldDR' || '' }})
     needs: [check]
     if: needs.check.outputs.busy == 'false'
     environment: ${{ matrix.environment }}
@@ -64,16 +87,10 @@ jobs:
       contents: read
     strategy:
       fail-fast: false
-      matrix:
-        include:
-          - target: test
-            environment: test
-            floor: ${{ vars.SHARED_UI_FLOOR_TEST }}
-          - target: prod
-            environment: prod-resign
-            floor: ${{ vars.SHARED_UI_FLOOR_PROD }}
+      matrix: ${{ fromJSON(needs.check.outputs.matrix) }}
     env:
       TARGET: ${{ matrix.target }}
+      SITE: ${{ matrix.site }}
       ENVIRONMENT: ${{ matrix.target }}
       REPOSITORY: ${{ github.repository }}
       OC_NAMESPACE: ${{ vars.OC_NAMESPACE }}
@@ -81,26 +98,43 @@ jobs:
       SHARED_UI_KEYSET: ${{ matrix.target }}
       SHARED_UI_FLOOR: ${{ matrix.floor }}
     steps:
+      # GoldDR may be the cluster that's down: any HTTP answer from its API counts as reachable
+      - name: Cluster reachable
+        id: reach
+        run: |
+          code=200
+          [ "$SITE" != golddr ] || code="$(curl -s -o /dev/null -w '%{http_code}' --max-time 20 "${OC_SERVER}/version" || true)"
+          if [ "${code:-000}" = 000 ]; then
+            echo "::warning::${OC_SERVER} didn't answer: not re-signing ${TARGET} on ${SITE} this time"
+            echo "go=false" >> "$GITHUB_OUTPUT"
+          else
+            echo "go=true" >> "$GITHUB_OUTPUT"
+          fi
+
       - uses: actions/checkout@v7
+        if: steps.reach.outputs.go == 'true'
         with:
           persist-credentials: false
       - uses: actions/setup-node@v7
+        if: steps.reach.outputs.go == 'true'
         with:
           node-version-file: .node-version
 
-      # The release name and public URL, as the deploy computes them
+      # The release name and public URL, as the deploy computes them (GoldDR's with SITE=golddr)
       - name: Vars
+        if: steps.reach.outputs.go == 'true'
         run: |
           scripts/deploy-values.sh outputs >> "$GITHUB_ENV"
           echo "SHARED_UI_DIR=${RUNNER_TEMP}/shared-ui" >> "$GITHUB_ENV"
 
       - name: Sign
+        if: steps.reach.outputs.go == 'true'
         env:
           GH_TOKEN: ${{ github.token }}
           SHARED_UI_SIGNING_KEY: ${{ secrets.SHARED_UI_SIGNING_KEY }}
           SHARED_UI_SIGNING_KEY_ID: ${{ vars.SHARED_UI_SIGNING_KEY_ID }}
         run: |
-          scripts/shared-ui-manifest.sh record "$TARGET" "${SHARED_UI_DIR}/record"
+          scripts/shared-ui-manifest.sh record "$TARGET" "${SHARED_UI_DIR}/record" "$SITE"
           node packages/shared-ui/scripts/sign-manifest.ts resign --record "${SHARED_UI_DIR}/record/manifest.json" \
             --live-url "${url}/shared-ui/v1/manifest.json" --out "${SHARED_UI_DIR}/manifest.json"
 
@@ -108,7 +142,7 @@ jobs:
       # its live sequence matches the re-signed manifest so a concurrent deploy is never clobbered (409 Conflict).
       # The deploy's Helm upgrade takes the field back with --server-side=true --force-conflicts (reusable-deploy.yml).
       - name: Write (TEST)
-        if: matrix.target == 'test'
+        if: steps.reach.outputs.go == 'true' && matrix.target == 'test'
         uses: bcgov/action-oc-runner@09ecfc6141203585ee5fe055a2c6e02b33831971 # v1.7.1
         with:
           oc_namespace: ${{ vars.OC_NAMESPACE }}
@@ -132,7 +166,7 @@ jobs:
       # The narrow token can't mint the pipeline account's token that action-oc-runner logs in with, so kubectl (pre-installed
       # on the runner image) uses it directly with a throwaway kubeconfig.
       - name: Write (PROD)
-        if: matrix.target == 'prod'
+        if: steps.reach.outputs.go == 'true' && matrix.target == 'prod'
         env:
           OC_TOKEN_SHARED_UI: ${{ secrets.OC_TOKEN_SHARED_UI }}
           KUBECONFIG: ${{ runner.temp }}/kubeconfig
@@ -155,14 +189,17 @@ jobs:
 
       # CI's record of this signature, for the next re-sign
       - name: Upload record
+        if: steps.reach.outputs.go == 'true'
         uses: actions/upload-artifact@v7
         with:
-          name: shared-ui-manifest-${{ matrix.target }}
+          name: shared-ui-manifest-${{ matrix.target }}${{ matrix.site == 'golddr' && '-golddr' || '' }}
           path: ${{ env.SHARED_UI_DIR }}/manifest.json
           if-no-files-found: error
 
-      # The kubelet syncs a ConfigMap mount within about a minute; wait up to 3 for the edge to serve the new signature
+      # The kubelet syncs a ConfigMap mount within about a minute; wait up to 3 for the edge to serve the new signature.
+      # On a GoldDR standby the edge is in maintenance but still serves /shared-ui/ (KTD14).
       - name: Wait until live
+        if: steps.reach.outputs.go == 'true'
         run: |
           want="$(scripts/shared-ui-manifest.sh verify "$SHARED_UI_KEYSET" "${SHARED_UI_DIR}/manifest.json" | jq .issuedAt)"
           live_url="${url}/shared-ui/v1/manifest.json"
