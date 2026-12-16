@@ -40,11 +40,20 @@ jobs:
   init:
     name: Initialize
     permissions:
+      # actions: read lists the repository's environments for the deploy order
+      actions: read
       contents: read
       pull-requests: read
     outputs:
       pr: ${{ steps.pr.outputs.pr }}
       tag: ${{ steps.tag.outputs.tag }}
+      active_site: ${{ steps.order.outputs.active_site }}
+      active_environment: ${{ steps.order.outputs.active_environment }}
+      standby_site: ${{ steps.order.outputs.standby_site }}
+      standby_environment: ${{ steps.order.outputs.standby_environment }}
+      standby: ${{ steps.order.outputs.standby }}
+      generation: ${{ steps.order.outputs.generation }}
+      repo2: ${{ steps.order.outputs.repo2 }}
     runs-on: ubuntu-26.04
     timeout-minutes: 5
     steps:
@@ -82,6 +91,21 @@ jobs:
             fi
             echo "${RELEASE}: ${image} (${digest})" | tee -a "${GITHUB_STEP_SUMMARY}"
           done
+
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+
+      # GoldDR (SDG-801, KTD8): the active site deploys first, then the standby. Without PROD's marker (DR not set up),
+      # Gold alone at generation 1, as before; a promote or failback in progress stops the release.
+      - name: Deploy order
+        id: order
+        env:
+          GH_TOKEN: ${{ github.token }}
+          DR_STATE_PUBLIC_KEYS: ${{ vars.DR_STATE_PUBLIC_KEYS_PROD }}
+        run: |
+          GITHUB_ENVIRONMENTS="$(gh api --paginate "repos/${GITHUB_REPOSITORY}/environments" --jq '.environments[].name' | tr '\n' ' ')" \
+            scripts/dr-state.sh plan . prod | tee -a "$GITHUB_OUTPUT" "$GITHUB_STEP_SUMMARY"
 
   # Scans the exact digests init found, so the scan covers what PROD will run
   scan:
@@ -150,11 +174,27 @@ jobs:
           format: table
           exit-code: '1'
 
+  # PROD's approval while GoldDR is active (KTD8): prod-dr has no reviewers, so this job, in prod, gates the GoldDR leg.
+  # While Gold is active, Gold's own leg runs in prod and is the approval, as before.
+  approval:
+    name: PROD Approval (GoldDR active)
+    needs: [init, scan]
+    if: ${{ !cancelled() && needs.init.result == 'success' && (needs.scan.result == 'success' || needs.scan.result == 'skipped') && needs.init.outputs.active_site != 'gold' }}
+    environment: prod
+    permissions: {}
+    runs-on: ubuntu-slim
+    timeout-minutes: 1
+    steps:
+      - name: Approved
+        env:
+          TAG: ${{ needs.init.outputs.tag }}
+        run: echo "Approved ${TAG} for PROD on GoldDR, then Gold as its standby"
+
   deploy-prod:
     name: PROD Deploys (${{ needs.init.outputs.pr }})
-    needs: [init, scan]
-    # scan is skipped only for a rollback dispatched with skip_scan
-    if: ${{ !cancelled() && needs.init.result == 'success' && (needs.scan.result == 'success' || needs.scan.result == 'skipped') }}
+    needs: [init, scan, approval]
+    # scan is skipped only for a rollback dispatched with skip_scan; approval only while Gold is active
+    if: ${{ !cancelled() && needs.init.result == 'success' && (needs.scan.result == 'success' || needs.scan.result == 'skipped') && (needs.approval.result == 'success' || (needs.approval.result == 'skipped' && needs.init.outputs.active_site == 'gold')) }}
     # A called workflow can only narrow these: grant what reusable-deploy.yml requests
     permissions:
       actions: read
@@ -168,13 +208,63 @@ jobs:
       tag: ${{ needs.init.outputs.pr }}
       shared_ui_floor: ${{ vars.SHARED_UI_FLOOR_PROD }}
       shared_ui_version: ${{ needs.init.outputs.tag }}
+      site: ${{ needs.init.outputs.active_site }}
+      github_environment: ${{ needs.init.outputs.active_environment }}
+      generation: ${{ needs.init.outputs.generation }}
+      repo2: ${{ needs.init.outputs.repo2 }}
 
-  # Same as merge.yml's monitor-prod; no-ops if SYSDIG_API_TOKEN is unset
+  # The standby site, on the digests the active site just deployed. Skipped while its environment isn't configured;
+  # never fails the release (KTD8). While GoldDR is active, this is Gold's leg in prod, which asks for its own approval.
+  deploy-prod-standby:
+    name: PROD Standby (${{ needs.init.outputs.standby_site }})
+    needs: [init, deploy-prod]
+    if: ${{ !cancelled() && needs.deploy-prod.result == 'success' && needs.init.outputs.standby == 'deploy' }}
+    permissions:
+      actions: read
+      contents: read
+    uses: ./.github/workflows/reusable-deploy.yml
+    secrets: inherit
+    with:
+      environment: prod
+      target: prod
+      tag: ${{ needs.init.outputs.pr }}
+      shared_ui_floor: ${{ vars.SHARED_UI_FLOOR_PROD }}
+      shared_ui_version: ${{ needs.init.outputs.tag }}
+      site: ${{ needs.init.outputs.standby_site }}
+      role: standby
+      github_environment: ${{ needs.init.outputs.standby_environment }}
+      generation: ${{ needs.init.outputs.generation }}
+      repo2: ${{ needs.init.outputs.repo2 }}
+      image_digests: ${{ needs.deploy-prod.outputs.image_digests }}
+      standby_leg: true
+
+  standby-prod-notify:
+    name: Notify (PROD standby failed)
+    needs: [deploy-prod-standby]
+    if: ${{ always() && needs.deploy-prod-standby.result != 'skipped' && needs.deploy-prod-standby.outputs.result != 'deployed' && needs.deploy-prod-standby.outputs.result != 'skipped' }}
+    runs-on: ubuntu-26.04
+    timeout-minutes: 5
+    permissions:
+      contents: read
+      issues: write
+    steps:
+      # workflow-notifier reads CODEOWNERS from the workspace
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: bcgov/actions/workflow-notifier@32a9fac5afe745cca5b5ea52daf84261eaadf4b4 # v0.17.1
+        with:
+          title: 'PROD standby deploy failed'
+          notify_author: 'false'
+          notify_codeowners: 'true'
+
+  # Same as merge.yml's monitor-prod; no-ops if SYSDIG_API_TOKEN is unset. Gold only: GoldDR's namespace has the same
+  # name, so its alerts would replace Gold's (SDG-801).
   monitor-prod:
     name: Sysdig Monitor (PROD)
-    needs: [deploy-prod]
+    needs: [init, deploy-prod]
     # A skipped scan would otherwise skip this job too
-    if: ${{ !cancelled() && needs.deploy-prod.result == 'success' }}
+    if: ${{ !cancelled() && needs.deploy-prod.result == 'success' && needs.init.outputs.active_site == 'gold' }}
     runs-on: ubuntu-26.04
     environment: prod
     permissions:

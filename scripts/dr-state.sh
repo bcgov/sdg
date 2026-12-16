@@ -14,6 +14,7 @@
 #                                              <head> and push without force: a moved branch head refuses it
 #   check-head <clone> <target>                verify origin/dr-state's marker, and that its sequence is above its
 #                                              parent commit's
+#   plan <clone> <target>                      the order a release or merge deploys the sites in (below)
 #   guard                                      the pre-Helm guard (below)
 #
 # Envelope: {"keyId", "payload", "sig"}, as shared-ui's manifest: payload is the base64url of the payload's exact bytes,
@@ -118,6 +119,9 @@ sign() {
     --arg sig "$(b64url < "$tmp/sig")" '{keyId: $keyId, payload: $payload, sig: $sig}'
 }
 
+# fetch_state <clone>: origin's dr-state into origin/dr-state, also in a shallow single-branch checkout
+fetch_state() { git -C "$1" fetch -q origin +refs/heads/dr-state:refs/remotes/origin/dr-state || die "can't fetch dr-state"; }
+
 # sequence_at <clone> <rev> <target>: the verified sequence of <target>.json at <rev>, 0 when the file isn't there
 sequence_at() {
   local file
@@ -130,7 +134,7 @@ write() {
   local clone="$1" target="$2" envelope="$3" head="$4" current next
   target_ok "$target"
   next="$(verify "$target" "$envelope" | jq .sequence)" || die "the new marker doesn't verify"
-  git -C "$clone" fetch -q origin dr-state || die "can't fetch dr-state"
+  fetch_state "$clone"
   [ "$(git -C "$clone" rev-parse origin/dr-state)" = "$head" ] || die "stale head: dr-state is no longer ${head}"
   current="$(sequence_at "$clone" "$head" "$target")" || die "the current ${target} marker doesn't verify"
   [ "$next" -gt "$current" ] || die "sequence ${next} is not above the current ${current}"
@@ -146,7 +150,7 @@ write() {
 check_head() {
   local clone="$1" target="$2" file head parent
   target_ok "$target"
-  git -C "$clone" fetch -q origin dr-state || die "can't fetch dr-state"
+  fetch_state "$clone"
   head="$(git -C "$clone" rev-parse origin/dr-state)"
   file="$(mktemp "$WORK/f.XXXXXX")"
   git -C "$clone" show "$head:$target.json" > "$file" 2>/dev/null || refuse "no ${target} marker"
@@ -155,6 +159,42 @@ check_head() {
     && [ "$(sequence_at "$clone" "$head" "$target")" -le "$(sequence_at "$clone" "$parent" "$target")" ]; then
     refuse "the head's ${target} sequence is not above its parent's"
   fi
+}
+
+# plan <clone> <target> (KTD8): which site a release or merge deploys first, from origin's dr-state head, as
+# active_site=, active_environment=, standby_site=, standby_environment=, standby=deploy|skip, generation=, repo2=,
+# sequence= and reason= lines. GITHUB_ENVIRONMENTS lists the repository's GitHub environments (space-separated); Gold's
+# is the target's own, GoldDR's <target>-dr. Without the branch or the target's marker (DR not set up), Gold is active at
+# generation 1 with no standby leg. A marker must pass check-head; a promote or failback in progress stops the deploy;
+# an unconfigured standby environment skips its leg, and an unconfigured active one stops.
+plan() {
+  local clone="$1" target="$2" rc=0 payload active standby envs=" ${GITHUB_ENVIRONMENTS:-} " leg=deploy reason=''
+  target_ok "$target"
+  git -C "$clone" ls-remote --exit-code origin refs/heads/dr-state >/dev/null 2>&1 || rc=$?
+  [ "$rc" = 0 ] || [ "$rc" = 2 ] || die "plan: can't read origin's branches"
+  if [ "$rc" = 0 ]; then fetch_state "$clone"; fi
+  if [ "$rc" = 2 ] || ! git -C "$clone" cat-file -e "origin/dr-state:${target}.json" 2>/dev/null; then
+    payload="$(initial "$target")" leg=skip reason="no ${target} marker: DR isn't set up"
+  else
+    payload="$(check_head "$clone" "$target")" || exit 1
+    [ "$(jq -r .run <<< "$payload")" = null ] \
+      || die "plan: a $(jq -r .run.kind <<< "$payload") is in progress (step $(jq -r .run.step <<< "$payload")); deploy after it ends"
+  fi
+  active="$(jq -r .active <<< "$payload")"
+  standby="$([ "$active" = gold ] && echo golddr || echo gold)"
+  site_env() { if [ "$1" = gold ]; then echo "$target"; else echo "${target}-dr"; fi; }
+  [[ "$envs" == *" $(site_env "$active") "* ]] \
+    || die "plan: the marker names ${active} active and its environment $(site_env "$active") isn't configured"
+  if [ "$leg" = deploy ] && [[ "$envs" != *" $(site_env "$standby") "* ]]; then
+    leg=skip reason="the standby's environment $(site_env "$standby") isn't configured"
+  fi
+  echo "active_site=${active}"
+  echo "active_environment=$(site_env "$active")"
+  echo "standby_site=${standby}"
+  echo "standby_environment=$(site_env "$standby")"
+  echo "standby=${leg}"
+  jq -r '"generation=\(.generation)", "repo2=\(.repo2)", "sequence=\(.sequence)"' <<< "$payload"
+  echo "reason=${reason}"
 }
 
 # guard (KTD2): before Helm, the live PostgresCluster must match the deploy's role and the marker's repo2 generation.
@@ -193,6 +233,7 @@ case "${1:-}" in
   sign) [ $# -eq 3 ] || die "Usage: $0 sign <target> <payload file>"; sign "$2" "$3" ;;
   write) [ $# -eq 5 ] || die "Usage: $0 write <clone> <target> <envelope> <expected head>"; write "$2" "$3" "$4" "$5" ;;
   check-head) [ $# -eq 3 ] || die "Usage: $0 check-head <clone> <target>"; check_head "$2" "$3" ;;
+  plan) [ $# -eq 3 ] || die "Usage: $0 plan <clone> <target>"; plan "$2" "$3" ;;
   guard) guard ;;
-  *) die "Usage: $0 verify|resolve|initial|sign|write|check-head|guard ..." ;;
+  *) die "Usage: $0 verify|resolve|initial|sign|write|check-head|plan|guard ..." ;;
 esac

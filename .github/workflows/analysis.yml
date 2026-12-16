@@ -162,11 +162,18 @@ jobs:
           "${RUNNER_TEMP}/actionlint" -color
       - name: PR type labels
         run: scripts/label-pr-types.test.sh
-      # The GoldDR marker, its guard, and the gate and agent that read it (SDG-801)
-      - name: DR marker, gate and agent
+      # shared-ui-manifest.test.sh runs the signer with Node's type stripping
+      - uses: actions/setup-node@v7
+        with:
+          node-version-file: .node-version
+      # The deploy's cluster steps and the shared-ui record lookup, the GoldDR marker, its guard and deploy order, and the
+      # gate and agent that read it (SDG-801)
+      - name: Deploy and DR scripts
         run: |
-          scripts/dr-state.test.sh
+          scripts/deploy.test.sh
           scripts/deploy-preflight.test.sh
+          scripts/shared-ui-manifest.test.sh
+          scripts/dr-state.test.sh
           packages/database/dr-agent/dr-agent.test.sh
 
   # https://github.com/marketplace/actions/aqua-security-trivy

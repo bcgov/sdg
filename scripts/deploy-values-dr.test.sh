@@ -145,4 +145,40 @@ golddr_standby_env
 export DR_STATE_PUBLIC_KEYS="${DR_KEY}"$'\n''  injected: true'
 fails_naming "DR_STATE_PUBLIC_KEYS with anything but PEM lines fails" DR_STATE_PUBLIC_KEYS
 
+# The marker's repo2 generation and state (KTD6)
+prod_env
+expect_none() { if grep -qF -- "$3" <<< "$2"; then echo "FAIL: $1: has '$3'"; FAILED=1; else echo "PASS: $1"; fi; }
+expect_none "generation 1 (the default) keeps today's repo2 path" "$("$SCRIPT" values)" "generation:"
+export DR_GENERATION=3
+expect "DR_GENERATION moves repo2 to that generation" "$(block postgres "$("$SCRIPT" values)")" "      generation: 3"
+export DR_REPO2=detached
+values="$("$SCRIPT" values)"
+expect_none "a detached repo2 is left out of the PostgresCluster" "$(block postgres "$values")" "endpoint:"
+expect_none "a detached repo2 has no generation" "$values" "generation:"
+golddr_standby_env
+export DR_REPO2=detached
+fails_naming "a standby with repo2 detached fails" "repo2 attached"
+base_env
+export TARGET=test ENVIRONMENT=test OC_NAMESPACE=d62e77-test DR_GENERATION=2
+fails_naming "a generation above 1 without the off-cluster repo fails" DR_GENERATION
+rejects "DR_GENERATION 0 is rejected" DR_GENERATION 0
+rejects "DR_GENERATION must be a number" DR_GENERATION 2x
+rejects "DR_REPO2 must be attached or detached" DR_REPO2 gone
+
+# The standby leg's digests (KTD8)
+D1="sha256:$(printf 'a%.0s' {1..64})"
+D2="sha256:$(printf '0%.0s' {1..64})"
+base_env
+export IMAGE_DIGESTS="{\"core-api\":\"${D1}\",\"dr-agent\":\"${D2}\"}"
+image="$(sed -n '/^  image:$/,/^  [a-z]/p' <<< "$("$SCRIPT" values)")"
+expect "IMAGE_DIGESTS pins core-api" "$image" "      core-api: \"${D1}\""
+expect "IMAGE_DIGESTS pins the dr-agent" "$image" "      dr-agent: \"${D2}\""
+expect "IMAGE_DIGESTS keeps the tag for the rest" "$image" '    tag: "0123abc"'
+rejects "IMAGE_DIGESTS refuses an unknown image" IMAGE_DIGESTS "{\"other\":\"${D1}\"}"
+rejects "IMAGE_DIGESTS refuses a tag for a digest" IMAGE_DIGESTS '{"core-api":"latest"}'
+rejects "IMAGE_DIGESTS refuses a short digest" IMAGE_DIGESTS '{"core-api":"sha256:abc"}'
+rejects "IMAGE_DIGESTS refuses YAML smuggled into a value" IMAGE_DIGESTS "{\"core-api\":\"${D1}\\n  injected: true\"}"
+rejects "IMAGE_DIGESTS must be a JSON object" IMAGE_DIGESTS "core-api=${D1}"
+rejects "IMAGE_DIGESTS refuses an empty object" IMAGE_DIGESTS '{}'
+
 exit "$FAILED"

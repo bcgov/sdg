@@ -25,6 +25,7 @@ base_env() {
   export MAINTENANCE_MODE='' CONSOLE_ALLOWED_RANGES=''
   export PGBACKREST_S3_ENDPOINT='' PGBACKREST_S3_BUCKET='' PGBACKREST_S3_REGION='' PGBACKREST_S3_PATH=''
   export SITE='' ROLE='' DR_ENABLED='' DR_PEER_ADDRESS='' DR_PEER_PORT='' POSTGRES_CUSTOM_TLS='' DR_STATE_PUBLIC_KEYS=''
+  export DR_GENERATION='' DR_REPO2='' IMAGE_DIGESTS=''
   export OC_NAMESPACE=d62e77-dev OC_SERVER=https://api.gold.devops.gov.bc.ca:6443
   export KEYCLOAK_ISSUER_URL=https://dev.loginproxy.gov.bc.ca/auth/realms/standard KEYCLOAK_CLIENT_ID=sdg-1234
   export KEYCLOAK_CONSOLE_CLIENT_ID=sdg-console-5678

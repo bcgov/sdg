@@ -234,3 +234,25 @@ tests:
           any: true
           content:
             name: dr-status
+
+  - it: pins core-api and the migrator to digests when global.image.digests has them (SDG-801, the standby leg)
+    template: templates/deployment.yaml
+    set:
+      global.image.digests:
+        core-api: sha256:1111111111111111111111111111111111111111111111111111111111111111
+        database: sha256:2222222222222222222222222222222222222222222222222222222222222222
+    asserts:
+      - equal:
+          path: spec.template.spec.containers[0].image
+          value: ghcr.io/acme/sdg/core-api@sha256:1111111111111111111111111111111111111111111111111111111111111111
+      - equal:
+          path: spec.template.spec.initContainers[0].image
+          value: ghcr.io/acme/sdg/database@sha256:2222222222222222222222222222222222222222222222222222222222222222
+
+  - it: refuses a digest that isn't sha256
+    template: templates/deployment.yaml
+    set:
+      global.image.digests.core-api: latest
+    asserts:
+      - failedTemplate:
+          errorMessage: global.image.digests.core-api must be sha256:<64 hex digits>

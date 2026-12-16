@@ -28,6 +28,37 @@ on:
         description: The shared-ui release's display label in the signed manifest, e.g. pr-123 or a release tag
         required: true
         type: string
+      # GoldDR (SDG-801, KTD2, KTD8): merge.yml and release.yml set these from the active-site marker
+      # (scripts/dr-state.sh plan); PRs keep the defaults.
+      site:
+        description: gold or golddr; must match the GitHub environment's OC_SERVER
+        default: gold
+        type: string
+      role:
+        description: primary or standby; only promote and failback change a site's role
+        default: primary
+        type: string
+      generation:
+        description: The marker's repo2 generation (KTD6)
+        default: '1'
+        type: string
+      repo2:
+        description: The marker's repo2 state, attached or detached (KTD6)
+        default: attached
+        type: string
+      github_environment:
+        description: The GitHub environment holding the site's credentials (test-dr or prod-dr on GoldDR); default environment
+        default: ''
+        type: string
+      image_digests:
+        description: JSON object of image name to digest to deploy (the active site's deployed-images); default, the tag's
+        default: ''
+        type: string
+      standby_leg:
+        description: The standby site's deploy (KTD8). A failure leaves the caller's run green (it reads `result` and
+          notifies), and an unreachable cluster skips it with a warning.
+        default: false
+        type: boolean
 
     secrets:
       oc_token:
@@ -51,13 +82,21 @@ on:
       gateway_url:
         description: Public URL of the gateway host
         value: ${{ jobs.deploy.outputs.gateway_url }}
+      image_digests:
+        description: JSON object of image name to digest this deploy ran (TEST and PROD); the standby leg's input
+        value: ${{ jobs.deploy.outputs.image_digests }}
+      result:
+        description: deployed, skipped (the standby's cluster didn't answer) or failed
+        value: ${{ jobs.deploy.outputs.result }}
 
 permissions: {}
 
 jobs:
   deploy:
-    name: Helm (${{ inputs.target }})
-    environment: ${{ inputs.environment }}
+    name: Helm (${{ inputs.target }}${{ inputs.site == 'golddr' && ', GoldDR' || '' }}${{ inputs.role == 'standby' && ' standby' || '' }})
+    environment: ${{ inputs.github_environment || inputs.environment }}
+    # The standby leg never fails the caller's run; its `result` output says what happened (KTD8)
+    continue-on-error: ${{ inputs.standby_leg }}
     permissions:
       # actions: read finds the previous signing record after a failed upgrade (scripts/shared-ui-manifest.sh record)
       actions: read
@@ -67,6 +106,8 @@ jobs:
       url: ${{ steps.vars.outputs.url }}
       console_url: ${{ steps.vars.outputs.console_url }}
       gateway_url: ${{ steps.vars.outputs.gateway_url }}
+      image_digests: ${{ steps.digests.outputs.image_digests }}
+      result: ${{ steps.result.outputs.result }}
     runs-on: ubuntu-26.04
     timeout-minutes: 25
     env:
@@ -101,8 +142,13 @@ jobs:
       # scripts/deploy-values.sh). Both unset: PGO's certificates and no DR path, as before.
       POSTGRES_CUSTOM_TLS: ${{ vars.POSTGRES_CUSTOM_TLS }}
       DR_ENABLED: ${{ vars.DR_ENABLED }}
-      # The active-site marker's trusted public keys (PEM), for the APIs' dr-gate and the dr-agent (KTD1, KTD7)
-      DR_STATE_PUBLIC_KEYS: ${{ vars.DR_STATE_PUBLIC_KEYS }}
+      # The target's marker public keys (PEM), for the APIs' dr-gate and the dr-agent (KTD1, KTD7). Repository
+      # variables, one per target, since merge.yml and release.yml verify the marker before entering any environment.
+      DR_STATE_PUBLIC_KEYS: ${{ inputs.environment == 'prod' && vars.DR_STATE_PUBLIC_KEYS_PROD || inputs.environment == 'test' && vars.DR_STATE_PUBLIC_KEYS_TEST || '' }}
+      SITE: ${{ inputs.site }}
+      ROLE: ${{ inputs.role }}
+      DR_GENERATION: ${{ inputs.generation }}
+      DR_REPO2: ${{ inputs.repo2 }}
       # The keyset whose loader the environment serves (KTD5) and whose key signs its manifest
       SHARED_UI_KEYSET: ${{ inputs.environment || 'pr' }}
       SHARED_UI_FLOOR: ${{ inputs.shared_ui_floor }}
@@ -110,6 +156,44 @@ jobs:
       - uses: actions/checkout@v7
         with:
           persist-credentials: false
+
+      # The standby's cluster may be the one that's down (KTD8): any HTTP answer from its API counts as reachable
+      - name: Cluster reachable
+        id: reach
+        run: |
+          code=200
+          [ "$STANDBY_LEG" != true ] || code="$(curl -s -o /dev/null -w '%{http_code}' --max-time 20 "${OC_SERVER}/version" || true)"
+          if [ "${code:-000}" = 000 ]; then
+            echo "::warning::${OC_SERVER} didn't answer: skipping the ${SITE} standby deploy"
+            echo "go=false" >> "$GITHUB_OUTPUT"
+          else
+            echo "go=true" >> "$GITHUB_OUTPUT"
+          fi
+        env:
+          STANDBY_LEG: ${{ inputs.standby_leg }}
+
+      # TEST and PROD deploy digests, not tags: the ones the caller passed (the standby leg), or those the tag names now,
+      # which become this run's deployed-images record. PRs deploy their tag.
+      - name: Image digests
+        id: digests
+        if: inputs.environment != ''
+        env:
+          GIVEN: ${{ inputs.image_digests }}
+        run: |
+          if [ -n "$GIVEN" ]; then
+            # One line of JSON, so it can't add anything to $GITHUB_ENV; deploy-values.sh checks names and digests
+            digests="$(jq -c . <<< "$GIVEN")"
+          else
+            digests='{}'
+            for package in portal-web portal-api console-web console-api gateway-api core-api shared-ui database edge pg-tunnel dr-agent; do
+              image="ghcr.io/${REPOSITORY,,}/${package}:${TAG}"
+              digest="$(docker buildx imagetools inspect "$image" --format '{{.Manifest.Digest}}')"
+              digests="$(jq -c --arg p "$package" --arg d "$digest" '.[$p] = $d' <<< "$digests")"
+            done
+          fi
+          echo "IMAGE_DIGESTS=${digests}" >> "$GITHUB_ENV"
+          echo "image_digests=${digests}" >> "$GITHUB_OUTPUT"
+          jq . <<< "$digests"
 
       # Release name, URLs and values file come from one script, shared with scripts/charts-test.sh;
       # release=, url=, console_url=, gateway_url= and values_file= become step outputs and env vars below
@@ -135,7 +219,7 @@ jobs:
       - name: Shared UI signing needed
         id: shared_ui
         env:
-          SIGN: ${{ inputs.triggers == '' || steps.triggers.outputs.triggered == 'true' }}
+          SIGN: ${{ steps.reach.outputs.go == 'true' && (inputs.triggers == '' || steps.triggers.outputs.triggered == 'true') }}
         run: echo "sign=${SIGN}" >> "$GITHUB_OUTPUT"
 
       - uses: actions/setup-node@v7
@@ -184,71 +268,41 @@ jobs:
 
       # The charts are verified with Helm 4; the runner image ships Helm 3
       - uses: azure/setup-helm@2f5e7bc67f1f9972ab16657bb795f36d8f04de0e # v5.1.0
+        if: steps.reach.outputs.go == 'true'
         with:
           version: v4.3.3
 
+      # scripts/deploy.sh: pending-release recovery, the Secret and marker guards, Helm and the manifest patch, and a
+      # standby's check (SDG-801)
       - name: Deploy
         id: deploy
+        if: steps.reach.outputs.go == 'true'
         uses: bcgov/action-oc-runner@09ecfc6141203585ee5fe055a2c6e02b33831971 # v1.7.1
         with:
           oc_namespace: ${{ vars.OC_NAMESPACE }}
           oc_server: ${{ vars.OC_SERVER }}
           oc_token: ${{ secrets.oc_token }}
           triggers: ${{ inputs.triggers }}
-          commands: |
-            # A cancelled run leaves the release pending-*, which blocks every later upgrade
-            status="$(helm status "$release" -o json 2>/dev/null | jq -r .info.status || true)"
-            if [[ "$status" == pending-* ]]; then
-              echo "Release ${release} is ${status}; rolling back"
-              helm rollback "$release" --server-side=true --force-conflicts --wait --timeout 5m \
-                || helm uninstall "$release" --wait --timeout 5m
-            fi
+          commands: scripts/deploy.sh
 
-            # Secrets no chart renders (pgBackRest, the target's CA, the DR tunnel): PGO and the tunnel can't start without
-            # them, so stop before Helm touches the database (docs/runbooks/database-backup-restore.md)
-            scripts/deploy-preflight.sh
-
-            # file:// dependencies: leaf charts before the umbrella, which packages them
-            for chart in portal-web portal-api console-web console-api gateway-api core-api shared-ui edge postgres dr-agent sdg; do
-              helm dependency build "charts/${chart}" > /dev/null
-            done
-
-            # On an upgrade where a live manifest ConfigMap already exists, keep the live manifest untouched while Helm
-            # rolls out the new pods so old pods never serve a manifest pointing at a bundle hash they don't ship (nor
-            # break for up to 15m if the new pod fails to become Ready). Once helm upgrade succeeds, patch the ConfigMap
-            # with the newly signed manifest.
-            helm_manifest="${SHARED_UI_DIR}/manifest.json"
-            defer_manifest_patch=false
-            if oc get configmap "${release}-shared-ui-manifest" -o jsonpath='{.data.manifest\.json}' > "${SHARED_UI_DIR}/live-manifest.json" 2>/dev/null \
-              && [ -s "${SHARED_UI_DIR}/live-manifest.json" ]; then
-              helm_manifest="${SHARED_UI_DIR}/live-manifest.json"
-              defer_manifest_patch=true
-            fi
-
-            # A first install waits for PGO's cluster and the migrator's retries. Server-side apply with forced
-            # conflicts: the re-signer patches the manifest ConfigMap under its own field manager (shared-ui-resign.yml),
-            # and the chart's values must win again here, as with client-side apply. A failed upgrade's rollback
-            # inherits both flags.
-            helm upgrade --install "$release" charts/sdg \
-              -f "$values_file" -f "$DEPLOY_VALUES" \
-              --set-file "shared-ui.manifest=${helm_manifest}" \
-              --server-side=true --force-conflicts \
-              --rollback-on-failure --timeout 15m
-
-            if [ "$defer_manifest_patch" = true ]; then
-              jq -n --rawfile manifest "${SHARED_UI_DIR}/manifest.json" '{data: {"manifest.json": $manifest}}' \
-                > "${SHARED_UI_DIR}/deploy-patch.json"
-              oc patch configmap "${release}-shared-ui-manifest" --type=merge --field-manager=shared-ui-deploy \
-                --patch-file "${SHARED_UI_DIR}/deploy-patch.json"
-            fi
-            helm status "$release"
+      # What this run deployed, by digest: the standby leg's and promote's input (KTD8)
+      - name: Deployed images
+        if: steps.deploy.outputs.triggered == 'true' && inputs.environment != ''
+        run: jq . <<< "$IMAGE_DIGESTS" > "${RUNNER_TEMP}/images.json"
+      - name: Upload deployed images record
+        if: steps.deploy.outputs.triggered == 'true' && inputs.environment != ''
+        uses: actions/upload-artifact@v7
+        with:
+          name: deployed-images-${{ inputs.target }}${{ inputs.site == 'golddr' && '-golddr' || '' }}
+          path: ${{ runner.temp }}/images.json
+          if-no-files-found: error
 
       # CI's record of this signature, which the re-signer (shared-ui-resign.yml) and a later failed deploy re-sign from
       - name: Upload shared-ui record
         if: steps.deploy.outputs.triggered == 'true'
         uses: actions/upload-artifact@v7
         with:
-          name: shared-ui-manifest-${{ inputs.target }}
+          name: shared-ui-manifest-${{ inputs.target }}${{ inputs.site == 'golddr' && '-golddr' || '' }}
           path: ${{ env.SHARED_UI_DIR }}/manifest.json
           if-no-files-found: error
 
@@ -265,7 +319,7 @@ jobs:
           SHARED_UI_SIGNING_KEY: ${{ secrets.shared_ui_signing_key }}
           SHARED_UI_SIGNING_KEY_ID: ${{ vars.SHARED_UI_SIGNING_KEY_ID }}
         run: |
-          scripts/shared-ui-manifest.sh record "$TARGET" "${SHARED_UI_DIR}/previous"
+          scripts/shared-ui-manifest.sh record "$TARGET" "${SHARED_UI_DIR}/previous" "$SITE"
           mkdir -p "${SHARED_UI_DIR}/restored"
           # Confirm the restored ConfigMap carries the same release sequence as CI's record before patching, and guard
           # the patch with its resourceVersion (still logged in as action-oc-runner left it; its token lasts 25 minutes).
@@ -290,6 +344,18 @@ jobs:
         if: failure() && steps.resign.outcome == 'success'
         uses: actions/upload-artifact@v7
         with:
-          name: shared-ui-manifest-${{ inputs.target }}
+          name: shared-ui-manifest-${{ inputs.target }}${{ inputs.site == 'golddr' && '-golddr' || '' }}
           path: ${{ env.SHARED_UI_DIR }}/restored/manifest.json
           if-no-files-found: error
+
+      - name: Result
+        id: result
+        if: always()
+        env:
+          GO: ${{ steps.reach.outputs.go }}
+          STATUS: ${{ job.status }}
+        run: |
+          if [ "$GO" = false ]; then result=skipped
+          elif [ "$STATUS" = success ]; then result=deployed
+          else result=failed; fi
+          echo "result=${result}" >> "$GITHUB_OUTPUT"

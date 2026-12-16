@@ -50,14 +50,24 @@ app.kubernetes.io/component: {{ . }}
 {{- end -}}
 
 {{/*
-<registry>/<name>:<tag>. Registry and tag fall back to global.image; both are required.
+<registry>/<name>:<tag>, or <registry>/<name>@<digest> when global.image.digests has one for <name> (SDG-801: the
+standby site runs exactly the digests the active site deployed). Registry and tag fall back to global.image; both are
+required.
 Usage: include "common.image" (dict "image" .Values.image "context" $)
 */}}
 {{- define "common.image" -}}
 {{- $global := (.context.Values.global | default dict).image | default dict -}}
 {{- $registry := .image.registry | default $global.registry | required "image registry is required: set global.image.registry (or image.registry)" -}}
 {{- $tag := .image.tag | default $global.tag | required "image tag is required: set global.image.tag (or image.tag)" -}}
+{{- $digest := index ($global.digests | default dict) .image.name | default "" -}}
+{{- if $digest -}}
+{{- if not (regexMatch "^sha256:[0-9a-f]{64}$" $digest) -}}
+{{- fail (printf "global.image.digests.%s must be sha256:<64 hex digits>" .image.name) -}}
+{{- end -}}
+{{- printf "%s/%s@%s" (trimSuffix "/" $registry) .image.name $digest -}}
+{{- else -}}
 {{- printf "%s/%s:%s" (trimSuffix "/" $registry) .image.name $tag -}}
+{{- end -}}
 {{- end -}}
 
 {{/* OpenShift's restricted-v2 SCC assigns runAsUser and fsGroup, so neither is set. */}}

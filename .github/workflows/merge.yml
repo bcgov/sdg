@@ -20,15 +20,40 @@ jobs:
   init:
     name: Initialize
     permissions:
+      # actions: read lists the repository's environments for the deploy order
+      actions: read
       contents: read
       pull-requests: read
     outputs:
       pr: ${{ steps.pr.outputs.pr }}
+      active_site: ${{ steps.order.outputs.active_site }}
+      active_environment: ${{ steps.order.outputs.active_environment }}
+      standby_site: ${{ steps.order.outputs.standby_site }}
+      standby_environment: ${{ steps.order.outputs.standby_environment }}
+      standby: ${{ steps.order.outputs.standby }}
+      generation: ${{ steps.order.outputs.generation }}
+      repo2: ${{ steps.order.outputs.repo2 }}
     runs-on: ubuntu-26.04
     steps:
       # Get PR number for squash merges to main
       - id: pr
         uses: bcgov/action-get-pr@28b0adf8e4d40720d41f9c87356ce24b0a4bd6af # v0.3.1
+
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+
+      # GoldDR (SDG-801, KTD8): the active site deploys first, then the standby. Without TEST's marker (DR not set up),
+      # Gold alone at generation 1, as before; a promote or failback in progress stops the merge.
+      - name: Deploy order
+        id: order
+        env:
+          GH_TOKEN: ${{ github.token }}
+          DR_STATE_PUBLIC_KEYS: ${{ vars.DR_STATE_PUBLIC_KEYS_TEST }}
+        run: |
+          GITHUB_ENVIRONMENTS="$(gh api --paginate "repos/${GITHUB_REPOSITORY}/environments" --jq '.environments[].name' | tr '\n' ' ')" \
+            scripts/dr-state.sh plan . test | tee -a "$GITHUB_OUTPUT" "$GITHUB_STEP_SUMMARY"
+
   deploy-test:
     name: TEST Deploys (${{ needs.init.outputs.pr }})
     needs: [init]
@@ -45,6 +70,55 @@ jobs:
       tag: ${{ needs.init.outputs.pr }}
       shared_ui_floor: ${{ vars.SHARED_UI_FLOOR_TEST }}
       shared_ui_version: pr-${{ needs.init.outputs.pr }}
+      site: ${{ needs.init.outputs.active_site }}
+      github_environment: ${{ needs.init.outputs.active_environment }}
+      generation: ${{ needs.init.outputs.generation }}
+      repo2: ${{ needs.init.outputs.repo2 }}
+
+  # The standby site, on the digests the active site just deployed. Skipped while its environment isn't configured;
+  # never fails the merge (KTD8).
+  deploy-test-standby:
+    name: TEST Standby (${{ needs.init.outputs.standby_site }})
+    needs: [init, deploy-test]
+    if: needs.init.outputs.standby == 'deploy'
+    permissions:
+      actions: read
+      contents: read
+    uses: ./.github/workflows/reusable-deploy.yml
+    secrets: inherit
+    with:
+      environment: test
+      target: test
+      tag: ${{ needs.init.outputs.pr }}
+      shared_ui_floor: ${{ vars.SHARED_UI_FLOOR_TEST }}
+      shared_ui_version: pr-${{ needs.init.outputs.pr }}
+      site: ${{ needs.init.outputs.standby_site }}
+      role: standby
+      github_environment: ${{ needs.init.outputs.standby_environment }}
+      generation: ${{ needs.init.outputs.generation }}
+      repo2: ${{ needs.init.outputs.repo2 }}
+      image_digests: ${{ needs.deploy-test.outputs.image_digests }}
+      standby_leg: true
+
+  standby-test-notify:
+    name: Notify (TEST standby failed)
+    needs: [deploy-test-standby]
+    if: always() && needs.deploy-test-standby.result != 'skipped' && needs.deploy-test-standby.outputs.result != 'deployed' && needs.deploy-test-standby.outputs.result != 'skipped'
+    runs-on: ubuntu-26.04
+    timeout-minutes: 5
+    permissions:
+      contents: read
+      issues: write
+    steps:
+      # workflow-notifier reads CODEOWNERS from the workspace
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: bcgov/actions/workflow-notifier@32a9fac5afe745cca5b5ea52daf84261eaadf4b4 # v0.17.1
+        with:
+          title: 'TEST standby deploy failed'
+          notify_author: 'false'
+          notify_codeowners: 'true'
 
   tests:
     name: Tests

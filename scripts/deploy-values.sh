@@ -39,8 +39,13 @@
 #   DR_ENABLED           true renders the cross-cluster path (charts/postgres dr); test and prod only. A standby needs it.
 #   DR_PEER_ADDRESS, DR_PEER_PORT  the peer cluster's F5 address and the port Porter gave the claim; both or neither,
 #                        and both for a standby. Unset on Gold until the claim exists.
-#   DR_STATE_PUBLIC_KEYS the active-site marker's trusted PEM public keys; required with DR_ENABLED, which adds the
-#                        APIs' dr-gate and the dr-agent (KTD7) reading the marker from the repository's dr-state branch.
+#   DR_STATE_PUBLIC_KEYS the target's marker public keys (PEM; the workflows pass DR_STATE_PUBLIC_KEYS_TEST or _PROD);
+#                        required with DR_ENABLED, which adds the APIs' dr-gate and the dr-agent (KTD7) reading the
+#                        marker from the repository's dr-state branch.
+#   DR_GENERATION, DR_REPO2  the marker's repo2 generation (default 1, today's path; N moves repo2 to <path>-g<N>) and
+#                        state (attached, the default, or detached, which leaves repo2 out; primary only). KTD6.
+#   IMAGE_DIGESTS        optional JSON object, image name to sha256 digest: deploy those digests, not TAG (the standby
+#                        leg runs exactly what the active site's run deployed).
 #   POSTGRES_CUSTOM_TLS  true points Postgres at <release>-postgres-tls and <release>-postgres-replication-tls (Secrets
 #                        from the target's CA); DR_ENABLED needs it.
 # `outputs` needs only TARGET, ENVIRONMENT, REPOSITORY, OC_SERVER and SITE.
@@ -166,7 +171,7 @@ case "${1:-}" in
 global:
   image:
     registry: "ghcr.io/${repository}"
-    tag: "${TAG}"
+    tag: "${TAG}"${image_digests}
   host: "${host}"
   consoleHost: "${console_host}"
   gatewayHost: "${gateway_host}"${tls_global}${dr_global}${observability}

@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # Tests scripts/dr-state.sh (SDG-801, KTD1, KTD2): marker verification, the compare-and-swap write against a local bare
-# repository, the head check, and the pre-Helm guard against a stub `oc`.
+# repository, the head check, the pre-Helm guard against a stub `oc`, and the deploy-order plan.
 #
 # Usage: scripts/dr-state.test.sh
 set -uo pipefail
@@ -129,5 +129,63 @@ refuses "repo2 still configured while the marker says detached" "detached" \
   guard OC_STUB=gen2.json ROLE=primary DR_GENERATION=2 DR_REPO2=detached
 refuses "an unreadable PostgresCluster" "can't read" guard OC_STUB=fail ROLE=primary
 accepts "no PostgresCluster yet" guard OC_STUB=none ROLE=standby
+
+echo "Plan"
+# state_repo <name> [<target>:<envelope>...]: a bare origin <name>.git with a main branch and, given markers, a dr-state
+# branch committing each in turn; then a shallow single-branch clone of main, as actions/checkout makes
+state_repo() {
+  local name="$1" spec
+  shift
+  git init -q --bare "$name.git" && git clone -q "$name.git" "$name.seed" 2>/dev/null
+  git -C "$name.seed" -c user.name=t -c user.email=t@example.com commit -q --allow-empty -m main
+  git -C "$name.seed" push -q origin HEAD:refs/heads/main
+  if [ $# -gt 0 ]; then
+    git -C "$name.seed" checkout -q --orphan dr-state
+    for spec in "$@"; do
+      cp "${spec#*:}" "$name.seed/${spec%%:*}.json" && git -C "$name.seed" add .
+      git -C "$name.seed" -c user.name=t -c user.email=t@example.com commit -q -m "$spec"
+    done
+    git -C "$name.seed" push -q origin dr-state
+  fi
+  git clone -q --depth 1 --single-branch -b main "file://$PWD/$name.git" "$name.clone" 2>/dev/null
+}
+# shellcheck disable=SC2329 # called through accepts and refuses
+plan() { env GITHUB_ENVIRONMENTS="$1" "$SCRIPT" plan "$PWD/$2.clone" prod; }
+# shellcheck disable=SC2329 # called through check
+has() { grep -qx -- "$1" out; }
+payload '.run = {kind: "promote", step: "replayed"} | .sequence = 2' > run.json && "$SCRIPT" sign prod run.json > run.env
+"$SCRIPT" initial test > test.json && "$SCRIPT" sign test test.json > test.env
+state_repo none
+state_repo test-only test:test.env
+state_repo gold prod:good.env
+state_repo golddr prod:good.env prod:two.env
+state_repo running prod:good.env prod:run.env
+state_repo replayed prod:good.env prod:two.env prod:good.env
+accepts "no dr-state branch: Gold first" plan "test prod" none
+check "  ... at generation 1" has generation=1
+check "  ... in the target's own environment" has active_environment=prod
+check "  ... with no standby leg" has standby=skip
+accepts "no marker for the target: Gold first" plan "test prod prod-dr" test-only
+check "  ... with no standby leg, even with GoldDR configured" has standby=skip
+accepts "a marker naming Gold, GoldDR configured" plan "prod prod-dr" gold
+check "  ... deploys Gold first" has active_site=gold
+check "  ... then GoldDR" has standby_environment=prod-dr
+check "  ... as a leg" has standby=deploy
+accepts "a marker naming GoldDR" plan "prod prod-dr" golddr
+check "  ... deploys GoldDR first" has active_site=golddr
+check "  ... in its own environment" has active_environment=prod-dr
+check "  ... then Gold" has standby_site=gold
+check "  ... in prod" has standby_environment=prod
+check "  ... at the marker's generation" has generation=2
+accepts "a marker naming Gold, GoldDR not configured" plan "prod" gold
+check "  ... skips the standby leg" has standby=skip
+check "  ... saying why" has "reason=the standby's environment prod-dr isn't configured"
+refuses "a marker naming an unconfigured GoldDR active" "prod-dr isn't configured" plan "prod" golddr
+refuses "a promote in progress stops the deploy" "promote is in progress (step replayed)" plan "prod prod-dr" running
+refuses "a replayed head stops the deploy" "not above its parent" plan "prod prod-dr" replayed
+# shellcheck disable=SC2329 # called through refuses
+unreachable() { env GITHUB_ENVIRONMENTS=prod "$SCRIPT" plan "$PWD/gold.clone" prod; }
+git -C gold.clone remote set-url origin "file://$PWD/missing.git"
+refuses "an unreadable origin stops the deploy" "can't read origin" unreachable
 
 exit "$FAILED"

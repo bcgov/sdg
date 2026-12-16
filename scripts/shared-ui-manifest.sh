@@ -5,8 +5,10 @@
 #   verify <keyset> <manifest.json>  verify the envelope with packages/shared-ui/keys/<keyset>.json as the loader would
 #                                    (signature, keyset, bundle path, expiry, the manifest's own floor) and print the
 #                                    payload as JSON; exit 1 naming the reason when it is refused
-#   record test|prod <dir>           download CI's newest signing record for that environment (the artifact
-#                                    shared-ui-manifest-<env> that a deploy or re-sign uploaded) to <dir>/manifest.json.
+#   record test|prod <dir> [site]    download CI's newest signing record for that environment and site (the artifact
+#                                    shared-ui-manifest-<env>, or shared-ui-manifest-<env>-golddr for GoldDR, SDG-801,
+#                                    that a deploy or re-sign uploaded) to <dir>/manifest.json. site: gold (default) or
+#                                    golddr.
 #                                    Only artifacts from the workflows that sign with that environment's key count; the
 #                                    caller still verifies the record (sign-manifest.ts resign does), since an artifact
 #                                    name alone proves nothing. Needs GH_TOKEN (actions: read) and GITHUB_REPOSITORY.
@@ -21,13 +23,18 @@ verify() {
 }
 
 record() {
-  local target="$1" dir="$2" workflows name runs id run
+  local target="$1" dir="$2" site="${3:-gold}" workflows name runs id run
+  case "$site" in
+    gold | golddr) ;;
+    *) echo "record: site must be gold or golddr, got '${site}'" >&2; exit 1 ;;
+  esac
   case "$target" in
     test) workflows='merge.yml shared-ui-resign.yml' ;;
     prod) workflows='release.yml shared-ui-resign.yml' ;;
     *) echo "record: environment must be test or prod, got '${target}'" >&2; exit 1 ;;
   esac
   name="shared-ui-manifest-${target}"
+  [ "$site" = gold ] || name+="-${site}"
   # Newest first. An expired artifact can no longer be downloaded, so the chain of daily re-signs must not break for
   # longer than the artifact retention.
   runs="$(gh api "repos/${GITHUB_REPOSITORY}/actions/artifacts?name=${name}&per_page=50" \
@@ -54,6 +61,7 @@ case "${1:-}" in
     if [ $# -eq 3 ]; then verify "$2" "$3"
     elif [ $# -eq 4 ] && [ "$4" = --accept-expired ]; then verify "$2" "$3" --accept-expired
     else echo "Usage: $0 verify <keyset> <manifest.json> [--accept-expired]" >&2; exit 1; fi ;;
-  record) [ $# -eq 3 ] || { echo "Usage: $0 record test|prod <dir>" >&2; exit 1; }; record "$2" "$3" ;;
-  *) echo "Usage: $0 verify <keyset> <manifest.json> [--accept-expired] | record test|prod <dir>" >&2; exit 1 ;;
+  record) [ $# -eq 3 ] || [ $# -eq 4 ] || { echo "Usage: $0 record test|prod <dir> [gold|golddr]" >&2; exit 1; }
+    record "$2" "$3" "${4:-gold}" ;;
+  *) echo "Usage: $0 verify <keyset> <manifest.json> [--accept-expired] | record test|prod <dir> [gold|golddr]" >&2; exit 1 ;;
 esac

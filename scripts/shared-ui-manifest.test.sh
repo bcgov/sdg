@@ -99,6 +99,14 @@ if [ "$1" = api ]; then
       # The pre-SDG-774 artifact name: a valid merge.yml run the script must never ask for
       printf '400\n'
       ;;
+    *"/actions/artifacts?name=shared-ui-manifest-prod-golddr&"*)
+      # GoldDR's PROD record (SDG-801): run 500, from the release workflow
+      printf '500\n'
+      ;;
+    *"/actions/artifacts?name=shared-ui-manifest-prod&"*)
+      # With STUB_PROD_RELEASE, Gold's PROD record is run 600 from the release workflow; without, the list below
+      if [ -n "${STUB_PROD_RELEASE:-}" ]; then printf '600\n'; else printf '300\n200\n100\n'; fi
+      ;;
     *"/actions/artifacts?name=shared-ui-manifest-"*)
       # Run 300 is newest (pull_request -> skip), 200 is non-signing workflow (pr-open.yml -> skip),
       # 100 is valid merge.yml push run -> download.
@@ -113,6 +121,9 @@ if [ "$1" = api ]; then
     *"/actions/runs/400")
       printf '.github/workflows/merge.yml push\n'
       ;;
+    *"/actions/runs/500" | *"/actions/runs/600")
+      printf '.github/workflows/release.yml release\n'
+      ;;
     *"/actions/runs/100")
       printf '.github/workflows/merge.yml push\n'
       ;;
@@ -122,12 +133,13 @@ if [ "$1" = api ]; then
   esac
 elif [ "$1" = run ] && [ "$2" = download ]; then
   run_id="$3"
-  dir=""
+  dir="" name=""
   while [ $# -gt 0 ]; do
     if [ "$1" = -D ]; then dir="$2"; shift; fi
+    if [ "$1" = -n ]; then name="$2"; shift; fi
     shift
   done
-  printf '{"downloaded_from":%s}\n' "$run_id" > "${dir}/manifest.json"
+  printf '{"downloaded_from":%s,"name":"%s"}\n' "$run_id" "$name" > "${dir}/manifest.json"
 else
   exit 1
 fi
@@ -145,6 +157,28 @@ if PATH="$STUB_BIN:$PATH" GITHUB_REPOSITORY="acme/sdg" "$SCRIPT" record prod "$T
   fail "record prod accepted merge.yml artifact"
 else
   pass "record prod refuses merge.yml artifact when no release.yml/shared-ui-resign.yml run matches"
+fi
+
+# GoldDR's record (SDG-801)
+record() { PATH="$STUB_BIN:$PATH" GITHUB_REPOSITORY="acme/sdg" STUB_PROD_RELEASE=1 "$SCRIPT" record "$@"; }
+if record prod "$TMP/dl-golddr" golddr >/dev/null 2>&1 \
+  && [ "$(jq -r '"\(.downloaded_from) \(.name)"' "$TMP/dl-golddr/manifest.json")" = "500 shared-ui-manifest-prod-golddr" ]; then
+  pass "record prod golddr downloads shared-ui-manifest-prod-golddr from the release workflow"
+else
+  fail "record prod golddr did not download run 500's shared-ui-manifest-prod-golddr"
+fi
+if record prod "$TMP/dl-gold" >/dev/null 2>&1 \
+  && [ "$(jq -r '"\(.downloaded_from) \(.name)"' "$TMP/dl-gold/manifest.json")" = "600 shared-ui-manifest-prod" ]; then
+  pass "record prod still downloads Gold's shared-ui-manifest-prod"
+else
+  fail "record prod did not download run 600's shared-ui-manifest-prod"
+fi
+if out="$(record prod "$TMP/dl-x" silver 2>&1)"; then
+  fail "record accepted an unknown site"
+elif [[ "$out" == *"site must be gold or golddr"* ]]; then
+  pass "record rejects an unknown site"
+else
+  fail "record rejected an unknown site without saying why: $out"
 fi
 
 exit "$FAILED"
