@@ -141,6 +141,12 @@ deploy_site() {
     "${HERE}/deploy.sh"
   )
 }
+# live_digests <site>: the image digests the site's release runs now, from its Helm values, into $WORK/images.json
+live_digests() {
+  KUBECONFIG="$([ "$1" = gold ] && echo "$KUBECONFIG_GOLD" || echo "$KUBECONFIG_GOLDDR")" \
+    helm get values "$RELEASE" -n "$OC_NAMESPACE" --all -o json \
+    | jq -ce '.global.image.digests | select(type == "object" and length > 0)' > "$WORK/images.json"
+}
 # site_urls <site>: url=, console_url= and gateway_url= lines
 site_urls() { ( site_env "$1"; "${HERE}/deploy-values.sh" outputs | grep -E '^(url|console_url|gateway_url)=' ); }
 # smoke <site>: from the runner, the portal answers (the app, or the maintenance placeholder when that's on) and its and

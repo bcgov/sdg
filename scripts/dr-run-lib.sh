@@ -1,5 +1,5 @@
 # shellcheck shell=bash
-# Sourced by scripts/dr-promote.sh (and the failback run): the GoldDR runs' primitives (SDG-801, KTD7, KTD11). Each
+# Sourced by scripts/dr-promote.sh and scripts/dr-failback.sh: the GoldDR runs' primitives (SDG-801, KTD7, KTD11). Each
 # cluster is reached through its own kubeconfig, never the current context:
 #   TARGET (test|prod), OC_NAMESPACE, KUBECONFIG_GOLD, KUBECONFIG_GOLDDR, OC_SERVER_GOLD, OC_SERVER_GOLDDR, REPOSITORY,
 #   DR_STATE_CLONE (a git repository whose origin is this one, over the marker's deploy key), DR_STATE_PUBLIC_KEYS,
@@ -56,6 +56,31 @@ wait_until() {
     [ $((SECONDS - start)) -lt "$limit" ] || return 1
     sleep "$POLL"
   done
+}
+
+# --- Preflights. Called inside a preflight that declares the local arrays failures and overridden (bash's dynamic
+# scope): failed <reason>; overridable <reason>, which fails unless the run gives an override reason; preflight_result,
+# which lists every one and stops on a failure. The reason goes to the summary only: never the marker, never the log.
+failed() { failures+=("$1"); }
+overridable() { if [ -n "${OVERRIDE_REASON:-}" ]; then overridden+=("$1"); else failed "$1 (an override reason lets it pass)"; fi; }
+preflight_result() {
+  if [ "${#overridden[@]}" -gt 0 ]; then
+    [ -z "${SUMMARY:-}" ] || { echo "- **Overridden** (reason: ${OVERRIDE_REASON}):"; printf '  - %s\n' "${overridden[@]}"; } >> "$SUMMARY"
+    printf 'Overridden: %s\n' "${overridden[@]}"
+  fi
+  if [ "${#failures[@]}" -gt 0 ]; then
+    note "- **Preflight failed**, nothing changed:"
+    printf '  - %s\n' "${failures[@]}" | while IFS= read -r line; do note "$line"; done
+    exit 1
+  fi
+  note "- Preflight passed"
+}
+# merge_idle: no deploy of the target running (KTD11): merge.yml for TEST, release.yml for PROD
+merge_idle() {
+  local workflow
+  workflow="$([ "$TARGET" = test ] && echo merge.yml || echo release.yml)"
+  [ "$(gh api "repos/${REPOSITORY}/actions/workflows/${workflow}/runs?per_page=30" \
+    --jq '[.workflow_runs[] | select(.status != "completed")] | length')" = 0 ]
 }
 
 # --- The marker (scripts/dr-state.sh): MARKER is the verified payload of origin's head, HEAD_SHA that head

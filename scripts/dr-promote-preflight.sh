@@ -25,10 +25,8 @@ keycloak_url() {
 }
 
 preflight() {
+  # shellcheck disable=SC2034 # read by preflight_result (scripts/dr-run-lib.sh)
   local failures=() overridden=() status probe code at gold_url golddr_urls url want got generation
-  failed() { failures+=("$1"); }
-  # overridable <reason>: fails unless the run gives an override reason
-  overridable() { if [ -n "${OVERRIDE_REASON:-}" ]; then overridden+=("$1"); else failed "$1 (an override reason lets it pass)"; fi; }
 
   if ! marker_load; then
     failed "no ${TARGET} marker: run the init action first"
@@ -82,15 +80,5 @@ preflight() {
     note "- Migrations: GoldDR's newest applied is ${got}; this checkout's newest is ${want}"
   fi
 
-  # The reason goes to the summary only: never the marker, never the log
-  if [ "${#overridden[@]}" -gt 0 ]; then
-    [ -z "${SUMMARY:-}" ] || { echo "- **Overridden** (reason: ${OVERRIDE_REASON}):"; printf '  - %s\n' "${overridden[@]}"; } >> "$SUMMARY"
-    printf 'Overridden: %s\n' "${overridden[@]}"
-  fi
-  if [ "${#failures[@]}" -gt 0 ]; then
-    note "- **Preflight failed**, nothing changed:"
-    printf '  - %s\n' "${failures[@]}" | while IFS= read -r line; do note "$line"; done
-    exit 1
-  fi
-  note "- Preflight passed"
+  preflight_result
 }

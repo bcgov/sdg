@@ -818,6 +818,25 @@ flowchart TB
   - On the override path, Gold's former leader PVC survives the rebuild and appears in the summary.
   - `abort` paths that restart GoldDR suspend its agent first.
 - **Verification:** `scripts/dr-failback.test.sh` and actionlint pass; U14 runs it on TEST.
+- **As built (2026-12-17):**
+  - **Files:** the run is `scripts/dr-failback.sh`, with its preflight in `scripts/dr-failback-preflight.sh`. It uses U11's `scripts/dr-run-lib.sh` and `scripts/dr-run-steps.sh`. The preflight's reporting, `merge_idle` and the live-digest read (`live_digests`) moved there from promote, so both runs share them. The tests use `scripts/dr-run.test-lib.sh`, whose stubs now also model PVCs, deletes and redeploys.
+  - **Recorded steps:** `tail`, then after the approval gate `keep-gold-pvc` (override only), `delete-gold`, `standby-gold` and `switchover`. Then `repo2-path`, written with the flip (Gold active at GoldDR's generation + 1), `promote-gold` (the point of no return), `backup`, `logins`, `deploy`, `smoke`, `resume-agent` and `rebuild-golddr`.
+  - **Deviations:**
+    - **Two approvals.** The gap needs Gold's database started, which needs the deploy tokens, so the preflight can't report it before the first approval. The `tail` job (`<target>-failover`) archives Gold's tail, reports the gap and stops (`APPROVAL_GATE`). The `rebuild` job, in the same environment, needs its own approval before anything is deleted. On `resume`, the read-only preflight job reads the phase, so a run past the tail asks for one approval, not two.
+    - **Inputs:** `target`, `action` (`start`, `resume`, `abort`) and `override_reason`. `assume_gold_lost` and `assume_repo2_lost` don't apply, since failback needs Gold and generation N.
+    - **Ready report:** the preflight reads the ready check's own history artifact (`dr-check-ready-<target>`). It needs a posted entry in Gold's current healthy streak, and the newest entry under 2 hours old.
+    - **Gold's tail:** it waits for Gold's switched segment (`pg_walfile_name(pg_switch_wal())`) in generation N's `pgbackrest info`, then shuts Gold down again before the approval. Before starting Gold it checks that Gold's repo2-path is generation N's, so Gold's old timeline never reaches another generation.
+    - **The gap:** `pg_wal_lsn_diff` between Gold's switch position and the fork for Gold's timeline in GoldDR's `.history` file, read with `pg_read_file`.
+    - **Override path:** every Gold data PVC (`postgres-operator.crunchydata.com/data=postgres`) is kept, not only the former leader's, because a database that can't start names no leader. Each one loses its owner reference and PGO's labels and is labelled `sdg.gov.bc.ca/dr-kept-generation=<N>`.
+    - **Switchover:** it is one recorded step. A resumed switchover starts GoldDR again behind its fence and captures the position again, because the marker can't hold the captured position (its `run` is only `kind` and `step`).
+    - **Abort by live state:** A0 applies during the tail (Gold shut down behind its fence again). It refuses once a data PVC is kept. A1 applies at `standby-gold`, or at `switchover` while GoldDR is still running (Gold's standby is deleted). A2 applies at `switchover` after GoldDR is shut down. A3 applies after the flip (Gold's repo2-path goes back to GoldDR's generation and the marker back to GoldDR). A1–A3 suspend GoldDR's agent first and resume it under KTD7's rule. Gold's agent is un-suspended directly, since Gold is then a standby or empty. A2 and A3 keep Gold's standby.
+    - **Gold already a standby or empty** (after an earlier abort): the tail is skipped and the run starts at `standby-gold`.
+    - **Digests:** Gold's deploys use GoldDR's live Helm digests, and GoldDR's rebuild uses Gold's.
+  - **Checks:** `scripts/dr-failback.test.sh` has 61 cases covering every scenario above. Six mutations were each caught: no received check, the wrong generation, no agent suspension on abort, a skipped tail, a capture before the fence, and no override required. `scripts/dr-promote.test.sh` still passes after the refactor.
+  - **Assumptions U14 must confirm on TEST:**
+    - PGO's instance data PVCs carry `postgres-operator.crunchydata.com/data=postgres`, and losing the owner reference and labels keeps them through the cluster's delete.
+    - `pg_read_file('pg_wal/<tli>.history')` works through `oc exec` as the local superuser.
+    - Gold's standby bootstraps from GoldDR's generation in OCIO, which promote's full backup filled.
 
 ### U13. Runbooks and reference docs
 

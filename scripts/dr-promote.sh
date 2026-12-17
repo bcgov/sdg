@@ -36,14 +36,6 @@ if [ "$TARGET" = prod ] && { [ "$GOLD_LOST" = true ] || [ "${ASSUME_REPO2_LOST:-
 fi
 gold_reachable() { [ "$GOLD_LOST" != true ] && reachable gold; }
 
-# merge_idle: no deploy of the target running (KTD11): merge.yml for TEST, release.yml for PROD
-merge_idle() {
-  local workflow
-  workflow="$([ "$TARGET" = test ] && echo merge.yml || echo release.yml)"
-  [ "$(gh api "repos/${REPOSITORY}/actions/workflows/${workflow}/runs?per_page=30" \
-    --jq '[.workflow_runs[] | select(.status != "completed")] | length')" = 0 ]
-}
-
 # --- Catching up with Gold (KTD11). Each ends by flipping the marker: GoldDR active at generation N+1.
 flip() { record promote repo2-path ".active = \"golddr\" | .generation += 1 | .repo2 = \"$1\""; }
 
@@ -188,9 +180,7 @@ abort() {
 
 attach_repo2() {
   repo2_readable golddr "$(m .generation)" || die "OCIO still can't be read from GoldDR"
-  KUBECONFIG="$KUBECONFIG_GOLDDR" helm get values "$RELEASE" -n "$OC_NAMESPACE" --all -o json \
-    | jq -ce '.global.image.digests | select(type == "object" and length > 0)' > "$WORK/images.json" \
-    || die "GoldDR's release has no image digests to redeploy"
+  live_digests golddr || die "GoldDR's release has no image digests to redeploy"
   IMAGE_DIGESTS="$(cat "$WORK/images.json")" DEPLOY_REPO2=attached deploy_site golddr primary promote
   full_backup golddr repo2
   marker_set '.repo2 = "attached" | .run = null'
