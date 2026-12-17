@@ -252,6 +252,138 @@ describe('loadSharedUi', () => {
     expect(fetchFn).not.toHaveBeenCalled();
     expect(bundleScripts()).toHaveLength(0);
   });
+
+  it('logs and returns not-loaded when document.currentScript has no usable src', async () => {
+    const error = vi.spyOn(console, 'error').mockImplementation(() => undefined);
+    const fetchFn = vi.fn<typeof fetch>();
+
+    const outcomes = await Promise.all(
+      [
+        null,
+        document.createElement('div'),
+        Object.assign(Object.create(null), { src: '' }),
+        Object.assign(Object.create(null), { src: 123 }),
+      ].map((currentScript) => {
+        Object.defineProperty(document, 'currentScript', { configurable: true, value: currentScript });
+        return loadSharedUi(
+          { keyset: 'test', keys, major: 1 },
+          { document, fetch: fetchFn, storage: () => window.localStorage, now: () => NOW },
+        );
+      }),
+    );
+    expect(outcomes).toEqual(['not-loaded', 'not-loaded', 'not-loaded', 'not-loaded']);
+
+    expect(error).toHaveBeenCalledTimes(4);
+    expect(error).toHaveBeenCalledWith('shared-ui: the loader cannot find its own script src; nothing loaded');
+    expect(fetchFn).not.toHaveBeenCalled();
+  });
+
+  it('returns not-loaded when retry manifest is refused after a failed bundle', async () => {
+    vi.spyOn(console, 'warn').mockImplementation(() => undefined);
+    vi.spyOn(console, 'error').mockImplementation(() => undefined);
+    const first = signed();
+    const fetchFn = vi
+      .fn<typeof fetch>()
+      .mockResolvedValueOnce(new Response(JSON.stringify(first), { status: 200 }))
+      .mockResolvedValueOnce(new Response('Not Found', { status: 404 }));
+
+    const outcome = start(fetchFn);
+    await settleBundle(0, 'error');
+
+    await expect(outcome).resolves.toBe('not-loaded');
+    expect(fetchFn).toHaveBeenCalledTimes(2);
+  });
+
+  it('logs and returns not-loaded if an unexpected error is thrown during run', async () => {
+    const error = vi.spyOn(console, 'error').mockImplementation(() => undefined);
+    const envelope = signed();
+    const fetchFn = manifestFetch(envelope);
+
+    await expect(
+      loadSharedUi(
+        { keyset: 'test', keys, major: 1 },
+        {
+          document,
+          fetch: fetchFn,
+          storage: () => window.localStorage,
+          now: () => {
+            throw new Error('clock failure');
+          },
+        },
+      ),
+    ).resolves.toBe('not-loaded');
+
+    expect(error).toHaveBeenCalledWith(
+      'shared-ui: the loader failed; nothing loaded',
+      expect.objectContaining({ url: MANIFEST_URL }),
+    );
+  });
+
+  it('falls back to globalThis.customElements and handles missing registry', async () => {
+    vi.spyOn(console, 'error').mockImplementation(() => undefined);
+    const originalCustomElements = globalThis.customElements;
+    const fakeDoc = Object.assign(Object.create(null), {
+      defaultView: null,
+      currentScript: null,
+    });
+
+    try {
+      await expect(
+        loadSharedUi(
+          { keyset: 'test', keys, major: 1 },
+          { document: fakeDoc, fetch: vi.fn<typeof fetch>(), storage: () => window.localStorage, now: () => NOW },
+        ),
+      ).resolves.toBe('not-loaded');
+
+      vi.stubGlobal('customElements', undefined);
+      await expect(
+        loadSharedUi(
+          { keyset: 'test', keys, major: 1 },
+          { document: fakeDoc, fetch: vi.fn<typeof fetch>(), storage: () => window.localStorage, now: () => NOW },
+        ),
+      ).resolves.toBe('not-loaded');
+    } finally {
+      vi.stubGlobal('customElements', originalCustomElements);
+    }
+  });
+});
+
+describe('loader cdn entrypoint', () => {
+  it('invokes loadSharedUi with build-injected keyset, keys, and browser globals', async () => {
+    vi.resetModules();
+    const fetchMock = vi.fn<typeof fetch>().mockResolvedValue(new Response('ok'));
+    const loadSharedUiSpy = vi.fn<
+      (
+        opts: unknown,
+        deps: { document: Document; fetch: typeof fetch; storage: () => Storage; now: () => number },
+      ) => Promise<string>
+    >(async (_opts, deps) => {
+      await deps.fetch('/manifest.json', { cache: 'no-store' });
+      expect(deps.storage()).toBe(window.localStorage);
+      expect(deps.now()).toEqual(expect.any(Number));
+      return 'loaded';
+    });
+    vi.stubGlobal('SDG_SHARED_UI_KEYSET', 'test-keyset');
+    vi.stubGlobal('SDG_SHARED_UI_KEYS', { k1: 'pub-pem' });
+    vi.stubGlobal('fetch', fetchMock);
+    vi.doMock('./loader.ts', () => ({ loadSharedUi: loadSharedUiSpy }));
+
+    try {
+      const cdnPath = './cdn.ts';
+      await import(/* @vite-ignore */ cdnPath);
+      expect(loadSharedUiSpy).toHaveBeenCalledOnce();
+      expect(loadSharedUiSpy.mock.calls[0]?.[0]).toEqual({
+        keyset: 'test-keyset',
+        keys: { k1: 'pub-pem' },
+        major: 1,
+      });
+      expect(fetchMock).toHaveBeenCalledWith('/manifest.json', { cache: 'no-store' });
+    } finally {
+      vi.doUnmock('./loader.ts');
+      vi.unstubAllGlobals();
+      vi.resetModules();
+    }
+  });
 });
 
 describe('loadSharedUi when it cannot start', () => {

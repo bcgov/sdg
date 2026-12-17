@@ -94,6 +94,14 @@ describe('resolveOtelConfig', () => {
       expect(report).toHaveBeenCalledTimes(2);
       expect(String(report.mock.calls[0]?.[0])).toContain('OTEL_TRACES_SAMPLER_ARG');
     });
+
+    it('uses the default no-op report callback when omitted and reports (root) for non-object env', () => {
+      expect(resolveOtelConfig({ OTEL_EXPORTER_OTLP_ENDPOINT: 'grpc://secret-host:4317' }, 'core-api')).toBeNull();
+      const report = vi.fn<(message: string) => void>();
+      const nonObject: Parameters<typeof resolveOtelConfig>[0] = JSON.parse('null');
+      expect(resolveOtelConfig(nonObject, 'core-api', report)).toBeNull();
+      expect(report).toHaveBeenCalledWith('OpenTelemetry disabled, invalid settings: (root)');
+    });
   });
 
   describe('quiet paths', () => {

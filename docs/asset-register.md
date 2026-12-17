@@ -3,7 +3,8 @@
 Every production asset SDG runs or stores, and every outside system it depends on, reconciled against the live PROD
 namespace. Covers ISRA ID.AM-2 (software platforms and applications), ID.AM-3 (communication and data flows) and ID.AM-4
 (external information systems) (SDG-779). How the pieces fit together is in [`architecture.md`](./architecture.md); data
-at rest and keys are in [`data-at-rest.md`](./data-at-rest.md); scanning is in [`devsecops.md`](./devsecops.md).
+at rest and keys are in [`data-at-rest.md`](./data-at-rest.md); scanning is in [`devsecops.md`](./devsecops.md); who holds
+privileged access to each system is in [`privileged-access.md`](./privileged-access.md).
 
 Values kept out of the repository on purpose (allowed network ranges, bucket names, client IDs) are named by the GitHub
 variable that holds them. The security classification of the data is set by the STRA (SDG-765); the "Data" column says
@@ -107,7 +108,7 @@ PROD ran release v0.1.1 (images `:150`) with no surprises among its workloads. W
 ## Keeping it current
 
 - **When:** in the same PR as any new service, image, external system, GitHub variable or secret, or outbound
-  connection; and at each quarterly [access review](./runbooks/secrets-rotation.md#access-review-quarterly), repeat the
+  connection; and at each quarterly [access review](./runbooks/access-review.md), repeat the
   reconciliation above and add a dated line here.
 - **Who:** the SDG team.
 

@@ -3,7 +3,7 @@ import { expect, type Locator } from '@playwright/test';
 import { test } from '@repo/playwright-config';
 
 import { HOME_FEATURED_SERVICES_COUNT, SERVICES } from '../../../src/api/services';
-import { expectTabOrder, serviceBcContactLinks } from '../../setup/utils-accessibility';
+import { AXE_TAGS, expectTabOrder, serviceBcContactLinks } from '../../setup/utils-accessibility';
 import { BREAKPOINTS, ZOOM_LEVELS } from '../../setup/utils-layout';
 
 const FEATURED_SERVICES = SERVICES.slice(0, HOME_FEATURED_SERVICES_COUNT);
@@ -46,7 +46,7 @@ test.describe('Home Page Accessibility Testing', () => {
 
   test('Should have no axe violations on home page', async ({ page, clientURL }) => {
     await page.goto(clientURL);
-    const results = await new AxeBuilder({ page }).withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa']).analyze();
+    const results = await new AxeBuilder({ page }).withTags(AXE_TAGS).analyze();
     expect(results.violations).toEqual([]);
   });
 

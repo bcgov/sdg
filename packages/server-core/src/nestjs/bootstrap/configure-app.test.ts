@@ -38,14 +38,23 @@ interface Probe {
 }
 
 /** A service with one versioned controller and one readiness check, configured like every service's main.ts. */
-async function createProbe(nodeEnv: 'development' | 'production'): Promise<Probe> {
+async function createProbe(
+  nodeEnv: 'development' | 'production',
+  overrides: { trustProxy?: boolean; unprefixed?: readonly string[]; omitSwaggerConfigure?: boolean } = {},
+): Promise<Probe> {
   const database = vi.fn<() => Promise<void>>().mockResolvedValue(undefined);
   @Module({
     imports: [
       ConfigModule.forRoot({
         isGlobal: true,
         ignoreEnvFile: true,
-        validate: (raw) => validateEnv({ ...raw, NODE_ENV: nodeEnv, LOG_LEVEL: 'silent' }),
+        validate: (raw) =>
+          validateEnv({
+            ...raw,
+            NODE_ENV: nodeEnv,
+            LOG_LEVEL: 'silent',
+            ...(overrides.trustProxy === undefined ? {} : { TRUST_PROXY: String(overrides.trustProxy) }),
+          }),
       }),
       LoggingModule,
       HealthModule.forRootAsync({ useFactory: () => ({ database: () => database() }) }),
@@ -55,15 +64,16 @@ async function createProbe(nodeEnv: 'development' | 'production'): Promise<Probe
   class ProbeModule {}
 
   const moduleRef = await Test.createTestingModule({ imports: [ProbeModule] }).compile();
-  const app = moduleRef.createNestApplication<NestExpressApplication>({ logger: false });
+  const app = moduleRef.createNestApplication<NestExpressApplication>();
+  app.useLogger(false);
   configureApp(app, {
     swagger: {
       title: 'Core API',
       description: 'Business rules',
       version: '1.2.3',
-      configure: (builder) => builder.addBearerAuth(),
+      ...(overrides.omitSwaggerConfigure ? {} : { configure: (builder) => builder.addBearerAuth() }),
     },
-    unprefixed: ['internal/{*path}'],
+    ...(overrides.unprefixed === undefined ? {} : { unprefixed: overrides.unprefixed }),
   });
   await app.init();
   return { app, http: () => supertest.agent(app.getHttpServer()), database };
@@ -73,7 +83,7 @@ describe('configureApp (development)', () => {
   let probe: Probe;
 
   beforeAll(async () => {
-    probe = await createProbe('development');
+    probe = await createProbe('development', { unprefixed: ['internal/{*path}'] });
   });
 
   afterAll(() => probe.app.close());
@@ -133,6 +143,20 @@ describe('configureApp (development)', () => {
     expect(Object.keys(res.body.paths)).toEqual(
       expect.arrayContaining(['/api/v1/things', '/healthz/live', '/healthz/ready']),
     );
+  });
+
+  it('enables trust proxy when TRUST_PROXY is true and prefixes routes when unprefixed is omitted', async () => {
+    const proxied = await createProbe('development', { trustProxy: true, omitSwaggerConfigure: true });
+    try {
+      expect(proxied.app.getHttpAdapter().getInstance().get('trust proxy')).toBe(1);
+      expect((await proxied.http().get('/api/internal/things/first')).status).toBe(200);
+      expect((await proxied.http().get('/internal/things/first')).status).toBe(404);
+      const docs = await proxied.http().get('/api/docs-json');
+      expect(docs.status).toBe(200);
+      expect(docs.body.components?.securitySchemes).toBeUndefined();
+    } finally {
+      await proxied.app.close();
+    }
   });
 });
 

@@ -2,7 +2,7 @@ import { AxeBuilder } from '@axe-core/playwright';
 import { expect, type Locator } from '@playwright/test';
 import { test } from '@repo/playwright-config';
 
-import { expectTabOrder, serviceBcContactLinks } from '../../setup/utils-accessibility';
+import { AXE_TAGS, expectTabOrder, serviceBcContactLinks } from '../../setup/utils-accessibility';
 import { BREAKPOINTS, ZOOM_LEVELS } from '../../setup/utils-layout';
 
 test.describe('Error Page Accessibility Testing', () => {
@@ -17,7 +17,7 @@ test.describe('Error Page Accessibility Testing', () => {
 
   test('Should have no axe violations on the error page', async ({ page, clientURL }) => {
     await page.goto(`${clientURL}/error`);
-    const results = await new AxeBuilder({ page }).withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa']).analyze();
+    const results = await new AxeBuilder({ page }).withTags(AXE_TAGS).analyze();
     expect(results.violations).toEqual([]);
   });
 

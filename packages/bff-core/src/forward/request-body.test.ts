@@ -44,6 +44,11 @@ describe('requestBody', () => {
     expect(text(await requestBody(req))).toBe('part one, part two');
   });
 
+  it('converts non-Buffer stream chunks to Buffer', async () => {
+    const req: BodyRequest = Object.assign(Readable.from(['string ', 'chunks']), { method: 'POST' });
+    expect(text(await requestBody(req))).toBe('string chunks');
+  });
+
   it('has no body when the stream was read but nothing was parsed', async () => {
     expect(await requestBody(await fakeRequest({ method: 'POST', consumed: true }))).toBeUndefined();
   });

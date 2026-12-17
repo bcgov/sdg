@@ -2,6 +2,7 @@ import { Logger } from '@nestjs/common';
 import { AuthError, type OidcClient } from '@repo/auth';
 import { startFakeIdp, type FakeIdp } from '@repo/auth/testing';
 import { eq } from 'drizzle-orm';
+import type { Request } from 'express';
 import type supertest from 'supertest';
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 
@@ -9,12 +10,25 @@ import { sessions } from '../session/sessions.schema.js';
 import { createBffTestApp, setCookies, setTokens, signIn, type BffTestApp } from '../test-support/bff-app.js';
 import { createTestSessionDatabase, type TestSessionDatabase } from '../test-support/database.js';
 import { startCoreApiStub, type CoreApiStub } from '../testing/core-api-stub.js';
+import { TokenRefreshService } from './token-refresh.service.js';
 
 const FORWARDED = '/api/v1/portal/things';
 
 /** True when the response sets a live `portal.sid` (express-session's signed `s:` value), not a cleared one. */
 const isFreshCookie = (res: supertest.Response): boolean =>
   setCookies(res).some((cookie) => cookie.startsWith('portal.sid=s%3A'));
+
+/** Minimal Express Request stub for direct TokenRefreshService unit calls. */
+function makeReq(auth: Request['session']['auth'], sessionID = 'mem-sid'): Request {
+  return Object.assign(Object.create(null), {
+    sessionID,
+    session: {
+      auth,
+      save: (cb?: (err?: unknown) => void) => cb?.(),
+      destroy: (cb?: (err?: unknown) => void) => cb?.(),
+    },
+  });
+}
 
 /** Holds `client.refresh` until released, then lets it reach the IdP. Resolves `started` when it is called. */
 function gateRefresh(client: OidcClient) {
@@ -166,5 +180,132 @@ describe('token refresh before forwarding (R6, AE6)', () => {
     const row = await rowOf(sid);
     expect(row?.destroyedAt).toBeInstanceOf(Date);
     expect(row?.sess).toBe('');
+  });
+
+  it('handles missing req.session, cleared session auth mid-refresh, keepAlive branches, and superseded refresh timers', async () => {
+    const service = t.app.get(TokenRefreshService);
+    const noSessionReq: Request = Object.assign(Object.create(null), { sessionID: 'missing' });
+    expect(await service.accessToken(noSessionReq)).toEqual({ kind: 'signed-out' });
+    expect(await service.keepAlive(noSessionReq)).toEqual({ kind: 'signed-out' });
+    await expect(service.endSession(noSessionReq)).resolves.toBeUndefined();
+
+    // keepAlive with fresh tokens skips refresh; null refreshToken skips refresh and returns null idleExpiresAt
+    const freshReq = makeReq({
+      principalId: 'p1',
+      user: { name: 'Ada', email: null },
+      tokens: {
+        idToken: 'id',
+        accessToken: 'acc',
+        refreshToken: idp.issueRefreshToken(),
+        expiresAt: Date.now() + 300_000,
+        obtainedAt: Date.now(),
+        refreshExpiresAt: 123_456,
+      },
+    });
+    expect(await service.keepAlive(freshReq)).toEqual({ kind: 'alive', idleExpiresAt: 123_456 });
+
+    const noRefreshReq = makeReq({
+      principalId: 'p1',
+      user: { name: 'Ada', email: null },
+      tokens: {
+        idToken: 'id',
+        accessToken: 'acc',
+        refreshToken: null,
+        expiresAt: Date.now() + 300_000,
+        obtainedAt: Date.now() - 120_000,
+        refreshExpiresAt: null,
+      },
+    });
+    expect(await service.keepAlive(noRefreshReq)).toEqual({ kind: 'alive', idleExpiresAt: null });
+
+    // keepAlive with stale tokens that fail refresh returns the failure result
+    const staleFailReq = makeReq({
+      principalId: 'p1',
+      user: { name: 'Ada', email: null },
+      tokens: {
+        idToken: 'id',
+        accessToken: 'acc',
+        refreshToken: 'bad-refresh',
+        expiresAt: Date.now() + 300_000,
+        obtainedAt: Date.now() - 120_000,
+        refreshExpiresAt: 999,
+      },
+    });
+    expect(await service.keepAlive(staleFailReq)).toEqual({ kind: 'ended' });
+
+    // keepAlive with stale valid tokens refreshes and returns updated idleExpiresAt
+    const staleOkReq = makeReq({
+      principalId: 'p1',
+      user: { name: 'Ada', email: null },
+      tokens: {
+        idToken: 'id',
+        accessToken: 'acc',
+        refreshToken: idp.issueRefreshToken(),
+        expiresAt: Date.now() + 300_000,
+        obtainedAt: Date.now() - 120_000,
+        refreshExpiresAt: null,
+      },
+    });
+    expect(await service.keepAlive(staleOkReq)).toEqual({ kind: 'alive', idleExpiresAt: expect.any(Number) });
+
+    // Clearing req.session.auth while refresh is in-flight causes saveTokens to return 'ended'
+    const held = gateRefresh(t.oidc);
+    const clearedReq = makeReq(
+      {
+        principalId: 'p1',
+        user: { name: 'Ada', email: null },
+        tokens: {
+          idToken: 'id',
+          accessToken: 'acc',
+          refreshToken: idp.issueRefreshToken(),
+          expiresAt: Date.now() + 10_000,
+        },
+      },
+      'cleared-sid',
+    );
+    const pending = service.accessToken(clearedReq);
+    await held.started;
+    delete clearedReq.session.auth;
+    held.release();
+    expect(await pending).toEqual({ kind: 'ended' });
+
+    // Superseding an in-process refresh entry for the same sessionID before SETTLED_REUSE_MS elapses
+    vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });
+    try {
+      const sid = 'superseded-sid';
+      const firstReq = makeReq(
+        {
+          principalId: 'p1',
+          user: { name: 'Ada', email: null },
+          tokens: {
+            idToken: 'id',
+            accessToken: 'acc1',
+            refreshToken: idp.issueRefreshToken(),
+            expiresAt: Date.now() + 10_000,
+          },
+        },
+        sid,
+      );
+      expect(await service.accessToken(firstReq)).toEqual({ kind: 'token', token: expect.any(String) });
+
+      const secondReq = makeReq(
+        {
+          principalId: 'p1',
+          user: { name: 'Ada', email: null },
+          tokens: {
+            idToken: 'id',
+            accessToken: 'acc2',
+            refreshToken: idp.issueRefreshToken(),
+            expiresAt: Date.now() + 10_000,
+          },
+        },
+        sid,
+      );
+      expect(await service.accessToken(secondReq)).toEqual({ kind: 'token', token: expect.any(String) });
+
+      await vi.advanceTimersByTimeAsync(30_000);
+    } finally {
+      vi.useRealTimers();
+    }
   });
 });

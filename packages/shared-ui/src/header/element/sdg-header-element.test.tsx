@@ -1,7 +1,10 @@
+import type { IconDefinition } from '@fortawesome/free-solid-svg-icons';
+import { render } from 'preact';
 import { afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
 
 import { HEADER_EVENTS, HEADER_TAG } from '../contract.js';
 import { backToSdgHref } from './back-to-sdg.js';
+import { Icon } from './icon.js';
 import { defineSdgHeader, SdgHeaderElement } from './sdg-header-element.js';
 
 // jsdom serves the header from the page's own origin (SDG itself), where Back to SDG never shows; back-to-sdg.test.ts
@@ -291,6 +294,11 @@ describe('defineSdgHeader', () => {
     expect(() => defineSdgHeader()).not.toThrow();
     expect(customElements.get(HEADER_TAG)).toBe(SdgHeaderElement);
   });
+
+  it('registers <sdg-header> via the CDN entrypoint', async () => {
+    await import('../../cdn.js');
+    expect(customElements.get(HEADER_TAG)).toBe(SdgHeaderElement);
+  });
 });
 
 describe('<sdg-header> CSP', () => {
@@ -303,5 +311,46 @@ describe('<sdg-header> CSP', () => {
 
     expect(root.querySelector('style')).toBeNull();
     expect(root.querySelectorAll('[style]')).toHaveLength(0);
+  });
+});
+
+describe('Icon', () => {
+  it('renders multiple <path> elements when icon path data is an array', () => {
+    const multiPathIcon: IconDefinition = {
+      prefix: 'fas',
+      iconName: 'address-book',
+      icon: [16, 16, [], 'f000', ['M0 0h8v8z', 'M8 8h8v8z']],
+    };
+    const host = document.createElement('div');
+    render(<Icon icon={multiPathIcon} />, host);
+    const paths = host.querySelectorAll('path');
+    expect(paths).toHaveLength(2);
+    expect(paths[0]?.getAttribute('d')).toBe('M0 0h8v8z');
+    expect(paths[1]?.getAttribute('d')).toBe('M8 8h8v8z');
+  });
+});
+
+describe('SdgHeaderElement logout & adoptedStyleSheets', () => {
+  it('dispatches sdg-logout when Log Out is clicked', () => {
+    const element = mount({ 'user-name': 'Jane Doe' });
+    const onLogout = vi.fn<(event: Event) => void>();
+    element.addEventListener(HEADER_EVENTS.logout, onLogout);
+
+    shadow(element).querySelector<HTMLButtonElement>('#user-menu-button')?.click();
+    const buttons = [...shadow(element).querySelectorAll<HTMLButtonElement>('[role="menuitem"]')];
+    buttons.find((btn) => btn.textContent?.includes('Log Out'))?.click();
+
+    expect(onLogout).toHaveBeenCalledOnce();
+  });
+
+  it('skips adoptedStyleSheets when ShadowRoot does not support it', () => {
+    const descriptor = Object.getOwnPropertyDescriptor(ShadowRoot.prototype, 'adoptedStyleSheets');
+    Reflect.deleteProperty(ShadowRoot.prototype, 'adoptedStyleSheets');
+    try {
+      const element = new SdgHeaderElement();
+      expect(element.shadowRoot).not.toBeNull();
+    } finally {
+      if (descriptor) Object.defineProperty(ShadowRoot.prototype, 'adoptedStyleSheets', descriptor);
+    }
   });
 });

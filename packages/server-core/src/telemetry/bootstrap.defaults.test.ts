@@ -5,6 +5,30 @@ import { defaultDeps } from './bootstrap.js';
 import type { OtelHandle } from './otel-sdk.js';
 import { prometheusExporter } from './prometheus.js';
 
+const hookOverrides = vi.hoisted(
+  (): { disableSync?: boolean; registerMock?: ReturnType<typeof vi.fn<(...args: unknown[]) => void>> } => ({}),
+);
+
+vi.mock(import('node:module'), async (importOriginal) => {
+  const actual = await importOriginal();
+  const register: typeof actual.register = (...args) => {
+    if (hookOverrides.registerMock) {
+      hookOverrides.registerMock(...args);
+      return;
+    }
+    Reflect.apply(actual.register, actual, args);
+  };
+  return { ...actual, register };
+});
+
+vi.mock(import('import-in-the-middle/register-hooks.mjs'), async (importOriginal) => {
+  const actual = await importOriginal();
+  return {
+    ...actual,
+    supportsSyncHooks: () => (hookOverrides.disableSync ? false : actual.supportsSyncHooks()),
+  };
+});
+
 // The production wiring behind bootstrapTelemetry (its own file: it registers loader hooks and globals in this worker).
 let handle: OtelHandle | undefined;
 
@@ -39,6 +63,19 @@ describe('bootstrapTelemetry default dependencies', () => {
 
   it('registers the loader hooks without throwing', async () => {
     await expect(defaultDeps.registerLoaderHooks()).resolves.toBeUndefined();
+
+    hookOverrides.disableSync = true;
+    hookOverrides.registerMock = vi.fn<() => void>();
+    try {
+      await expect(defaultDeps.registerLoaderHooks()).resolves.toBeUndefined();
+      expect(hookOverrides.registerMock).toHaveBeenCalledWith(
+        '@opentelemetry/instrumentation/hook.mjs',
+        expect.any(String),
+      );
+    } finally {
+      hookOverrides.disableSync = false;
+      hookOverrides.registerMock = undefined;
+    }
   });
 
   it('loads the SDK lazily and starts it, bound to the process-wide Prometheus exporter', async () => {

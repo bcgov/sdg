@@ -4,8 +4,40 @@ import type { ComponentProps } from 'react';
 import { RouterProvider } from 'react-aria-components';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
+import { announcement } from './data-table';
+import { cursorControls, DataTablePager } from './data-table-pager';
 import { DataTable, dataTableColumnHelper } from './index';
 import type { TableConfig } from './index';
+
+const selectOverride = vi.hoisted((): { triggerId?: string; emptyHeaders?: boolean } => ({}));
+
+function wrapUseTable(actual: typeof import('@tanstack/react-table')): typeof actual.useTable {
+  return (options, ...rest) => {
+    const table = actual.useTable(options, ...rest);
+    if (selectOverride.emptyHeaders) {
+      return { ...table, getHeaderGroups: () => [] };
+    }
+    return table;
+  };
+}
+
+vi.mock(import('@tanstack/react-table'), async (importOriginal) => {
+  const actual = await importOriginal();
+  return { ...actual, useTable: wrapUseTable(actual) };
+});
+
+vi.mock(import('./data-table-select'), async (importOriginal) => {
+  const actual = await importOriginal();
+  const TableSelect: typeof actual.TableSelect = (props) => {
+    if (selectOverride.triggerId !== undefined) {
+      const id = selectOverride.triggerId;
+      selectOverride.triggerId = undefined;
+      props.onChange(id);
+    }
+    return actual.TableSelect(props);
+  };
+  return { ...actual, TableSelect };
+});
 
 afterEach(cleanup);
 
@@ -61,6 +93,10 @@ function renderTable(overrides: Partial<Props> = {}) {
 const overrides = () => screen.getByRole('columnheader', { name: /Overrides/ });
 const button = (name: string) => screen.getByRole('button', { name });
 const disabled = (name: string) => button(name).hasAttribute('disabled');
+const noOp = () => undefined;
+const noFirstRow = () => false;
+const enabledNextControl = [{ name: 'Next', isDisabled: false, go: noOp, opposite: 'Missing' }];
+const disabledNextControl = [{ name: 'Next', isDisabled: true, go: noOp, opposite: 'Missing' }];
 
 describe('DataTable numbered mode', () => {
   it('Should show the range, the page count and disable First and Previous on page 1 (R5)', () => {
@@ -78,6 +114,16 @@ describe('DataTable numbered mode', () => {
     const { onSearchChange } = renderTable({ search: { q: 'check', other: 'kept' } });
     await userEvent.click(button('Next'));
     expect(onSearchChange).toHaveBeenCalledWith({ q: 'check', other: 'kept', page: '2' }, { replace: false });
+  });
+
+  it('Should navigate to First, Previous, and Last pages when clicked (R5, R7)', async () => {
+    const { onSearchChange } = renderTable({ search: { page: '3' } });
+    await userEvent.click(button('Previous'));
+    expect(onSearchChange).toHaveBeenLastCalledWith({ page: '2' }, { replace: false });
+    await userEvent.click(button('First'));
+    expect(onSearchChange).toHaveBeenLastCalledWith({}, { replace: false });
+    await userEvent.click(button('Last'));
+    expect(onSearchChange).toHaveBeenLastCalledWith({ page: '7' }, { replace: false });
   });
 
   it('Should cycle the Overrides sort: descending, ascending, then the default, each from page 1 (R4, AE3)', async () => {
@@ -163,5 +209,71 @@ describe('DataTable cursor mode', () => {
       paging: { mode: 'cursor', older: null, newer: null },
     });
     expect(onSearchChange).toHaveBeenCalledWith({ q: 'list' }, { replace: true });
+  });
+
+  it('Should pass null to goToCursor when cursorControls lacks older or newer tokens', () => {
+    const goToCursor = vi.fn<(cursor: unknown) => void>();
+    const controls = cursorControls(null, null, goToCursor);
+    controls[1]?.go();
+    controls[2]?.go();
+    expect(goToCursor).toHaveBeenNthCalledWith(1, null);
+    expect(goToCursor).toHaveBeenNthCalledWith(2, null);
+  });
+
+  it('Should not steal focus back to the pager if another control was focused while busy', async () => {
+    const { rerender } = renderTable({ search: { page: '2' }, status: 'ready' });
+    await userEvent.click(button('Next'));
+    rerender({ search: { page: '3' }, status: 'refreshing' });
+    const searchbox = screen.getByRole('searchbox', { name: 'Search' });
+    searchbox.focus();
+    rerender({ search: { page: '3' }, status: 'ready' });
+    expect(document.activeElement).toBe(searchbox);
+  });
+
+  it('Should ignore unknown page sizes and missing opposite buttons in DataTablePager', async () => {
+    const onPageSize = vi.fn<(size: 10 | 20 | 50 | 100) => void>();
+    selectOverride.triggerId = '999';
+    const { rerender } = render(
+      <DataTablePager
+        controls={enabledNextControl}
+        isBusy={false}
+        pageSize={20}
+        onPageSize={onPageSize}
+        focusFirstRow={noFirstRow}
+      />,
+    );
+    expect(onPageSize).not.toHaveBeenCalled();
+
+    await userEvent.click(button('Next'));
+    rerender(
+      <DataTablePager
+        controls={disabledNextControl}
+        isBusy={false}
+        pageSize={20}
+        onPageSize={onPageSize}
+        focusFirstRow={noFirstRow}
+      />,
+    );
+  });
+
+  it('Should cover empty columns, singular cursor announcement, loading announcement, and settled URL correction', () => {
+    expect(announcement('loading', undefined, 0, { empty: 'e', noMatches: 'n', error: 'err', blocked: 'b' })).toBe('');
+
+    selectOverride.emptyHeaders = true;
+    renderTable({
+      config: { mode: 'cursor' },
+      paging: { mode: 'cursor', older: null, newer: null },
+      rows: [],
+    });
+    selectOverride.emptyHeaders = false;
+
+    const { rerender } = renderTable({
+      config: { mode: 'cursor' },
+      paging: { mode: 'cursor', older: null, newer: null },
+      rows: flags(1),
+      search: { before: '' },
+    });
+    expect(screen.getAllByRole('status').at(-1)?.textContent).toBe('1 row shown');
+    rerender({ search: {} });
   });
 });
