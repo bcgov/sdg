@@ -23,6 +23,13 @@ jobs are commented out). Publishing a release tagged `v*` runs `release.yml`:
 4. **Sysdig Monitor** syncs PROD's alerts (a no-op while `SYSDIG_API_TOKEN` is unset).
 5. **Promote Images** tags the release's images `prod` in GHCR.
 
+With the GoldDR warm standby set up (SDG-801, [backup runbook](./database-backup-restore.md#golddr-warm-standby)),
+Initialize also reads PROD's signed marker and deploys the **active** site first, then the **standby** site at the same
+image digests. While Gold is active, Gold's leg is the `prod` approval, as above; while GoldDR is active, an approval job
+in `prod` comes first and Gold's standby leg asks again. A failed or skipped standby leg notifies CODEOWNERS and doesn't
+fail the release; while GoldDR is active, Gold's leg stops at its guard on every release until failback, as expected. A
+promote or failback in progress stops the release at Initialize: release after it ends.
+
 The version is the tag. `package.json` versions stay `0.0.0`; nothing reads them.
 
 ## Rules
@@ -151,7 +158,9 @@ gh workflow run release.yml --ref <earlier-tag> -f skip_scan=true
 It still waits for the `prod` approval. Record why in the incident, and release a fix as soon as possible.
 
 A rollback does not undo database migrations: the earlier release runs on the newer schema. If that won't work, fix
-forward with a new release instead. Releases cut before the signed shared-ui can't be rolled back to.
+forward with a new release instead. Releases cut before the signed shared-ui can't be rolled back to. Once GoldDR is set
+up, roll back only to releases that include the site-aware deploys (SDG-801): an older tag runs its own workflows, which
+don't read the marker and would deploy Gold whatever site is active.
 
 ## Maintenance mode
 

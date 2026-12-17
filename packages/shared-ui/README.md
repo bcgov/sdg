@@ -38,6 +38,13 @@ signed manifest from it):
 Content-Security-Policy: script-src 'self' https://<portal-host>; connect-src 'self' https://<portal-host>
 ```
 
+**Allow GoldDR's portal host too** (`https://sdg-prod.apps.golddr.devops.gov.bc.ca` for PROD,
+`https://sdg-test.apps.golddr.devops.gov.bc.ca` for TEST), in both directives, ahead of time. When Gold is lost, SDG is
+promoted on GoldDR (SDG-801) and the header and footer are served from there; the loader, manifest and bundles are the
+same, signed with the same keys, so only the host changes. SDG tells partners when to switch the loader's `src` and when
+to switch back. GoldDR's gateway host (`sdg-prod-gateway.apps.golddr.devops.gov.bc.ca`) likewise replaces the gateway's
+for service accounts during that time.
+
 Those are the only CSP changes, for every shared-ui element. The header injects no `<style>` elements (its styles are a constructed stylesheet,
 which `style-src` does not govern), loads no fonts and draws its logo as inline SVG, so `style-src`, `font-src` and
 `img-src` need nothing.

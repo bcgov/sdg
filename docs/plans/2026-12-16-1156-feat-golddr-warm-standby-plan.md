@@ -862,6 +862,19 @@ flowchart TB
 - **Patterns to follow:** the existing runbook procedure format and run-through log; AGENTS.md's one-dense-bullet-per-rule style.
 - **Test expectation:** none -- documentation, apart from `scripts/restore-check.sh`, whose path change U14 exercises with procedure A.
 - **Verification:** each new variable, environment, Secret and workflow appears in DEVELOPER.md or the runbooks; `pnpm format:check` passes.
+- **As built (2026-12-17):**
+  - **Backup runbook:** a new section, GoldDR warm standby, covers how it works, reduced protection, first-time setup (10 steps, TEST first), TLS certificates, checking the standby (the F5 refusal check included) and repo2 generations (expiry with an S3 client, never the current generation or the one before a failback). Procedures D (when to promote, running it, with OCIO down, while GoldDR is active) and E (the tail, the gap, the two approvals, aborts, kept PVCs) sit after C. Procedure A gains restoring from a frozen generation with `--target-timeline=current`. The file is now about 650 lines; the scripts' messages point at procedures D and E there, so it stays one runbook.
+  - **Choices the plan left open:**
+    - The certificates are ECDSA P-256 signed with SHA-384, matching PGO's own. The CA lasts 5 years and each leaf 1 year, renewed with the yearly secrets.
+    - Leaf keys are in Vault at `<role>/[test/]postgres-tls` and `pg-tunnel-tls`. The CA key is kept offline, under the same custody as the shared-ui backup keys.
+    - The peer addresses are read from `oc describe transportserverclaim` on Gold.
+  - **Incident response:** a "Gold cluster unavailable" row (procedure D, its criteria, the approver), a lagging-standby row, a partner-notification paragraph, and promote and failback in the yearly exercise.
+  - **Secrets rotation:** a GoldDR table covering the CA, the leaves, the marker's signing and deploy keys, and the four kinds of DR token.
+  - **Reference docs:** the asset register lists the GoldDR standby, the tunnel, the claim, the fence, the `dr-state` branch and its rulesets, and the CA's custody. data-at-rest adds the CA, the tunnel certificates and the marker keys, plus an open item on GoldDR's storage encryption. architecture adds a GoldDR deployment view, two data-in-transit rows and the custom Postgres certificates.
+  - **DEVELOPER.md:** rows for the new variables, environments and Secrets; a GoldDR section with the Keycloak redirect URIs and the SSO DR-mode rule (Q1); the GoldDR workflows; and the merge's standby leg. Its pre-existing link to the deployment-branches table is fixed.
+  - **releases and first-prod-deploy:** the release order while either site is active, the rollback limit (only releases with U7), and enabling PROD's standby only after TEST's rehearsal.
+  - **AGENTS.md, charts/README.md and the shared-ui README:** a GoldDR bullet, the standby role, and GoldDR's portal and gateway hosts for partners' CSP.
+  - **`scripts/restore-check.sh`:** it verifies the marker and reads the active site and generation from it. It stops when repo2 is detached or the login is on the other cluster. Without a marker it behaves as before. U14 exercises it with procedure A.
 
 ### U14. TEST rehearsal
 

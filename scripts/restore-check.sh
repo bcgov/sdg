@@ -11,8 +11,13 @@
 # scratch cluster and the copied Secret on exit (KEEP=1 keeps them to debug; delete them by hand after). Everything is
 # written to an evidence log (EVIDENCE, default restore-check-<env>-<UTC time>.log here), which holds no secrets.
 #
+# With GoldDR set up (SDG-801), the environment's signed marker on the dr-state branch names the active site and repo2's
+# generation: the source is the active site (log in to that cluster), repo2 is read at <path>-g<N> for generation N > 1,
+# and a detached repo2 stops the check. Without a marker, Gold at generation 1, as before.
+#
 # Env: PLATE (d62e77), ENVIRONMENT (test), SCRATCH_NS (<plate>-dev), DB (portal), PGBACKREST_S3_ENDPOINT,
-# PGBACKREST_S3_BUCKET, PGBACKREST_S3_PATH, PGBACKREST_S3_REGION (default from the GitHub environment's variables).
+# PGBACKREST_S3_BUCKET, PGBACKREST_S3_PATH, PGBACKREST_S3_REGION (default from the GitHub environment's variables),
+# DR_STATE_PUBLIC_KEYS (default the DR_STATE_PUBLIC_KEYS_<ENV> repository variable).
 set -euo pipefail
 
 apply=false
@@ -43,6 +48,24 @@ region="${PGBACKREST_S3_REGION:-$(gh_var PGBACKREST_S3_REGION)}"
 region="${region:-us-east-1}"
 [ -n "$endpoint" ] && [ -n "$bucket" ] || die "no PGBACKREST_S3_ENDPOINT/BUCKET for ${env_name}: repo2 isn't configured"
 
+# The marker: generation N > 1 reads repo2 at <path>-g<N>, as scripts/deploy-values.sh writes it
+generation=1 active=gold
+marker="$(mktemp)"
+if gh api -H 'Accept: application/vnd.github.raw' "repos/$(gh repo view --json nameWithOwner -q .nameWithOwner)/contents/${env_name}.json?ref=dr-state" \
+  > "$marker" 2>/dev/null && [ -s "$marker" ]; then
+  keys="${DR_STATE_PUBLIC_KEYS:-$(gh variable get "DR_STATE_PUBLIC_KEYS_$(tr '[:lower:]' '[:upper:]' <<< "$env_name")" 2>/dev/null || true)}"
+  payload="$(DR_STATE_PUBLIC_KEYS="$keys" scripts/dr-state.sh verify "$env_name" "$marker")" \
+    || die "the ${env_name} marker on dr-state doesn't verify"
+  generation="$(jq -r .generation <<< "$payload")" active="$(jq -r .active <<< "$payload")"
+  [ "$(jq -r .repo2 <<< "$payload")" = attached ] \
+    || die "the marker records repo2 detached: nothing off-cluster to check until DR Promote's attach-repo2"
+fi
+rm -f "$marker"
+[ "$generation" -eq 1 ] || s3_path+="-g${generation}"
+server="$(oc whoami --show-server)"
+if [ "$active" = golddr ] && [[ "$server" != *api.golddr.* ]]; then die "the marker names GoldDR active: log in to GoldDR"; fi
+if [ "$active" = gold ] && [[ "$server" == *api.golddr.* ]]; then die "the marker names Gold active: log in to Gold"; fi
+
 primary_of() {
   oc get pods -n "$1" -o name \
     -l "postgres-operator.crunchydata.com/cluster=$2,postgres-operator.crunchydata.com/role=master" | head -1
@@ -67,7 +90,7 @@ src_primary="$(primary_of "$src_ns" "${release}-postgres")"
 exec > >(tee -a "$evidence") 2>&1
 log "Restore run-through: ${release}-postgres (${src_ns}) repo2 -> ${name} (${dst_ns})"
 echo "Operator: $(oc whoami)   Cluster: $(oc whoami --show-server)   Commit: $(git rev-parse --short HEAD 2>/dev/null || echo -)"
-echo "repo2: s3://${bucket}${s3_path} at ${endpoint} (${region}), database: ${db}, source primary: ${src_primary}"
+echo "repo2: s3://${bucket}${s3_path} at ${endpoint} (${region}), generation ${generation} (${active} active), database: ${db}, source primary: ${src_primary}"
 
 log "Source backups (pgbackrest info)"
 oc exec -n "$src_ns" "${release}-postgres-repo-host-0" -c pgbackrest -- pgbackrest info --stanza=db

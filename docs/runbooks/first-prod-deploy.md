@@ -106,4 +106,8 @@ Then:
 - **Optional:** a vanity URL (`ROUTE_HOST`, `cert-keeper.yml`, and its redirect URIs on the PROD Keycloak client),
   Sysdig alerts (`SYSDIG_API_TOKEN`) and the observability stack in `d62e77-prod`; see
   [DEVELOPER.md](../../DEVELOPER.md#optional-values).
+- **GoldDR warm standby** (SDG-801): PROD launches on Gold alone (`DR_ENABLED` unset). Enable PROD's standby only after
+  TEST's promote and failback rehearsal has passed, following
+  [First-time setup (GoldDR)](./database-backup-restore.md#first-time-setup-golddr), and log a full day of `streaming`
+  from the lag check in the run-through log.
 - Every later release: [Releases](./releases.md).
