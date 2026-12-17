@@ -7,8 +7,11 @@
 #   test-dr, prod-dr   GoldDR's deploys: environment-level OC_NAMESPACE and OC_SERVER, OC_TOKEN, and the counterpart's
 #                      deploy variables (copied from test or prod); no reviewers, the counterpart's refs
 #   prod-dr-resign     GoldDR's shared-ui re-signer: OC_NAMESPACE, OC_SERVER and OC_TOKEN_SHARED_UI only
-#   <target>-failover, <target>-dr-monitor  their GoldDR halves: OC_SERVER_GOLDDR and OC_TOKEN_GOLDDR
-# --dr on Gold sets up the Gold halves (OC_SERVER_GOLD, OC_TOKEN_GOLD), prod-failover's reviewers (prod's) and checks
+#   <target>-failover, <target>-dr-monitor  their GoldDR halves: OC_SERVER_GOLDDR and OC_TOKEN_GOLDDR, and for
+#                      <target>-failover, which deploys during promote and failback, the deploy variables and
+#                      DR_PEER_ADDRESS_GOLDDR and DR_PEER_PORT_GOLDDR (copied from <target>-dr)
+# --dr on Gold sets up the Gold halves (OC_SERVER_GOLD, OC_TOKEN_GOLD, and DR_PEER_ADDRESS_GOLD and DR_PEER_PORT_GOLD
+# copied from <target>), prod-failover's reviewers (prod's) and checks
 # the marker's keys. Both report, as missing until a person provides them, the peer F5 variables, the Postgres TLS and
 # tunnel Secrets, GoldDR's pgBackRest Secret, the signing keys and the marker keys.
 
@@ -89,9 +92,16 @@ cluster_secrets() {
   done
 }
 
+# copy_var <from env> <name> <to env> [to name]: an environment variable copied, when the source has it
+copy_var() {
+  local value
+  value="$(get_var "$1" "$2")"
+  [ -z "$value" ] || set_var "$3" "${4:-$2}" "$value" "copy from $1"
+}
+
 # dr_halves <cluster suffix: GOLD|GOLDDR>: this cluster's half of the failover and monitor environments
 dr_halves() {
-  local half="$1" target env reviewers=''
+  local half="$1" target env name peer reviewers=''
   for target in test prod; do
     [ "$target" != prod ] || reviewers="$(prod_reviewers)"
     if [ "$target" = prod ] && [ "$reviewers" = '[]' ]; then
@@ -104,6 +114,11 @@ dr_halves() {
       set_var "$env" "OC_SERVER_${half}" "$SERVER"
     done
     secret "${target}-failover" "OC_TOKEN_${half}" "${PLATE}-${target}"
+    # The failover runs deploy (scripts/dr-run-steps.sh): the target's deploy variables and this site's peer address
+    for name in "${MIRRORED[@]}"; do copy_var "$target" "$name" "${target}-failover"; done
+    peer="$([ "$half" = GOLD ] && echo "$target" || echo "${target}-dr")"
+    copy_var "$peer" DR_PEER_ADDRESS "${target}-failover" "DR_PEER_ADDRESS_${half}"
+    copy_var "$peer" DR_PEER_PORT "${target}-failover" "DR_PEER_PORT_${half}"
     secret "${target}-dr-monitor" "OC_TOKEN_${half}" "${PLATE}-${target}" dr-monitor-token
   done
 }

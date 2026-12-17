@@ -166,8 +166,8 @@ jobs:
       - uses: actions/setup-node@v7
         with:
           node-version-file: .node-version
-      # The deploy's cluster steps and the shared-ui record lookup, the GoldDR marker, its guard and deploy order, and the
-      # gate and agent that read it (SDG-801)
+      # The deploy's cluster steps and the shared-ui record lookup, the GoldDR marker, its guard and deploy order, the
+      # scheduled checks, the promote run, and the gate and agent that read the marker (SDG-801)
       - name: Deploy and DR scripts
         run: |
           scripts/deploy.test.sh
@@ -175,6 +175,7 @@ jobs:
           scripts/shared-ui-manifest.test.sh
           scripts/dr-state.test.sh
           scripts/dr-check.test.sh
+          scripts/dr-promote.test.sh
           packages/database/dr-agent/dr-agent.test.sh
 
   # https://github.com/marketplace/actions/aqua-security-trivy

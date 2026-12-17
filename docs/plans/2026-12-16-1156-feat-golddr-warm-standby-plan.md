@@ -769,6 +769,25 @@ flowchart TB
   - `abort` after the database patch refuses and says to resume.
   - A login test failing for portal only resets portal's Secret.
 - **Verification:** `scripts/dr-promote.test.sh` and actionlint pass; U14 runs it on TEST.
+- **As built (2026-12-16):**
+  - **Files:** the run is `scripts/dr-promote.sh`, with its preflight in `scripts/dr-promote-preflight.sh`. The primitives it shares with failback (U12) are in `scripts/dr-run-lib.sh`: per-site kubeconfigs, marker reads and compare-and-swap writes, the fence, probe pods and agent suspension. The database, backup, login, deploy and smoke steps are in `scripts/dr-run-steps.sh`. The tests' stub clusters and real marker branch are in `scripts/dr-run.test-lib.sh`, for U12 to reuse.
+  - **Recorded steps:** `fence-gold` → `shutdown-gold` (reachable), or `catch-up-archive` → `catch-up-streamed` (unreachable, then degraded); then `repo2-path` (written with the flip: GoldDR active at N+1), `promote-db`, `backup`, `logins`, `deploy`, `smoke` and `resume-agent`. Abort works up to `promote-db` while GoldDR's spec is still a standby.
+  - **Deviations:**
+    - **Logins come before the deploy,** not after: Helm's `--wait` needs the APIs to log in. PGO has already reconciled the passwords once the database is writable, so the deploy starts the APIs fresh and no restart is needed.
+    - **The deploy runs inside the approved job.** A separate job in `<target>-dr` would need a second PROD approval in the middle of the failover. `scripts/setup-environments.sh` copies the deploy variables into `<target>-failover`, along with each site's peer address as `DR_PEER_ADDRESS_<SITE>` and `DR_PEER_PORT_<SITE>`. The deploy keeps GoldDR's live shared-ui manifest, which U8's re-signer keeps fresh, so the job needs no shared-ui signing key.
+    - **Cluster access:** the job logs in with the environment's long-lived tokens through one kubeconfig per site, and kubectl runs under the name `oc`. `action-oc-runner` mints 25-minute tokens, and a promote can run for longer.
+    - **Read-only preflight before approval:** a `preflight` job in `<target>-dr-monitor` runs the read-only half before the approval, so PROD's approver sees it first. The approved job repeats it in full.
+    - **Loss window:** it is GoldDR's last replayed commit time (`pg_last_xact_replay_timestamp()`), a lower bound taken from the data itself, rather than Gold's last successful probe.
+    - **Reading the marker from inside a cluster (KTD7):** a probe pod built from the dr-agent's CronJob template (its image, service account and labels, so its egress rules apply) reads the marker; the Vault, registry and Keycloak preflight checks use the same probe pod. Before waiting out the cache, the run raises the agent's `highest-sequence` to the new marker's, so a stale cached marker is refused as a replay.
+    - **Abort:** when Gold answers, abort restores Gold's database, APIs and edge to the release's Helm values, which keeps a pre-launch maintenance mode. When Gold doesn't answer, it says what a person must do.
+    - **attach-repo2** redeploys the digests GoldDR's release runs now, from its Helm values.
+    - **Resume:** resuming at `backup` takes another full backup. That is harmless, but it is the one step that may repeat.
+  - **Checks:** `scripts/dr-promote.test.sh` has 62 cases covering every scenario above except the guard's, which is in `scripts/dr-state.test.sh`. Eight mutations were each caught. The setup preview against GoldDR shows the copied variables.
+  - **Assumptions U14 must confirm on TEST:**
+    - pgBackRest's `repo-ls` with repo2's options given in full works from the repo host while the cluster has no repo2.
+    - `pg_switch_wal()` and the replay checks run through `oc exec` as the local superuser.
+    - The probe pod is admitted under the restricted SCC.
+    - The Vault health URL (`VAULT_HEALTH_URL`, default `https://vault.developer.gov.bc.ca/v1/sys/health`) is correct.
 
 ### U12. Failback workflow
 

@@ -1,0 +1,187 @@
+name: DR Promote
+
+# Promotes GoldDR to a target's primary after Gold is lost, or for a rehearsal on TEST (SDG-801, KTD11;
+# docs/runbooks/database-backup-restore.md, procedure D). The steps are in scripts/dr-promote.sh; every one is recorded
+# in the target's marker before it acts, so `resume` carries on where a run stopped and repeats nothing.
+#   init          write the target's first marker (once, when DR is set up)
+#   start         preflight, then the promotion; Gold answering means RPO 0, otherwise the run catches up from OCIO
+#   resume        carry on from the marker's recorded step
+#   abort         before the database patch only: Gold active again
+#   attach-repo2  after a promote that had to detach repo2, once OCIO answers again
+# The preflight job reads with the narrow dr-monitor tokens, so the approver of <target>-failover (prod's reviewers for
+# PROD) sees its summary first; the approved job repeats it in full and holds both clusters' deploy tokens and the
+# marker's keys. Promote and failback share the dr-<target> concurrency group.
+
+on:
+  workflow_dispatch:
+    inputs:
+      target:
+        description: Target
+        type: choice
+        options: [test, prod]
+      action:
+        description: Action
+        type: choice
+        options: [start, resume, abort, attach-repo2, init]
+        default: start
+      override_reason:
+        description: Reason to pass the overridable checks (Gold still serving, OCIO unreadable); kept in the job summary only
+        type: string
+        default: ''
+      assume_gold_lost:
+        description: TEST only. Skip every Gold action and take the unreachable branch
+        type: boolean
+        default: false
+      assume_repo2_lost:
+        description: TEST only. Treat OCIO as unreadable
+        type: boolean
+        default: false
+
+concurrency:
+  group: dr-${{ inputs.target }}
+  cancel-in-progress: false
+
+permissions: {}
+
+env:
+  TARGET: ${{ inputs.target }}
+  ACTION: ${{ inputs.action }}
+  OVERRIDE_REASON: ${{ inputs.override_reason }}
+  ASSUME_GOLD_LOST: ${{ inputs.assume_gold_lost }}
+  ASSUME_REPO2_LOST: ${{ inputs.assume_repo2_lost }}
+  REPOSITORY: ${{ github.repository }}
+  DR_STATE_PUBLIC_KEYS: ${{ inputs.target == 'prod' && vars.DR_STATE_PUBLIC_KEYS_PROD || vars.DR_STATE_PUBLIC_KEYS_TEST }}
+
+jobs:
+  check:
+    name: Inputs
+    runs-on: ubuntu-slim
+    timeout-minutes: 2
+    steps:
+      - name: Check
+        env:
+          REF: ${{ github.ref }}
+        run: |
+          check() { [[ "${!1-}" =~ $2 ]] || { echo "::error::Invalid ${1}: '${!1-}'" >&2; exit 1; }; }
+          check TARGET '^(test|prod)$'
+          check ACTION '^(init|start|resume|abort|attach-repo2)$'
+          check REF '^refs/heads/main$'
+          check ASSUME_GOLD_LOST '^(true|false)$'
+          check ASSUME_REPO2_LOST '^(true|false)$'
+          if [ "$TARGET" = prod ] && { [ "$ASSUME_GOLD_LOST" = true ] || [ "$ASSUME_REPO2_LOST" = true ]; }; then
+            echo "::error::assume_gold_lost and assume_repo2_lost are for TEST's rehearsals only"; exit 1
+          fi
+          [ -n "$DR_STATE_PUBLIC_KEYS" ] || { echo "::error::DR_STATE_PUBLIC_KEYS_${TARGET^^} isn't set"; exit 1; }
+
+  # What the approver reads first: the read-only half of the preflight, with the narrow dr-monitor tokens
+  preflight:
+    name: Preflight (${{ inputs.target }})
+    needs: [check]
+    if: inputs.action == 'start'
+    environment: ${{ inputs.target }}-dr-monitor
+    runs-on: ubuntu-26.04
+    timeout-minutes: 10
+    permissions:
+      actions: read
+      contents: read
+    env:
+      OC_NAMESPACE: ${{ vars.OC_NAMESPACE }}
+      OC_SERVER_GOLD: ${{ vars.OC_SERVER_GOLD }}
+      OC_SERVER_GOLDDR: ${{ vars.OC_SERVER_GOLDDR }}
+      READ_ONLY: 'true'
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - name: Clusters and marker
+        env:
+          OC_TOKEN_GOLD: ${{ secrets.OC_TOKEN_GOLD }}
+          OC_TOKEN_GOLDDR: ${{ secrets.OC_TOKEN_GOLDDR }}
+          GH_TOKEN: ${{ github.token }}
+        run: &setup |
+          # One kubeconfig per site from the environment's long-lived tokens; kubectl stands in for oc (every verb the
+          # scripts use is Kubernetes'). The tokens go into files, never arguments.
+          mkdir -p "${RUNNER_TEMP}/bin" "${RUNNER_TEMP}/kube"
+          ln -sf "$(command -v kubectl)" "${RUNNER_TEMP}/bin/oc"
+          echo "${RUNNER_TEMP}/bin" >> "$GITHUB_PATH"
+          for site in gold golddr; do
+            var="OC_SERVER_${site^^}" token="OC_TOKEN_${site^^}"
+            [[ "${!var}" =~ ^https://api\.[a-z0-9.-]+:6443$ ]] || { echo "::error::Invalid ${var}"; exit 1; }
+            (umask 077 && jq -n --arg server "${!var}" --arg token "${!token}" --arg ns "$OC_NAMESPACE" '{apiVersion: "v1",
+              kind: "Config", clusters: [{name: "c", cluster: {server: $server}}], users: [{name: "u", user: {token: $token}}],
+              contexts: [{name: "c", context: {cluster: "c", user: "u", namespace: $ns}}], "current-context": "c"}' \
+              > "${RUNNER_TEMP}/kube/${site}")
+            echo "KUBECONFIG_${site^^}=${RUNNER_TEMP}/kube/${site}" >> "$GITHUB_ENV"
+          done
+          # The marker branch: over the deploy key when there is one (writes), otherwise read-only with this run's token
+          clone="${RUNNER_TEMP}/dr-state"
+          git init -q "$clone"
+          if [ -n "${DR_STATE_DEPLOY_KEY:-}" ]; then
+            (umask 077 && printf '%s\n' "$DR_STATE_DEPLOY_KEY" > "${RUNNER_TEMP}/deploy-key")
+            curl -fsS https://api.github.com/meta | jq -r '.ssh_keys[] | "github.com \(.)"' > "${RUNNER_TEMP}/known_hosts"
+            git -C "$clone" remote add origin "git@github.com:${REPOSITORY}.git"
+            echo "GIT_SSH_COMMAND=ssh -i ${RUNNER_TEMP}/deploy-key -o IdentitiesOnly=yes -o UserKnownHostsFile=${RUNNER_TEMP}/known_hosts" >> "$GITHUB_ENV"
+          else
+            git -C "$clone" remote add origin "https://github.com/${REPOSITORY}.git"
+            git -C "$clone" config http.https://github.com/.extraheader \
+              "AUTHORIZATION: basic $(printf 'x-access-token:%s' "$GH_TOKEN" | base64 -w0)"
+          fi
+          echo "DR_STATE_CLONE=${clone}" >> "$GITHUB_ENV"
+      - name: Preflight
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: SUMMARY="$GITHUB_STEP_SUMMARY" scripts/dr-promote.sh preflight
+
+  promote:
+    name: ${{ inputs.action }} (${{ inputs.target }})
+    needs: [check, preflight]
+    if: always() && needs.check.result == 'success' && contains(fromJSON('["success", "skipped"]'), needs.preflight.result)
+    environment: ${{ inputs.target }}-failover
+    runs-on: ubuntu-26.04
+    timeout-minutes: 240
+    permissions:
+      actions: read
+      contents: read
+    env:
+      OC_NAMESPACE: ${{ vars.OC_NAMESPACE }}
+      OC_SERVER_GOLD: ${{ vars.OC_SERVER_GOLD }}
+      OC_SERVER_GOLDDR: ${{ vars.OC_SERVER_GOLDDR }}
+      # GoldDR's deploy (scripts/deploy-values.sh), as its <target>-dr environment has them: scripts/setup-environments.sh
+      # copies them here, with each site's peer F5 address (KTD9)
+      KEYCLOAK_ISSUER_URL: ${{ vars.KEYCLOAK_ISSUER_URL }}
+      KEYCLOAK_CLIENT_ID: ${{ vars.KEYCLOAK_CLIENT_ID }}
+      KEYCLOAK_CONSOLE_CLIENT_ID: ${{ vars.KEYCLOAK_CONSOLE_CLIENT_ID }}
+      VAULT_SECRET_PATH: ${{ vars.VAULT_SECRET_PATH }}
+      CONSOLE_VAULT_SECRET_PATH: ${{ vars.CONSOLE_VAULT_SECRET_PATH }}
+      MAINTENANCE_MODE: ${{ vars.MAINTENANCE_MODE }}
+      CONSOLE_ALLOWED_RANGES: ${{ vars.CONSOLE_ALLOWED_RANGES }}
+      PGBACKREST_S3_ENDPOINT: ${{ vars.PGBACKREST_S3_ENDPOINT }}
+      PGBACKREST_S3_BUCKET: ${{ vars.PGBACKREST_S3_BUCKET }}
+      PGBACKREST_S3_REGION: ${{ vars.PGBACKREST_S3_REGION }}
+      PGBACKREST_S3_PATH: ${{ vars.PGBACKREST_S3_PATH }}
+      POSTGRES_CUSTOM_TLS: ${{ vars.POSTGRES_CUSTOM_TLS }}
+      DR_ENABLED: ${{ vars.DR_ENABLED }}
+      DR_PEER_ADDRESS_GOLD: ${{ vars.DR_PEER_ADDRESS_GOLD }}
+      DR_PEER_PORT_GOLD: ${{ vars.DR_PEER_PORT_GOLD }}
+      DR_PEER_ADDRESS_GOLDDR: ${{ vars.DR_PEER_ADDRESS_GOLDDR }}
+      DR_PEER_PORT_GOLDDR: ${{ vars.DR_PEER_PORT_GOLDDR }}
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      # The charts are verified with Helm 4; the runner image ships Helm 3
+      - uses: azure/setup-helm@2f5e7bc67f1f9972ab16657bb795f36d8f04de0e # v5.1.0
+        with:
+          version: v4.3.3
+      - name: Clusters and marker
+        env:
+          OC_TOKEN_GOLD: ${{ secrets.OC_TOKEN_GOLD }}
+          OC_TOKEN_GOLDDR: ${{ secrets.OC_TOKEN_GOLDDR }}
+          DR_STATE_DEPLOY_KEY: ${{ secrets.DR_STATE_DEPLOY_KEY }}
+          GH_TOKEN: ${{ github.token }}
+        run: *setup
+      - name: ${{ inputs.action }}
+        env:
+          GH_TOKEN: ${{ github.token }}
+          DR_STATE_SIGNING_KEY: ${{ secrets.DR_STATE_SIGNING_KEY }}
+        run: SUMMARY="$GITHUB_STEP_SUMMARY" scripts/dr-promote.sh "$ACTION"
