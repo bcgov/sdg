@@ -27,7 +27,7 @@ FROM docker.io/library/alpine:3.25@sha256:69447917796609cfd4bc55d0e4989e31154951
 # Alpine's nodejs links the system ICU/OpenSSL: about half the size of an image with the official Node binary.
 # Upgrades the base image's packages first (the pinned digest lags Alpine's security fixes).
 # apk is removed so the final image can't install anything; OpenShift replaces the UID with an arbitrary one.
-RUN apk upgrade --no-cache && apk add --no-cache "nodejs~24" && apk --purge del apk-tools
+RUN apk upgrade --no-cache && apk add --no-cache "nodejs~26" && apk --purge del apk-tools
 USER 1001
 # NODE_ENV defaults to development in the env schema, which loads pino-pretty (a devDependency) and Swagger.
 ENV NODE_ENV=production PORT=3000
