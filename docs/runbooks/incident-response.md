@@ -8,6 +8,11 @@ Who: the SDG developers, who are also on call during business hours. There is no
 yet; an incident then starts when the team is reached, and the RTO counts from there
 ([backup runbook](./database-backup-restore.md#rpo-and-rto)).
 
+**Accountable owner:** _to be completed_ (by role, for example the SDG product owner). **Alternate:** _to be
+completed_ (by role). The accountable owner answers for this plan and the [backup runbook](./database-backup-restore.md),
+approves a restore of PROD's database ([below](#authorizing-a-prod-restore)), and keeps both reviewed
+([Approval and review](#approval-and-review)); the alternate does the same when the owner can't be reached.
+
 **Contacts:** the contact list (team, product owner, Platform Services, OCIO, Keycloak/BCSC, security) is kept in Jira,
 in a comment on [SDG-784](https://citz-csbcsp.atlassian.net/browse/SDG-784), not in this repository. Check it is
 current at each [exercise](#exercises).
@@ -32,6 +37,16 @@ One person can hold more than one role in a small incident, but name them.
   automated agent.
 - **Communications:** keeps the product owner and affected partners informed (contact list) at least every hour for a
   severity 1.
+
+### Authorizing a PROD restore
+
+[Procedure B](./database-backup-restore.md#b-point-in-time-restore-in-place) (point-in-time restore in place) and
+[procedure C](./database-backup-restore.md#c-rebuild-after-losing-the-namespace-or-its-volumes) (rebuild) replace PROD's
+live database, and B discards every change after its target time. On PROD, the incident lead decides to run one, and
+the accountable owner (or the alternate) approves it before the Operator starts. Record in the incident's Jira issue
+who approved, when (UTC), which procedure and the restore target. The standby's automatic failover and
+[procedure A](./database-backup-restore.md#a-verify-a-backup-in-a-scratch-cluster-the-run-through) (scratch cluster,
+nothing touches PROD's data) need no approval. On TEST and PR environments the Operator may run B or C without it.
 
 ## First 15 minutes
 
@@ -62,19 +77,20 @@ One person can hold more than one role in a small incident, but name them.
 
 ## Fixes by failure
 
-| What happened                                           | Do                                                                                                                                                                                                                 |
-| ------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| A release broke something                               | [Roll back](./releases.md#roll-back) to the previous tag through `release.yml`. Never `helm rollback` by hand. If a migration makes that unsafe, fix forward with a new release.                                   |
-| A deploy failed                                         | It rolls itself back; see [If the deploy fails](./releases.md#if-the-deploy-fails).                                                                                                                                |
-| Database pod or node lost                               | PROD fails over to the standby on its own (under a minute). Check `oc get pods` shows a new primary; nothing else to do.                                                                                           |
-| Bad data (broken migration, mistaken delete)            | [Point-in-time restore in place](./database-backup-restore.md#b-point-in-time-restore-in-place), to just before the damage.                                                                                        |
-| Namespace or database volumes lost                      | [Rebuild after losing the namespace](./database-backup-restore.md#c-rebuild-after-losing-the-namespace-or-its-volumes), from the off-cluster repo2.                                                                |
-| Backups failing                                         | [Checking backups](./database-backup-restore.md#checking-backups). Severity 3 unless both repos have been failing past the RPO.                                                                                    |
-| A secret may be exposed                                 | Rotate it at once: [secrets rotation](./secrets-rotation.md) (sessions, Keycloak, tokens) or [backup key rotation](./database-backup-restore.md#rotation). Treat as an information incident until shown otherwise. |
-| shared-ui header/footer broken on other sites           | [Withdrawing a release](./shared-ui-signing.md#withdrawing-a-release) or [rolling back PROD](./shared-ui-signing.md#rolling-back-prod).                                                                            |
-| shared-ui signing key may be exposed                    | [Key rotation and compromise](./shared-ui-signing.md#key-rotation-and-compromise).                                                                                                                                 |
-| Console reachable from outside the allowed ranges       | Check `CONSOLE_ALLOWED_RANGES` on the `prod` environment and redeploy; review console-api's logs for sign-ins from the gap.                                                                                        |
-| Keycloak, BCSC, Vault, OpenShift or Object Storage down | Not ours to fix: contact the owner (contact list), turn maintenance on if residents are affected, and record their incident number.                                                                                |
+| What happened                                           | Do                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                               |
+| ------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| A release broke something                               | [Roll back](./releases.md#roll-back) to the previous tag through `release.yml`. Never `helm rollback` by hand. If a migration makes that unsafe, fix forward with a new release.                                                                                                                                                                                                                                                                                                                                                                                 |
+| A deploy failed                                         | It rolls itself back; see [If the deploy fails](./releases.md#if-the-deploy-fails).                                                                                                                                                                                                                                                                                                                                                                                                                                                                              |
+| Database pod or node lost                               | PROD fails over to the standby on its own (under a minute). Check `oc get pods` shows a new primary; nothing else to do.                                                                                                                                                                                                                                                                                                                                                                                                                                         |
+| Bad data (broken migration, mistaken delete)            | [Point-in-time restore in place](./database-backup-restore.md#b-point-in-time-restore-in-place), to just before the damage.                                                                                                                                                                                                                                                                                                                                                                                                                                      |
+| Namespace or database volumes lost                      | [Rebuild after losing the namespace](./database-backup-restore.md#c-rebuild-after-losing-the-namespace-or-its-volumes), from the off-cluster repo2.                                                                                                                                                                                                                                                                                                                                                                                                              |
+| Backups failing                                         | [Checking backups](./database-backup-restore.md#checking-backups). Severity 3 unless both repos have been failing past the RPO.                                                                                                                                                                                                                                                                                                                                                                                                                                  |
+| A secret may be exposed                                 | Rotate it at once: [secrets rotation](./secrets-rotation.md) (sessions, Keycloak, tokens) or [backup key rotation](./database-backup-restore.md#rotation). Treat as an information incident until shown otherwise.                                                                                                                                                                                                                                                                                                                                               |
+| shared-ui header/footer broken on other sites           | [Withdrawing a release](./shared-ui-signing.md#withdrawing-a-release) or [rolling back PROD](./shared-ui-signing.md#rolling-back-prod).                                                                                                                                                                                                                                                                                                                                                                                                                          |
+| shared-ui signing key may be exposed                    | [Key rotation and compromise](./shared-ui-signing.md#key-rotation-and-compromise).                                                                                                                                                                                                                                                                                                                                                                                                                                                                               |
+| Console reachable from outside the allowed ranges       | Check `CONSOLE_ALLOWED_RANGES` on the `prod` environment and redeploy; review console-api's logs for sign-ins from the gap.                                                                                                                                                                                                                                                                                                                                                                                                                                      |
+| Keycloak, BCSC, Vault, OpenShift or Object Storage down | Not ours to fix: contact the owner (contact list), turn maintenance on if residents are affected, and record their incident number.                                                                                                                                                                                                                                                                                                                                                                                                                              |
+| Gold cluster unavailable (data-centre outage)           | A platform incident: SDG is down until Gold returns, and maintenance mode can't be turned on (the edge runs on Gold). Contact Platform Services, record their incident number and keep the product owner informed. Gold's fallback cluster is GoldDR, but SDG has nothing there yet, so restoring on it isn't covered by a runbook: [procedure C](./database-backup-restore.md#c-rebuild-after-losing-the-namespace-or-its-volumes) rebuilds in the same namespace on Gold. See [ADR 0002](../adr/0002-golddr-warm-standby.md) for what exists and what doesn't. |
 
 ## Closing
 
@@ -101,3 +117,16 @@ timeline. Use this outline:
 Rehearse recovery at least once a year and after any big change to the database, backups or deploys, and record each
 run in the [restore run-through log](./database-backup-restore.md#restore-run-through-log) with a lessons-learned
 record. At each exercise, also check the contact list is current. Past exercises are logged in that runbook.
+
+## Approval and review
+
+This plan and the [backup runbook](./database-backup-restore.md) are approved and reviewed together.
+
+| Version | Approved by (name, role) | Date              | Next review       |
+| ------- | ------------------------ | ----------------- | ----------------- |
+| 1.0     | _to be completed_        | _to be completed_ | _to be completed_ |
+
+Review both at least once a year, after any major change to the database, backups, deploys or hosting, and after
+every real severity 1 incident or information incident. The accountable owner keeps them current: the SDG developers
+make the changes in a pull request, and the owner approves the result, adding a row here with the new version, the
+date and the next review (within a year).
