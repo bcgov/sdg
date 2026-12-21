@@ -13,15 +13,15 @@ WORKDIR /app
 
 FROM base AS build
 # Fetch from the lockfile alone, so this layer is reused until the lockfile changes.
+# The store stays in this layer, not a cache mount: a layer restored from CI's registry
+# cache must bring its store with it, or the offline install below has nothing to read.
 COPY pnpm-lock.yaml pnpm-workspace.yaml ./
-RUN --mount=type=cache,id=pnpm-store,target=/pnpm/store pnpm fetch --store-dir /pnpm/store
+RUN pnpm fetch --store-dir /pnpm/store
 COPY . .
-RUN --mount=type=cache,id=pnpm-store,target=/pnpm/store \
-  pnpm install --offline --frozen-lockfile --store-dir /pnpm/store --filter "@repo/database..."
+RUN pnpm install --offline --frozen-lockfile --store-dir /pnpm/store --filter "@repo/database..."
 RUN pnpm --filter "@repo/database..." run build
 # Self-contained /out: dist, migrations (the package's files) and production node_modules (pg, drizzle-orm).
-RUN --mount=type=cache,id=pnpm-store,target=/pnpm/store \
-  pnpm deploy --filter @repo/database --prod --store-dir /pnpm/store /out
+RUN pnpm deploy --filter @repo/database --prod --store-dir /pnpm/store /out
 
 FROM docker.io/library/alpine:3.25@sha256:deacde40308b959536d03736c06b3d40e090189155a25fe244ec5c606cf9dc2e
 # Alpine's nodejs links the system ICU/OpenSSL: about half the size of an image with the official Node binary.
