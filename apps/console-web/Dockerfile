@@ -37,7 +37,7 @@ RUN XCADDY_SETCAP=0 xcaddy build \
   --replace golang.org/x/crypto=golang.org/x/crypto@v0.61.0 \
   && ! getcap /usr/bin/caddy | grep -q .
 
-FROM docker.io/library/alpine:3.25@sha256:69447917796609cfd4bc55d0e4989e311549510ca3c5ee4eb768e25dce5f78bc
+FROM docker.io/library/alpine:3.25@sha256:deacde40308b959536d03736c06b3d40e090189155a25fe244ec5c606cf9dc2e
 # mailcap provides /etc/mime.types (Content-Type for fonts and other types Go doesn't know). The base image's packages are
 # upgraded first (the pinned digest lags Alpine's security fixes), then apk is removed.
 RUN apk upgrade --no-cache && apk add --no-cache mailcap && apk --purge del apk-tools
