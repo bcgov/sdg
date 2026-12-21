@@ -46,12 +46,17 @@ describe('database package', () => {
       expect(Object.keys(schemaEntry).toSorted()).toEqual([
         'FEATURE_FLAG_AUDIENCES',
         'FEATURE_FLAG_EVENT_ACTIONS',
+        'ROLE_ASSIGNMENT_ACTIONS',
+        'ROLE_ASSIGNMENT_ACTOR_KINDS',
+        'ROLE_ASSIGNMENT_STATUSES',
         'SERVICE_CLIENT_ACTIONS',
         'featureFlagEvents',
         'featureFlagOverrides',
         'featureFlags',
         'identities',
+        'openfgaStore',
         'principals',
+        'roleAssignmentEvents',
         'serviceClientEvents',
         'serviceClients',
       ]);
@@ -138,7 +143,9 @@ describe('database package', () => {
           'featureFlagOverrides',
           'featureFlags',
           'identities',
+          'openfgaStore',
           'principals',
+          'roleAssignmentEvents',
           'serviceClientEvents',
           'serviceClients',
         ]);
