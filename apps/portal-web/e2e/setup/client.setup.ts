@@ -6,7 +6,7 @@ import { test as setup } from '@repo/playwright-config';
 export async function signInContext(page: Page, clientURL: string, clientUsername: string, clientPassword: string) {
   await page.goto(clientURL);
 
-  await page.locator('sdg-header').getByRole('link', { name: 'Log In' }).click();
+  await page.locator('header').getByRole('link', { name: 'Log In' }).click();
   await page.getByRole('button', { name: 'Test with username and password' }).click();
   await page.getByRole('textbox', { name: 'Email or username' }).fill(clientUsername);
   await page.getByRole('textbox', { name: 'Password' }).fill(clientPassword);
