@@ -1,6 +1,6 @@
 # Secrets rotation and access review
 
-How to rotate SDG's application secrets and deploy tokens, and how to review who can read the backup keys. The inventory
+How to rotate SDG's application secrets and deploy tokens, and when to rotate them after an [access review](./access-review.md). The inventory
 of every key and certificate is in [`data-at-rest.md`](../data-at-rest.md#keys-and-certificates). Backup passphrases and
 S3 keys rotate as in the [backup runbook](./database-backup-restore.md#rotation); shared-ui signing keys as in the
 [signing runbook](./shared-ui-signing.md#key-rotation-and-compromise).
@@ -78,18 +78,8 @@ selected), then `gh secret set SYSDIG_API_TOKEN --env prod`. Replace it the same
 
 ## Access review (quarterly)
 
-Reading a backup needs its passphrase and, for repo2, the S3 keys. Both live only in Vault and in the namespace Secret
-`<release>-postgres-pgbackrest`, so the review is of who can read either:
-
-1. `oc get rolebindings -n <plate>-prod -o wide`: every user or group with `admin` or `edit` can read Secrets. Expect
-   the team's members (from the Product Registry) and the `github-actions` service account.
-2. The Product Registry's team list for `<plate>`, which grants namespace and Vault access. Remove anyone who no longer
-   needs it.
-3. GitHub: `gh api repos/<owner>/<repo>/collaborators --jq '.[] | select(.permissions.admin or .permissions.maintain) | .login'`,
-   the people who can change environment secrets.
-4. Rotate anything a removed person could read (above, and the backup runbook's Rotation).
-
-Record the review in the [log](#rotation-log).
+Who can read the backup keys, and every other privileged access, is reviewed quarterly with the
+[access review runbook](./access-review.md). Rotate here whatever a person removed by that review could read.
 
 ## Audit trail
 

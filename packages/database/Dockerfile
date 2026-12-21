@@ -3,7 +3,7 @@
 #   podman build -f packages/database/Dockerfile -t database .
 # Needs DATABASE_URL (the core login). Exits 0 once every committed migration is applied, 1 otherwise.
 
-FROM docker.io/library/node:26.14.0-slim AS base
+FROM docker.io/library/node:26.15.0-slim AS base
 ENV CI=true LEFTHOOK=0
 # Same pnpm as the host: the version comes from devEngines in package.json.
 COPY package.json /tmp/package.json
@@ -23,11 +23,11 @@ RUN pnpm --filter "@repo/database..." run build
 RUN --mount=type=cache,id=pnpm-store,target=/pnpm/store \
   pnpm deploy --filter @repo/database --prod --store-dir /pnpm/store /out
 
-FROM docker.io/library/alpine:3.24@sha256:f59abe656b692d901e184be3445e084786602108599d2a51d229c0f5a48c71bf
+FROM docker.io/library/alpine:3.25@sha256:69447917796609cfd4bc55d0e4989e311549510ca3c5ee4eb768e25dce5f78bc
 # Alpine's nodejs links the system ICU/OpenSSL: about half the size of an image with the official Node binary.
 # Upgrades the base image's packages first (the pinned digest lags Alpine's security fixes).
 # apk is removed so the final image can't install anything; OpenShift replaces the UID with an arbitrary one.
-RUN apk upgrade --no-cache && apk add --no-cache "nodejs~24" && apk --purge del apk-tools
+RUN apk upgrade --no-cache && apk add --no-cache "nodejs~26" && apk --purge del apk-tools
 USER 1001
 ENV NODE_ENV=production
 WORKDIR /app
