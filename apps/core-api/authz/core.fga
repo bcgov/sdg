@@ -1,0 +1,5 @@
+module core
+
+# A person who has signed in to SDG. The id is the principal's UUID in core-api
+# (user:<principalId>), never an email or an IDIR or BCSC name.
+type user

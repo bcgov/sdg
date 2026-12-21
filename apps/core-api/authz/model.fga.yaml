@@ -1,0 +1,64 @@
+# Tests for the model in fga.mod (https://openfga.dev/docs/modeling/testing).
+# Run: fga model test --tests apps/core-api/authz/model.fga.yaml
+name: SDG authorization model
+model_file: ./fga.mod
+tuples:
+  - user: user:console-admin
+    relation: admin
+    object: console:sdg
+  - user: user:resident
+    relation: user
+    object: portal:sdg
+  - user: user:other-console-admin
+    relation: admin
+    object: console:other
+tests:
+  - name: Console admin can access the console and nothing else
+    check:
+      - user: user:console-admin
+        object: console:sdg
+        assertions:
+          admin: true
+          can_access: true
+      - user: user:console-admin
+        object: portal:sdg
+        assertions:
+          user: false
+          can_access: false
+  - name: Without console admin there is no console access
+    check:
+      - user: user:nobody
+        object: console:sdg
+        assertions:
+          admin: false
+          can_access: false
+  - name: Portal user can access the portal and not the console
+    check:
+      - user: user:resident
+        object: portal:sdg
+        assertions:
+          user: true
+          can_access: true
+      - user: user:resident
+        object: console:sdg
+        assertions:
+          admin: false
+          can_access: false
+  - name: Without portal user there is no portal access
+    check:
+      - user: user:nobody
+        object: portal:sdg
+        assertions:
+          user: false
+          can_access: false
+  - name: Admin on another console object grants nothing on console:sdg
+    check:
+      - user: user:other-console-admin
+        object: console:other
+        assertions:
+          can_access: true
+      - user: user:other-console-admin
+        object: console:sdg
+        assertions:
+          admin: false
+          can_access: false
