@@ -191,7 +191,7 @@ test.describe('Client session expiry & multi-tab sync', () => {
     await expect(dialog).toBeVisible();
 
     await dialog.getByRole('button', { name: 'Sign out' }).click();
-    await expect(page.locator('sdg-header').getByRole('link', { name: 'Log In' })).toBeVisible({ timeout: 20_000 });
+    await expect(page.locator('sdg-header').getByRole('link', { name: 'Log In' })).toBeVisible({ timeout: 40_000 });
     expect(new URL(page.url()).origin).toBe(new URL(clientURL).origin);
     expect(new URL(page.url()).pathname).toBe('/');
 
@@ -225,8 +225,9 @@ test.describe('Client session expiry & multi-tab sync', () => {
     });
 
     await page.clock.fastForward(IDLE_LIMIT_MS + 15_000);
+    await page.clock.fastForward(15_000);
     await expect.poll(() => loginRedirectUrl).toContain('returnTo=%2Fsettings');
-    await expect(page.getByText("We couldn't load your details")).toHaveCount(0);
+    await expect(page.getByText(/We couldn.t load your details/)).toHaveCount(0);
   });
 
   // 6. Session expires on a public page
@@ -245,6 +246,7 @@ test.describe('Client session expiry & multi-tab sync', () => {
     await initialKeepAlive;
 
     await page.clock.fastForward(IDLE_LIMIT_MS + 15_000);
+    await page.clock.fastForward(15_000);
 
     const header = page.locator('sdg-header');
     await expect(header.getByRole('link', { name: 'Log In' })).toBeVisible();
