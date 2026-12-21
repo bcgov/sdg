@@ -17,7 +17,7 @@ RUN XCADDY_SETCAP=0 xcaddy build --with github.com/corazawaf/coraza-caddy/v2@v2.
   && ! getcap /usr/bin/caddy | grep -q .
 
 # Plain Alpine rather than the caddy image, whose own binary would ship alongside the Coraza build.
-FROM docker.io/library/alpine:3.25@sha256:69447917796609cfd4bc55d0e4989e311549510ca3c5ee4eb768e25dce5f78bc
+FROM docker.io/library/alpine:3.25@sha256:deacde40308b959536d03736c06b3d40e090189155a25fe244ec5c606cf9dc2e
 # mailcap provides /etc/mime.types (Content-Type for types Go doesn't know). The base image's packages are
 # upgraded first (the pinned digest lags Alpine's security fixes), then apk is removed.
 RUN apk upgrade --no-cache && apk add --no-cache mailcap && apk --purge del apk-tools
