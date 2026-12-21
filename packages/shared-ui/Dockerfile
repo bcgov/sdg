@@ -4,7 +4,7 @@
 # only this image. Build from the repository root:
 #   podman build -f packages/shared-ui/Dockerfile -t shared-ui .
 
-FROM docker.io/library/node:26.15.0-slim AS base
+FROM docker.io/library/node:26.15.1-slim AS base
 ENV CI=true LEFTHOOK=0
 # Same pnpm as the host: the version comes from devEngines in package.json.
 COPY package.json /tmp/package.json
@@ -14,11 +14,12 @@ WORKDIR /app
 
 FROM base AS build
 # Fetch from the lockfile alone, so this layer is reused until the lockfile changes.
+# The store stays in this layer, not a cache mount: a layer restored from CI's registry
+# cache must bring its store with it, or the offline install below has nothing to read.
 COPY pnpm-lock.yaml pnpm-workspace.yaml ./
-RUN --mount=type=cache,id=pnpm-store,target=/pnpm/store pnpm fetch --store-dir /pnpm/store
+RUN pnpm fetch --store-dir /pnpm/store
 COPY . .
-RUN --mount=type=cache,id=pnpm-store,target=/pnpm/store \
-  pnpm install --offline --frozen-lockfile --store-dir /pnpm/store --filter "@repo/shared-ui..."
+RUN pnpm install --offline --frozen-lockfile --store-dir /pnpm/store --filter "@repo/shared-ui..."
 RUN pnpm --filter "@repo/shared-ui..." run build
 
 # Build Caddy with xcaddy so its Go dependencies can be moved to fixed versions before Caddy releases them (Trivy
