@@ -13,11 +13,12 @@ WORKDIR /app
 
 FROM base AS build
 # Fetch from the lockfile alone, so this layer is reused until the lockfile changes.
+# The store stays in this layer, not a cache mount: a layer restored from CI's registry
+# cache must bring its store with it, or the offline install below has nothing to read.
 COPY pnpm-lock.yaml pnpm-workspace.yaml ./
-RUN --mount=type=cache,id=pnpm-store,target=/pnpm/store pnpm fetch --store-dir /pnpm/store
+RUN pnpm fetch --store-dir /pnpm/store
 COPY . .
-RUN --mount=type=cache,id=pnpm-store,target=/pnpm/store \
-  pnpm install --offline --frozen-lockfile --store-dir /pnpm/store --filter "console-web..."
+RUN pnpm install --offline --frozen-lockfile --store-dir /pnpm/store --filter "console-web..."
 # pnpm builds the workspace package console-web imports (design-system) first, in topological order.
 RUN pnpm --filter "console-web..." run build
 

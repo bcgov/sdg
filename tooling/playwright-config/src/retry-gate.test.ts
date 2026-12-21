@@ -47,16 +47,35 @@ describe('waitUntilReachable', () => {
     await expect(waitUntilReachable(URL, { fetch, sleep })).resolves.toBe(true);
   });
 
-  it('retries every interval, logging each failure with its cause, until the URL answers', async () => {
+  it('retries with a doubling wait, logging each failure with its cause, until the URL answers', async () => {
     const fetch = fetchFailing(2);
     await expect(waitUntilReachable(URL, { fetch, sleep, intervalMs: 10_000 })).resolves.toBe(true);
     expect(fetch).toHaveBeenCalledTimes(3);
-    expect(sleep.mock.calls).toEqual([[10_000], [10_000]]);
+    expect(sleep.mock.calls).toEqual([[10_000], [20_000]]);
     expect(warn.mock.calls.map(([message]) => message)).toEqual([
-      `[retry-gate] ${URL} unreachable (attempt 1/12): TypeError: fetch failed: connect ECONNREFUSED 142.34.229.4:443`,
-      `[retry-gate] ${URL} unreachable (attempt 2/12): TypeError: fetch failed: connect ECONNREFUSED 142.34.229.4:443`,
-      `[retry-gate] ${URL} reachable again (attempt 3/12)`,
+      `[retry-gate] ${URL} unreachable (attempt 1/5): TypeError: fetch failed: connect ECONNREFUSED 142.34.229.4:443`,
+      `[retry-gate] ${URL} unreachable (attempt 2/5): TypeError: fetch failed: connect ECONNREFUSED 142.34.229.4:443`,
+      `[retry-gate] ${URL} reachable again (attempt 3/5)`,
     ]);
+  });
+
+  it('caps the wait at maxIntervalMs', async () => {
+    const fetch = fetchFailing(4);
+    await waitUntilReachable(URL, { fetch, sleep, attempts: 5, intervalMs: 1_000, maxIntervalMs: 3_000 });
+    expect(sleep.mock.calls).toEqual([[1_000], [2_000], [3_000], [3_000]]);
+  });
+
+  it("by default makes 5 attempts, waiting 10s, 20s, 40s and 60s: past the cluster's ~2-minute block, within the fixture's 180s", async () => {
+    const fetch = vi.fn<typeof globalThis.fetch>(async () => {
+      throw refused();
+    });
+    await expect(waitUntilReachable(URL, { fetch, sleep })).resolves.toBe(false);
+    expect(fetch).toHaveBeenCalledTimes(5);
+    const waits = sleep.mock.calls.map(([ms]) => ms);
+    expect(waits).toEqual([10_000, 20_000, 40_000, 60_000]);
+    const worstCaseMs = waits.reduce((sum, ms) => sum + ms, 0) + 5 * 5_000;
+    expect(worstCaseMs).toBeGreaterThan(120_000);
+    expect(worstCaseMs).toBeLessThan(180_000);
   });
 
   it('gives up after the last attempt without a final wait', async () => {
