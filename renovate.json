@@ -12,9 +12,10 @@
       "allowedVersions": "<7"
     },
     {
-      "description": "OpenTelemetry's experimental (0.x) packages pin its stable ones exactly and the contrib instrumentations track the experimental line, so update them together",
+      "description": "OpenTelemetry's experimental (0.x) packages pin its stable ones exactly and the contrib instrumentations track the experimental line, so update them together. bump, not the preset's replace: a stable release inside our range (^3.1.2 → 3.2.0) must still move with the experimental one, or the lockfile holds two copies of sdk-metrics and their types clash",
       "matchPackageNames": ["@opentelemetry/**"],
-      "groupName": "OpenTelemetry"
+      "groupName": "OpenTelemetry",
+      "rangeStrategy": "bump"
     },
     {
       "description": "The E2E jobs run in Playwright's image, whose tag must match @playwright/test (reusable-tests.yml)",
