@@ -356,20 +356,17 @@ jobs:
           E2E_BASE_URL: ${{ matrix.url }}/
           PLAYWRIGHT_HTML_REPORT: playwright-report/unauthenticated
           CI: 'true'
-          PORTAL_URL: ${{ inputs.url }}
-          CONSOLE_URL: ${{ inputs.console_url }}
         # Diagnosing the Gold cluster's refused connections: Playwright logs every new connection and failed request
-        # (E2E_CONNECTION_LOG), while scripts/e2e-probe.sh polls both PR hosts and a non-Gold control from the same runner
-        # every 15s (slow, since its own connections count against the runner's allowance). The logs go in
-        # the workspace because, in a container job, the runner.temp context names the host's path, not the container's.
+        # (E2E_CONNECTION_LOG), while scripts/e2e-probe.sh polls the host under test and a non-Gold control from the same
+        # runner every 30s. Only one Gold host, slowly: its connections count against the runner's allowance, and a
+        # blocked runner loses every Gold host at once (PR 185), so a second host adds connections but no information.
+        # The logs go in the workspace because, in a container job, the runner.temp context names the host's path, not
+        # the container's.
         run: |
           DIAGNOSTICS="$GITHUB_WORKSPACE/e2e-diagnostics"
           mkdir -p "$DIAGNOSTICS"
           export E2E_CONNECTION_LOG="$DIAGNOSTICS/connections.ndjson"
-          urls=("$PORTAL_URL/")
-          if [ -n "$CONSOLE_URL" ]; then urls+=("$CONSOLE_URL/"); fi
-          urls+=("https://github.com/")
-          scripts/e2e-probe.sh "$DIAGNOSTICS/probe.log" "${urls[@]}" &
+          scripts/e2e-probe.sh "$DIAGNOSTICS/probe.log" "$E2E_BASE_URL" "https://github.com/" &
           probe=$!
           status=0
           pnpm --filter "$APP" exec playwright test --project=chromium ${{ matrix.shard }} --reporter=html || status=$?
