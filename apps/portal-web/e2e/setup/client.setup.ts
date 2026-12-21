@@ -1,12 +1,12 @@
 import * as path from 'node:path';
 
-import { expect, type Page } from '@playwright/test';
+import { expect } from '@playwright/test';
 import { test as setup } from '@repo/playwright-config';
 
-export async function signInContext(page: Page, clientURL: string, clientUsername: string, clientPassword: string) {
+setup('authenticate', async ({ page, clientURL, clientUsername, clientPassword }) => {
   await page.goto(clientURL);
 
-  await page.locator('header').getByRole('link', { name: 'Log In' }).click();
+  await page.locator('sdg-header').getByRole('link', { name: 'Log In' }).click();
   await page.getByRole('button', { name: 'Test with username and password' }).click();
   await page.getByRole('textbox', { name: 'Email or username' }).fill(clientUsername);
   await page.getByRole('textbox', { name: 'Password' }).fill(clientPassword);
@@ -17,10 +17,6 @@ export async function signInContext(page: Page, clientURL: string, clientUsernam
     waitUntil: 'domcontentloaded',
   });
   await expect(page.locator('sdg-header').locator('#user-menu-button')).toBeVisible();
-}
-
-setup('authenticate', async ({ page, clientURL, clientUsername, clientPassword }) => {
-  await signInContext(page, clientURL, clientUsername, clientPassword);
 
   // Save cookies and localStorage to the JSON file
   await page.context().storageState({

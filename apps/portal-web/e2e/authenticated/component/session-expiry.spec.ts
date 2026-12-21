@@ -2,7 +2,6 @@ import { AxeBuilder } from '@axe-core/playwright';
 import { expect, type Browser, type BrowserContext, type Page } from '@playwright/test';
 import { test } from '@repo/playwright-config';
 
-import { signInContext } from '../../setup/client.setup';
 import { AXE_TAGS } from '../../setup/utils-accessibility';
 
 const MINUTE_MS = 60_000;
@@ -20,7 +19,19 @@ async function signInFreshContext(
 ): Promise<BrowserContext> {
   const context = await browser.newContext({ storageState: undefined });
   const page = await context.newPage();
-  await signInContext(page, clientURL, clientUsername, clientPassword);
+  await page.goto(clientURL);
+
+  await page.locator('sdg-header').getByRole('link', { name: 'Log In' }).click();
+  await page.getByRole('button', { name: 'Test with username and password' }).click();
+  await page.getByRole('textbox', { name: 'Email or username' }).fill(clientUsername);
+  await page.getByRole('textbox', { name: 'Password' }).fill(clientPassword);
+  await page.getByRole('button', { name: 'Continue' }).click();
+
+  const expectedOrigin = new URL(clientURL).origin;
+  await page.waitForURL((url) => url.origin === expectedOrigin && url.pathname === '/', {
+    waitUntil: 'domcontentloaded',
+  });
+  await expect(page.locator('sdg-header').locator('#user-menu-button')).toBeVisible();
   await page.close();
   return context;
 }
