@@ -2,7 +2,9 @@ import type { TestInfo } from '@playwright/test';
 
 export interface ReachabilityOptions {
   attempts?: number;
+  /** Wait before the second attempt; each later wait doubles, up to `maxIntervalMs`. */
   intervalMs?: number;
+  maxIntervalMs?: number;
   requestTimeoutMs?: number;
   fetch?: typeof fetch;
   sleep?: (ms: number) => Promise<void>;
@@ -11,15 +13,17 @@ export interface ReachabilityOptions {
 const wait = (ms: number) => new Promise<void>((resolve) => setTimeout(resolve, ms));
 
 /**
- * Resolves true once `url` answers with any HTTP response, or false if it never does. With the defaults it gives up
- * after about 170s, longer than the ~2 minutes for which the Gold cluster drops a runner that opened too many
- * connections.
+ * Resolves true once `url` answers with any HTTP response, or false if it never does. Every attempt is a new
+ * connection, which counts against the runner's allowance on the Gold cluster, so the waits back off (10s, 20s, 40s,
+ * 60s with the defaults): 5 attempts span about 130s plus their timeouts, longer than the ~2 minutes for which the
+ * cluster drops a runner that opened too many connections, and still inside the fixture's 180s timeout.
  */
 export async function waitUntilReachable(
   url: string,
   {
-    attempts = 12,
+    attempts = 5,
     intervalMs = 10_000,
+    maxIntervalMs = 60_000,
     requestTimeoutMs = 5_000,
     fetch = globalThis.fetch,
     sleep = wait,
@@ -36,7 +40,7 @@ export async function waitUntilReachable(
       console.warn(`[retry-gate] ${url} unreachable (attempt ${attempt}/${attempts}): ${String(error)}${cause}`);
     }
     if (attempt >= attempts) return false;
-    await sleep(intervalMs);
+    await sleep(Math.min(intervalMs * 2 ** (attempt - 1), maxIntervalMs));
     return poll(attempt + 1);
   };
   return poll(1);

@@ -3,7 +3,7 @@
 # the /api proxy to console-api. Build from the repository root:
 #   podman build -f apps/console-web/Dockerfile -t console-web .
 
-FROM docker.io/library/node:26.15.0-slim AS base
+FROM docker.io/library/node:26.15.1-slim AS base
 ENV CI=true LEFTHOOK=0
 # Same pnpm as the host: the version comes from devEngines in package.json.
 COPY package.json /tmp/package.json
@@ -13,11 +13,12 @@ WORKDIR /app
 
 FROM base AS build
 # Fetch from the lockfile alone, so this layer is reused until the lockfile changes.
+# The store stays in this layer, not a cache mount: a layer restored from CI's registry
+# cache must bring its store with it, or the offline install below has nothing to read.
 COPY pnpm-lock.yaml pnpm-workspace.yaml ./
-RUN --mount=type=cache,id=pnpm-store,target=/pnpm/store pnpm fetch --store-dir /pnpm/store
+RUN pnpm fetch --store-dir /pnpm/store
 COPY . .
-RUN --mount=type=cache,id=pnpm-store,target=/pnpm/store \
-  pnpm install --offline --frozen-lockfile --store-dir /pnpm/store --filter "console-web..."
+RUN pnpm install --offline --frozen-lockfile --store-dir /pnpm/store --filter "console-web..."
 # pnpm builds the workspace package console-web imports (design-system) first, in topological order.
 RUN pnpm --filter "console-web..." run build
 
@@ -37,7 +38,7 @@ RUN XCADDY_SETCAP=0 xcaddy build \
   --replace golang.org/x/crypto=golang.org/x/crypto@v0.61.0 \
   && ! getcap /usr/bin/caddy | grep -q .
 
-FROM docker.io/library/alpine:3.25@sha256:69447917796609cfd4bc55d0e4989e311549510ca3c5ee4eb768e25dce5f78bc
+FROM docker.io/library/alpine:3.25@sha256:deacde40308b959536d03736c06b3d40e090189155a25fe244ec5c606cf9dc2e
 # mailcap provides /etc/mime.types (Content-Type for fonts and other types Go doesn't know). The base image's packages are
 # upgraded first (the pinned digest lags Alpine's security fixes), then apk is removed.
 RUN apk upgrade --no-cache && apk add --no-cache mailcap && apk --purge del apk-tools
