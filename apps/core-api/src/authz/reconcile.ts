@@ -147,7 +147,9 @@ const label = (role: RoleName): string => `${role} (${ROLES[role].relation} on $
 function summary(report: RoleReport): string {
   if (report.status === 'unavailable') return `${label(report.role)}: OpenFGA unavailable, not compared`;
   const count = report.differences.length;
-  const outcome = count === 0 ? 'no differences' : `${count} difference${count === 1 ? '' : 's'}`;
+  let outcome = 'no differences';
+  if (count === 1) outcome = '1 difference';
+  else if (count > 1) outcome = `${count} differences`;
   const settled = report.settled > 0 ? `; settled ${report.settled} stale pending row(s) from OpenFGA` : '';
   return `${label(report.role)}: ${report.tuples} tuple(s) in OpenFGA, ${report.grants} applied grant(s) compared; ${outcome}${settled}`;
 }

@@ -77,6 +77,13 @@ export async function subjectOf(tx: Transaction, principalId: string) {
   return row;
 }
 
+/** The name recorded with the change: the admin's, the bootstrap operator's, or none for the system. */
+function actorNameOf(actor: RoleActor): string | null {
+  if (actor.kind === 'principal') return actor.name;
+  if (actor.kind === 'bootstrap') return actor.operator;
+  return null;
+}
+
 /** The pending rows under this lock key: the role's for a role-scoped lock, else the one tuple's. */
 export function pendingRows(tx: Transaction, role: RoleName, principalId: string): Promise<PendingRow[]> {
   return tx
@@ -139,7 +146,7 @@ export async function recordPending(
       status: 'pending',
       actorKind: actor.kind,
       actorPrincipalId: actor.kind === 'principal' ? actor.principalId : null,
-      actorName: actor.kind === 'principal' ? actor.name : actor.kind === 'bootstrap' ? actor.operator : null,
+      actorName: actorNameOf(actor),
       reason: reason ?? null,
     })
     .returning();

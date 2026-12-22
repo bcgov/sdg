@@ -18,7 +18,7 @@ const KIND_KEY = 'kind';
 
 export const USERS_SEARCH_KEYS = [KIND_KEY, ...tableParamKeys(PEOPLE_LIST_CONFIG)];
 
-const isKind = (value: unknown): value is PersonListKind => PERSON_LIST_KINDS.some((kind) => kind === value);
+const isKind = (value: unknown): value is PersonListKind => (PERSON_LIST_KINDS as readonly unknown[]).includes(value);
 
 /** The list `search` shows: the console's unless it names another. */
 export function peopleKind(search: StringSearch): PersonListKind {

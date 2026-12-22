@@ -5,7 +5,7 @@ import type { Database } from '../database/database.module.js';
 import { findConsolePrincipalsByEmail, listConsolePrincipals, type ConsolePrincipal } from './console-principals.js';
 import { errorMessage } from './entrypoint.js';
 
-export const USAGE = `Usage:
+export const USAGE = String.raw`Usage:
   grant-admin --email <email> --operator <IDIR username> --reason <text>
   grant-admin --list
   grant-admin --help
@@ -13,7 +13,7 @@ export const USAGE = `Usage:
 Grants console admin to the one console principal (someone who has signed in to the console at least once) whose
 console identity has this email, through core-api's own history-first grant (R10). The history row records actor kind
 "bootstrap", the operator's IDIR username and the reason. Meant for an environment's first admin: grant the others
-from the console's admin page.
+on their person page in the console (Users).
 
   --email     the person's email, as on their IDIR sign-in (case-insensitive)
   --operator  your IDIR username, recorded as the actor (required)
@@ -26,7 +26,7 @@ principals, OpenFGA unavailable or refusing, another change in progress), nothin
 In an OpenShift namespace, run it in a running core-api pod's core-api container, which has the database and OpenFGA
 settings (the Vault agent's env file holds the OpenFGA key):
   oc exec deploy/<release>-core-api -c core-api -- node --env-file=/vault/secrets/core-api.env dist/grant-admin.js --list
-  oc exec deploy/<release>-core-api -c core-api -- node --env-file=/vault/secrets/core-api.env dist/grant-admin.js \\
+  oc exec deploy/<release>-core-api -c core-api -- node --env-file=/vault/secrets/core-api.env dist/grant-admin.js \
     --email <email> --operator <IDIR username> --reason "<why>"
 Locally: scripts/dev-grant-admin.sh.`;
 
@@ -94,12 +94,18 @@ export async function runGrantAdmin(argv: readonly string[], deps: GrantAdminDep
   return parsed.mode === 'list' ? list(deps) : grant(parsed, deps);
 }
 
+/** The --list `admin` column: yes or no, or unknown when OpenFGA couldn't be read. */
+function adminColumn(admins: ReadonlySet<string> | null, principalId: string): string {
+  if (!admins) return 'unknown';
+  return admins.has(principalId) ? 'yes' : 'no';
+}
+
 async function list({ db, roles, out, err }: GrantAdminDeps): Promise<number> {
   const [people, holders] = await Promise.all([listConsolePrincipals(db), roles.holders('console-admin')]);
   const admins = holders.status === 'ok' ? new Set(holders.principalIds) : null;
   out('principal_id\temail\tname\tlast_console_sign_in\tadmin');
   for (const person of people) {
-    const admin = admins ? (admins.has(person.id) ? 'yes' : 'no') : 'unknown';
+    const admin = adminColumn(admins, person.id);
     out([person.id, person.email ?? '', person.name, person.lastConsoleSignIn?.toISOString() ?? '', admin].join('\t'));
   }
   if (admins) return 0;

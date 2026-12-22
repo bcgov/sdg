@@ -34,7 +34,9 @@ export type AuthzSetupResult = 'up-to-date' | 'created' | 'updated';
 /** An answer from OpenFGA that retrying won't change (a 4xx): setup stops at once. */
 class OpenfgaRefusedError extends Error {
   constructor(status: number, code: string | undefined) {
-    super(`OpenFGA refused the request (HTTP ${status}${code ? `, ${code}` : ''})`);
+    super(
+      code ? `OpenFGA refused the request (HTTP ${status}, ${code})` : `OpenFGA refused the request (HTTP ${status})`,
+    );
     this.name = 'OpenfgaRefusedError';
   }
 }

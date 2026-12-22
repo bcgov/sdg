@@ -14,7 +14,6 @@ import {
   settledAs,
   settleStale,
   subjectOf,
-  type RoleActor,
   type RoleChange,
 } from './role-assignment-records.js';
 import { hasAppliedGrant, toRoleEventView, type RoleEventView } from './role-history.query.js';
@@ -51,7 +50,7 @@ export type RoleChangeResult =
 export const IN_FLIGHT_WAIT_MS = 2000;
 const IN_FLIGHT_POLL_MS = 100;
 
-export type { RoleActor, RoleChange };
+export type { RoleActor, RoleChange } from './role-assignment-records.js';
 
 type Prepared =
   | { kind: 'done'; result: RoleChangeResult }

@@ -1,7 +1,7 @@
 import type { TableConfig, TableState } from '@repo/design-system/components/data-table';
 
 import type { RoleEvent, RoleHistoryQuery, RoleName } from '../../api/role-history';
-import { HISTORY_CONFIG, HISTORY_PREFIX } from '../feature-flags/table-search';
+import { HISTORY_CONFIG } from '../feature-flags/table-search';
 
 export const ROLE_LABELS: Readonly<Record<RoleName, string>> = {
   'console-admin': 'Console admin',
@@ -21,7 +21,7 @@ export function actionLabel(event: RoleEvent): string {
 /** Who made the change: an admin's name, the system at sign-in, or the bootstrap script and its operator. */
 export function actorLabel({ actor }: RoleEvent): string {
   if (actor.kind === 'system') return 'System (sign-in)';
-  if (actor.kind === 'bootstrap') return `Bootstrap script${actor.name ? ` (${actor.name})` : ''}`;
+  if (actor.kind === 'bootstrap') return actor.name ? `Bootstrap script (${actor.name})` : 'Bootstrap script';
   return actor.name ?? 'Someone no longer known';
 }
 
@@ -29,7 +29,7 @@ export const subjectLabel = ({ subject }: RoleEvent) => subject.name ?? 'Someone
 
 /** The history pages through cursors (event ids), as a flag's history does; its params carry the `h.` prefix. */
 export const ROLE_HISTORY_CONFIG: TableConfig = HISTORY_CONFIG;
-export const ROLE_HISTORY_PREFIX = HISTORY_PREFIX;
+export { HISTORY_PREFIX as ROLE_HISTORY_PREFIX } from '../feature-flags/table-search';
 
 export function roleHistoryQuery(state: TableState, principalId?: string): RoleHistoryQuery {
   const { cursor } = state;
