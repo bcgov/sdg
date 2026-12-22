@@ -15,11 +15,14 @@ import { Route as NotAuthorizedRouteImport } from './routes/not-authorized'
 import { Route as AppIndexRouteImport } from './routes/_app/index'
 import { Route as AppSplatRouteImport } from './routes/_app/$'
 import { Route as AppAccountSettingsRouteImport } from './routes/_app/account-settings'
+import { Route as AppAdminsRouteImport } from './routes/_app/admins'
 import { Route as AppFeatureFlagsRouteImport } from './routes/_app/feature-flags'
 import { Route as AppHelpRouteImport } from './routes/_app/help'
+import { Route as AppRoleHistoryRouteImport } from './routes/_app/role-history'
 import { Route as AppServiceClientsRouteImport } from './routes/_app/service-clients'
 import { Route as AppSettingsRouteImport } from './routes/_app/settings'
 import { Route as AppFeatureFlagsKeyRouteImport } from './routes/_app/feature-flags.$key'
+import { Route as AppPeoplePrincipalIdRouteImport } from './routes/_app/people.$principalId'
 
 const AppRoute = AppRouteImport.update({
   id: '/_app',
@@ -50,6 +53,11 @@ const AppAccountSettingsRoute = AppAccountSettingsRouteImport.update({
   path: '/account-settings',
   getParentRoute: () => AppRoute,
 } as any)
+const AppAdminsRoute = AppAdminsRouteImport.update({
+  id: '/admins',
+  path: '/admins',
+  getParentRoute: () => AppRoute,
+} as any)
 const AppFeatureFlagsRoute = AppFeatureFlagsRouteImport.update({
   id: '/feature-flags',
   path: '/feature-flags',
@@ -58,6 +66,11 @@ const AppFeatureFlagsRoute = AppFeatureFlagsRouteImport.update({
 const AppHelpRoute = AppHelpRouteImport.update({
   id: '/help',
   path: '/help',
+  getParentRoute: () => AppRoute,
+} as any)
+const AppRoleHistoryRoute = AppRoleHistoryRouteImport.update({
+  id: '/role-history',
+  path: '/role-history',
   getParentRoute: () => AppRoute,
 } as any)
 const AppServiceClientsRoute = AppServiceClientsRouteImport.update({
@@ -75,6 +88,11 @@ const AppFeatureFlagsKeyRoute = AppFeatureFlagsKeyRouteImport.update({
   path: '/$key',
   getParentRoute: () => AppFeatureFlagsRoute,
 } as any)
+const AppPeoplePrincipalIdRoute = AppPeoplePrincipalIdRouteImport.update({
+  id: '/people/$principalId',
+  path: '/people/$principalId',
+  getParentRoute: () => AppRoute,
+} as any)
 
 export interface FileRoutesByFullPath {
   '/': typeof AppIndexRoute
@@ -82,23 +100,29 @@ export interface FileRoutesByFullPath {
   '/not-authorized': typeof NotAuthorizedRoute
   '/$': typeof AppSplatRoute
   '/account-settings': typeof AppAccountSettingsRoute
+  '/admins': typeof AppAdminsRoute
   '/feature-flags': typeof AppFeatureFlagsRouteWithChildren
   '/help': typeof AppHelpRoute
+  '/role-history': typeof AppRoleHistoryRoute
   '/service-clients': typeof AppServiceClientsRoute
   '/settings': typeof AppSettingsRoute
   '/feature-flags/$key': typeof AppFeatureFlagsKeyRoute
+  '/people/$principalId': typeof AppPeoplePrincipalIdRoute
 }
 export interface FileRoutesByTo {
   '/login': typeof LoginRoute
   '/not-authorized': typeof NotAuthorizedRoute
   '/$': typeof AppSplatRoute
   '/account-settings': typeof AppAccountSettingsRoute
+  '/admins': typeof AppAdminsRoute
   '/feature-flags': typeof AppFeatureFlagsRouteWithChildren
   '/help': typeof AppHelpRoute
+  '/role-history': typeof AppRoleHistoryRoute
   '/service-clients': typeof AppServiceClientsRoute
   '/settings': typeof AppSettingsRoute
   '/': typeof AppIndexRoute
   '/feature-flags/$key': typeof AppFeatureFlagsKeyRoute
+  '/people/$principalId': typeof AppPeoplePrincipalIdRoute
 }
 export interface FileRoutesById {
   __root__: typeof rootRouteImport
@@ -107,12 +131,15 @@ export interface FileRoutesById {
   '/not-authorized': typeof NotAuthorizedRoute
   '/_app/$': typeof AppSplatRoute
   '/_app/account-settings': typeof AppAccountSettingsRoute
+  '/_app/admins': typeof AppAdminsRoute
   '/_app/feature-flags': typeof AppFeatureFlagsRouteWithChildren
   '/_app/help': typeof AppHelpRoute
+  '/_app/role-history': typeof AppRoleHistoryRoute
   '/_app/service-clients': typeof AppServiceClientsRoute
   '/_app/settings': typeof AppSettingsRoute
   '/_app/': typeof AppIndexRoute
   '/_app/feature-flags/$key': typeof AppFeatureFlagsKeyRoute
+  '/_app/people/$principalId': typeof AppPeoplePrincipalIdRoute
 }
 export interface FileRouteTypes {
   fileRoutesByFullPath: FileRoutesByFullPath
@@ -122,23 +149,29 @@ export interface FileRouteTypes {
     | '/not-authorized'
     | '/$'
     | '/account-settings'
+    | '/admins'
     | '/feature-flags'
     | '/help'
+    | '/role-history'
     | '/service-clients'
     | '/settings'
     | '/feature-flags/$key'
+    | '/people/$principalId'
   fileRoutesByTo: FileRoutesByTo
   to:
     | '/login'
     | '/not-authorized'
     | '/$'
     | '/account-settings'
+    | '/admins'
     | '/feature-flags'
     | '/help'
+    | '/role-history'
     | '/service-clients'
     | '/settings'
     | '/'
     | '/feature-flags/$key'
+    | '/people/$principalId'
   id:
     | '__root__'
     | '/_app'
@@ -146,12 +179,15 @@ export interface FileRouteTypes {
     | '/not-authorized'
     | '/_app/$'
     | '/_app/account-settings'
+    | '/_app/admins'
     | '/_app/feature-flags'
     | '/_app/help'
+    | '/_app/role-history'
     | '/_app/service-clients'
     | '/_app/settings'
     | '/_app/'
     | '/_app/feature-flags/$key'
+    | '/_app/people/$principalId'
   fileRoutesById: FileRoutesById
 }
 export interface RootRouteChildren {
@@ -204,6 +240,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AppAccountSettingsRouteImport
       parentRoute: typeof AppRoute
     }
+    '/_app/admins': {
+      id: '/_app/admins'
+      path: '/admins'
+      fullPath: '/admins'
+      preLoaderRoute: typeof AppAdminsRouteImport
+      parentRoute: typeof AppRoute
+    }
     '/_app/feature-flags': {
       id: '/_app/feature-flags'
       path: '/feature-flags'
@@ -216,6 +259,13 @@ declare module '@tanstack/react-router' {
       path: '/help'
       fullPath: '/help'
       preLoaderRoute: typeof AppHelpRouteImport
+      parentRoute: typeof AppRoute
+    }
+    '/_app/role-history': {
+      id: '/_app/role-history'
+      path: '/role-history'
+      fullPath: '/role-history'
+      preLoaderRoute: typeof AppRoleHistoryRouteImport
       parentRoute: typeof AppRoute
     }
     '/_app/service-clients': {
@@ -239,6 +289,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AppFeatureFlagsKeyRouteImport
       parentRoute: typeof AppFeatureFlagsRoute
     }
+    '/_app/people/$principalId': {
+      id: '/_app/people/$principalId'
+      path: '/people/$principalId'
+      fullPath: '/people/$principalId'
+      preLoaderRoute: typeof AppPeoplePrincipalIdRouteImport
+      parentRoute: typeof AppRoute
+    }
   }
 }
 
@@ -257,21 +314,27 @@ const AppFeatureFlagsRouteWithChildren = AppFeatureFlagsRoute._addFileChildren(
 interface AppRouteChildren {
   AppSplatRoute: typeof AppSplatRoute
   AppAccountSettingsRoute: typeof AppAccountSettingsRoute
+  AppAdminsRoute: typeof AppAdminsRoute
   AppFeatureFlagsRoute: typeof AppFeatureFlagsRouteWithChildren
   AppHelpRoute: typeof AppHelpRoute
+  AppRoleHistoryRoute: typeof AppRoleHistoryRoute
   AppServiceClientsRoute: typeof AppServiceClientsRoute
   AppSettingsRoute: typeof AppSettingsRoute
   AppIndexRoute: typeof AppIndexRoute
+  AppPeoplePrincipalIdRoute: typeof AppPeoplePrincipalIdRoute
 }
 
 const AppRouteChildren: AppRouteChildren = {
   AppSplatRoute: AppSplatRoute,
   AppAccountSettingsRoute: AppAccountSettingsRoute,
+  AppAdminsRoute: AppAdminsRoute,
   AppFeatureFlagsRoute: AppFeatureFlagsRouteWithChildren,
   AppHelpRoute: AppHelpRoute,
+  AppRoleHistoryRoute: AppRoleHistoryRoute,
   AppServiceClientsRoute: AppServiceClientsRoute,
   AppSettingsRoute: AppSettingsRoute,
   AppIndexRoute: AppIndexRoute,
+  AppPeoplePrincipalIdRoute: AppPeoplePrincipalIdRoute,
 }
 
 const AppRouteWithChildren = AppRoute._addFileChildren(AppRouteChildren)

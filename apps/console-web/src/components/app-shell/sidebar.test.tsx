@@ -30,7 +30,15 @@ describe('the sidebar (R6, R7, R9, R10)', () => {
 
     expect(brand).toHaveAttribute('href', '/');
     expect(brand.querySelector('img')).toHaveAttribute('alt', '');
-    expect(linkNames(mainNav)).toEqual(['Dashboard', 'Service Accounts', 'Feature Flags']);
+    expect(linkNames(mainNav)).toEqual([
+      'Dashboard',
+      'Service Accounts',
+      'Feature Flags',
+      'Console Admins',
+      'Role History',
+    ]);
+    expect(within(mainNav).getByRole('link', { name: 'Console Admins' })).toHaveAttribute('href', '/admins');
+    expect(within(mainNav).getByRole('link', { name: 'Role History' })).toHaveAttribute('href', '/role-history');
     expect(linkNames(secondaryNav)).toEqual(['Settings', 'Get help']);
     expect(precedes(brand, search) && precedes(search, mainNav) && precedes(mainNav, secondaryNav)).toBe(true);
   });

@@ -26,12 +26,20 @@ async function openFromSearch(user: User, sidebar: HTMLElement) {
 }
 
 describe('the command palette (R8, R14)', () => {
-  it('opens from Search as a dialog named Search, with the input focused and the five destinations', async () => {
+  it('opens from Search as a dialog named Search, with the input focused and the seven destinations', async () => {
     const user = userEvent.setup();
     const { sidebar } = await renderShell('/');
     const dialog = await openFromSearch(user, sidebar);
     expect(within(dialog).getByRole('searchbox')).toHaveFocus();
-    expect(itemNames(dialog)).toEqual(['Dashboard', 'Service Accounts', 'Feature Flags', 'Settings', 'Get help']);
+    expect(itemNames(dialog)).toEqual([
+      'Dashboard',
+      'Service Accounts',
+      'Feature Flags',
+      'Console Admins',
+      'Role History',
+      'Settings',
+      'Get help',
+    ]);
   });
 
   it('filters as the administrator types, and says when nothing matches', async () => {
@@ -64,6 +72,20 @@ describe('the command palette (R8, R14)', () => {
     await user.keyboard('{ArrowDown}{Enter}');
     expect(await screen.findByRole('heading', { level: 1, name: 'Feature flags' })).toBeInTheDocument();
     expect(router.state.location.pathname).toBe('/feature-flags');
+  });
+
+  it.each([
+    ['admin', 'Console Admins', 'Console admins', '/admins'],
+    ['history', 'Role History', 'Role history', '/role-history'],
+  ])('finds %s, lists %s and goes to its page (R7, R17)', async (typed, item, title, path) => {
+    const user = userEvent.setup();
+    const { router, sidebar } = await renderShell('/');
+    const dialog = await openFromSearch(user, sidebar);
+    await user.keyboard(typed);
+    expect(itemNames(dialog)).toEqual([item]);
+    await user.keyboard('{ArrowDown}{Enter}');
+    expect(await screen.findByRole('heading', { level: 1, name: title })).toBeInTheDocument();
+    expect(router.state.location.pathname).toBe(path);
   });
 
   it('closes on Escape and returns focus to the Search button', async () => {

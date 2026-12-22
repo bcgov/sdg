@@ -55,13 +55,11 @@ export function flagListPage(flags: readonly FlagSummary[], query: URLSearchPara
 }
 
 /**
- * `GET /api/v1/console/feature-flag-history`, newest first (KTD3): `before` reads older than an id, `after` newer;
- * an `after` read that reaches the newest events answers the newest page, as with no cursor.
+ * A cursor page of `newestFirst` (KTD3): `before` reads older than an id, `after` newer; an `after` read that reaches
+ * the newest events answers the newest page, as with no cursor.
  */
-export function flagHistoryPage(events: readonly FlagEvent[], query: URLSearchParams) {
+export function cursorPage<T extends { readonly id: number }>(newestFirst: readonly T[], query: URLSearchParams) {
   const limit = Number(query.get('limit') ?? 20);
-  const key = query.get('key');
-  const newestFirst = events.filter((event) => key === null || event.flagKey === key).toSorted((a, b) => b.id - a.id);
   const after = query.get('after');
   if (after !== null) {
     const newer = newestFirst.filter((event) => event.id > Number(after));
@@ -79,4 +77,11 @@ export function flagHistoryPage(events: readonly FlagEvent[], query: URLSearchPa
   if (newest === undefined) return { items: [], older: null, newer: null };
   const newer = before !== null && newestFirst.some((event) => event.id > newest) ? newest : null;
   return { items, older: candidates.length > limit ? items.at(-1)!.id : null, newer };
+}
+
+/** `GET /api/v1/console/feature-flag-history`, newest first, one flag's when `key` is given. */
+export function flagHistoryPage(events: readonly FlagEvent[], query: URLSearchParams) {
+  const key = query.get('key');
+  const newestFirst = events.filter((event) => key === null || event.flagKey === key).toSorted((a, b) => b.id - a.id);
+  return cursorPage(newestFirst, query);
 }

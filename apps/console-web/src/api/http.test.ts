@@ -102,9 +102,37 @@ describe('apiRequest', () => {
       expect(error.cause).toBe(cause);
     });
 
-    it("reads core-api's 403 as not authorized", async () => {
+    it("reads core-api's 403 console-admin-required as not authorized (KTD10)", async () => {
+      const refusal = Response.json(
+        { statusCode: 403, error: 'Forbidden', message: 'Console admin is required', reason: 'console-admin-required' },
+        { status: 403 },
+      );
+      expect(await failure(refusal)).toMatchObject({ kind: 'not-authorized', reason: 'console-admin-required' });
+    });
+
+    it("reads core-api's 403 self-revoke as forbidden, with its reason (KTD10)", async () => {
+      const refusal = Response.json(
+        { statusCode: 403, error: 'Forbidden', message: 'You cannot revoke your own admin', reason: 'self-revoke' },
+        { status: 403 },
+      );
+      expect(await failure(refusal)).toMatchObject({
+        kind: 'forbidden',
+        reason: 'self-revoke',
+        reasons: ['You cannot revoke your own admin'],
+      });
+    });
+
+    it("reads core-api's 403 with no reason as forbidden, not as a missing role (KTD10)", async () => {
       const refusal = Response.json({ statusCode: 403, message: 'Forbidden' }, { status: 403 });
-      expect((await failure(refusal)).kind).toBe('not-authorized');
+      expect(await failure(refusal)).toMatchObject({ kind: 'forbidden', reason: undefined });
+    });
+
+    it("keeps a 409's reason (KTD10)", async () => {
+      const refusal = Response.json(
+        { statusCode: 409, error: 'Conflict', message: 'busy', reason: 'change-in-progress' },
+        { status: 409 },
+      );
+      expect(await failure(refusal)).toMatchObject({ kind: 'conflict', reason: 'change-in-progress' });
     });
 
     it("reads the origin guard's 403 as blocked, not as a missing role", async () => {

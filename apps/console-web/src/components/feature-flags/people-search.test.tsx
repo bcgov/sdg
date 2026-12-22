@@ -3,7 +3,7 @@ import { render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { describe, expect, it } from 'vitest';
 
-import { nestError } from '../../test-support/fake-console-api';
+import { consoleAdminRequired, nestError } from '../../test-support/fake-console-api';
 import { fakeFeatureFlagsApi, flag, person } from '../../test-support/fake-feature-flags-api';
 import { renderAt } from '../../test-support/render';
 import { tabTo } from '../../test-support/shell';
@@ -108,7 +108,7 @@ describe('the people search (R18, KTD9)', () => {
 
   it.each([
     ['401', () => nestError(401, 'Unauthorized')],
-    ["core-api's 403", () => nestError(403, 'Forbidden', 'Forbidden')],
+    ["core-api's 403", consoleAdminRequired],
   ])('renders no inline alert when search fails with %s (line 32)', async (_label, respond) => {
     const api = fakeFeatureFlagsApi({ flags: [flag('hello_world')], people: [] });
     api.refuseNext('POST', SEARCH, respond);

@@ -7,8 +7,8 @@ import { mockSession } from './support/mock-console-api';
 async function expectNotAuthorizedCard(page: Page) {
   await expect(page).toHaveURL(/\/not-authorized$/);
   const main = page.getByRole('main');
-  await expect(main.getByRole('heading', { level: 1 })).toHaveText('You are not authorized to use SDG Console');
-  await expect(main).toContainText('requires the admin client role');
+  await expect(main.getByRole('heading', { level: 1 })).toHaveText('You don’t have access to SDG Console');
+  await expect(main).toContainText('Ask a console admin to grant you access');
   await expect(main.getByRole('link', { name: 'Sign in with a different account' })).toHaveAttribute(
     'href',
     '/api/auth/login?returnTo=%2F',
@@ -18,7 +18,7 @@ async function expectNotAuthorizedCard(page: Page) {
 
 test.describe('console-web not-authorized page', () => {
   // Where console-api sends a sign-in core-api refused: no session exists, so /api/auth/me answers 401.
-  test('explains the admin client role in the card layout and offers sign-out and a different account', async ({
+  test('explains how to get console access in the card layout and offers sign-out and a different account', async ({
     page,
   }) => {
     await mockSession(page, () => false);
@@ -26,10 +26,20 @@ test.describe('console-web not-authorized page', () => {
     await expectNotAuthorizedCard(page);
   });
 
-  test('lands a signed-in account core-api refuses (its 403) on the not-authorized card', async ({ page }) => {
+  test('lands a signed-in account core-api refuses for lacking console admin on the not-authorized card', async ({
+    page,
+  }) => {
     await mockSession(page, () => true);
     await page.route('**/api/v1/console/service-clients**', (route) =>
-      route.fulfill({ status: 403, json: { statusCode: 403, message: 'Forbidden resource' } }),
+      route.fulfill({
+        status: 403,
+        json: {
+          statusCode: 403,
+          error: 'Forbidden',
+          message: 'Console admin is required',
+          reason: 'console-admin-required',
+        },
+      }),
     );
     await page.goto('/service-clients');
     await expectNotAuthorizedCard(page);

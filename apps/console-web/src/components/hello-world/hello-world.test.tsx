@@ -1,7 +1,12 @@
 import { act, screen, waitFor } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
-import { fakeConsoleApi, nestError, type FakeConsoleApi } from '../../test-support/fake-console-api';
+import {
+  consoleAdminRequired,
+  fakeConsoleApi,
+  nestError,
+  type FakeConsoleApi,
+} from '../../test-support/fake-console-api';
 import { renderAt } from '../../test-support/render';
 
 const FLAGS = '/api/v1/shared/flags';
@@ -58,7 +63,7 @@ describe('dashboard hello-world (R13)', () => {
   it.each([
     ['404', () => nestError(404, 'Not Found')],
     ['401', () => nestError(401, 'Unauthorized')],
-    ["core-api's 403", () => nestError(403, 'Forbidden resource')],
+    ["core-api's 403", consoleAdminRequired],
     ['503', () => nestError(503, 'Service Unavailable')],
   ])(
     'Should render nothing, send one request and not redirect when hello-world answers %s',

@@ -3,7 +3,7 @@ import userEvent from '@testing-library/user-event';
 import { describe, expect, it } from 'vitest';
 
 import { currentUserQueryKey } from '../../auth/use-current-user';
-import { fakeConsoleApi, nestError, serviceClient } from '../../test-support/fake-console-api';
+import { consoleAdminRequired, fakeConsoleApi, nestError, serviceClient } from '../../test-support/fake-console-api';
 import { renderAt } from '../../test-support/render';
 
 const LIST = '/api/v1/console/service-clients';
@@ -82,10 +82,10 @@ describe('registry list (R16)', () => {
 
   it('shows the not-authorized page when core-api refuses the administrator (403)', async () => {
     const api = fakeConsoleApi();
-    api.refuseNext('GET', LIST, () => nestError(403, 'Forbidden'));
+    api.refuseNext('GET', LIST, consoleAdminRequired);
     const { router } = renderAt('/service-clients');
     expect(
-      await screen.findByRole('heading', { level: 1, name: 'You are not authorized to use SDG Console' }),
+      await screen.findByRole('heading', { level: 1, name: 'You don’t have access to SDG Console' }),
     ).toBeInTheDocument();
     expect(router.state.location.pathname).toBe('/not-authorized');
   });

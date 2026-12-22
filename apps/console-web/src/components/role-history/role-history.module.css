@@ -1,0 +1,14 @@
+/* A person's details: each term beside its value. */
+.details {
+  display: grid;
+  grid-template-columns: max-content 1fr;
+  gap: var(--layout-margin-xsmall) var(--layout-margin-medium);
+}
+
+.details dt {
+  font-weight: 700;
+}
+
+.roles {
+  padding-inline-start: var(--layout-padding-large);
+}
