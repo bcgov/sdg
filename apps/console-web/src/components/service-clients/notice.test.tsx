@@ -58,7 +58,7 @@ describe('notice', () => {
 
   it('says "not authorized" for a 403 other than console-admin-required, on a change and on a load (R9)', () => {
     const retry = vi.fn<() => void>();
-    const forbidden = new ApiError('forbidden', 403, [], undefined, 'some-rule');
+    const forbidden = new ApiError('forbidden', 403, [], { reason: 'some-rule' });
     const notAuthorized = { variant: 'danger', title: 'Not authorized', description: expect.any(String) };
 
     expect(failureNotice(forbidden, 'billing-1', retry)).toEqual({

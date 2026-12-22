@@ -2,9 +2,10 @@ import { ROLE_ASSIGNMENT_ACTIONS, ROLE_ASSIGNMENT_ACTOR_KINDS } from '@repo/data
 import { z } from 'zod';
 
 import { cursorPageSchema, cursorQuerySchema, numberedPageSchema, numberedQuerySchema } from '../common/list-query.js';
+import { ROLE_NAMES } from './roles.js';
 
-/** The roles of this release (`roles.ts`'s `ROLE_NAMES`). */
-export const roleNameSchema = z.enum(['console-admin', 'portal-user']);
+/** The roles of this release. */
+export const roleNameSchema = z.enum(ROLE_NAMES);
 
 /** One grant or revoke (R13, R17): `role-history.query.ts`'s `RoleEventView`. */
 export const roleEventSchema = z.object({

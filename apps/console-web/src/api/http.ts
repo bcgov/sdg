@@ -32,8 +32,7 @@ export class ApiError extends Error {
     kind: ApiErrorKind,
     status: number | undefined,
     reasons: readonly string[] = [],
-    cause?: unknown,
-    reason?: string,
+    { cause, reason }: { cause?: unknown; reason?: string } = {},
   ) {
     const detail = status === undefined ? kind : `${kind}, ${status}`;
     super(`console-api request failed (${detail})`, { cause });
@@ -119,12 +118,12 @@ export async function apiRequest(path: string, { method = 'GET', body }: ApiRequ
       ...(body === undefined ? {} : { body: JSON.stringify(body) }),
     });
   } catch (error) {
-    throw new ApiError('unavailable', undefined, [], error);
+    throw new ApiError('unavailable', undefined, [], { cause: error });
   }
   const parsed = await readBody(response);
   if (response.ok) return parsed;
   const kind = response.status === 403 ? forbiddenKind(parsed) : (STATUS_KINDS[response.status] ?? 'unexpected');
-  throw new ApiError(kind, response.status, messagesOf(parsed), undefined, reasonOf(parsed));
+  throw new ApiError(kind, response.status, messagesOf(parsed), { reason: reasonOf(parsed) });
 }
 
 /** Narrows a caught error to the kinds the app reacts to. */

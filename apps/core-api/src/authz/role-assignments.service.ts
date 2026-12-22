@@ -8,7 +8,6 @@ import { InjectDatabase, type Database } from '../database/database.module.js';
 import { AUTHZ_CLIENT } from './authz-client.token.js';
 import type { AuthzClient } from './openfga.client.js';
 import {
-  FRESH_PENDING_MS,
   pendingRows,
   recordPending,
   settle,
@@ -52,7 +51,7 @@ export type RoleChangeResult =
 export const IN_FLIGHT_WAIT_MS = 2000;
 const IN_FLIGHT_POLL_MS = 100;
 
-export { FRESH_PENDING_MS, type RoleActor, type RoleChange };
+export type { RoleActor, RoleChange };
 
 type Prepared =
   | { kind: 'done'; result: RoleChangeResult }

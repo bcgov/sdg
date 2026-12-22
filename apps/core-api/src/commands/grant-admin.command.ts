@@ -3,6 +3,7 @@ import { parseArgs } from 'node:util';
 import type { RoleAssignmentsService, RoleChangeResult } from '../authz/role-assignments.service.js';
 import type { Database } from '../database/database.module.js';
 import { findConsolePrincipalsByEmail, listConsolePrincipals, type ConsolePrincipal } from './console-principals.js';
+import { errorMessage } from './entrypoint.js';
 
 export const USAGE = `Usage:
   grant-admin --email <email> --operator <IDIR username> --reason <text>
@@ -56,7 +57,7 @@ export function parseGrantAdminArgs(argv: readonly string[]): Parsed {
   try {
     ({ values } = parseArgs({ args: [...argv], options, strict: true, allowPositionals: false }));
   } catch (error) {
-    return { mode: 'invalid', problem: error instanceof Error ? error.message : String(error) };
+    return { mode: 'invalid', problem: errorMessage(error) };
   }
   if (values.help) return { mode: 'help' };
   if (values.list) return { mode: 'list' };

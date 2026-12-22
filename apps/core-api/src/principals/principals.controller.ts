@@ -82,7 +82,7 @@ export class PrincipalsController {
     warnOnTokenProfileClaims(this.logger, caller.user.claims);
     const profile = await readCallerProfile(this.userinfo, caller, this.logger, UNAVAILABLE_MESSAGE);
     const { principalId } = await this.principals.upsertFromLogin(profile, caller.kind);
-    if (caller.kind === 'console-user') await this.access.require(caller, 'console-admin');
+    if (caller.kind === 'console-user') await this.access.requirePrincipal(principalId, 'console-admin');
     else await this.grantPortalUser(principalId);
     return { principalId, name: profile.name, email: profile.email };
   }

@@ -4,27 +4,17 @@ import { and, asc, desc, eq, ilike, inArray, max, or, sql, type SQL, type SQLWra
 import { clampOffset, containsPattern } from '../common/list-query.js';
 import type { Database } from '../database/database.module.js';
 import type { AdminListQuery, AdminPage, AdminSortColumn } from './authz.schemas.js';
-import { ROLES } from './roles.js';
+import { appliedGrants } from './role-assignment-records.js';
 
-const ADMIN = ROLES['console-admin'];
-
-/** Each principal's latest applied console-admin grant. */
-const latestGrants = (db: Database) =>
+/** Each holder's latest applied console-admin grant. */
+const latestGrants = (db: Database, holderIds: string[]) =>
   db
     .select({
       principalId: roleAssignmentEvents.subjectPrincipalId,
       grantedAt: max(roleAssignmentEvents.createdAt).as('granted_at'),
     })
     .from(roleAssignmentEvents)
-    .where(
-      and(
-        eq(roleAssignmentEvents.relation, ADMIN.relation),
-        eq(roleAssignmentEvents.objectType, ADMIN.objectType),
-        eq(roleAssignmentEvents.objectId, ADMIN.objectId),
-        eq(roleAssignmentEvents.action, 'grant'),
-        eq(roleAssignmentEvents.status, 'applied'),
-      ),
-    )
+    .where(and(appliedGrants('console-admin'), inArray(roleAssignmentEvents.subjectPrincipalId, holderIds)))
     .groupBy(roleAssignmentEvents.subjectPrincipalId)
     .as('latest_grants');
 
@@ -38,7 +28,7 @@ function matching(holderIds: string[], { q }: AdminListQuery): SQL | undefined {
 }
 
 async function selectPage(db: Database, holderIds: string[], query: AdminListQuery, offset: number) {
-  const grants = latestGrants(db);
+  const grants = latestGrants(db, holderIds);
   const sortBy: Record<AdminSortColumn, SQLWrapper> = {
     name: principals.displayName,
     email: principals.email,

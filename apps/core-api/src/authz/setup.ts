@@ -8,12 +8,12 @@ import type { AuthzModel } from './model.js';
 import type { OpenfgaFetch } from './openfga.client.js';
 
 /** How long setup waits for OpenFGA to answer before giving up (about 2 minutes, KTD3). */
-export const SETUP_WAIT_MS = 120_000;
+const SETUP_WAIT_MS = 120_000;
 const SETUP_POLL_MS = 2000;
 const SETUP_REQUEST_TIMEOUT_MS = 10_000;
 
 /** The name given to the store setup creates. OpenFGA allows duplicate names: the id in `core.openfga_store` decides. */
-export const STORE_NAME = 'sdg';
+const STORE_NAME = 'sdg';
 
 export interface AuthzSetupOptions {
   db: Database;

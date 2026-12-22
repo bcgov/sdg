@@ -3,6 +3,7 @@ import { keepPreviousData, useMutation, useQuery, useQueryClient } from '@tansta
 
 import { grantAdmin, listAdmins, revokeAdmin, type AdminListQuery } from '../../api/admins';
 import { roleKeys } from '../role-history/use-role-history';
+import type { ChangeAction } from './change-outcome';
 
 /** The admin list: search by name or email, sortable by name (first), email or when admin was granted (R7). */
 export const ADMIN_LIST_CONFIG: TableConfig = {
@@ -36,13 +37,13 @@ export function useAdminList(query: AdminListQuery) {
   });
 }
 
-export interface AdminChange {
+interface AdminChange {
   readonly principalId: string;
   readonly reason: string;
 }
 
 /** A grant or revoke; any answer refetches the admins, the history and people's roles, which it may have changed. */
-export function useAdminChange(action: 'grant' | 'revoke') {
+export function useAdminChange(action: ChangeAction) {
   const queryClient = useQueryClient();
   return useMutation({
     mutationFn: ({ principalId, reason }: AdminChange) =>

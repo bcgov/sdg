@@ -2,18 +2,14 @@ import { createDatabase } from '@repo/database';
 
 import { loadAuthzModel } from './authz/model.js';
 import { runAuthzSetup } from './authz/setup.js';
+import { errorMessage, exitOnUnhandledRejection } from './commands/entrypoint.js';
 import { validateAuthzSetupEnv } from './config/env.js';
 
 // Leaves one OpenFGA store holding the bundled model and records its ids in core.openfga_store (KTD3). Runs before
 // core-api starts: compose's authz-setup service, the chart's initContainer. Exits non-zero on any failure.
 
 const PREFIX = 'core-api authz-setup';
-const message = (error: unknown): string => (error instanceof Error ? error.message : String(error));
-
-process.on('unhandledRejection', (reason) => {
-  console.error(`${PREFIX}: unhandled rejection`, message(reason));
-  process.exit(1);
-});
+exitOnUnhandledRejection(PREFIX);
 
 try {
   const env = validateAuthzSetupEnv(process.env);
@@ -38,6 +34,6 @@ try {
     await db.$client.end();
   }
 } catch (error) {
-  console.error(`${PREFIX}: ${message(error)}`);
+  console.error(`${PREFIX}: ${errorMessage(error)}`);
   process.exitCode = 1;
 }

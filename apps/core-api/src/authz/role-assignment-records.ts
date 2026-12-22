@@ -5,7 +5,7 @@ import {
   type RoleAssignmentAction,
   type RoleAssignmentEvent,
 } from '@repo/database';
-import { and, eq, inArray, sql } from 'drizzle-orm';
+import { and, eq, inArray, sql, type SQL } from 'drizzle-orm';
 
 import type { Database } from '../database/database.module.js';
 import type { Transaction } from './role-locks.js';
@@ -44,6 +44,21 @@ const pendingColumns = {
   fresh: sql<boolean>`${roleAssignmentEvents.createdAt} > now() - make_interval(secs => ${FRESH_PENDING_MS / 1000})`,
 };
 
+/** The history rows of the role: its relation on its object. */
+export function roleRows(role: RoleName): SQL | undefined {
+  const { relation, objectType, objectId } = ROLES[role];
+  return and(
+    eq(roleAssignmentEvents.relation, relation),
+    eq(roleAssignmentEvents.objectType, objectType),
+    eq(roleAssignmentEvents.objectId, objectId),
+  );
+}
+
+/** The role's applied grants. */
+export function appliedGrants(role: RoleName): SQL | undefined {
+  return and(roleRows(role), eq(roleAssignmentEvents.action, 'grant'), eq(roleAssignmentEvents.status, 'applied'));
+}
+
 /** Whether OpenFGA's state matches what the row asked for, so it can be settled `applied`. */
 export const settledAs = (action: RoleAssignmentAction, held: boolean): 'applied' | 'failed' =>
   (action === 'grant') === held ? 'applied' : 'failed';
@@ -64,17 +79,14 @@ export async function subjectOf(tx: Transaction, principalId: string) {
 
 /** The pending rows under this lock key: the role's for a role-scoped lock, else the one tuple's. */
 export function pendingRows(tx: Transaction, role: RoleName, principalId: string): Promise<PendingRow[]> {
-  const { relation, objectType, objectId, lockScope } = ROLES[role];
   return tx
     .select(pendingColumns)
     .from(roleAssignmentEvents)
     .where(
       and(
         eq(roleAssignmentEvents.status, 'pending'),
-        eq(roleAssignmentEvents.relation, relation),
-        eq(roleAssignmentEvents.objectType, objectType),
-        eq(roleAssignmentEvents.objectId, objectId),
-        lockScope === 'role' ? undefined : eq(roleAssignmentEvents.subjectPrincipalId, principalId),
+        roleRows(role),
+        ROLES[role].lockScope === 'role' ? undefined : eq(roleAssignmentEvents.subjectPrincipalId, principalId),
       ),
     );
 }

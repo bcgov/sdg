@@ -3,8 +3,10 @@ import { parseArgs } from 'node:util';
 import { roleAssignmentEvents, type RoleAssignmentAction } from '@repo/database';
 import { and, asc, desc, eq } from 'drizzle-orm';
 
+import { errorMessage } from '../commands/entrypoint.js';
 import type { Database } from '../database/database.module.js';
 import type { AuthzClient } from './openfga.client.js';
+import { roleRows } from './role-assignment-records.js';
 import { holdersFilter, objectOf, principalIdOf, ROLE_NAMES, ROLES, userOf, type RoleName } from './roles.js';
 
 export const USAGE = `Usage:
@@ -55,15 +57,6 @@ interface HistoryRow {
   subjectPrincipalId: string;
   action: RoleAssignmentAction;
 }
-
-const roleRows = (role: RoleName) => {
-  const { relation, objectType, objectId } = ROLES[role];
-  return and(
-    eq(roleAssignmentEvents.relation, relation),
-    eq(roleAssignmentEvents.objectType, objectType),
-    eq(roleAssignmentEvents.objectId, objectId),
-  );
-};
 
 const columns = {
   id: roleAssignmentEvents.id,
@@ -157,7 +150,7 @@ export function parseReconcileArgs(argv: readonly string[]): ReconcileArgs {
     const { values } = parseArgs({ args: [...argv], options: { help: { type: 'boolean', short: 'h' } }, strict: true });
     return values.help ? { mode: 'help' } : { mode: 'run' };
   } catch (error) {
-    return { mode: 'invalid', problem: error instanceof Error ? error.message : String(error) };
+    return { mode: 'invalid', problem: errorMessage(error) };
   }
 }
 

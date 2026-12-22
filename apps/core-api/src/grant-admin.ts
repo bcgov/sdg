@@ -1,6 +1,7 @@
 import { getDrizzleToken } from '@nestjs/drizzle';
 
 import { RoleAssignmentsService } from './authz/role-assignments.service.js';
+import { consoleIo, errorMessage, exitOnUnhandledRejection } from './commands/entrypoint.js';
 import {
   answerContextFree,
   isContextFree,
@@ -13,15 +14,9 @@ import type { Database } from './database/database.module.js';
 // history-first grant in the slim command context; prints no settings or secrets. Exit codes are runGrantAdmin's.
 
 const PREFIX = 'core-api grant-admin';
-const message = (error: unknown): string => (error instanceof Error ? error.message : String(error));
-
-process.on('unhandledRejection', (reason) => {
-  console.error(`${PREFIX}: unhandled rejection`, message(reason));
-  process.exit(1);
-});
+exitOnUnhandledRejection(PREFIX);
 
 const argv = process.argv.slice(2);
-const io = { out: (line: string) => console.log(line), err: (line: string) => console.error(line) };
 
 /** Runs the grant or --list. The command module is imported only here: loading it validates the environment. */
 async function run(): Promise<number> {
@@ -30,7 +25,7 @@ async function run(): Promise<number> {
     runGrantAdmin(argv, {
       db: context.get<string, Database>(getDrizzleToken()),
       roles: context.get(RoleAssignmentsService),
-      ...io,
+      ...consoleIo,
     }),
   );
 }
@@ -38,8 +33,8 @@ async function run(): Promise<number> {
 try {
   const parsed = parseGrantAdminArgs(argv);
   // --help and argument errors answer without a database or OpenFGA (or their settings).
-  process.exitCode = isContextFree(parsed) ? answerContextFree(parsed, io) : await run();
+  process.exitCode = isContextFree(parsed) ? answerContextFree(parsed, consoleIo) : await run();
 } catch (error) {
-  console.error(`${PREFIX}: ${message(error)}`);
+  console.error(`${PREFIX}: ${errorMessage(error)}`);
   process.exitCode = 1;
 }

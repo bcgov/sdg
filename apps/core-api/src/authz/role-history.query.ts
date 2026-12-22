@@ -8,7 +8,8 @@ import {
 import { and, asc, desc, eq, gt, inArray, lt, type SQL } from 'drizzle-orm';
 
 import type { Database } from '../database/database.module.js';
-import { ROLES, roleNamed, type RoleName } from './roles.js';
+import { appliedGrants } from './role-assignment-records.js';
+import { roleNamed, type RoleName } from './roles.js';
 
 /**
  * One grant or revoke (R13, R17). `status` is `unconfirmed` while the row is pending in OpenFGA (KTD7). `actor.name` is
@@ -112,20 +113,10 @@ export async function readRoleHistory(
  * the release (401, sign in again) from one whose role is missing for another reason (503).
  */
 export async function hasAppliedGrant(db: Database, principalId: string, role: RoleName): Promise<boolean> {
-  const { relation, objectType, objectId } = ROLES[role];
   const rows = await db
     .select({ id })
     .from(roleAssignmentEvents)
-    .where(
-      and(
-        eq(roleAssignmentEvents.subjectPrincipalId, principalId),
-        eq(roleAssignmentEvents.relation, relation),
-        eq(roleAssignmentEvents.objectType, objectType),
-        eq(roleAssignmentEvents.objectId, objectId),
-        eq(roleAssignmentEvents.action, 'grant'),
-        eq(roleAssignmentEvents.status, 'applied'),
-      ),
-    )
+    .where(and(eq(roleAssignmentEvents.subjectPrincipalId, principalId), appliedGrants(role)))
     .limit(1);
   return rows.length > 0;
 }

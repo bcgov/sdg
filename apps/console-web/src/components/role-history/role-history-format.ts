@@ -1,6 +1,7 @@
 import type { TableConfig, TableState } from '@repo/design-system/components/data-table';
 
 import type { RoleEvent, RoleHistoryQuery, RoleName } from '../../api/role-history';
+import { HISTORY_CONFIG, HISTORY_PREFIX } from '../feature-flags/table-search';
 
 export const ROLE_LABELS: Readonly<Record<RoleName, string>> = {
   'console-admin': 'Console admin',
@@ -26,9 +27,9 @@ export function actorLabel({ actor }: RoleEvent): string {
 
 export const subjectLabel = ({ subject }: RoleEvent) => subject.name ?? 'Someone no longer known';
 
-/** The history pages through cursors (event ids); its params carry the `h.` prefix. */
-export const ROLE_HISTORY_CONFIG: TableConfig = { mode: 'cursor', isCursor: (raw) => /^[1-9]\d{0,15}$/.test(raw) };
-export const ROLE_HISTORY_PREFIX = 'h';
+/** The history pages through cursors (event ids), as a flag's history does; its params carry the `h.` prefix. */
+export const ROLE_HISTORY_CONFIG: TableConfig = HISTORY_CONFIG;
+export const ROLE_HISTORY_PREFIX = HISTORY_PREFIX;
 
 export function roleHistoryQuery(state: TableState, principalId?: string): RoleHistoryQuery {
   const { cursor } = state;

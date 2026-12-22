@@ -18,6 +18,11 @@ export interface RoleDefinition {
 }
 
 /** The roles of this release: console admin and portal user. */
+export const ROLE_NAMES = ['console-admin', 'portal-user'] as const;
+
+export type RoleName = (typeof ROLE_NAMES)[number];
+
+/** Each role's definition: exactly one per name in `ROLE_NAMES`. */
 export const ROLES = {
   'console-admin': {
     relation: 'admin',
@@ -35,11 +40,10 @@ export const ROLES = {
     consoleOnly: false,
     keepsHolder: false,
   },
-} as const satisfies Record<string, RoleDefinition>;
+} as const satisfies Record<RoleName, RoleDefinition>;
 
-export type RoleName = keyof typeof ROLES;
-
-export const ROLE_NAMES: readonly RoleName[] = ['console-admin', 'portal-user'];
+/** The 503 message when OpenFGA cannot answer a role check or change. */
+export const AUTHZ_UNAVAILABLE_MESSAGE = 'Authorization is temporarily unavailable';
 
 /** The derived relation guards check (KTD4), so a later suspension changes the model, not the code. */
 export const ACCESS_RELATION = 'can_access';

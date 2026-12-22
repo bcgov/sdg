@@ -48,10 +48,9 @@ import {
   type RoleChangeResponse,
 } from './authz.schemas.js';
 import { RoleAssignmentsService, type RoleActor, type RoleChangeResult } from './role-assignments.service.js';
+import { AUTHZ_UNAVAILABLE_MESSAGE } from './roles.js';
 
 const principalIdParam = { schema: z.uuid() };
-
-export const AUTHZ_UNAVAILABLE_MESSAGE = 'Authorization is temporarily unavailable';
 
 /** A refusal in Nest's error shape plus the machine-readable `reason` console-web reads (KTD10). */
 function refusal(statusCode: 403 | 409 | 500, reason: string, message: string): HttpException {
