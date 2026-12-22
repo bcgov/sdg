@@ -27,7 +27,7 @@ async function openFromSearch(user: User, sidebar: HTMLElement) {
 }
 
 describe('the command palette (R8, R14)', () => {
-  it('opens from Search as a dialog named Search, with the input focused and the seven destinations, Settings pages last', async () => {
+  it('opens from Search as a dialog named Search, with the input focused and the eight destinations, Settings pages last', async () => {
     const user = userEvent.setup();
     const { sidebar } = await renderShell('/');
     const dialog = await openFromSearch(user, sidebar);
@@ -35,6 +35,7 @@ describe('the command palette (R8, R14)', () => {
     expect(itemNames(dialog)).toEqual([
       'Dashboard',
       'Users',
+      'Workspaces',
       'Settings',
       'Get help',
       'Service Accounts',
@@ -91,6 +92,7 @@ describe('the command palette (R8, R14)', () => {
 
   it.each([
     ['users', 'Users', 'Users', '/users'],
+    ['workspaces', 'Workspaces', 'Workspaces', '/workspaces'],
     ['history', 'Role History', 'Role history', '/settings/role-history'],
   ])('finds %s, lists %s and goes to its page (R7, R17)', async (typed, item, title, path) => {
     const user = userEvent.setup();

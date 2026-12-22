@@ -5,6 +5,7 @@ import {
   faGauge,
   faGear,
   faKey,
+  faLayerGroup,
   faTableCellsLarge,
   faUsers,
   faUserShield,
@@ -17,6 +18,7 @@ export interface PageNavItem {
   readonly to:
     | '/dashboard'
     | '/users'
+    | '/workspaces'
     | '/settings'
     | '/settings/service-accounts'
     | '/settings/feature-flags'
@@ -45,6 +47,7 @@ export interface SettingsItem extends PageNavItem {
 export const PLATFORM_NAV: readonly PageNavItem[] = [
   { label: 'Dashboard', to: '/dashboard', icon: faGauge },
   { label: 'Users', to: '/users', icon: faUserShield },
+  { label: 'Workspaces', to: '/workspaces', icon: faLayerGroup },
   { label: 'Settings', to: '/settings', icon: faGear },
 ];
 

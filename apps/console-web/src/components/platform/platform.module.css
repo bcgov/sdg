@@ -1,0 +1,163 @@
+/* Platform pages (R30): BC design tokens only, no hard-coded colours. */
+
+.page {
+  display: flex;
+  flex-direction: column;
+  gap: var(--layout-margin-large);
+  margin-block-start: var(--layout-margin-medium);
+}
+
+/* A page's or section's action at the end of its own line. */
+.endAction {
+  display: flex;
+  justify-content: flex-end;
+}
+
+.notices {
+  display: flex;
+  flex-direction: column;
+  gap: var(--layout-margin-small);
+}
+
+/* A polite live region (implicit role status) holding the latest confirmed change. */
+.status {
+  display: block;
+}
+
+/* The dashboard's counts, one card each, side by side where they fit. */
+.counts {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(12rem, 1fr));
+  gap: var(--layout-margin-medium);
+}
+
+.count {
+  margin: 0;
+  color: var(--typography-color-primary);
+  font: var(--typography-bold-h2);
+}
+
+.sectionHeader {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--layout-margin-small);
+  align-items: center;
+  justify-content: space-between;
+}
+
+.sectionHeader h2 {
+  margin: 0;
+}
+
+/* The workspace's name, status and description at the left; its actions at the right, below on a narrow screen. */
+.header {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--layout-margin-medium);
+  align-items: flex-start;
+  justify-content: space-between;
+}
+
+.title {
+  display: flex;
+  flex-direction: column;
+  gap: var(--layout-margin-xsmall);
+  min-width: 0;
+}
+
+.title h2,
+.title p {
+  margin: 0;
+}
+
+.titleRow,
+.statusCell {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--layout-margin-small);
+  align-items: center;
+}
+
+.description {
+  color: var(--typography-color-secondary);
+}
+
+.actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--layout-margin-small);
+  align-items: center;
+}
+
+/* A status or pending state as text in a pill: the words carry the meaning, never the colour alone (KTD3). */
+.badge {
+  padding: 0 var(--layout-padding-small);
+  border: var(--layout-border-width-small) solid var(--surface-color-border-medium);
+  border-radius: var(--layout-border-radius-large);
+  background: var(--surface-color-background-light-gray);
+  color: var(--typography-color-primary);
+  font: var(--typography-bold-small-body);
+  white-space: nowrap;
+}
+
+.badgeActive {
+  border-color: var(--support-border-color-success);
+  background: var(--support-surface-color-success);
+}
+
+.badgePending {
+  border-color: var(--support-border-color-warning);
+  background: var(--support-surface-color-warning);
+}
+
+.tabPanel {
+  display: flex;
+  flex-direction: column;
+  gap: var(--layout-margin-medium);
+  padding-block-start: var(--layout-padding-medium);
+}
+
+/* The overview's facts as term and value pairs. */
+.facts {
+  display: grid;
+  grid-template-columns: max-content 1fr;
+  gap: var(--layout-margin-small) var(--layout-margin-large);
+  margin: 0;
+}
+
+.facts dt {
+  color: var(--typography-color-secondary);
+  font: var(--typography-bold-body);
+}
+
+.facts dd {
+  margin: 0;
+  color: var(--typography-color-primary);
+}
+
+.form {
+  display: flex;
+  flex-direction: column;
+  gap: var(--layout-margin-medium);
+  max-width: 40rem;
+}
+
+.formActions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--layout-margin-small);
+}
+
+/* The chosen first admin, with a way to choose someone else. */
+.chosen {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--layout-margin-small);
+  align-items: center;
+}
+
+.fieldError {
+  margin: 0;
+  color: var(--typography-color-danger);
+  font: var(--typography-regular-small-body);
+}

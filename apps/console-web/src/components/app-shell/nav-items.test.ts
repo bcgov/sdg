@@ -6,13 +6,14 @@ const WORKSPACE = '7f6d3c1e-2a4b-4c8d-9e0f-1a2b3c4d5e6f';
 const labels = (items: readonly { label: string }[]) => items.map((item) => item.label);
 
 describe('the shell navigation (KTD20)', () => {
-  it('in Platform mode lists Dashboard, Users and Settings, and the palette adds Get help and the Settings pages (R25)', () => {
+  it('in Platform mode lists Dashboard, Users, Workspaces and Settings, and the palette adds Get help and the Settings pages (R25)', () => {
     const nav = navFor({ mode: 'platform' });
     expect(nav.mainLabel).toBe('Platform');
-    expect(labels(nav.main)).toEqual(['Dashboard', 'Users', 'Settings']);
+    expect(labels(nav.main)).toEqual(['Dashboard', 'Users', 'Workspaces', 'Settings']);
     expect(labels(nav.palette)).toEqual([
       'Dashboard',
       'Users',
+      'Workspaces',
       'Settings',
       'Get help',
       'Service Accounts',

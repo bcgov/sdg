@@ -28,7 +28,7 @@ describe('the sidebar (R6, R7, R9, R10)', () => {
     const mainNav = within(sidebar).getByRole('navigation', { name: 'Main' });
     const secondaryNav = within(sidebar).getByRole('navigation', { name: 'Secondary' });
 
-    expect(linkNames(mainNav)).toEqual(['Dashboard', 'Users', 'Settings']);
+    expect(linkNames(mainNav)).toEqual(['Dashboard', 'Users', 'Workspaces', 'Settings']);
     expect(within(mainNav).getByRole('link', { name: 'Users' })).toHaveAttribute('href', '/users');
     expect(within(mainNav).getByRole('link', { name: 'Settings' })).toHaveAttribute('href', '/settings');
     expect(linkNames(secondaryNav)).toEqual(['Get help']);

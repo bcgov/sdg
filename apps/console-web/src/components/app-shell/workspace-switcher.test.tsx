@@ -104,6 +104,7 @@ describe('the workspace switcher (R23, R24)', () => {
     expect(linkNames(within(sidebar).getByRole('navigation', { name: 'Main' }))).toEqual([
       'Dashboard',
       'Users',
+      'Workspaces',
       'Settings',
     ]);
 
