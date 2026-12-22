@@ -8,7 +8,7 @@ async function expectNotAuthorizedCard(page: Page) {
   await expect(page).toHaveURL(/\/not-authorized$/);
   const main = page.getByRole('main');
   await expect(main.getByRole('heading', { level: 1 })).toHaveText('You don’t have access to SDG Console');
-  await expect(main).toContainText('Ask a console admin to grant you access');
+  await expect(main).toContainText('Ask an admin to grant you access, then sign in again.');
   await expect(main.getByRole('link', { name: 'Sign in with a different account' })).toHaveAttribute(
     'href',
     '/api/auth/login?returnTo=%2F',

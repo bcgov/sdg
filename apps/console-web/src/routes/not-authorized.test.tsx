@@ -13,15 +13,15 @@ afterEach(() => {
 const TITLE = 'You don’t have access to SDG Console';
 
 describe('not-authorized page (R9)', () => {
-  it('says the account has no console access, the sign-in was recorded and an admin can grant it', async () => {
+  it('says the account has no console access and an admin can grant it', async () => {
     renderAt('/not-authorized');
     const main = await screen.findByRole('main');
     const card = within(main);
     expect(await card.findByRole('heading', { level: 1, name: TITLE })).toBeInTheDocument();
     expect(main).toHaveAttribute('id', 'main-content');
     expect(main).toHaveTextContent('Your account doesn’t currently have access to SDG Console.');
-    expect(main).toHaveTextContent('the attempt was recorded');
-    expect(main).toHaveTextContent('Ask a console admin to grant you access');
+    expect(main).toHaveTextContent('Ask an admin to grant you access, then sign in again.');
+    expect(main).not.toHaveTextContent('the attempt was recorded');
     expect(main).not.toHaveTextContent('admin client role');
     expect(main.querySelector('img[src="/favicon.svg"]')).toHaveAttribute('alt', '');
     expect(screen.queryByRole('banner')).toBeNull();

@@ -24,10 +24,7 @@ function NotAuthorizedPage() {
   return (
     <AuthCard title="You don’t have access to SDG Console">
       <Text elementType="p">Your account doesn’t currently have access to SDG Console.</Text>
-      <Text elementType="p">
-        If you just tried to sign in, the attempt was recorded, so a console admin can find your account. Ask a console
-        admin to grant you access, then sign in again.
-      </Text>
+      <Text elementType="p">Ask an admin to grant you access, then sign in again.</Text>
       <ButtonGroup>
         <Button variant="primary" onPress={signOut}>
           Sign out
