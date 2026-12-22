@@ -30,30 +30,28 @@ describe('the sidebar (R6, R7, R9, R10)', () => {
 
     expect(brand).toHaveAttribute('href', '/');
     expect(brand.querySelector('img')).toHaveAttribute('alt', '');
-    expect(linkNames(mainNav)).toEqual([
-      'Dashboard',
-      'Service Accounts',
-      'Feature Flags',
-      'Console Admins',
-      'Role History',
-    ]);
-    expect(within(mainNav).getByRole('link', { name: 'Console Admins' })).toHaveAttribute('href', '/admins');
-    expect(within(mainNav).getByRole('link', { name: 'Role History' })).toHaveAttribute('href', '/role-history');
+    expect(linkNames(mainNav)).toEqual(['Dashboard', 'Users']);
+    expect(within(mainNav).getByRole('link', { name: 'Users' })).toHaveAttribute('href', '/users');
     expect(linkNames(secondaryNav)).toEqual(['Settings', 'Get help']);
+    expect(within(secondaryNav).getByRole('link', { name: 'Settings' })).toHaveAttribute('href', '/settings');
     expect(precedes(brand, search) && precedes(search, mainNav) && precedes(mainNav, secondaryNav)).toBe(true);
   });
 
-  it('marks the current page: on /service-clients, Service Accounts and not Dashboard', async () => {
-    const { sidebar } = await renderShell('/service-clients');
-    expect(within(sidebar).getByRole('link', { name: 'Service Accounts' })).toHaveAttribute('aria-current', 'page');
+  it('marks the current page: on /users, Users and not Dashboard', async () => {
+    const { sidebar } = await renderShell('/users');
+    expect(within(sidebar).getByRole('link', { name: 'Users' })).toHaveAttribute('aria-current', 'page');
     expect(within(sidebar).getByRole('link', { name: 'Dashboard' })).not.toHaveAttribute('aria-current');
   });
 
-  it("marks Feature Flags as the current page on a flag's own page (R14)", async () => {
-    const { sidebar } = await renderShell('/feature-flags/hello_world');
-    expect(within(sidebar).getByRole('link', { name: 'Feature Flags' })).toHaveAttribute('aria-current', 'page');
-    expect(within(sidebar).getByRole('link', { name: 'Feature Flags' })).toHaveAttribute('href', '/feature-flags');
-  });
+  it.each(['/settings/feature-flags', '/settings/feature-flags/hello_world', '/settings/role-history'])(
+    'marks Settings as the current page on %s, a page under it',
+    async (path) => {
+      const { sidebar } = await renderShell(path);
+      expect(within(sidebar).getByRole('link', { name: 'Settings' })).toHaveAttribute('aria-current', 'page');
+      expect(within(sidebar).getByRole('link', { name: 'Dashboard' })).not.toHaveAttribute('aria-current');
+      expect(within(sidebar).queryByRole('link', { name: 'Feature Flags' })).not.toBeInTheDocument();
+    },
+  );
 
   it('navigates client-side: the route changes and the same shell stays mounted', async () => {
     const user = userEvent.setup();
@@ -77,7 +75,7 @@ describe('the icon rail (R12, AE4)', () => {
   it('collapses from the toggle, keeps link names, and shows a tooltip on focus only while collapsed', async () => {
     const user = userEvent.setup();
     const { toggle, sidebar } = await renderShell('/');
-    const link = within(sidebar).getByRole('link', { name: 'Service Accounts' });
+    const link = within(sidebar).getByRole('link', { name: 'Users' });
     expect(toggle).toHaveAccessibleName('Collapse sidebar');
     expect(toggle).toHaveAttribute('aria-expanded', 'true');
     await tabTo(user, link);
@@ -87,9 +85,9 @@ describe('the icon rail (R12, AE4)', () => {
     expect(sidebar).toHaveAttribute('data-state', 'collapsed');
     expect(toggle).toHaveAccessibleName('Expand sidebar');
     expect(toggle).toHaveAttribute('aria-expanded', 'false');
-    expect(link).toHaveAccessibleName('Service Accounts');
+    expect(link).toHaveAccessibleName('Users');
     await tabTo(user, link);
-    expect(await screen.findByRole('tooltip')).toHaveTextContent('Service Accounts');
+    expect(await screen.findByRole('tooltip')).toHaveTextContent('Users');
   });
 
   it('keeps the Search name when collapsed, drops its shortcut hint, and labels it with a tooltip', async () => {

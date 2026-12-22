@@ -62,8 +62,8 @@ const NO_ADMINS: readonly Admin[] = [];
 
 /** The current admins a page at a time, search, sort and page in the URL (R7); each row opens the person's page. */
 function AdminList({ onRevoke }: Readonly<{ onRevoke: (admin: Admin) => void }>) {
-  const search = useSearch({ from: '/_app/admins' });
-  const navigate = useNavigate({ from: '/admins' });
+  const search = useSearch({ from: '/_app/users' });
+  const navigate = useNavigate({ from: '/users' });
   const router = useRouter();
   const query = useMemo(() => adminListQuery(readTableState(search, ADMIN_LIST_CONFIG).state), [search]);
   const list = useAdminList(query);

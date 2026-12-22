@@ -510,7 +510,7 @@ podman compose up -d
 
 (With a non-default `POSTGRES_USER` or `POSTGRES_DB`, use those instead of `postgres` and `portal`.)
 
-Roles start empty, as in every environment: nobody is a console admin until granted. `pnpm stack:grant-admin` (`scripts/dev-grant-admin.sh`) runs the same `grant-admin` command operators run in a core-api pod, inside the running `core-api` container. With no `--email` it grants the only person who has signed in to the console, and refuses when there are several; `--operator` defaults to your git user name and `--reason` to `local development`. Once you are an admin, grant others on the console's Console Admins page. To compare OpenFGA with the role history, run `podman compose exec core-api sh -c 'cd apps/core-api && node dist/authz-reconcile.js'`. Portal users are granted at sign-in, so residents need no step.
+Roles start empty, as in every environment: nobody is a console admin until granted. `pnpm stack:grant-admin` (`scripts/dev-grant-admin.sh`) runs the same `grant-admin` command operators run in a core-api pod, inside the running `core-api` container. With no `--email` it grants the only person who has signed in to the console, and refuses when there are several; `--operator` defaults to your git user name and `--reason` to `local development`. Once you are an admin, grant others on the console's Users page. To compare OpenFGA with the role history, run `podman compose exec core-api sh -c 'cd apps/core-api && node dist/authz-reconcile.js'`. Portal users are granted at sign-in, so residents need no step.
 
 ## Troubleshooting
 

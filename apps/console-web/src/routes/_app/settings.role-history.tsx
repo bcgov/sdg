@@ -8,7 +8,7 @@ import { RoleHistoryTable } from '../../components/role-history/role-history-tab
 
 const HISTORY_KEYS = tableParamKeys(ROLE_HISTORY_CONFIG, ROLE_HISTORY_PREFIX);
 
-export const Route = createFileRoute('/_app/role-history')({
+export const Route = createFileRoute('/_app/settings/role-history')({
   staticData: { title: 'Role history' },
   // The history's `h.` cursor and page size, as plain strings.
   validateSearch: (search: Record<string, unknown>): StringSearch => stringParams(search, HISTORY_KEYS),
@@ -18,7 +18,7 @@ export const Route = createFileRoute('/_app/role-history')({
 /** Every grant and revoke, newest first (R17); each row opens the person's page (R18). */
 function RoleHistoryRoute() {
   const search = Route.useSearch();
-  const navigate = useNavigate({ from: '/role-history' });
+  const navigate = useNavigate({ from: '/settings/role-history' });
   const onSearchChange = useCallback<DataTableSearchChange>(
     // A table change keeps the page where it is: the router would otherwise scroll it back to the top.
     (next, { replace }) => void navigate({ search: stringParams(next), replace, resetScroll: false }),

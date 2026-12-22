@@ -8,7 +8,7 @@ import { ApiError, apiRequest } from './http';
 // A 401 or 403 from a registry call is covered with the registry (components/service-clients/registry-list.test.tsx).
 describe('refusal redirects', () => {
   it('does not navigate again on a second 401 while already on /login', async () => {
-    const { router, queryClient } = renderAt('/login?session=ended&returnTo=%2Fservice-clients');
+    const { router, queryClient } = renderAt('/login?session=ended&returnTo=%2Fsettings%2Fservice-accounts');
     await screen.findByRole('alert');
     const navigate = vi.spyOn(router, 'navigate');
     await expect(
@@ -19,7 +19,7 @@ describe('refusal redirects', () => {
       }),
     ).rejects.toBeInstanceOf(ApiError);
     expect(navigate).not.toHaveBeenCalled();
-    expect(router.state.location.search).toEqual({ session: 'ended', returnTo: '/service-clients' });
+    expect(router.state.location.search).toEqual({ session: 'ended', returnTo: '/settings/service-accounts' });
   });
 });
 

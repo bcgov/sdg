@@ -88,8 +88,8 @@ const principalId = (override: FlagOverride) => override.principalId;
 
 /** Who the flag is forced on or off for, in a DataTable whose `o.` params sit beside the history's (R18). */
 export function OverridesTable({ flag, actions }: Readonly<{ flag: FlagDetail; actions: RemoveActions }>) {
-  const search = useSearch({ from: '/_app/feature-flags/$key' });
-  const navigate = useNavigate({ from: '/feature-flags/$key' });
+  const search = useSearch({ from: '/_app/settings/feature-flags/$key' });
+  const navigate = useNavigate({ from: '/settings/feature-flags/$key' });
   const page = useMemo(
     () => overridesPage(flag.overrides, readTableState(search, OVERRIDES_CONFIG, OVERRIDES_PREFIX).state),
     [flag.overrides, search],

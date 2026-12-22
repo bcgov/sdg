@@ -43,7 +43,7 @@ describe('the role history page (R17)', () => {
         roleEvent(4, GRACE, { action: 'revoke', reason: 'Left' }),
       ],
     });
-    renderAt('/role-history');
+    renderAt('/settings/role-history');
     expect(await screen.findByRole('heading', { level: 1, name: 'Role history' })).toBeInTheDocument();
     expect(await rowTexts(ALL)).toEqual([
       ['Grace Hopper', 'Console admin', 'Revoked', 'Ada Lovelace', 'Left'],
@@ -61,7 +61,7 @@ describe('the role history page (R17)', () => {
   it('Should page Older and Newer through the h. params in the URL, surviving a reload', async () => {
     const events = Array.from({ length: 25 }, (_, index) => roleEvent(index + 1, GRACE, { reason: `r${index + 1}` }));
     const api = fakeRolesApi({ people: [GRACE], events });
-    const { router } = renderAt('/role-history');
+    const { router } = renderAt('/settings/role-history');
     expect((await rowTexts(ALL))[0]?.at(-1)).toBe('r25');
     await userEvent.click(screen.getByRole('button', { name: 'Older' }));
     await waitFor(async () => expect((await rowTexts(ALL))[0]?.at(-1)).toBe('r5'));
@@ -115,7 +115,7 @@ describe('a person’s page (R18)', () => {
 
   it('Should open from an admin row and from a history row', async () => {
     fakeRolesApi({ people: [GRACE], admins: [adminOf(GRACE), adminOf(SIGNED_IN)], events: [roleEvent(1, GRACE)] });
-    const { router } = renderAt('/admins');
+    const { router } = renderAt('/users');
     await userEvent.click(await screen.findByRole('rowheader', { name: 'Grace Hopper' }));
     expect(await screen.findByRole('heading', { level: 2, name: 'Grace Hopper' })).toBeInTheDocument();
     expect(router.state.location.pathname).toBe(`/people/${GRACE.principalId}`);

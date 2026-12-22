@@ -96,8 +96,8 @@ function FlagBody({ flagKey, ...panels }: Readonly<Omit<FlagPanelsProps, 'flag'>
 
 /** The tab the URL names, and a way to show another (keeping the scroll). */
 function useFlagTab() {
-  const search = useSearch({ from: '/_app/feature-flags/$key' });
-  const navigate = useNavigate({ from: '/feature-flags/$key' });
+  const search = useSearch({ from: '/_app/settings/feature-flags/$key' });
+  const navigate = useNavigate({ from: '/settings/feature-flags/$key' });
   const tab = flagTab(search);
   const showTab = useCallback(
     (next: FlagTab) => void navigate({ search: withTab(search, next), resetScroll: false }),
@@ -107,7 +107,7 @@ function useFlagTab() {
 }
 
 /**
- * One flag's page (`/feature-flags/$key`): its header with the edit and delete actions, then its overview, overrides
+ * One flag's page (`/settings/feature-flags/$key`): its header with the edit and delete actions, then its overview, overrides
  * and history as tabs. The status region above them confirms each change.
  */
 export function FlagDetailPage({ flagKey }: Readonly<{ flagKey: string }>) {
@@ -119,7 +119,7 @@ export function FlagDetailPage({ flagKey }: Readonly<{ flagKey: string }>) {
 
   return (
     <>
-      <Link to="/feature-flags" search={listSearch}>
+      <Link to="/settings/feature-flags" search={listSearch}>
         All feature flags
       </Link>
       <div className={styles.notices}>

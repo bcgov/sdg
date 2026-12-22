@@ -26,10 +26,10 @@ an automated agent: the review reads, and may change, access in OpenShift, GitHu
 
    | System                               | How to list the holders                                                                                                                                                                       |
    | :----------------------------------- | :-------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-   | Console admin                        | console-web → Console Admins, in each environment (or `grant-admin --list` in a core-api pod, [cutover runbook](./openfga-cutover.md))                                                        |
+   | Console admin                        | console-web → Users, in each environment (or `grant-admin --list` in a core-api pod, [cutover runbook](./openfga-cutover.md))                                                                 |
    | SSO team admins and members          | BC Gov SSO request app → the team behind SDG's integrations → members                                                                                                                         |
    | Grafana roles                        | BC Gov SSO request app → the Grafana integration → Roles → `admin`, `editor`                                                                                                                  |
-   | Partner service accounts             | console-web → Service accounts, in each environment: every registered client, enabled or not                                                                                                  |
+   | Partner service accounts             | console-web → Settings → Service Accounts, in each environment: every registered client, enabled or not                                                                                       |
    | Product Registry                     | The Product Registry entry for `<plate>`: its admins                                                                                                                                          |
    | Namespace rolebindings               | `oc get rolebindings -n <plate>-<env> -o wide`: expect the Registry admins, `github-actions`, `shared-ui-resign` (PROD), the Alloy discovery role (with observability) and PGO's own accounts |
    | Repository admin, maintain and write | `gh api repos/<owner>/<repo>/collaborators --paginate --jq '.[] \| [.login, .role_name] \| @tsv'` and `gh api repos/<owner>/<repo>/teams --jq '.[] \| [.slug, .permission] \| @tsv'`          |
@@ -43,9 +43,10 @@ an automated agent: the review reads, and may change, access in OpenShift, GitHu
    superuser through `OC_TOKEN`: list them under it too.
 
 4. **Console admin grants outside the console.** In TEST and PROD:
-   - **Bootstrap grants.** On console-web's Role History page, list every grant whose actor is the bootstrap script
-     (actor kind `bootstrap`, with the operator's IDIR username and the reason) since the last review. Each must match a
-     Jira ticket: an environment's cutover or a recovery from the break-glass list. Record them in the review ticket.
+   - **Bootstrap grants.** On console-web's Settings → Role History page, list every grant whose actor is the bootstrap
+     script (actor kind `bootstrap`, with the operator's IDIR username and the reason) since the last review. Each must
+     match a Jira ticket: an environment's cutover or a recovery from the break-glass list. Record them in the review
+     ticket.
    - **Reconcile.** Run `authz-reconcile` in a core-api pod and record its summary lines in the ticket:
 
      ```bash
@@ -61,7 +62,7 @@ an automated agent: the review reads, and may change, access in OpenShift, GitHu
 
 5. **Act on what doesn't pass:**
    - Remove access that is no longer needed, in the system that grants it (console admin: revoke it on console-web's
-     Console Admins page, with the review ticket as the reason).
+     Users page, with the review ticket as the reason).
    - Open a follow-up ticket for anything with no owner or no justification, linked to the review ticket.
    - Rotate every secret a removed person could read ([secrets runbook](./secrets-rotation.md), the
      [backup runbook](./database-backup-restore.md#rotation)), the OpenFGA key included.

@@ -30,16 +30,16 @@ test.describe('console-web sign-in', () => {
     expect(url.searchParams.get('returnTo')).toBe('/');
   });
 
-  test('returns to the page asked for: signed out, /service-clients shows the card with a Sign in back to it', async ({
+  test('returns to the page asked for: signed out, /settings/service-accounts shows the card with a Sign in back to it', async ({
     page,
   }) => {
     await mockSession(page, () => false);
-    await page.goto('/service-clients');
+    await page.goto('/settings/service-accounts');
 
     await expectSignInCard(page);
     await expect(page.getByRole('main').getByRole('link', { name: 'Sign in' })).toHaveAttribute(
       'href',
-      '/api/auth/login?returnTo=%2Fservice-clients',
+      '/api/auth/login?returnTo=%2Fsettings%2Fservice-accounts',
     );
   });
 
@@ -76,14 +76,14 @@ test.describe('console-web sign-in', () => {
     await page.route('**/api/v1/console/service-clients**', (route) =>
       route.fulfill({ status: 401, json: { statusCode: 401, message: 'Unauthorized' } }),
     );
-    await page.goto('/service-clients');
+    await page.goto('/settings/service-accounts');
 
     await expect(page.getByRole('alert')).toContainText('Your session ended');
     await expect(page).toHaveURL(/\/login\?.*session=ended/);
     await expect(page.getByRole('navigation')).toHaveCount(0);
     await expect(page.getByRole('link', { name: 'Sign in again' })).toHaveAttribute(
       'href',
-      '/api/auth/login?returnTo=%2Fservice-clients',
+      '/api/auth/login?returnTo=%2Fsettings%2Fservice-accounts',
     );
   });
 });

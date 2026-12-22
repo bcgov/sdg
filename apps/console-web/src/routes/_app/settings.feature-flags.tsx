@@ -4,7 +4,7 @@ import { FLAG_KEY_PATTERN } from '../../api/feature-flags';
 import { FeatureFlagsPage } from '../../components/feature-flags/feature-flags-page';
 import { listParams, type StringSearch } from '../../components/feature-flags/table-search';
 
-export const Route = createFileRoute('/_app/feature-flags')({
+export const Route = createFileRoute('/_app/settings/feature-flags')({
   staticData: { title: 'Feature flags' },
   // The list's search, filters, sort and page as plain strings (KTD8), and `deleted`: the flag just deleted from its
   // own page, which the list confirms. A flag's page (the `$key` child) carries the list's params too (KTD10).

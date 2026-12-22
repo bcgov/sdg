@@ -41,7 +41,7 @@ test.describe('console-web not-authorized page', () => {
         },
       }),
     );
-    await page.goto('/service-clients');
+    await page.goto('/settings/service-accounts');
     await expectNotAuthorizedCard(page);
   });
 

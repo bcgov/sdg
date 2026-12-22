@@ -26,19 +26,19 @@ async function openFromSearch(user: User, sidebar: HTMLElement) {
 }
 
 describe('the command palette (R8, R14)', () => {
-  it('opens from Search as a dialog named Search, with the input focused and the seven destinations', async () => {
+  it('opens from Search as a dialog named Search, with the input focused and the seven destinations, Settings pages last', async () => {
     const user = userEvent.setup();
     const { sidebar } = await renderShell('/');
     const dialog = await openFromSearch(user, sidebar);
     expect(within(dialog).getByRole('searchbox')).toHaveFocus();
     expect(itemNames(dialog)).toEqual([
       'Dashboard',
-      'Service Accounts',
-      'Feature Flags',
-      'Console Admins',
-      'Role History',
+      'Users',
       'Settings',
       'Get help',
+      'Service Accounts',
+      'Feature Flags',
+      'Role History',
     ]);
   });
 
@@ -63,7 +63,7 @@ describe('the command palette (R8, R14)', () => {
     await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument());
   });
 
-  it('lists Feature Flags and goes to /feature-flags (R14)', async () => {
+  it('lists Feature Flags and goes to /settings/feature-flags (R14)', async () => {
     const user = userEvent.setup();
     const { router, sidebar } = await renderShell('/');
     const dialog = await openFromSearch(user, sidebar);
@@ -71,12 +71,12 @@ describe('the command palette (R8, R14)', () => {
     expect(itemNames(dialog)).toEqual(['Feature Flags']);
     await user.keyboard('{ArrowDown}{Enter}');
     expect(await screen.findByRole('heading', { level: 1, name: 'Feature flags' })).toBeInTheDocument();
-    expect(router.state.location.pathname).toBe('/feature-flags');
+    expect(router.state.location.pathname).toBe('/settings/feature-flags');
   });
 
   it.each([
-    ['admin', 'Console Admins', 'Console admins', '/admins'],
-    ['history', 'Role History', 'Role history', '/role-history'],
+    ['users', 'Users', 'Users', '/users'],
+    ['history', 'Role History', 'Role history', '/settings/role-history'],
   ])('finds %s, lists %s and goes to its page (R7, R17)', async (typed, item, title, path) => {
     const user = userEvent.setup();
     const { router, sidebar } = await renderShell('/');
@@ -127,7 +127,7 @@ describe('the palette shortcut (R8, KTD7)', () => {
     ['Meta+K', '{Meta>}k{/Meta}'],
   ])('opens the palette with %s from anywhere in the shell', async (_, keys) => {
     const user = userEvent.setup();
-    await renderShell('/service-clients');
+    await renderShell('/settings/service-accounts');
     await user.keyboard(keys);
     expect(await screen.findByRole('dialog', { name: 'Search' })).toBeInTheDocument();
   });

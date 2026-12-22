@@ -69,7 +69,7 @@ describe('a flag’s page (R16, R21)', () => {
       flags: [flag('hello_world', { description: 'The demo', enabled: true, rolloutPct: 50, overrides: [] })],
       events: [flagEvent(1, 'hello_world', 'created', { enabled: { from: null, to: true } })],
     });
-    renderAt('/feature-flags/hello_world');
+    renderAt('/settings/feature-flags/hello_world');
     const key = await screen.findByRole('heading', { level: 2, name: 'hello_world' });
     expect(screen.getByRole('heading', { level: 1, name: 'Feature flag' })).toBeInTheDocument();
     expect(screen.getByText('The demo')).toBeInTheDocument();
@@ -89,7 +89,7 @@ describe('a flag’s page (R16, R21)', () => {
       flagEvent(index + 1, 'hello_world', 'updated', { rollout_pct: { from: index, to: index + 1 } }),
     );
     fakeFeatureFlagsApi({ flags: [flag('hello_world', { enabled: true, rolloutPct: 50, overrides })], events });
-    const { router } = renderAt('/feature-flags/hello_world');
+    const { router } = renderAt('/settings/feature-flags/hello_world');
     const how = await card('How a person gets hello_world');
     expect(how.getAllByRole('listitem').map((item) => item.textContent)).toEqual([
       'The switch is on, so overrides and then the rollout decide.',
@@ -109,7 +109,7 @@ describe('a flag’s page (R16, R21)', () => {
   it('says no one gets an off flag, with its overrides waiting for the switch (kill switch)', async () => {
     const overrides = [overrideFor(person('Ada', 'resident'), true)];
     fakeFeatureFlagsApi({ flags: [flag('hello_world', { enabled: false, rolloutPct: 50, overrides })] });
-    renderAt('/feature-flags/hello_world');
+    renderAt('/settings/feature-flags/hello_world');
     const how = await card('How a person gets hello_world');
     expect(how.getAllByRole('listitem').map((item) => item.textContent)).toEqual([
       'The switch is off, so no one gets it, overrides included.',
@@ -121,7 +121,7 @@ describe('a flag’s page (R16, R21)', () => {
 
   it('says only that no one gets an off flag with no overrides', async () => {
     fakeFeatureFlagsApi({ flags: [flag('hello_world', { enabled: false })] });
-    renderAt('/feature-flags/hello_world');
+    renderAt('/settings/feature-flags/hello_world');
     const note = await region('Switch');
     expect(note).toHaveTextContent('No one gets it');
     expect(note).not.toHaveTextContent('overrides');
@@ -129,7 +129,7 @@ describe('a flag’s page (R16, R21)', () => {
 
   it('keeps the tab in the URL, leaving it out for the overview', async () => {
     fakeFeatureFlagsApi({ flags: [flag('hello_world')] });
-    const { router } = renderAt('/feature-flags/hello_world?tab=history');
+    const { router } = renderAt('/settings/feature-flags/hello_world?tab=history');
     expect(await screen.findByRole('tab', { name: 'History' })).toHaveAttribute('aria-selected', 'true');
     const history = await screen.findByRole('grid', { name: /^Changes to hello_world/ });
     expect(await within(history).findByText('hello_world has no history.')).toBeInTheDocument();
@@ -142,7 +142,7 @@ describe('a flag’s page (R16, R21)', () => {
 
   it('edits in a dialog that sends only the rollout when only the rollout changed, then closes (KTD8)', async () => {
     const api = fakeFeatureFlagsApi({ flags: [flag('hello_world', { enabled: true, rolloutPct: 50 })] });
-    renderAt('/feature-flags/hello_world');
+    renderAt('/settings/feature-flags/hello_world');
     await userEvent.click(await screen.findByRole('button', { name: 'Edit settings' }));
     const dialog = within(await screen.findByRole('dialog', { name: 'Edit hello_world' }));
     const save = dialog.getByRole('button', { name: 'Save changes' });
@@ -161,7 +161,7 @@ describe('a flag’s page (R16, R21)', () => {
 
   it('closes the edit dialog on Cancel without saving', async () => {
     const api = fakeFeatureFlagsApi({ flags: [flag('hello_world')] });
-    renderAt('/feature-flags/hello_world');
+    renderAt('/settings/feature-flags/hello_world');
     const edit = await screen.findByRole('button', { name: 'Edit settings' });
     await userEvent.click(edit);
     const dialog = within(await screen.findByRole('dialog', { name: 'Edit hello_world' }));
@@ -175,7 +175,7 @@ describe('a flag’s page (R16, R21)', () => {
 
   it('turns the flag on from the overview at once, and off only once confirmed', async () => {
     const api = fakeFeatureFlagsApi({ flags: [flag('hello_world', { enabled: false })] });
-    renderAt('/feature-flags/hello_world');
+    renderAt('/settings/feature-flags/hello_world');
     await flip();
     await waitFor(() => expect(updates()).toHaveTextContent('Saved hello_world.'));
     expect(patches(api)).toEqual([{ enabled: true }]);
@@ -199,7 +199,7 @@ describe('a flag’s page (R16, R21)', () => {
   it('tells whoever turns a flag off that its "on" overrides stop too, and only confirms the save (R21)', async () => {
     const { people, overrides } = threeOnOverrides();
     const api = fakeFeatureFlagsApi({ flags: [flag('hello_world', { enabled: true, overrides })], people });
-    renderAt('/feature-flags/hello_world');
+    renderAt('/settings/feature-flags/hello_world');
     await userEvent.click((await card('Switch')).getByRole('switch', { name: 'On' }));
     expect(await screen.findByRole('alertdialog', { name: 'Turn hello_world off?' })).toHaveTextContent(
       'Everyone stops getting hello_world, including the 3 people with an “on” override. ' +
@@ -214,7 +214,7 @@ describe('a flag’s page (R16, R21)', () => {
 
   it('says another administrator already removed the flag (404 on save) and refetches into its deleted view', async () => {
     const api = fakeFeatureFlagsApi({ flags: [flag('hello_world', { rolloutPct: 50 })] });
-    renderAt('/feature-flags/hello_world');
+    renderAt('/settings/feature-flags/hello_world');
     await card('Switch');
     api.flags = [];
     await flip();
@@ -228,7 +228,7 @@ describe('a flag’s page (R16, R21)', () => {
 
   it('closes the switch-off dialog on Escape without turning the flag off (line 30)', async () => {
     const api = fakeFeatureFlagsApi({ flags: [flag('hello_world', { enabled: true })] });
-    renderAt('/feature-flags/hello_world');
+    renderAt('/settings/feature-flags/hello_world');
     const toggle = (await card('Switch')).getByRole('switch', { name: 'On' });
     await userEvent.click(toggle);
     await screen.findByRole('alertdialog', { name: 'Turn hello_world off?' });
@@ -266,7 +266,7 @@ describe('a flag’s page (R16, R21)', () => {
 
   it('closes the edit dialog on Escape without saving (form-dialog line 25)', async () => {
     const api = fakeFeatureFlagsApi({ flags: [flag('hello_world')] });
-    renderAt('/feature-flags/hello_world');
+    renderAt('/settings/feature-flags/hello_world');
     await userEvent.click(await screen.findByRole('button', { name: 'Edit settings' }));
     await screen.findByRole('dialog', { name: 'Edit hello_world' });
 
@@ -300,7 +300,7 @@ describe('a flag’s page (R16, R21)', () => {
   it('shows a load failure notice with retry when loading the flag fails with 503 (lines 90-91)', async () => {
     const api = fakeFeatureFlagsApi({ flags: [flag('hello_world')] });
     api.refuseNext('GET', HELLO, () => nestError(503, 'Service Unavailable'));
-    renderAt('/feature-flags/hello_world');
+    renderAt('/settings/feature-flags/hello_world');
 
     const alert = await screen.findByRole('alert');
     expect(alert).toHaveTextContent('The service is temporarily unavailable');
@@ -310,7 +310,7 @@ describe('a flag’s page (R16, R21)', () => {
 
   it('opens and cancels the delete confirmation dialog from the header (line 66)', async () => {
     fakeFeatureFlagsApi({ flags: [flag('hello_world')] });
-    renderAt('/feature-flags/hello_world');
+    renderAt('/settings/feature-flags/hello_world');
     await userEvent.click(await screen.findByRole('button', { name: 'Delete hello_world' }));
     const dialog = await screen.findByRole('alertdialog', { name: 'Delete hello_world?' });
     await userEvent.click(within(dialog).getByRole('button', { name: 'Cancel' }));
@@ -320,7 +320,7 @@ describe('a flag’s page (R16, R21)', () => {
   it('renders no load failure alert in FlagBody when loading fails with 401 (line 91)', async () => {
     const api = fakeFeatureFlagsApi({ flags: [flag('hello_world')] });
     api.refuseNext('GET', HELLO, () => nestError(401, 'Unauthorized'));
-    renderAt('/feature-flags/hello_world');
+    renderAt('/settings/feature-flags/hello_world');
 
     await waitFor(() => expect(api.callsTo('GET', HELLO)).toHaveLength(1));
     expect(screen.queryByText('The service is temporarily unavailable')).toBeNull();
@@ -358,7 +358,7 @@ describe('a flag’s page (R16, R21)', () => {
       flags: [flag('hello_world', { overrides: [overrideFor(person('Ada', 'resident'), false)] })],
     });
     api.refuseNext('GET', '/api/v1/console/feature-flag-history', () => nestError(503, 'Service Unavailable'));
-    renderAt('/feature-flags/hello_world');
+    renderAt('/settings/feature-flags/hello_world');
 
     const how = await screen.findByRole('region', { name: 'How a person gets hello_world' });
     expect(how).toHaveTextContent('1 person is forced off.');
@@ -367,7 +367,7 @@ describe('a flag’s page (R16, R21)', () => {
 
   it('changes audience when a valid radio option is selected and ignores unknown values (flag-fields line 34)', async () => {
     const api = fakeFeatureFlagsApi({ flags: [flag('hello_world', { audience: 'portal' })] });
-    renderAt('/feature-flags/hello_world');
+    renderAt('/settings/feature-flags/hello_world');
     await userEvent.click(await screen.findByRole('button', { name: 'Edit settings' }));
     const dialog = within(await screen.findByRole('dialog', { name: 'Edit hello_world' }));
     await userEvent.click(dialog.getByRole('radio', { name: 'Console' }));
@@ -397,7 +397,7 @@ describe('a flag’s page (R16, R21)', () => {
 
   it('toggles enabled in the edit dialog and sends only enabled (edit-flag-form lines 23-25)', async () => {
     const api = fakeFeatureFlagsApi({ flags: [flag('hello_world', { enabled: false, description: null })] });
-    renderAt('/feature-flags/hello_world');
+    renderAt('/settings/feature-flags/hello_world');
     await userEvent.click(await screen.findByRole('button', { name: 'Edit settings' }));
     const dialog = within(await screen.findByRole('dialog', { name: 'Edit hello_world' }));
     await userEvent.click(dialog.getByRole('switch', { name: 'On' }));
@@ -409,7 +409,7 @@ describe('a flag’s page (R16, R21)', () => {
     const grace = person('Grace Hopper', 'resident');
     const api = fakeFeatureFlagsApi({ flags: [flag('hello_world', { enabled: true })], people: [grace] });
     api.refuseNext('PUT', `${HELLO}/overrides/${grace.principalId}`, () => nestError(503, 'Service Unavailable'));
-    renderAt('/feature-flags/hello_world?tab=overrides');
+    renderAt('/settings/feature-flags/hello_world?tab=overrides');
 
     await userEvent.click(await screen.findByRole('button', { name: 'Add or change an override' }));
     const dialog = within(await screen.findByRole('dialog', { name: 'Add or change an override' }));
@@ -428,7 +428,7 @@ describe('a flag’s page (R16, R21)', () => {
   it('saves an off override on an off flag (use-detail-actions lines 47-51)', async () => {
     const grace = person('Grace Hopper', 'resident');
     fakeFeatureFlagsApi({ flags: [flag('hello_world', { enabled: false })], people: [grace] });
-    renderAt('/feature-flags/hello_world?tab=overrides');
+    renderAt('/settings/feature-flags/hello_world?tab=overrides');
 
     await userEvent.click(await screen.findByRole('button', { name: 'Add or change an override' }));
     const dialog = within(await screen.findByRole('dialog', { name: 'Add or change an override' }));
@@ -450,7 +450,7 @@ describe('a flag’s page (R16, R21)', () => {
       people: [grace],
     });
     api.refuseNext('DELETE', `${HELLO}/overrides/${grace.principalId}`, () => nestError(503, 'Service Unavailable'));
-    renderAt('/feature-flags/hello_world?tab=overrides');
+    renderAt('/settings/feature-flags/hello_world?tab=overrides');
 
     await userEvent.click(await screen.findByRole('button', { name: 'Remove the override for Grace Hopper' }));
     const alert = await screen.findByRole('alert');
@@ -462,7 +462,7 @@ describe('a flag’s page (R16, R21)', () => {
   it('retries a failed flag delete and returns to the list (use-detail-actions lines 93-106)', async () => {
     const api = fakeFeatureFlagsApi({ flags: [flag('hello_world')] });
     api.refuseNext('DELETE', HELLO, () => nestError(503, 'Service Unavailable'));
-    const { router } = renderAt('/feature-flags/hello_world');
+    const { router } = renderAt('/settings/feature-flags/hello_world');
 
     await userEvent.click(await screen.findByRole('button', { name: 'Delete hello_world' }));
     const dialog = await screen.findByRole('alertdialog', { name: 'Delete hello_world?' });
@@ -471,7 +471,7 @@ describe('a flag’s page (R16, R21)', () => {
     const alert = await screen.findByRole('alert');
     expect(alert).toHaveTextContent('The service is temporarily unavailable');
     await userEvent.click(within(alert).getByRole('button', { name: 'Try again' }));
-    await waitFor(() => expect(router.state.location.pathname).toBe('/feature-flags'));
+    await waitFor(() => expect(router.state.location.pathname).toBe('/settings/feature-flags'));
   });
 
   it('sorts and filters existing overrides when setting a new override (use-feature-flags line 156)', async () => {
@@ -482,7 +482,7 @@ describe('a flag’s page (R16, R21)', () => {
       flags: [flag('hello_world', { enabled: true, overrides: [overrideFor(ada, true), overrideFor(zed, false)] })],
       people: [ada, grace, zed],
     });
-    renderAt('/feature-flags/hello_world?tab=overrides');
+    renderAt('/settings/feature-flags/hello_world?tab=overrides');
 
     await userEvent.click(await screen.findByRole('button', { name: 'Add or change an override' }));
     const dialog = within(await screen.findByRole('dialog', { name: 'Add or change an override' }));
@@ -500,7 +500,7 @@ describe('a flag’s page (R16, R21)', () => {
     );
     const api = fakeFeatureFlagsApi({ flags: [flag('hello_world')], events });
     api.refuseNext('GET', '/api/v1/console/feature-flag-history', () => nestError(503, 'Service Unavailable'));
-    renderAt('/feature-flags/hello_world?tab=history');
+    renderAt('/settings/feature-flags/hello_world?tab=history');
     expect(await screen.findByRole('button', { name: 'Try again' })).toBeInTheDocument();
 
     await userEvent.click(screen.getByRole('button', { name: 'Try again' }));
@@ -511,7 +511,7 @@ describe('a flag’s page (R16, R21)', () => {
   it('reports blocked when history search is refused by the edge WAF (use-feature-flags line 68)', async () => {
     const api = fakeFeatureFlagsApi({ flags: [flag('hello_world')] });
     api.refuseNext('GET', '/api/v1/console/feature-flag-history', () => new Response('Forbidden', { status: 403 }));
-    renderAt('/feature-flags/hello_world?tab=history');
+    renderAt('/settings/feature-flags/hello_world?tab=history');
     await waitFor(() => expect(api.callsTo('GET', '/api/v1/console/feature-flag-history')).toHaveLength(1));
     expect(await screen.findByRole('grid')).toBeInTheDocument();
   });

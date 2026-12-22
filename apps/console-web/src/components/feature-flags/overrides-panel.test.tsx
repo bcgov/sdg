@@ -32,7 +32,7 @@ describe('overrides (R18, R21)', () => {
   it('sets an override for a person found in the dialog, closing it and updating the table and the counts', async () => {
     const grace = person('Grace Hopper', 'resident');
     const api = fakeFeatureFlagsApi({ flags: [flag('hello_world', { enabled: true })], people: [grace] });
-    renderAt('/feature-flags/hello_world?tab=overrides');
+    renderAt('/settings/feature-flags/hello_world?tab=overrides');
     const dialog = await searchFor('grace');
     await userEvent.click(await within(dialog).findByRole('button', { name: /^Grace Hopper/ }));
     await userEvent.click(within(dialog).getByRole('button', { name: 'Turn on for Grace Hopper' }));
@@ -51,7 +51,7 @@ describe('overrides (R18, R21)', () => {
   it('saves an override on an off flag, saying it applies once the flag is turned on (kill switch)', async () => {
     const grace = person('Grace Hopper', 'resident');
     const api = fakeFeatureFlagsApi({ flags: [flag('hello_world', { enabled: false })], people: [grace] });
-    renderAt('/feature-flags/hello_world?tab=overrides');
+    renderAt('/settings/feature-flags/hello_world?tab=overrides');
     const dialog = await searchFor('grace');
     await userEvent.click(await within(dialog).findByRole('button', { name: /^Grace Hopper/ }));
     await userEvent.click(within(dialog).getByRole('button', { name: 'Turn on for Grace Hopper' }));
@@ -68,18 +68,18 @@ describe('overrides (R18, R21)', () => {
     const ada = overrideFor(person('Ada', 'resident'), true);
     const note = 'hello_world is off, so its overrides have no effect until it’s turned on.';
     fakeFeatureFlagsApi({ flags: [flag('hello_world', { enabled: false, overrides: [ada] })] });
-    renderAt('/feature-flags/hello_world?tab=overrides');
+    renderAt('/settings/feature-flags/hello_world?tab=overrides');
     expect(await overridesRegion()).toHaveTextContent(note);
     cleanup();
 
     fakeFeatureFlagsApi({ flags: [flag('hello_world', { enabled: true, overrides: [ada] })] });
-    renderAt('/feature-flags/hello_world?tab=overrides');
+    renderAt('/settings/feature-flags/hello_world?tab=overrides');
     expect(await rowOf('Ada')).toBeTruthy();
     expect(await overridesRegion()).not.toHaveTextContent('no effect');
     cleanup();
 
     fakeFeatureFlagsApi({ flags: [flag('hello_world', { enabled: false })] });
-    renderAt('/feature-flags/hello_world?tab=overrides');
+    renderAt('/settings/feature-flags/hello_world?tab=overrides');
     expect(await overridesRegion()).toHaveTextContent('No one has an override for hello_world.');
     expect(await overridesRegion()).not.toHaveTextContent('no effect');
   });
@@ -87,7 +87,7 @@ describe('overrides (R18, R21)', () => {
   it('goes back to the search from a chosen person, and Cancel closes the dialog without a change', async () => {
     const grace = person('Grace Hopper', 'resident');
     const api = fakeFeatureFlagsApi({ flags: [flag('hello_world')], people: [grace] });
-    renderAt('/feature-flags/hello_world?tab=overrides');
+    renderAt('/settings/feature-flags/hello_world?tab=overrides');
     const dialog = await searchFor('grace');
     await userEvent.click(await within(dialog).findByRole('button', { name: /^Grace Hopper/ }));
     await userEvent.click(within(dialog).getByRole('button', { name: 'Choose someone else' }));
@@ -102,7 +102,7 @@ describe('overrides (R18, R21)', () => {
   it('removes an override, updating the table and the counts', async () => {
     const ada = person('Ada', 'resident');
     const api = fakeFeatureFlagsApi({ flags: [flag('hello_world', { overrides: [overrideFor(ada, false)] })] });
-    renderAt('/feature-flags/hello_world?tab=overrides');
+    renderAt('/settings/feature-flags/hello_world?tab=overrides');
     const region = await overridesRegion();
     expect(counts()).toHaveTextContent('0 forced on, 1 forced off');
     await userEvent.click(await within(region).findByRole('button', { name: 'Remove the override for Ada' }));
@@ -116,7 +116,7 @@ describe('overrides (R18, R21)', () => {
   it('says another administrator removed an override already (404) and refetches', async () => {
     const ada = person('Ada', 'resident');
     const api = fakeFeatureFlagsApi({ flags: [flag('hello_world', { overrides: [overrideFor(ada, true)] })] });
-    renderAt('/feature-flags/hello_world?tab=overrides');
+    renderAt('/settings/feature-flags/hello_world?tab=overrides');
     const region = await overridesRegion();
     api.flags = [flag('hello_world')];
     await userEvent.click(await within(region).findByRole('button', { name: 'Remove the override for Ada' }));
@@ -133,7 +133,7 @@ describe('overrides (R18, R21)', () => {
       flags: [flag('new_console', { audience: 'console', enabled: true, rolloutPct: 0 })],
       people: [cy, person('Cyrus Resident', 'resident')],
     });
-    renderAt('/feature-flags/new_console?tab=overrides');
+    renderAt('/settings/feature-flags/new_console?tab=overrides');
     const dialog = await searchFor('cyrus');
 
     const results = await within(dialog).findByRole('list', { name: 'People found' });
@@ -163,7 +163,7 @@ const many = () =>
 describe('the overrides table (R18)', () => {
   it('pages by name 20 at a time, with the page in its o. params', async () => {
     fakeFeatureFlagsApi({ flags: [flag('hello_world', { audience: 'both', overrides: many() })] });
-    const { router } = renderAt('/feature-flags/hello_world?tab=overrides');
+    const { router } = renderAt('/settings/feature-flags/hello_world?tab=overrides');
     expect(await names()).toHaveLength(20);
     expect((await names())[0]).toBe('Person 01');
     await userEvent.click(within(await overridesRegion()).getByRole('button', { name: 'Next' }));
@@ -175,7 +175,7 @@ describe('the overrides table (R18)', () => {
   it('searches, filters and sorts from the URL, beside the list and history params', async () => {
     fakeFeatureFlagsApi({ flags: [flag('hello_world', { audience: 'both', overrides: many() })] });
     renderAt(
-      '/feature-flags/hello_world?tab=overrides&enabled=false&o.q=person%201&o.enabled=true&o.sort=name&o.order=desc&h.pageSize=10',
+      '/settings/feature-flags/hello_world?tab=overrides&enabled=false&o.q=person%201&o.enabled=true&o.sort=name&o.order=desc&h.pageSize=10',
     );
     // Person 10–19 match "person 1"; the odd-numbered ones (index even) are on.
     expect(await names()).toEqual(['Person 19', 'Person 17', 'Person 15', 'Person 13', 'Person 11']);
@@ -183,11 +183,11 @@ describe('the overrides table (R18)', () => {
 
   it('filters by kind, and says when nothing matches', async () => {
     fakeFeatureFlagsApi({ flags: [flag('hello_world', { audience: 'both', overrides: many() })] });
-    const { router } = renderAt('/feature-flags/hello_world?tab=overrides&o.kind=console-user');
+    const { router } = renderAt('/settings/feature-flags/hello_world?tab=overrides&o.kind=console-user');
     expect(await names()).toEqual(['Person 05', 'Person 10', 'Person 15', 'Person 20', 'Person 25']);
 
     await router.navigate({
-      to: '/feature-flags/$key',
+      to: '/settings/feature-flags/$key',
       params: { key: 'hello_world' },
       search: { tab: 'overrides', 'o.q': 'nobody' },
     });
@@ -196,7 +196,7 @@ describe('the overrides table (R18)', () => {
 
   it('replaces a page past the end with the last page (R14)', async () => {
     fakeFeatureFlagsApi({ flags: [flag('hello_world', { audience: 'both', overrides: many() })] });
-    const { router } = renderAt('/feature-flags/hello_world?tab=overrides&o.page=9');
+    const { router } = renderAt('/settings/feature-flags/hello_world?tab=overrides&o.page=9');
     await waitFor(() => expect(router.state.location.search).toEqual({ tab: 'overrides', 'o.page': '2' }));
     expect(await names()).toHaveLength(5);
   });
@@ -209,25 +209,25 @@ describe('the overrides table (R18)', () => {
       flags: [flag('hello_world', { audience: 'both', overrides: [noEmail, consoleOn, residentOff] })],
     });
 
-    const { router } = renderAt('/feature-flags/hello_world?tab=overrides&o.sort=email');
+    const { router } = renderAt('/settings/feature-flags/hello_world?tab=overrides&o.sort=email');
     expect(await names()).toEqual(['Zed', 'Ada', 'Bob']);
 
     await router.navigate({
-      to: '/feature-flags/$key',
+      to: '/settings/feature-flags/$key',
       params: { key: 'hello_world' },
       search: { tab: 'overrides', 'o.sort': 'kind' },
     });
     await waitFor(async () => expect(await names()).toEqual(['Ada', 'Zed', 'Bob']));
 
     await router.navigate({
-      to: '/feature-flags/$key',
+      to: '/settings/feature-flags/$key',
       params: { key: 'hello_world' },
       search: { tab: 'overrides', 'o.sort': 'enabled', 'o.order': 'desc' },
     });
     await waitFor(async () => expect(await names()).toEqual(['Ada', 'Zed', 'Bob']));
 
     await router.navigate({
-      to: '/feature-flags/$key',
+      to: '/settings/feature-flags/$key',
       params: { key: 'hello_world' },
       search: { tab: 'overrides', 'o.q': 'zed' },
     });

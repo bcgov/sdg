@@ -20,7 +20,7 @@ const row = () => screen.queryByRole('row', { name: /^billing-1 / });
 describe('remove with confirmation (R16)', () => {
   it('asks for confirmation; Cancel leaves the row and returns focus to its Remove button', async () => {
     const api = fakeConsoleApi({ clients: [serviceClient('billing-1')] });
-    renderAt('/service-clients');
+    renderAt('/settings/service-accounts');
     const { remove, dialog } = await openDialog();
     expect(dialog).toHaveTextContent('billing-1 display (billing-1) will no longer be able to call the gateway');
 
@@ -33,7 +33,7 @@ describe('remove with confirmation (R16)', () => {
 
   it('closes on Escape and keeps focus inside the dialog while open', async () => {
     fakeConsoleApi({ clients: [serviceClient('billing-1')] });
-    renderAt('/service-clients');
+    renderAt('/settings/service-accounts');
     const { remove, dialog } = await openDialog();
     await waitFor(() => expect(dialog.contains(document.activeElement)).toBe(true));
     // Tab and Shift+Tab past either end of the dialog wrap around inside it.
@@ -53,7 +53,7 @@ describe('remove with confirmation (R16)', () => {
 
   it('removes the row only after the API confirms, says so, and moves focus to the list', async () => {
     const api = fakeConsoleApi({ clients: [serviceClient('billing-1'), serviceClient('reports-2')] });
-    renderAt('/service-clients');
+    renderAt('/settings/service-accounts');
     const { dialog } = await openDialog();
     await userEvent.click(within(dialog).getByRole('button', { name: 'Remove' }));
 
@@ -67,7 +67,7 @@ describe('remove with confirmation (R16)', () => {
   it('keeps the row and offers a retry when the removal gets a 503', async () => {
     const api = fakeConsoleApi({ clients: [serviceClient('billing-1')] });
     api.refuseNext('DELETE', REMOVE, () => nestError(503, 'Service Unavailable'));
-    renderAt('/service-clients');
+    renderAt('/settings/service-accounts');
     const { dialog } = await openDialog();
     await userEvent.click(within(dialog).getByRole('button', { name: 'Remove' }));
 
@@ -84,7 +84,7 @@ describe('remove with confirmation (R16)', () => {
 
   it('says another administrator already removed it (404) and refetches', async () => {
     const api = fakeConsoleApi({ clients: [serviceClient('billing-1')] });
-    renderAt('/service-clients');
+    renderAt('/settings/service-accounts');
     const { dialog } = await openDialog();
     api.clients = [];
     await userEvent.click(within(dialog).getByRole('button', { name: 'Remove' }));

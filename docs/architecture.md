@@ -430,4 +430,4 @@ Adding TLS to these internal hops (for example, OpenShift service-serving certif
 ## Shared packages
 
 - `@repo/feature-flags` is the flag provider used by portal-web (around the whole app) and console-web (inside the signed-in shell). It fetches `GET /api/v1/shared/flags` once per page load and exposes a hook that reports loading as well as on/off. It never delays unflagged content, and a failed fetch leaves every flag off. A flag the list doesn't name is off.
-- Flags have an audience of portal, console or both. The console's Feature Flags page (`/feature-flags` in console-web) is the admin UI for the `console` routes above.
+- Flags have an audience of portal, console or both. The console's Feature Flags page (`/settings/feature-flags` in console-web, under Settings) is the admin UI for the `console` routes above.

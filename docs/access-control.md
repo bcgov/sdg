@@ -48,7 +48,7 @@ the BFF's own `Origin`, or it is 403 before any handler runs (`packages/bff-core
 
 - **Resident or staff member:** disabling the account at its identity provider or removing the client role in BC Gov
   SSO stops the next sign-in; an existing session ends at its next token refresh (within the refresh-token lifespan).
-- **Console admin:** another console admin revokes it on the console's Console Admins page, with a reason. core-api asks
+- **Console admin:** another console admin revokes it on the console's Users page, with a reason. core-api asks
   OpenFGA on every console call, so it takes effect on the person's next request, without waiting for the token to
   expire. Nobody can revoke their own admin or the last one, so the console always keeps an admin.
 - **Partner system:** disabling or deleting it in the console's service-account registry. The gateway guard reads the
@@ -60,10 +60,10 @@ SDG's own roles are held in OpenFGA, which only core-api reaches ([ADR 0002](./a
 model is `apps/core-api/authz/` (tested by `model.fga.yaml`); each person is `user:<principalId>`, never an email or
 IDIR name.
 
-| Role          | Tuple               | Who holds it                                            | Granted by                                                                                               |
-| :------------ | :------------------ | :------------------------------------------------------ | :------------------------------------------------------------------------------------------------------- |
-| Console admin | `console:sdg#admin` | Government staff who run the console                    | A console admin on the Console Admins page, with a reason; an environment's first admin by `grant-admin` |
-| Portal user   | `portal:sdg#user`   | Every resident who has signed in since the role existed | core-api at the resident's first sign-in, with actor `system`                                            |
+| Role          | Tuple               | Who holds it                                            | Granted by                                                                                      |
+| :------------ | :------------------ | :------------------------------------------------------ | :---------------------------------------------------------------------------------------------- |
+| Console admin | `console:sdg#admin` | Government staff who run the console                    | A console admin on the Users page, with a reason; an environment's first admin by `grant-admin` |
+| Portal user   | `portal:sdg#user`   | Every resident who has signed in since the role existed | core-api at the resident's first sign-in, with actor `system`                                   |
 
 - **Only these grant a role.** No route grants one without a console admin caller. `grant-admin` (`dist/grant-admin.js`
   in the core-api image) runs in a core-api pod through `oc exec`, records actor kind `bootstrap` with the operator's IDIR
@@ -107,7 +107,7 @@ After the audience check, a guard that needs a role looks up the caller's princi
 with no principal lacks the role. The answer sets the status:
 
 - **Console caller without console admin:** 403 with reason `console-admin-required`. Only this reason sends console-web
-  to `/not-authorized`. Any other 403 (for example `self-revoke` or `last-admin` on the Console Admins page) means "not
+  to `/not-authorized`. Any other 403 (for example `self-revoke` or `last-admin` on the Users page) means "not
   authorized for this action" and is shown in place.
 - **Portal caller without portal user:** 401 when the person has no applied portal-user grant in the history (their
   session predates the role), so portal-web sends them through sign-in, which grants it; 503 otherwise, so a resident is

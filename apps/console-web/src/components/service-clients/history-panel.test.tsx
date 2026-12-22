@@ -25,7 +25,7 @@ describe('registry history (R17)', () => {
         event(3, 'billing-1', 'added'),
       ],
     });
-    renderAt('/service-clients');
+    renderAt('/settings/service-accounts');
     const rows = within(await findHistory())
       .getAllByRole('row')
       .slice(1);
@@ -51,7 +51,7 @@ describe('registry history (R17)', () => {
   it('pages older events with "load more" using nextBefore', async () => {
     const events = Array.from({ length: 25 }, (_, i) => event(i + 1, `client-${i + 1}`, 'added'));
     const api = fakeConsoleApi({ events });
-    renderAt('/service-clients');
+    renderAt('/settings/service-accounts');
     expect(within(await findHistory()).getAllByRole('row')).toHaveLength(21);
     expect(api.callsTo('GET', HISTORY).map((call) => call.path)).toEqual([`${HISTORY}?limit=20`]);
 
@@ -69,7 +69,7 @@ describe('registry history (R17)', () => {
 
   it('records a change made on the screen at the top of the history', async () => {
     fakeConsoleApi({ clients: [serviceClient('billing-1')], events: [event(1, 'billing-1', 'added')] });
-    renderAt('/service-clients');
+    renderAt('/settings/service-accounts');
     await findHistory();
     await userEvent.click(screen.getByRole('button', { name: 'Disable billing-1' }));
     await waitFor(() =>
@@ -82,7 +82,7 @@ describe('registry history (R17)', () => {
   it('says there is no history yet, and offers a retry when it cannot be loaded', async () => {
     const api = fakeConsoleApi();
     api.refuseNext('GET', HISTORY, () => nestError(503, 'Service Unavailable'));
-    renderAt('/service-clients');
+    renderAt('/settings/service-accounts');
     const alert = await screen.findByRole('alert');
     expect(alert).toHaveTextContent("The history couldn't be loaded");
     await userEvent.click(within(alert).getByRole('button', { name: 'Try again' }));
@@ -91,7 +91,7 @@ describe('registry history (R17)', () => {
 
   it('reloads the newest page when the refetch after a change fails and the administrator tries again', async () => {
     const api = fakeConsoleApi({ clients: [serviceClient('billing-1')], events: [event(1, 'billing-1', 'added')] });
-    renderAt('/service-clients');
+    renderAt('/settings/service-accounts');
     await findHistory();
     api.refuseNext('GET', HISTORY, () => nestError(503, 'Service Unavailable'));
     await userEvent.click(screen.getByRole('button', { name: 'Disable billing-1' }));
@@ -117,7 +117,7 @@ describe('registry history (R17)', () => {
   it('retries the next page when "Load more history" fails and the administrator tries again (line 74)', async () => {
     const events = Array.from({ length: 25 }, (_, i) => event(i + 1, `client-${i + 1}`, 'added'));
     const api = fakeConsoleApi({ events });
-    renderAt('/service-clients');
+    renderAt('/settings/service-accounts');
     await findHistory();
 
     api.refuseNext('GET', HISTORY, () => nestError(503, 'Service Unavailable'));

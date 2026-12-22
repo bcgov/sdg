@@ -39,7 +39,7 @@ const revokeGrace = () =>
 async function grantGraceAnswered(respond: () => Response) {
   const api = fakeRolesApi({ people: [GRACE], admins: [adminOf(SIGNED_IN)] });
   api.refuseNext('PUT', `${ADMINS}/${GRACE.principalId}`, respond);
-  renderAt('/admins');
+  renderAt('/users');
   const dialog = await openGrant();
   await choose(dialog, 'grace', 'Grace Hopper');
   await userEvent.type(within(dialog).getByRole('textbox', { name: /Reason/ }), 'Joined');
@@ -50,7 +50,7 @@ async function grantGraceAnswered(respond: () => Response) {
 describe('the grant dialog’s choices', () => {
   it('Should start again from the search after being cancelled with someone chosen', async () => {
     const api = fakeRolesApi({ people: [GRACE], admins: [adminOf(SIGNED_IN)] });
-    renderAt('/admins');
+    renderAt('/users');
     const dialog = await openGrant();
     await choose(dialog, 'grace', 'Grace Hopper');
     await userEvent.click(within(dialog).getByRole('button', { name: 'Cancel' }));
@@ -64,7 +64,7 @@ describe('the grant dialog’s choices', () => {
 
   it('Should close from the search with Cancel, changing nothing', async () => {
     const api = fakeRolesApi({ people: [GRACE], admins: [adminOf(SIGNED_IN)] });
-    renderAt('/admins');
+    renderAt('/users');
     const dialog = await openGrant();
     await userEvent.click(within(dialog).getByRole('button', { name: 'Cancel' }));
     await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
@@ -126,7 +126,7 @@ describe('the revoke dialog', () => {
     const api = fakeRolesApi({ people: [GRACE], admins: [adminOf(GRACE), adminOf(SIGNED_IN)] });
     const path = `${ADMINS}/${GRACE.principalId}`;
     api.refuseNext('DELETE', path, () => nestError(409, 'busy', 'Conflict', 'change-in-progress'));
-    renderAt('/admins');
+    renderAt('/users');
     await adminsGrid();
     await revokeGrace();
     const dialog = await screen.findByRole('dialog', { name: 'Revoke console admin from Grace Hopper?' });
@@ -147,7 +147,7 @@ describe('the revoke dialog', () => {
 describe('the admin list’s search', () => {
   it('Should search through the URL and ask core-api for the matching admins', async () => {
     const api = fakeRolesApi({ people: [GRACE, ALAN], admins: [adminOf(GRACE), adminOf(ALAN), adminOf(SIGNED_IN)] });
-    const { router } = renderAt('/admins');
+    const { router } = renderAt('/users');
     expect(await names()).toEqual(['Ada Lovelace', 'Alan Turing', 'Grace Hopper']);
 
     await userEvent.type(screen.getByRole('searchbox', { name: 'Search' }), 'grace');
