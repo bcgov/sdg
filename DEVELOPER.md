@@ -476,6 +476,21 @@ podman compose -f compose.yaml -f compose.observability.yaml up -d
 
 Grafana is at **https://grafana.sdg.localhost** (anonymous admin, local only), with the `SDG` dashboards and Prometheus, Loki and Tempo linked by `trace_id`. Without the override nothing is wired: portal-api starts no OpenTelemetry SDK (`OTEL_EXPORTER_OTLP_ENDPOINT` unset), and the edge answers `/telemetry.json` with `{"enabled":false}` and `/collect` with 204, so portal-web never loads Faro. To add the stack to a running base stack, recreate `portal-api`, `portal-web` and `caddy` after starting it (podman-compose doesn't recreate them for an env change). Configs live in `charts/observability/files/`, shared with the Helm chart (doc 20, `.mdd/docs/20-observability-lgtm.md`).
 
+## OpenFGA
+
+OpenFGA, which holds the roles core-api checks, runs on the local Postgres in its own `openfga` database, under an `openfga` login with a schema of the same name (`packages/database/dev-postgres/init-roles.sql`). `openfga-migrate` applies its migrations, `openfga` serves it with a fixed local-only preshared key and no host port, and `authz-setup` creates core-api's store and model before `core-api` starts. compose gives core-api `OPENFGA_API_URL` and `OPENFGA_PRESHARED_KEY` (see `apps/core-api/.env.example`); nothing else calls OpenFGA.
+
+The `postgis` image creates the login and database only on a fresh volume. To add them to an existing `portal-pgdata` volume without losing data, run once with the stack up, then start the stack again:
+
+```sh
+podman compose exec postgis psql -U postgres -d portal \
+  -c "CREATE ROLE openfga LOGIN PASSWORD 'openfga'" -c "CREATE DATABASE openfga OWNER openfga"
+podman compose exec postgis psql -U postgres -d openfga -c "CREATE SCHEMA openfga AUTHORIZATION openfga"
+podman compose up -d
+```
+
+(With a non-default `POSTGRES_USER` or `POSTGRES_DB`, use those instead of `postgres` and `portal`.)
+
 ## Troubleshooting
 
 - **`rootlessport cannot expose privileged port 443`**: allow rootless Podman to bind 443 with `podman machine ssh "echo net.ipv4.ip_unprivileged_port_start=443 | sudo tee /etc/sysctl.d/99-unprivileged-ports.conf && sudo sysctl --system"`.
