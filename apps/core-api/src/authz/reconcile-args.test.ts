@@ -4,9 +4,15 @@ import { answerArgs, parseReconcileArgs, USAGE } from './reconcile.js';
 
 describe('authz-reconcile arguments', () => {
   it.each([
-    ['no arguments', [], { mode: 'run' }],
+    ['no arguments', [], { mode: 'run', repair: null }],
     ['--help', ['--help'], { mode: 'help' }],
     ['-h', ['-h'], { mode: 'help' }],
+    ['--repair', ['--repair'], { mode: 'run', repair: { force: false, maxRemovals: 10 } }],
+    [
+      '--repair --max-removals 3 --force',
+      ['--repair', '--max-removals', '3', '--force'],
+      { mode: 'run', repair: { force: true, maxRemovals: 3 } },
+    ],
   ])('Should read %s', (_case, argv, expected) => {
     expect(parseReconcileArgs(argv)).toEqual(expected);
   });
@@ -14,6 +20,8 @@ describe('authz-reconcile arguments', () => {
   it.each([
     ['an unknown flag', ['--fix'], "Unknown option '--fix'"],
     ['a positional argument', ['console-admin'], "Unexpected argument 'console-admin'"],
+    ['--force without --repair', ['--force'], '--force and --max-removals need --repair'],
+    ['a --max-removals that is not a whole number', ['--repair', '--max-removals', 'ten'], 'must be a whole number'],
   ])('Should call %s invalid, naming it', (_case, argv, problem) => {
     const parsed = parseReconcileArgs(argv);
     expect(parsed.mode).toBe('invalid');

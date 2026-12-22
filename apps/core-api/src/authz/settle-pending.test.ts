@@ -61,8 +61,7 @@ describe('settling stale pending rows outside a change', () => {
     fga.add(roleTuple('portal-user', ADA));
     fga.add(roleTuple('console-admin', CAL));
 
-    expect(await settleStalePending(database.db, fga, 'portal-user')).toBe(2);
-    expect(await settleStalePending(database.db, fga, 'console-admin')).toBe(1);
+    expect(await settleStalePending(database.db, fga)).toBe(3);
 
     expect(await statuses()).toEqual([
       { subjectPrincipalId: ADA, status: 'applied', settled: true },
@@ -74,7 +73,7 @@ describe('settling stale pending rows outside a change', () => {
   it('Should leave a row still in its fresh window pending, and settle nothing when there is nothing stale', async () => {
     await pending('console-admin', ADA, 'grant', new Date());
 
-    expect(await settleStalePending(database.db, fga, 'console-admin')).toBe(0);
+    expect(await settleStalePending(database.db, fga)).toBe(0);
     expect(await statuses()).toEqual([{ subjectPrincipalId: ADA, status: 'pending', settled: false }]);
     expect(fga.calls).toEqual([]);
   });
@@ -83,7 +82,7 @@ describe('settling stale pending rows outside a change', () => {
     await pending('portal-user', ADA, 'grant');
     fga.failReads(1);
 
-    expect(await settleStalePending(database.db, fga, 'portal-user')).toBe('unavailable');
+    expect(await settleStalePending(database.db, fga)).toBe('unavailable');
     expect(await statuses()).toEqual([{ subjectPrincipalId: ADA, status: 'pending', settled: false }]);
   });
 
@@ -101,9 +100,7 @@ describe('settling stale pending rows outside a change', () => {
     });
 
     expect(code).toBe(0);
-    expect(out).toContain(
-      'portal-user (user on portal:sdg): 1 tuple(s) in OpenFGA, 1 applied grant(s) compared; no differences; settled 1 stale pending row(s) from OpenFGA',
-    );
+    expect(out).toContain('settled 1 stale pending history row(s) from OpenFGA');
     expect(err).toEqual([]);
     expect(fga.calls.every(({ operation }) => operation === 'read')).toBe(true);
   });

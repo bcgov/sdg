@@ -1,62 +1,49 @@
 import { parseArgs } from 'node:util';
 
-import { roleAssignmentEvents, type RoleAssignmentAction } from '@repo/database';
-import { and, asc, desc, eq } from 'drizzle-orm';
-
 import { errorMessage } from '../commands/entrypoint.js';
 import type { Database } from '../database/database.module.js';
 import type { AuthzClient } from './openfga.client.js';
-import { roleRows } from './role-assignment-records.js';
-import {
-  CUTOVER_ROLE_NAMES,
-  holdersFilter,
-  type GlobalRoleName,
-  objectOf,
-  principalIdOf,
-  ROLES,
-  userOf,
-  type RoleName,
-} from './roles.js';
 import { settleStalePending } from './settle-pending.js';
+import type { Finding, Scan, ScopeSummary } from './sync-findings.js';
+import { repair, type RepairOptions, type RepairReport } from './sync-repair.js';
+import { scanAll } from './sync-scan.js';
+
+/** The most drift removals a repair applies without `--force` (KTD9). */
+export const DEFAULT_MAX_REMOVALS = 10;
 
 export const USAGE = `Usage:
   authz-reconcile
+  authz-reconcile --repair [--max-removals <n>] [--force]
   authz-reconcile --help
 
-Compares the roles OpenFGA holds with the role history (R16), for every role: a tuple is expected exactly when the
-person's latest applied history row for that role is a grant. It never changes OpenFGA. First it settles each
-pending history row older than 30 seconds from what OpenFGA holds, under the same lock a change takes, as the next
-change to that person or role would: a grant or revoke whose write was never confirmed becomes applied or failed.
+Compares the roles OpenFGA holds with SDG's tables (principal_roles, workspace_members, workspaces) for every role
+and workspace (KTD7). First it settles each pending role-history row older than 30 seconds from what OpenFGA holds,
+under the same lock a change takes. Console admin and portal user are compared with the tables once authz-copy has
+recorded their cutover; before then OpenFGA decides them, and their tuples are compared with the role history.
 
-Prints a tab-separated table of differences (columns kind, role, principal, event, detail), only when there are
-any, then one summary line per role. The kinds:
-  tuple-without-grant  OpenFGA holds the tuple, but the person's latest applied history row is not a grant
-  grant-without-tuple  the person's latest applied history row is a grant (the event), but OpenFGA has no tuple
-  pending              a grant or revoke made in the last 30 seconds, still in flight (the event); that person is
-                       not compared otherwise
-A difference that is gone on a second run was a change in flight.
+Without --repair it never changes OpenFGA. It prints a tab-separated table of differences (columns kind, role,
+object, principal, detail), only when there are any, then one summary line per role and one for the workspaces:
+  tuple-without-row    OpenFGA holds a role tuple with no active row behind it
+  row-without-tuple    an active row whose tuple OpenFGA lacks
+  tuple-without-grant  before cutover: a tuple whose latest applied history row is not a grant
+  grant-without-tuple  before cutover: no row and no tuple, but the latest applied history row is a grant
+  pending              a row still waiting for OpenFGA, or a change made in the last 30 seconds
+  workspace-tuple      a workspace's platform or archived tuple disagrees with its status
 
-Exit codes: 0 no differences; 1 differences found, or OpenFGA unavailable (nothing compared for that role);
-2 bad arguments.
+--repair is the sync job (the core-api chart's CronJob). Under each change's lock it re-reads the row and pushes it:
+every pending row first (removals before grants), then every difference above, recording each tuple it changes in
+the role history (actor system) or as a workspace's sync-repaired event. Before a role's cutover it removes none of
+its tuples. A run with more drift removals than --max-removals (default ${DEFAULT_MAX_REMOVALS}) makes none of them unless --force,
+still pushes pending rows, and exits 1. A console admin tuple is added only when the person's latest console-admin
+history row is a grant (KTD10). It prints one tab-separated line per item (outcome first) and ends with one JSON
+summary line.
+
+Exit codes: without --repair, 0 no differences and 1 differences or OpenFGA unavailable; with --repair, 0 the run
+completed (repaired, skipped and reported items included) and 1 OpenFGA unavailable or removals held back; 2 bad
+arguments.
 
 In an OpenShift namespace, run it in a running core-api pod's core-api container:
   oc exec deploy/<release>-core-api -c core-api -- node --env-file=/vault/secrets/core-api.env dist/authz-reconcile.js`;
-
-export type DifferenceKind = 'tuple-without-grant' | 'grant-without-tuple' | 'pending';
-
-export interface Difference {
-  kind: DifferenceKind;
-  role: RoleName;
-  /** The principal id, or OpenFGA's raw user when it isn't `user:<principalId>`. */
-  principal: string;
-  /** The history event behind it; null for a tuple with no applied grant. */
-  eventId: number | null;
-  detail: string;
-}
-
-export type RoleReport =
-  | { role: RoleName; status: 'ok'; settled: number; tuples: number; grants: number; differences: Difference[] }
-  | { role: RoleName; status: 'unavailable' };
 
 export interface ReconcileDeps {
   db: Database;
@@ -65,114 +52,38 @@ export interface ReconcileDeps {
   err: (line: string) => void;
 }
 
-interface HistoryRow {
-  id: number;
-  subjectPrincipalId: string;
-  action: RoleAssignmentAction;
-}
+export type ReconcileArgs =
+  | { mode: 'run'; repair: RepairOptions | null }
+  | { mode: 'help' }
+  | { mode: 'invalid'; problem: string };
 
-const columns = {
-  id: roleAssignmentEvents.id,
-  subjectPrincipalId: roleAssignmentEvents.subjectPrincipalId,
-  action: roleAssignmentEvents.action,
-};
+const options = {
+  help: { type: 'boolean', short: 'h' },
+  repair: { type: 'boolean' },
+  force: { type: 'boolean' },
+  'max-removals': { type: 'string' },
+} as const;
 
-/** The latest applied row per person for the role. */
-function latestApplied(db: Database, role: RoleName): Promise<HistoryRow[]> {
-  return db
-    .selectDistinctOn([roleAssignmentEvents.subjectPrincipalId], columns)
-    .from(roleAssignmentEvents)
-    .where(and(roleRows(role), eq(roleAssignmentEvents.status, 'applied')))
-    .orderBy(roleAssignmentEvents.subjectPrincipalId, desc(roleAssignmentEvents.id));
-}
-
-function pending(db: Database, role: RoleName): Promise<(HistoryRow & { createdAt: Date })[]> {
-  return db
-    .select({ ...columns, createdAt: roleAssignmentEvents.createdAt })
-    .from(roleAssignmentEvents)
-    .where(and(roleRows(role), eq(roleAssignmentEvents.status, 'pending')))
-    .orderBy(asc(roleAssignmentEvents.id));
-}
-
-/**
- * Settles the role's stale pending rows from OpenFGA (as the next change to them would), then compares its tuples with
- * its history. People with a pending row still in its fresh window are reported as pending only.
- */
-export async function reconcileRole(db: Database, client: AuthzClient, role: GlobalRoleName): Promise<RoleReport> {
-  const settled = await settleStalePending(db, client, role);
-  if (settled === 'unavailable') return { role, status: 'unavailable' };
-  const [read, applied, unconfirmed] = await Promise.all([
-    client.read(holdersFilter(role)),
-    latestApplied(db, role),
-    pending(db, role),
-  ]);
-  if (read.status !== 'ok') return { role, status: 'unavailable' };
-
-  const inFlight = new Set(unconfirmed.map(({ subjectPrincipalId }) => userOf(subjectPrincipalId)));
-  const held = new Set(read.tuples.map(({ user }) => user).filter((user) => !inFlight.has(user)));
-  const grants = new Map(
-    applied
-      .filter(({ action, subjectPrincipalId }) => action === 'grant' && !inFlight.has(userOf(subjectPrincipalId)))
-      .map((row) => [userOf(row.subjectPrincipalId), row]),
-  );
-
-  const differences: Difference[] = [
-    ...[...held]
-      .filter((user) => !grants.has(user))
-      .map((user) => ({
-        kind: 'tuple-without-grant' as const,
-        role,
-        principal: principalIdOf(user) ?? user,
-        eventId: null,
-        detail: 'OpenFGA holds the tuple; the latest applied history row is not a grant',
-      })),
-    ...[...grants.entries()]
-      .filter(([user]) => !held.has(user))
-      .map(([, row]) => ({
-        kind: 'grant-without-tuple' as const,
-        role,
-        principal: row.subjectPrincipalId,
-        eventId: row.id,
-        detail: 'the latest applied history row is a grant; OpenFGA has no tuple',
-      })),
-    ...unconfirmed.map((row) => ({
-      kind: 'pending' as const,
-      role,
-      principal: row.subjectPrincipalId,
-      eventId: row.id,
-      detail: `${row.action} recorded ${row.createdAt.toISOString()}, not yet confirmed by OpenFGA`,
-    })),
-  ];
-  return { role, status: 'ok', settled, tuples: read.tuples.length, grants: grants.size, differences };
-}
-
-/** The cutover roles (console admin, portal user), compared concurrently. */
-export function reconcile(db: Database, client: AuthzClient): Promise<RoleReport[]> {
-  return Promise.all(CUTOVER_ROLE_NAMES.map((role) => reconcileRole(db, client, role)));
-}
-
-const label = (role: RoleName): string => `${role} (${ROLES[role].relation} on ${objectOf(role)})`;
-
-function summary(report: RoleReport): string {
-  if (report.status === 'unavailable') return `${label(report.role)}: OpenFGA unavailable, not compared`;
-  const count = report.differences.length;
-  let outcome = 'no differences';
-  if (count === 1) outcome = '1 difference';
-  else if (count > 1) outcome = `${count} differences`;
-  const settled = report.settled > 0 ? `; settled ${report.settled} stale pending row(s) from OpenFGA` : '';
-  return `${label(report.role)}: ${report.tuples} tuple(s) in OpenFGA, ${report.grants} applied grant(s) compared; ${outcome}${settled}`;
-}
-
-export type ReconcileArgs = { mode: 'run' } | { mode: 'help' } | { mode: 'invalid'; problem: string };
-
-/** The command takes no arguments but `--help`. */
+/** Reads `--help`, or `--repair` with its `--max-removals` (a whole number, 0 or more) and `--force`. */
 export function parseReconcileArgs(argv: readonly string[]): ReconcileArgs {
+  let values;
   try {
-    const { values } = parseArgs({ args: [...argv], options: { help: { type: 'boolean', short: 'h' } }, strict: true });
-    return values.help ? { mode: 'help' } : { mode: 'run' };
+    ({ values } = parseArgs({ args: [...argv], options, strict: true }));
   } catch (error) {
     return { mode: 'invalid', problem: errorMessage(error) };
   }
+  if (values.help) return { mode: 'help' };
+  const max = values['max-removals'];
+  if (!values.repair) {
+    if (values.force || max !== undefined)
+      return { mode: 'invalid', problem: '--force and --max-removals need --repair' };
+    return { mode: 'run', repair: null };
+  }
+  if (max !== undefined && !/^\d+$/.test(max)) {
+    return { mode: 'invalid', problem: `--max-removals must be a whole number, not '${max}'` };
+  }
+  const maxRemovals = max === undefined ? DEFAULT_MAX_REMOVALS : Number(max);
+  return { mode: 'run', repair: { force: values.force ?? false, maxRemovals } };
 }
 
 /** Prints the usage, to stdout for `--help` (exit 0), to stderr after an argument error (exit 2). */
@@ -188,17 +99,50 @@ export function answerArgs(
   return 2;
 }
 
-/** Compares and prints the report; resolves to the exit code (0 clean, 1 differences or OpenFGA unavailable). */
-export async function runReconcile({ db, client, out, err }: ReconcileDeps): Promise<number> {
-  const reports = await reconcile(db, client);
-  const differences = reports.flatMap((report) => (report.status === 'ok' ? report.differences : []));
-  if (differences.length > 0) {
-    out('kind\trole\tprincipal\tevent\tdetail');
-    for (const { kind, role, principal, eventId, detail } of differences) {
-      out([kind, role, principal, eventId ?? '', detail].join('\t'));
-    }
+const row = ({ kind, role, object, principal, detail }: Omit<Finding, 'fix'>): string =>
+  [kind, role ?? '', object, principal, detail].join('\t');
+
+function summaryLine({ label, tuples, rows, tablesDecide, findings }: ScopeSummary): string {
+  let outcome = 'no differences';
+  if (findings === 1) outcome = '1 difference';
+  else if (findings > 1) outcome = `${findings} differences`;
+  const source = tablesDecide ? 'the tables decide' : 'before cutover: OpenFGA decides';
+  return `${label}: ${tuples} tuple(s) in OpenFGA, ${rows} row(s) (${source}); ${outcome}`;
+}
+
+/** Read-only: settle stale history, compare and print; 0 clean, 1 differences or OpenFGA unavailable. */
+async function compare({ db, client, out, err }: ReconcileDeps): Promise<number> {
+  const settled = await settleStalePending(db, client);
+  const scan: Scan | 'unavailable' = settled === 'unavailable' ? 'unavailable' : await scanAll(db, client);
+  if (scan === 'unavailable' || settled === 'unavailable') {
+    err('authz-reconcile: OpenFGA unavailable, nothing compared');
+    return 1;
   }
-  for (const report of reports) (report.status === 'ok' ? out : err)(summary(report));
-  const clean = differences.length === 0 && reports.every(({ status }) => status === 'ok');
-  return clean ? 0 : 1;
+  if (scan.findings.length > 0) {
+    out('kind\trole\tobject\tprincipal\tdetail');
+    for (const finding of scan.findings) out(row(finding));
+  }
+  if (settled > 0) out(`settled ${settled} stale pending history row(s) from OpenFGA`);
+  for (const summary of scan.summaries) out(summaryLine(summary));
+  return scan.findings.length === 0 ? 0 : 1;
+}
+
+/** The repair's items and its one structured summary line, at error level when it exits 1. */
+function printRepair({ lines, summary, exitCode }: RepairReport, { out, err }: ReconcileDeps): void {
+  if (lines.length > 0) out('outcome\tkind\trole\tobject\tprincipal\tdetail');
+  for (const { outcome, ...finding } of lines) out(`${outcome}\t${row(finding)}`);
+  const level = exitCode === 0 ? 'info' : 'error';
+  let msg = 'authz sync completed';
+  if (summary.openfgaUnavailable) msg = 'authz sync stopped: OpenFGA unavailable';
+  else if (summary.removalsRefused > 0)
+    msg = 'authz sync held back drift removals over the threshold; rerun with --force';
+  (exitCode === 0 ? out : err)(JSON.stringify({ level, msg, ...summary }));
+}
+
+/** Runs the comparison, or the repair with `repairOptions`; resolves to the exit code. */
+export async function runReconcile(deps: ReconcileDeps, repairOptions: RepairOptions | null = null): Promise<number> {
+  if (repairOptions === null) return compare(deps);
+  const report = await repair(deps.db, deps.client, repairOptions);
+  printRepair(report, deps);
+  return report.exitCode;
 }
