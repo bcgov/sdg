@@ -1,0 +1,204 @@
+# KTD7, KTD8: the repair runs as its own CronJob pod, never inside core-api, with its own labels and NetworkPolicy.
+suite: core-api authz-sync
+templates:
+  - templates/authz-sync-cronjob.yaml
+  - templates/authz-sync-networkpolicy.yaml
+  - templates/configmap.yaml
+release:
+  name: sdg
+set:
+  global.image.registry: ghcr.io/acme/sdg
+  global.image.tag: pr-1
+  keycloak.issuerUrl: https://keycloak.example.com/realms/portal
+  keycloak.portalClientId: portal
+  vault.role: abc123-nonprod
+  vault.serviceAccountName: abc123-vault
+tests:
+  - it: runs dist/authz-reconcile.js --repair every 5 minutes, one run at a time, with no retry but the next schedule
+    template: templates/authz-sync-cronjob.yaml
+    asserts:
+      - isKind:
+          of: CronJob
+      - equal:
+          path: metadata.name
+          value: sdg-core-api-authz-sync
+      - equal:
+          path: spec.schedule
+          value: '*/5 * * * *'
+      - equal:
+          path: spec.concurrencyPolicy
+          value: Forbid
+      - equal:
+          path: spec.jobTemplate.spec.backoffLimit
+          value: 0
+      - equal:
+          path: spec.jobTemplate.spec.template.spec.restartPolicy
+          value: Never
+      - isNotNullOrEmpty:
+          path: spec.jobTemplate.spec.activeDeadlineSeconds
+      - isNotNullOrEmpty:
+          path: spec.successfulJobsHistoryLimit
+      - isNotNullOrEmpty:
+          path: spec.failedJobsHistoryLimit
+      - equal:
+          path: spec.jobTemplate.spec.template.spec.containers[0].image
+          value: ghcr.io/acme/sdg/core-api:pr-1
+      - equal:
+          path: spec.jobTemplate.spec.template.spec.containers[0].command
+          value: [node, --env-file=/vault/secrets/core-api.env, dist/authz-reconcile.js, --repair]
+      - contains:
+          path: spec.jobTemplate.spec.template.spec.containers[0].envFrom
+          content:
+            configMapRef:
+              name: sdg-core-api
+      - contains:
+          path: spec.jobTemplate.spec.template.spec.containers[0].env
+          content:
+            name: DATABASE_URL
+            valueFrom:
+              secretKeyRef:
+                name: sdg-postgres-pguser-core
+                key: uri
+
+  - it: takes its schedule from authzSync.schedule
+    template: templates/authz-sync-cronjob.yaml
+    set:
+      authzSync.schedule: '*/10 * * * *'
+    asserts:
+      - equal:
+          path: spec.schedule
+          value: '*/10 * * * *'
+
+  - it: labels its pod core-api-authz-sync, so core-api's Service, PDB and NetworkPolicy never select it
+    template: templates/authz-sync-cronjob.yaml
+    asserts:
+      - equal:
+          path: spec.jobTemplate.spec.template.metadata.labels["app.kubernetes.io/name"]
+          value: core-api-authz-sync
+      - equal:
+          path: spec.jobTemplate.spec.template.metadata.labels["app.kubernetes.io/instance"]
+          value: sdg
+      - notEqual:
+          path: spec.jobTemplate.spec.template.metadata.labels["app.kubernetes.io/name"]
+          value: core-api
+      - equal:
+          path: metadata.labels["app.kubernetes.io/name"]
+          value: core-api-authz-sync
+
+  - it: reads OpenFGA's preshared key from core-api's Vault path through an init-only agent, and mounts PGO's CA
+    template: templates/authz-sync-cronjob.yaml
+    asserts:
+      - equal:
+          path: spec.jobTemplate.spec.template.metadata.annotations["vault.hashicorp.com/agent-pre-populate-only"]
+          value: 'true'
+      - equal:
+          path: spec.jobTemplate.spec.template.metadata.annotations["vault.hashicorp.com/agent-inject-containers"]
+          value: authz-sync
+      - equal:
+          path: spec.jobTemplate.spec.template.metadata.annotations["vault.hashicorp.com/agent-inject-secret-core-api.env"]
+          value: abc123-nonprod/openfga
+      - equal:
+          path: spec.jobTemplate.spec.template.metadata.annotations["vault.hashicorp.com/agent-service-account-token-volume-name"]
+          value: vault-token
+      - equal:
+          path: spec.jobTemplate.spec.template.spec.serviceAccountName
+          value: abc123-vault
+      - equal:
+          path: spec.jobTemplate.spec.template.spec.automountServiceAccountToken
+          value: false
+      - contains:
+          path: spec.jobTemplate.spec.template.spec.containers[0].volumeMounts
+          content:
+            name: postgres-ca
+            mountPath: /etc/postgres-ca
+            readOnly: true
+      - contains:
+          path: spec.jobTemplate.spec.template.spec.volumes
+          content:
+            name: postgres-ca
+            secret:
+              secretName: sdg-postgres-cluster-cert
+              items:
+                - key: ca.crt
+                  path: ca.crt
+
+  - it: admits nothing and reaches only DNS, its Postgres cluster, OpenFGA on 8080 and HTTPS out (Vault)
+    template: templates/authz-sync-networkpolicy.yaml
+    asserts:
+      - isKind:
+          of: NetworkPolicy
+      - equal:
+          path: metadata.name
+          value: sdg-core-api-authz-sync
+      - equal:
+          path: spec.podSelector.matchLabels
+          value:
+            app.kubernetes.io/name: core-api-authz-sync
+            app.kubernetes.io/instance: sdg
+      - equal:
+          path: spec.policyTypes
+          value: [Ingress, Egress]
+      - equal:
+          path: spec.ingress
+          value: []
+      - equal:
+          path: spec.egress
+          value:
+            - to:
+                - namespaceSelector:
+                    matchLabels:
+                      kubernetes.io/metadata.name: openshift-dns
+              ports:
+                - port: 53
+                  protocol: UDP
+                - port: 53
+                  protocol: TCP
+                - port: 5353
+                  protocol: UDP
+                - port: 5353
+                  protocol: TCP
+            - to:
+                - podSelector:
+                    matchLabels:
+                      postgres-operator.crunchydata.com/cluster: sdg-postgres
+              ports:
+                - port: 5432
+                  protocol: TCP
+            - to:
+                - podSelector:
+                    matchLabels:
+                      app.kubernetes.io/instance: sdg
+                      app.kubernetes.io/name: openfga
+              ports:
+                - port: 8080
+                  protocol: TCP
+            - to:
+                - ipBlock:
+                    cidr: 0.0.0.0/0
+                    except:
+                      - 10.0.0.0/8
+                      - 100.64.0.0/10
+                      - 169.254.0.0/16
+                      - 172.16.0.0/12
+                      - 192.168.0.0/16
+              ports:
+                - port: 443
+                  protocol: TCP
+
+  - it: renders no NetworkPolicy for it when network policies are off
+    template: templates/authz-sync-networkpolicy.yaml
+    set:
+      networkPolicy.enabled: false
+    asserts:
+      - hasDocuments:
+          count: 0
+
+  - it: renders neither the CronJob nor its NetworkPolicy when authzSync.enabled is false
+    set:
+      authzSync.enabled: false
+    templates:
+      - templates/authz-sync-cronjob.yaml
+      - templates/authz-sync-networkpolicy.yaml
+    asserts:
+      - hasDocuments:
+          count: 0

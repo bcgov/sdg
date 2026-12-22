@@ -1,0 +1,71 @@
+{{- if .Values.authzSync.enabled }}
+# The repair (KTD7): pushes pending role and workspace changes to OpenFGA, then fixes drift between OpenFGA and the
+# tables (dist/authz-reconcile.js --repair). Its own pod, not core-api's, so its labels (core-api.authzSyncLabels)
+# keep core-api's Service, PDB and NetworkPolicy off it. One run at a time; a failed run is retried by the next schedule.
+apiVersion: batch/v1
+kind: CronJob
+metadata:
+  name: {{ include "common.fullname" . }}-authz-sync
+  labels:
+    {{- include "core-api.authzSyncLabels" . | nindent 4 }}
+spec:
+  schedule: {{ .Values.authzSync.schedule | quote }}
+  concurrencyPolicy: Forbid
+  startingDeadlineSeconds: {{ .Values.authzSync.startingDeadlineSeconds }}
+  successfulJobsHistoryLimit: {{ .Values.authzSync.successfulJobsHistoryLimit }}
+  failedJobsHistoryLimit: {{ .Values.authzSync.failedJobsHistoryLimit }}
+  jobTemplate:
+    spec:
+      backoffLimit: 0
+      activeDeadlineSeconds: {{ .Values.authzSync.activeDeadlineSeconds }}
+      template:
+        metadata:
+          labels:
+            {{- include "core-api.authzSyncLabels" . | nindent 12 }}
+          annotations:
+            {{- include "core-api.vaultAnnotations" (dict "context" . "containers" "authz-sync") | nindent 12 }}
+        spec:
+          # As core-api's pod: only the init-only Vault agent gets a token (the vault-token volume).
+          serviceAccountName: {{ .Values.vault.serviceAccountName | required "vault.serviceAccountName is required" }}
+          automountServiceAccountToken: false
+          restartPolicy: Never
+          securityContext:
+            {{- include "common.podSecurityContext" . | nindent 12 }}
+          containers:
+            - name: authz-sync
+              image: {{ include "common.image" (dict "image" .Values.image "context" $) }}
+              imagePullPolicy: {{ .Values.image.pullPolicy }}
+              # Exits 1 when OpenFGA or Postgres is unreachable or the removal threshold trips: the Job fails.
+              command: [node, --env-file=/vault/secrets/core-api.env, dist/authz-reconcile.js, --repair]
+              envFrom:
+                - configMapRef:
+                    name: {{ include "common.fullname" . }}
+              env:
+                {{- include "common.databaseUrlEnv" . | nindent 16 }}
+              securityContext:
+                {{- include "common.containerSecurityContext" . | nindent 16 }}
+              resources:
+                {{- toYaml .Values.authzSync.resources | nindent 16 }}
+              {{- with include "common.postgresCaMount" . }}
+              volumeMounts:
+                {{- . | nindent 16 }}
+              {{- end }}
+          volumes:
+            - name: vault-token
+              projected:
+                sources:
+                  - serviceAccountToken:
+                      path: token
+                      expirationSeconds: 600
+            {{- with include "common.postgresCaVolume" . }}
+            {{- . | nindent 12 }}
+            {{- end }}
+          {{- with .Values.nodeSelector }}
+          nodeSelector:
+            {{- toYaml . | nindent 12 }}
+          {{- end }}
+          {{- with .Values.tolerations }}
+          tolerations:
+            {{- toYaml . | nindent 12 }}
+          {{- end }}
+{{- end }}

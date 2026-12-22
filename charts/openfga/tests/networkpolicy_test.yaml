@@ -1,4 +1,4 @@
-# R3: core-api is the only caller; SDG-777: outbound traffic is denied except what OpenFGA and its init containers call.
+# R3: core-api and its authz-sync CronJob (KTD8) are the only callers; SDG-777: outbound traffic is denied except what OpenFGA and its init containers call.
 suite: openfga networkpolicy
 templates:
   - templates/networkpolicy.yaml
@@ -8,7 +8,7 @@ set:
   global.image.registry: ghcr.io/acme/sdg
   global.image.tag: pr-1
 tests:
-  - it: restricts both directions and admits only the release's core-api, on 8080 alone
+  - it: restricts both directions and admits only the release's core-api and its authz-sync job, on 8080 alone
     asserts:
       - isKind:
           of: NetworkPolicy
@@ -27,6 +27,10 @@ tests:
                 - podSelector:
                     matchLabels:
                       app.kubernetes.io/name: core-api
+                      app.kubernetes.io/instance: sdg
+                - podSelector:
+                    matchLabels:
+                      app.kubernetes.io/name: core-api-authz-sync
                       app.kubernetes.io/instance: sdg
               ports:
                 - port: 8080

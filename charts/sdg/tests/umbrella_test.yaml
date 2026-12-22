@@ -401,7 +401,7 @@ tests:
                 app.kubernetes.io/name: openfga
                 app.kubernetes.io/instance: sdg-12
 
-  - it: openfga admits only the release's core-api
+  - it: openfga admits only the release's core-api and its authz-sync CronJob
     template: charts/openfga/templates/networkpolicy.yaml
     asserts:
       - equal:
@@ -410,6 +410,10 @@ tests:
             - podSelector:
                 matchLabels:
                   app.kubernetes.io/name: core-api
+                  app.kubernetes.io/instance: sdg-12
+            - podSelector:
+                matchLabels:
+                  app.kubernetes.io/name: core-api-authz-sync
                   app.kubernetes.io/instance: sdg-12
 
   - it: PROD runs two openfga replicas behind a PodDisruptionBudget

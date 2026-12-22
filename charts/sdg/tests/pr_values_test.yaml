@@ -172,3 +172,13 @@ tests:
           value:
             cpu: 20m
             memory: 64Mi
+
+  # KTD7: PRs keep the repair CronJob on, so the path is exercised before TEST and PROD.
+  - it: runs core-api's authz-sync CronJob on PRs
+    template: charts/core-api/templates/authz-sync-cronjob.yaml
+    asserts:
+      - isKind:
+          of: CronJob
+      - equal:
+          path: metadata.name
+          value: sdg-12-core-api-authz-sync

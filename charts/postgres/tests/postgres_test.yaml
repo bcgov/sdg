@@ -149,7 +149,7 @@ tests:
             -- pg_cron logs every run in cron.job_run_details; keep a week of every login's runs.
             SELECT cron.schedule('purge-cron-run-details', '0 3 * * *', $$DELETE FROM cron.job_run_details WHERE end_time < now() - interval '7 days'$$);
 
-  - it: lets only core-api, portal-api, console-api and openfga reach 5432 and the cluster's own pods reach each other
+  - it: lets only core-api, its authz-sync job, portal-api, console-api and openfga reach 5432 and the cluster's own pods reach each other
     template: templates/networkpolicy.yaml
     asserts:
       - isKind:
@@ -165,6 +165,10 @@ tests:
                 - podSelector:
                     matchLabels:
                       app.kubernetes.io/name: core-api
+                      app.kubernetes.io/instance: sdg
+                - podSelector:
+                    matchLabels:
+                      app.kubernetes.io/name: core-api-authz-sync
                       app.kubernetes.io/instance: sdg
                 - podSelector:
                     matchLabels:

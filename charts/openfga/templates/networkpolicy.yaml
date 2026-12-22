@@ -1,5 +1,5 @@
 {{- if .Values.networkPolicy.enabled }}
-# Only the release's core-api calls OpenFGA (R3), on 8080; the observability stack's Alloy may scrape 2112 when
+# Only the release's core-api and its authz-sync CronJob (KTD8) call OpenFGA (R3), on 8080; the observability stack's Alloy may scrape 2112 when
 # configured. Outbound: cluster DNS, its Postgres cluster, and HTTPS out of the cluster for the Vault Agent init
 # container. OpenFGA exports traces over OTLP gRPC only, which Alloy here doesn't receive, so no collector rule.
 apiVersion: networking.k8s.io/v1
@@ -18,6 +18,9 @@ spec:
         - podSelector:
             matchLabels:
               {{- include "common.peerSelectorLabels" (dict "name" "core-api" "context" $) | nindent 14 }}
+        - podSelector:
+            matchLabels:
+              {{- include "common.peerSelectorLabels" (dict "name" "core-api-authz-sync" "context" $) | nindent 14 }}
       ports:
         - port: 8080
           protocol: TCP
