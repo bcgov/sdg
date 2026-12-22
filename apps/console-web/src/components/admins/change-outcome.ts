@@ -58,15 +58,19 @@ export function changeFailure(error: unknown, name: string, retry: () => void): 
     case 'conflict':
       return conflictNotice(reason, name, retry);
     case 'unavailable':
+      // core-api answers 503 both before writing and when OpenFGA never confirmed a write it may have made.
       return {
         variant: 'danger',
         title: 'Authorization is temporarily unavailable',
-        description: 'Nothing was changed. Try again in a moment.',
+        description: 'The change may not have been made. Check the role history before trying again.',
         retry,
       };
     case 'not-found':
       return { variant: 'warning', title: `${name} wasn’t found`, description: 'They may have been removed.' };
     case 'unexpected':
+      if (reason === 'role-change-failed') {
+        return { variant: 'danger', title: 'The change was refused', description: 'Nothing was changed.', retry };
+      }
       return {
         variant: 'danger',
         title: 'Something went wrong',

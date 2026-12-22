@@ -140,9 +140,27 @@ describe('the console admin page (R7, R8)', () => {
     await userEvent.click(within(dialog).getByRole('button', { name: 'Grant console admin to Grace Hopper' }));
     const alert = await within(dialog).findByRole('alert');
     expect(alert).toHaveTextContent('Authorization is temporarily unavailable');
+    // core-api also answers 503 when OpenFGA took the write but never confirmed it, so the dialog promises nothing.
+    expect(alert).toHaveTextContent('The change may not have been made. Check the role history before trying again.');
+    expect(alert).not.toHaveTextContent('Nothing was changed');
     expect(within(alert).getByRole('button', { name: 'Try again' })).toBeInTheDocument();
     expect(router.state.location.pathname).toBe('/admins');
     expect(api.consoleApi.signedIn).toBe(true);
+  });
+
+  it('Should say nothing changed when OpenFGA refused the change (500 role-change-failed)', async () => {
+    const api = fakeRolesApi({ people: [GRACE], admins: [adminOf(SIGNED_IN)] });
+    api.refuseNext('PUT', `${ADMINS}/${GRACE.principalId}`, () =>
+      nestError(500, 'OpenFGA refused the change; nothing changed', 'Internal Server Error', 'role-change-failed'),
+    );
+    renderAt('/admins');
+    const dialog = await chooseToGrant('Grace Hopper', 'grace');
+    await userEvent.type(reasonBox(dialog), 'Joined');
+    await userEvent.click(within(dialog).getByRole('button', { name: 'Grant console admin to Grace Hopper' }));
+    const alert = await within(dialog).findByRole('alert');
+    expect(alert).toHaveTextContent('The change was refused');
+    expect(alert).toHaveTextContent('Nothing was changed.');
+    expect(alert).not.toHaveTextContent('may not have been made');
   });
 });
 
