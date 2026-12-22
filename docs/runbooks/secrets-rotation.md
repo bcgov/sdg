@@ -20,7 +20,8 @@ Record every rotation in the [log](#rotation-log).
 
 Vault commands below use `VAULT_ADDR=https://vault.developer.gov.bc.ca`, `vault login -namespace="<vault namespace>"
 -method=oidc`, and the role as the mount: `<plate>-nonprod` for TEST (paths `test/portal-api`, `test/console-api` when
-TEST has its own) and `<plate>-prod` for PROD (paths `portal-api`, `console-api`). Values never go on the command line:
+TEST has its own, `openfga` or `OPENFGA_VAULT_SECRET_PATH`) and `<plate>-prod` for PROD (paths `portal-api`,
+`console-api`, `openfga`). Values never go on the command line:
 `=-` reads them from stdin.
 
 ## SESSION_SECRET
@@ -53,6 +54,47 @@ until the BFF restarts, so do the steps back to back, outside business hours.
    ```
 
 3. Check: sign in. A `401` or `invalid_client` in the BFF's logs means Vault holds a different secret from the client.
+
+## OPENFGA_PRESHARED_KEY
+
+The key core-api sends with every call to OpenFGA, in Vault at `<role>/openfga`; both core-api and OpenFGA read it at pod
+start. Whoever holds it can change any role from inside the namespace
+([privileged access](../privileged-access.md#granting-console-admin-outside-the-console)). OpenFGA accepts two keys at
+once, `OPENFGA_PRESHARED_KEY` and `OPENFGA_PRESHARED_KEY_PREVIOUS`, so the rotation needs no outage. Do the steps in
+order: a core-api pod that starts with the new key before OpenFGA accepts it answers 503 to every request that needs a
+role.
+
+1. Keep the current key as the previous one, then store a new current key:
+
+   ```bash
+   vault kv get -namespace="<vault namespace>" -mount="<role>" -field=OPENFGA_PRESHARED_KEY openfga \
+     | tr -d '\n' | vault kv patch -namespace="<vault namespace>" -mount="<role>" openfga OPENFGA_PRESHARED_KEY_PREVIOUS=-
+   openssl rand -base64 48 | tr -d '\n' \
+     | vault kv patch -namespace="<vault namespace>" -mount="<role>" openfga OPENFGA_PRESHARED_KEY=-
+   ```
+
+2. Restart OpenFGA, which now accepts both keys, then core-api, which now sends the new one:
+
+   ```bash
+   oc rollout restart deployment/<release>-openfga -n <plate>-<env>
+   oc rollout status deployment/<release>-openfga -n <plate>-<env>
+   oc rollout restart deployment/<release>-core-api -n <plate>-<env>
+   oc rollout status deployment/<release>-core-api -n <plate>-<env>
+   ```
+
+3. Drop the previous key (`put` replaces the whole secret, keeping only the current key) and restart OpenFGA again:
+
+   ```bash
+   vault kv get -namespace="<vault namespace>" -mount="<role>" -field=OPENFGA_PRESHARED_KEY openfga \
+     | tr -d '\n' | vault kv put -namespace="<vault namespace>" -mount="<role>" openfga OPENFGA_PRESHARED_KEY=-
+   oc rollout restart deployment/<release>-openfga -n <plate>-<env>
+   oc rollout status deployment/<release>-openfga -n <plate>-<env>
+   ```
+
+PR environments share `<plate>-nonprod/openfga`: restart every open PR's `openfga` and `core-api` in `<plate>-dev` at
+steps 2 and 3 too, or redeploy them.
+
+Check: sign in to the console and open a page; core-api's logs show no `OpenFGA could not answer` warnings.
 
 ## OC_TOKEN (deploy token)
 

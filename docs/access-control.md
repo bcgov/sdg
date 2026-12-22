@@ -14,12 +14,12 @@ role and recorded at each review in Jira, not in this repository.
 Every identity comes from BC Gov SSO (Keycloak, `loginproxy.gov.bc.ca`, standard realm). SDG issues no passwords and
 keeps no credential store of its own.
 
-| Caller                           | Identity provider (through BC Gov SSO) | Keycloak client                                 | How it signs in                                                              |
-| :------------------------------- | :------------------------------------- | :---------------------------------------------- | :--------------------------------------------------------------------------- |
-| Resident (portal user)           | BC Services Card                       | `KEYCLOAK_CLIENT_ID` (confidential)             | portal-api's authorization-code flow with PKCE, state and nonce              |
-| Government staff (console user)  | IDIR                                   | `KEYCLOAK_CONSOLE_CLIENT_ID` (confidential)     | console-api's authorization-code flow, as above                              |
-| Console admin                    | IDIR                                   | as above, holding the client role `admin`       | as above; console-api refuses a sign-in without the role (`/not-authorized`) |
-| Partner system (service account) | None: a Keycloak client of its own     | The partner's client, registered in the console | Client-credentials grant; calls the gateway with the token as `Bearer`       |
+| Caller                           | Identity provider (through BC Gov SSO) | Keycloak client                                 | How it signs in                                                          |
+| :------------------------------- | :------------------------------------- | :---------------------------------------------- | :----------------------------------------------------------------------- |
+| Resident (portal user)           | BC Services Card                       | `KEYCLOAK_CLIENT_ID` (confidential)             | portal-api's authorization-code flow with PKCE, state and nonce          |
+| Government staff (console user)  | IDIR                                   | `KEYCLOAK_CONSOLE_CLIENT_ID` (confidential)     | console-api's authorization-code flow, as above                          |
+| Console admin                    | IDIR                                   | as above, holding console admin in OpenFGA      | as above; a sign-in without console admin is refused (`/not-authorized`) |
+| Partner system (service account) | None: a Keycloak client of its own     | The partner's client, registered in the console | Client-credentials grant; calls the gateway with the token as `Bearer`   |
 
 ### Token checks
 
@@ -31,7 +31,8 @@ core-api verifies every token it receives (`packages/auth/src/jwt-verifier.ts`, 
 - **Audience:** the token must be classifiable. A token with a `client_id` claim, or a `service-account-` username, is a
   service account (checked first, so a service-account token from the portal client is never taken for a resident).
   Otherwise its `azp` must be the portal or the console client. Anything else is 401.
-- **Role:** for console-client tokens, `isAdmin` is the client role `admin` under `resource_access.<console client>`.
+- **Roles are not in the token.** No Keycloak client role is read; [roles](#roles-in-openfga) are held in OpenFGA and
+  checked per request after the token passes.
 - A missing or malformed `Authorization` header, or a token that fails any check, is 401. Keycloak's keys being out of
   reach is 503, never an accept.
 
@@ -47,10 +48,36 @@ the BFF's own `Origin`, or it is 403 before any handler runs (`packages/bff-core
 
 - **Resident or staff member:** disabling the account at its identity provider or removing the client role in BC Gov
   SSO stops the next sign-in; an existing session ends at its next token refresh (within the refresh-token lifespan).
-- **Console admin:** removing the `admin` client role. core-api checks the role on every console call, from the
-  token, so it takes effect at the next access-token refresh (the access-token lifespan, 5 minutes on gold).
+- **Console admin:** another console admin revokes it on the console's Console Admins page, with a reason. core-api asks
+  OpenFGA on every console call, so it takes effect on the person's next request, without waiting for the token to
+  expire. Nobody can revoke their own admin or the last one, so the console always keeps an admin.
 - **Partner system:** disabling or deleting it in the console's service-account registry. The gateway guard reads the
   registry, uncached, on every request, so the next call is refused even with an unexpired token.
+
+## Roles in OpenFGA
+
+SDG's own roles are held in OpenFGA, which only core-api reaches ([ADR 0002](./adr/0002-openfga-authorization.md)). The
+model is `apps/core-api/authz/` (tested by `model.fga.yaml`); each person is `user:<principalId>`, never an email or
+IDIR name.
+
+| Role          | Tuple               | Who holds it                                            | Granted by                                                                                               |
+| :------------ | :------------------ | :------------------------------------------------------ | :------------------------------------------------------------------------------------------------------- |
+| Console admin | `console:sdg#admin` | Government staff who run the console                    | A console admin on the Console Admins page, with a reason; an environment's first admin by `grant-admin` |
+| Portal user   | `portal:sdg#user`   | Every resident who has signed in since the role existed | core-api at the resident's first sign-in, with actor `system`                                            |
+
+- **Only these grant a role.** No route grants one without a console admin caller. `grant-admin` (`dist/grant-admin.js`
+  in the core-api image) runs in a core-api pod through `oc exec`, records actor kind `bootstrap` with the operator's IDIR
+  username and a reason, and grants only to someone who has signed in to the console at least once
+  ([cutover runbook](./runbooks/openfga-cutover.md)). Nobody is granted before they have signed in.
+- **History first.** Every grant and revoke writes a row in `core.role_assignment_events` (who, which role, actor,
+  reason, time) as `pending` before OpenFGA changes, then marks it `applied` or `failed`. A change that can't be recorded
+  is not made. Granting a role already held, or revoking one not held, changes nothing and writes no row. The rows have
+  no foreign keys, so they outlive deleted principals. The console's Role History page and each person's page show them.
+- **Reconciliation.** `dist/authz-reconcile.js` compares the tuples in OpenFGA with the history and reports any
+  difference; the [access review](./runbooks/access-review.md) runs it in TEST and PROD.
+- **Fail closed.** When OpenFGA can't answer, a request that needs a role is 503, and a sign-in creates no session.
+- **`consoleSignedInAt`** (on each identity) records every console sign-in, refused ones included, so a refused person
+  can be found and granted. It does not mean the person is an admin.
 
 ## Roles
 
@@ -74,6 +101,18 @@ controller has one guard, set on the class, so no route is left unguarded by omi
 | `OptionalSharedGuard` | as above                                                                             | Anon, and whoever `SharedGuard` admits |
 | `InternalGuard`       | as above (sign-in checks console admin, or grants portal user, in the login handler) | Portal, Admin                          |
 | `GatewayGuard`        | `apps/core-api/src/registry/gateway.guard.ts`                                        | SA                                     |
+
+After the audience check, a guard that needs a role looks up the caller's principal and asks OpenFGA
+(`apps/core-api/src/auth/role-access.ts`): a console token needs console admin, a portal token portal user. A token
+with no principal lacks the role. The answer sets the status:
+
+- **Console caller without console admin:** 403 with reason `console-admin-required`. Only this reason sends console-web
+  to `/not-authorized`. Any other 403 (for example `self-revoke` or `last-admin` on the Console Admins page) means "not
+  authorized for this action" and is shown in place.
+- **Portal caller without portal user:** 401 when the person has no applied portal-user grant in the history (their
+  session predates the role), so portal-web sends them through sign-in, which grants it; 503 otherwise, so a resident is
+  sent back at most once.
+- **OpenFGA unavailable:** 503.
 
 ## Route authorization matrix (PR.AC-4)
 
@@ -188,4 +227,6 @@ The weekly ZAP full scan (`.github/workflows/scheduled.yml`) runs unauthenticate
 
 - **When a route is added or its guard changes:** add or change its entry in `apps/core-api/test/e2e/route-matrix.ts`
   and its row in the core-api table above, in the same PR. `route-matrix.e2e.test.ts` fails until both match the app.
+- **When a role is added or changes:** change the model and its tests in `apps/core-api/authz/`, the
+  [roles table](#roles-in-openfga) above and, for a privileged role, [`privileged-access.md`](./privileged-access.md).
 - **Quarterly:** the [access review](./runbooks/access-review.md) checks who holds each privileged role.

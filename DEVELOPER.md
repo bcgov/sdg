@@ -31,7 +31,7 @@ This repository deploys the SDG portal, a modern web application stack, to OpenS
   - Frontend: `portal-web`, React + Vite with TanStack Router, served by Caddy
   - Edge: Caddy with Coraza WAF, routing by host: the portal host sends `/api*` to portal-api, `/shared-ui/*` to shared-ui (the shared-ui loader, manifest and bundles, the only path other origins may read) and everything else to portal-web; the console host (`<release>-console`) sends `/api*` to console-api and everything else to console-web; the gateway host (`<release>-gateway`) sends `/api*` to gateway-api and answers everything else with 404
   - Backend: `portal-api`, a thin NestJS backend-for-frontend on `@repo/bff-core` (Keycloak OIDC sign-in, sessions) that forwards `/api` calls to `core-api`, which owns the principals and the `core` schema
-  - Console: `console-web` (React: a sign-in card, then a sidebar app shell built from `design-system` around the service-account registry) and `console-api`, a second backend-for-frontend on `@repo/bff-core` that signs privileged government users in with IDIR (cookie `console.sid`, `console` schema) and forwards to `core-api`; a sign-in without the `admin` client role is ended at Keycloak and lands on `/not-authorized`
+  - Console: `console-web` (React: a sign-in card, then a sidebar app shell built from `design-system` around the service-account registry) and `console-api`, a second backend-for-frontend on `@repo/bff-core` that signs privileged government users in with IDIR (cookie `console.sid`, `console` schema) and forwards to `core-api`; a sign-in without console admin (held in OpenFGA, which only `core-api` calls) is ended at Keycloak and lands on `/not-authorized`
   - Service accounts: `gateway-api`, a NestJS forwarder on `@repo/server-core` only (no login, session or database). It forwards `GET /api/v1/gateway/…` with the caller's client-credentials Bearer token to core-api, which verifies it and checks the client against the registry (403 when it is not registered and enabled). gateway-api answers 401 itself to a missing or non-Bearer `Authorization`, 405 to any method other than GET, and 404 outside the gateway routes, without calling core-api
   - Shared packages: `design-system`, `shared-ui` (the shared web components, today `<sdg-header>`, every site loads from the edge through one loader), `auth`, `bff-core`, `server-core`, `database`
   - Diagrams: C4 context, container, component and deployment views in [`docs/architecture.md`](./docs/architecture.md)
@@ -66,13 +66,17 @@ Setup takes an hour or less, plus waiting for the platform team to issue the Key
    ```bash
    scripts/setup-github.sh                              # preview, then add --apply
    ```
-8. **Vault secrets** (by hand): write `SESSION_SECRET` and `KEYCLOAK_CLIENT_SECRET` to Vault at `<plate>-nonprod/portal-api` and `<plate>-nonprod/console-api` (pull requests and TEST), and at `<plate>-prod/portal-api` and `<plate>-prod/console-api` (PROD). The two apps use different clients, so their secrets differ. DEV and TEST loginproxy issue different secrets for the same client, so give TEST its own paths (for example `<plate>-nonprod/test/portal-api` and `<plate>-nonprod/test/console-api`) and set `VAULT_SECRET_PATH` and `CONSOLE_VAULT_SECRET_PATH` on the `test` environment. See [Vault](#vault).
+8. **Vault secrets** (by hand): write `SESSION_SECRET` and `KEYCLOAK_CLIENT_SECRET` to Vault at `<plate>-nonprod/portal-api` and `<plate>-nonprod/console-api` (pull requests and TEST), and at `<plate>-prod/portal-api` and `<plate>-prod/console-api` (PROD). The two apps use different clients, so their secrets differ. DEV and TEST loginproxy issue different secrets for the same client, so give TEST its own paths (for example `<plate>-nonprod/test/portal-api` and `<plate>-nonprod/test/console-api`) and set `VAULT_SECRET_PATH` and `CONSOLE_VAULT_SECRET_PATH` on the `test` environment. Also write OpenFGA's `OPENFGA_PRESHARED_KEY` (`openssl rand -base64 48`) to `<plate>-nonprod/openfga` and `<plate>-prod/openfga`. See [Vault](#vault).
 9. **Keycloak clients** (by hand): add `https://<release>.apps.<cluster>.devops.gov.bc.ca/api/auth/callback` and `https://<release>.apps.<cluster>.devops.gov.bc.ca/` as valid redirect URIs. Wildcards are allowed on the pull request and TEST clients, so `https://<repo>-*.apps.<cluster>.devops.gov.bc.ca/*` covers every pull request. They are not allowed in PROD: list the exact `https://<repo>-prod.apps.<cluster>.devops.gov.bc.ca` URIs (and the vanity URL's, if you set [`ROUTE_HOST`](#optional-values)).
-   Request a second client for the console: IDIR, confidential, with an `admin` client role (core-api refuses a console token without it). Its redirect URIs are `https://<release>-console.apps.<cluster>.devops.gov.bc.ca/api/auth/callback`, and its post-logout redirect URIs are `https://<release>-console.apps.<cluster>.devops.gov.bc.ca/` and `.../not-authorized`. DEV allows a wildcard for every pull request's console host (`https://<repo>-*-console.apps.<cluster>.devops.gov.bc.ca/*`); TEST uses its exact `<repo>-test-console` host or a wildcard if the client allows it; PROD lists the exact `<repo>-prod-console` URIs. Set `KEYCLOAK_CONSOLE_CLIENT_ID` (repository, `test` and `prod` scopes) to that client's id; it also tells core-api which client's tokens are administrators'. The gateway host needs no client of its own: each service account is a client-credentials client in the same realm, registered by an administrator in console-web.
+   Request a second client for the console: IDIR, confidential, with no client roles (console admin is held in OpenFGA and granted in the console; each environment's first admin follows the [OpenFGA cutover runbook](./docs/runbooks/openfga-cutover.md)). Its redirect URIs are `https://<release>-console.apps.<cluster>.devops.gov.bc.ca/api/auth/callback`, and its post-logout redirect URIs are `https://<release>-console.apps.<cluster>.devops.gov.bc.ca/` and `.../not-authorized`. DEV allows a wildcard for every pull request's console host (`https://<repo>-*-console.apps.<cluster>.devops.gov.bc.ca/*`); TEST uses its exact `<repo>-test-console` host or a wildcard if the client allows it; PROD lists the exact `<repo>-prod-console` URIs. Set `KEYCLOAK_CONSOLE_CLIENT_ID` (repository, `test` and `prod` scopes) to that client's id; it also tells core-api which client's tokens are console users'. The gateway host needs no client of its own: each service account is a client-credentials client in the same realm, registered by an administrator in console-web.
 10. **Shared UI signing keys** (by hand, after steps 5 to 7 are applied): generate the `pr`, `test` and `prod` keysets offline, commit the public keys and regenerated loaders, then store each primary private key and key id in GitHub. Every deploy signs the shared-ui manifest and fails without its key. Follow [the shared-ui signing runbook](./docs/runbooks/shared-ui-signing.md); see [Shared UI signing keys](#shared-ui-signing-keys).
 11. **First pull request**: open one to run the pipeline, then make the packages public (see [Packages](#packages)).
     PROD's first release and launch follow the [First PROD deploy runbook](./docs/runbooks/first-prod-deploy.md).
 12. **Optional** (by hand): [SonarCloud](#code-quality-with-sonarcloud), [Renovate](#renovate), Sysdig, a vanity URL with TLS and team members, all described below.
+
+### Adding OpenFGA to an existing deployment
+
+Each environment that ran before OpenFGA is cut over by hand, PR first, then TEST, then PROD, with the [OpenFGA cutover runbook](./docs/runbooks/openfga-cutover.md): the Vault secret before the deploy, then the first admin with `grant-admin`, the other admins from the console, and finally removing the `admin` role from the console client. Developers add the `openfga` login and database to their local volume once ([OpenFGA](#openfga)).
 
 ### Adding the console app to an existing deployment
 
@@ -122,6 +126,7 @@ Configuration lives in three places:
 | none (opt)       | `vars.TEST_URL`, `vars.PROD_URL`                                 | TEST and PROD portal URLs; when set, Tests fails if a live shared-ui manifest expires within 30 days                                                                           |
 | any (opt)        | `vars.VAULT_SECRET_PATH`                                         | Vault KV path; default `<plate>-nonprod/portal-api` (PROD: `<plate>-prod/portal-api`)                                                                                          |
 | any (opt)        | `vars.CONSOLE_VAULT_SECRET_PATH`                                 | console-api's Vault KV path; default `<plate>-nonprod/console-api` (PROD: `<plate>-prod/console-api`)                                                                          |
+| any (opt)        | `vars.OPENFGA_VAULT_SECRET_PATH`                                 | Vault KV path of OpenFGA's preshared key, read by openfga and core-api; default `<plate>-nonprod/openfga` (PROD: `<plate>-prod/openfga`)                                       |
 | any (opt)        | `vars.MAINTENANCE_MODE`                                          | `true`: the portal shows a placeholder and portal and gateway `/api` answer 503; console untouched; unset is on for prod, off elsewhere (SDG-785)                              |
 | prod             | `vars.CONSOLE_ALLOWED_RANGES`                                    | Addresses or CIDRs (spaces or commas) that may reach the PROD console host, everyone else 403; its deploy fails without it (SDG-786)                                           |
 | any (opt)        | `vars.CONSOLE_ALLOWED_RANGES`                                    | The same for a PR (repository level) or TEST, e.g. your own address as a `/32` to check VPN access; unset leaves the console open                                              |
@@ -143,13 +148,13 @@ Deploys install the `charts/sdg` Helm chart as release `<repo>-<target>` (`sdg-1
 
 Nobody sets these by hand; they are created in the namespace and read there.
 
-| Secret                              | Namespace(s)            | Holds                                                              | Created by                                                                             |
-| ----------------------------------- | ----------------------- | ------------------------------------------------------------------ | -------------------------------------------------------------------------------------- |
-| `github-actions-token`              | `<plate>-dev/test/prod` | Deploy service account token                                       | `scripts/setup-openshift.sh`; copied to GitHub `OC_TOKEN` by checklist step 6          |
-| `shared-ui-resign-token`            | `<plate>-prod`          | Shared UI re-signer token: get and patch on the manifest ConfigMap | `scripts/setup-openshift.sh`; copied to `prod-resign`'s `OC_TOKEN_SHARED_UI` by step 6 |
-| `<release>-postgres-pguser-<login>` | the release's namespace | `DATABASE_URL` (key `uri`) of logins `core`, `portal`, `console`   | The Crunchy operator, from the chart's `PostgresCluster`                               |
+| Secret                              | Namespace(s)            | Holds                                                                       | Created by                                                                             |
+| ----------------------------------- | ----------------------- | --------------------------------------------------------------------------- | -------------------------------------------------------------------------------------- |
+| `github-actions-token`              | `<plate>-dev/test/prod` | Deploy service account token                                                | `scripts/setup-openshift.sh`; copied to GitHub `OC_TOKEN` by checklist step 6          |
+| `shared-ui-resign-token`            | `<plate>-prod`          | Shared UI re-signer token: get and patch on the manifest ConfigMap          | `scripts/setup-openshift.sh`; copied to `prod-resign`'s `OC_TOKEN_SHARED_UI` by step 6 |
+| `<release>-postgres-pguser-<login>` | the release's namespace | `DATABASE_URL` (key `uri`) of logins `core`, `portal`, `console`, `openfga` | The Crunchy operator, from the chart's `PostgresCluster`                               |
 
-On first install the core-api, portal-api and console-api pods wait (`CreateContainerConfigError`) until the operator has created their database user Secrets; the migrators then retry until the database accepts connections.
+On first install the core-api, portal-api, console-api and openfga pods wait (`CreateContainerConfigError`) until the operator has created their database user Secrets; the migrators then retry until the database accepts connections.
 
 ### Vault
 
@@ -160,7 +165,14 @@ portal-api and console-api each read two secrets from a Vault KV v2 secret. Depl
 | `SESSION_SECRET`         | Session cookie signing and stored-session encryption key, at least 32 characters (e.g. `openssl rand -base64 48`); rotating it signs everyone out |
 | `KEYCLOAK_CLIENT_SECRET` | Secret of the Keycloak confidential client named by `KEYCLOAK_CLIENT_ID` (portal-api) or `KEYCLOAK_CONSOLE_CLIENT_ID` (console-api)               |
 
-Values must not contain `'` or newlines. The Vault Agent writes them to `/vault/secrets/portal-api.env`, which portal-api loads with `node --env-file`; console-api's is `/vault/secrets/console-api.env`. See [`charts/README.md`](./charts/README.md) for where every other value lives and how to deploy without Vault.
+OpenFGA and core-api share one more secret, `<role>/openfga` (`OPENFGA_VAULT_SECRET_PATH` changes it), so only core-api can call OpenFGA:
+
+| Key                              | Description                                                                                                                                                                     |
+| -------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `OPENFGA_PRESHARED_KEY`          | The key core-api sends to OpenFGA (e.g. `openssl rand -base64 48`); without the secret the openfga and core-api pods don't start                                                |
+| `OPENFGA_PRESHARED_KEY_PREVIOUS` | Optional, only during a rotation: the old key, which OpenFGA still accepts ([secrets rotation](./docs/runbooks/secrets-rotation.md#openfga_preshared_key)); core-api ignores it |
+
+Values must not contain `'` or newlines. The Vault Agent writes them to `/vault/secrets/portal-api.env`, which portal-api loads with `node --env-file`; console-api's is `/vault/secrets/console-api.env` and core-api's `/vault/secrets/core-api.env`; OpenFGA's is its config file, `/etc/openfga/config.yaml`. See [`charts/README.md`](./charts/README.md) for where every other value lives and how to deploy without Vault.
 
 ### Shared UI signing keys
 
@@ -435,20 +447,23 @@ Run `pnpm test:charts` after changing a chart.
 
 `compose.yaml` runs the whole portal with its dev commands behind Caddy and the Coraza WAF at **https://sdg.localhost**:
 
-| Service           | Runs                                                                                     | Reachable from the host             |
-| ----------------- | ---------------------------------------------------------------------------------------- | ----------------------------------- |
-| `caddy`           | `apps/portal-web/caddy/Caddyfile.dev` (TLS from Caddy's local CA, WAF, security headers) | `https://sdg.localhost` (port 443)  |
-| `portal-web`      | `vite` with HMR                                                                          | only through Caddy                  |
-| `portal-api`      | `nest start --watch`                                                                     | only through Caddy (`/api`)         |
-| `core-api`        | `nest start --watch`                                                                     | only through the forwarders         |
-| `console-web`     | `vite` with HMR                                                                          | `https://console.sdg.localhost`     |
-| `console-api`     | `nest start --watch`                                                                     | only through Caddy (console `/api`) |
-| `gateway-api`     | `nest start --watch` (no `.env` needed)                                                  | `https://gateway.sdg.localhost/api` |
-| `migrate-console` | console-api's sessions migration; console-api starts only after it succeeds              | —                                   |
-| `migrate`         | `drizzle-kit migrate` (core schema); core-api starts only after it succeeds              | —                                   |
-| `migrate-portal`  | portal-api's sessions migration; portal-api starts only after it succeeds                | —                                   |
-| `deps`            | `pnpm install` into Linux-only `node_modules` volumes                                    | —                                   |
-| `postgis`         | database                                                                                 | `localhost:5432`                    |
+| Service           | Runs                                                                                     | Reachable from the host              |
+| ----------------- | ---------------------------------------------------------------------------------------- | ------------------------------------ |
+| `caddy`           | `apps/portal-web/caddy/Caddyfile.dev` (TLS from Caddy's local CA, WAF, security headers) | `https://sdg.localhost` (port 443)   |
+| `portal-web`      | `vite` with HMR                                                                          | only through Caddy                   |
+| `portal-api`      | `nest start --watch`                                                                     | only through Caddy (`/api`)          |
+| `core-api`        | `nest start --watch`                                                                     | only through the forwarders          |
+| `console-web`     | `vite` with HMR                                                                          | `https://console.sdg.localhost`      |
+| `console-api`     | `nest start --watch`                                                                     | only through Caddy (console `/api`)  |
+| `gateway-api`     | `nest start --watch` (no `.env` needed)                                                  | `https://gateway.sdg.localhost/api`  |
+| `migrate-console` | console-api's sessions migration; console-api starts only after it succeeds              | —                                    |
+| `migrate`         | `drizzle-kit migrate` (core schema); core-api starts only after it succeeds              | —                                    |
+| `openfga-migrate` | `openfga migrate` on the `openfga` database                                              | —                                    |
+| `openfga`         | OpenFGA, the role authority, with a fixed local-only preshared key                       | no host port; only core-api calls it |
+| `authz-setup`     | core-api's store and model setup; core-api starts only after it succeeds                 | —                                    |
+| `migrate-portal`  | portal-api's sessions migration; portal-api starts only after it succeeds                | —                                    |
+| `deps`            | `pnpm install` into Linux-only `node_modules` volumes                                    | —                                    |
+| `postgis`         | database                                                                                 | `localhost:5432`                     |
 
 ## First run
 
@@ -464,7 +479,11 @@ Run `pnpm test:charts` after changing a chart.
    pnpm stack:trust   # macOS System keychain or the Linux CA store; prompts for sudo, no-op if already trusted
    ```
    Firefox keeps its own store: import the certificate there, or set `security.enterprise_roots.enabled` to `true` in `about:config`.
-5. Check the stack end to end with `scripts/compose-smoke.sh --no-up` (TLS, headers, WAF, API proxy, port isolation, migrations).
+5. Console admin (with the console set up in step 2): sign in at **https://console.sdg.localhost** once (you are refused, which records you), then grant yourself admin and sign in again:
+   ```sh
+   pnpm stack:grant-admin   # or: --email you@gov.bc.ca when several people have signed in; --list shows who has
+   ```
+6. Check the stack end to end with `scripts/compose-smoke.sh --no-up` (TLS, headers, WAF, API proxy, port isolation, migrations).
 
 ## Observability (optional)
 
@@ -490,6 +509,8 @@ podman compose up -d
 ```
 
 (With a non-default `POSTGRES_USER` or `POSTGRES_DB`, use those instead of `postgres` and `portal`.)
+
+Roles start empty, as in every environment: nobody is a console admin until granted. `pnpm stack:grant-admin` (`scripts/dev-grant-admin.sh`) runs the same `grant-admin` command operators run in a core-api pod, inside the running `core-api` container. With no `--email` it grants the only person who has signed in to the console, and refuses when there are several; `--operator` defaults to your git user name and `--reason` to `local development`. Once you are an admin, grant others on the console's Console Admins page. To compare OpenFGA with the role history, run `podman compose exec core-api sh -c 'cd apps/core-api && node dist/authz-reconcile.js'`. Portal users are granted at sign-in, so residents need no step.
 
 ## Troubleshooting
 

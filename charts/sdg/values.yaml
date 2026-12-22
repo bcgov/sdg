@@ -57,7 +57,8 @@ console-api:
   keycloak:
     # Required: the same realm as portal-api
     issuerUrl: ''
-    # Required: the console (IDIR) client, with the admin client role; core-api's consoleClientId below names it too
+    # Required: the console (IDIR) client; core-api's consoleClientId below names it too. Console admin is held in
+    # OpenFGA, not in a client role (docs/runbooks/openfga-cutover.md)
     clientId: ''
   vault:
     enabled: true
