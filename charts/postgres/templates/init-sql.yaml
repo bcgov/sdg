@@ -1,5 +1,6 @@
-# PGO runs this once as the superuser after creating the cluster and its users: each login gets a schema of its
-# own name, and nothing lives in public. compose's dev Postgres runs the same SQL
+# PGO runs this once as the superuser after creating the cluster and its users: each login on the app database gets a
+# schema of its own name there, and nothing lives in public. A login with its own databases (openfga) gets none here:
+# its chart creates its schema. compose's dev Postgres runs the same SQL
 # (packages/database/dev-postgres/init-roles.sql); change both together. A change here reaches only clusters
 # created afterwards: an existing cluster is deleted and recreated (charts/README.md).
 apiVersion: v1
@@ -18,7 +19,9 @@ data:
     CREATE EXTENSION IF NOT EXISTS pg_cron;
     REVOKE CREATE ON SCHEMA public FROM PUBLIC;
     {{- range .Values.users }}
+    {{- if has $.Values.database (.databases | default (list $.Values.database)) }}
     CREATE SCHEMA IF NOT EXISTS {{ .name }} AUTHORIZATION {{ .name }};
+    {{- end }}
     {{- end }}
     {{- range .Values.users }}
     {{- if .cron }}

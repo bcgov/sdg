@@ -38,9 +38,41 @@ migrator:
     limits:
       memory: 128Mi
 
+# Creates or reuses the OpenFGA store and writes the model (dist/authz-setup.js in the core-api image) before core-api
+# starts.
+authzSetup:
+  resources:
+    requests:
+      cpu: 10m
+      memory: 64Mi
+    limits:
+      memory: 256Mi
+
 logLevel: info
 
-# core-api only verifies tokens, so it needs no client secret.
+# The release's OpenFGA (charts/openfga), core-api's only authority on roles.
+openfgaApiUrl: 'http://{{ .Release.Name }}-openfga:8080'
+
+# OpenFGA's preshared key (KTD6), OPENFGA_PRESHARED_KEY in the Vault KV v2 secret the openfga chart reads too.
+vault:
+  # Required, e.g. abc123-nonprod
+  role: ''
+  authPath: auth/k8s-silver
+  namespace: platform-services
+  # KV v2 path. Empty: <role>/openfga.
+  secretPath: ''
+  # Required: the service account Vault's role trusts, e.g. abc123-vault
+  serviceAccountName: ''
+  # The injector's defaults (250m CPU request) don't fit small namespace quotas; the init-only agent needs little.
+  agentResources:
+    requests:
+      cpu: 10m
+      memory: 32Mi
+    limits:
+      cpu: 50m
+      memory: 64Mi
+
+# core-api only verifies tokens, so it needs no Keycloak client secret.
 keycloak:
   # Required, e.g. https://keycloak.example.com/realms/portal
   issuerUrl: ''
@@ -78,7 +110,7 @@ networkPolicy:
   # it, or global.networkPolicy.<key> for the whole release, replaces that default.
   # Namespace selector of the cluster DNS pods. Empty: openshift-dns (ports 5353 and 53).
   dnsNamespaceSelector: {}
-  # HTTPS out of the cluster (Keycloak), as [{ cidr, except, ports }]. Empty: TCP 443 to any address outside the
+  # HTTPS out of the cluster (Keycloak, and Vault for the agent), as [{ cidr, except, ports }]. Empty: TCP 443 to any address outside the
   # private, CGNAT and link-local ranges.
   externalEgress: []
 

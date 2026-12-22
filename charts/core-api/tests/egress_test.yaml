@@ -9,8 +9,10 @@ set:
   global.image.tag: pr-1
   keycloak.issuerUrl: https://keycloak.example.com/realms/portal
   keycloak.portalClientId: portal
+  vault.role: abc123-nonprod
+  vault.serviceAccountName: abc123-vault
 tests:
-  - it: restricts egress to cluster DNS, its Postgres cluster and HTTPS to non-private addresses (Keycloak)
+  - it: restricts egress to cluster DNS, its Postgres cluster, its OpenFGA and HTTPS to non-private addresses (Keycloak)
     asserts:
       - equal:
           path: spec.policyTypes
@@ -40,6 +42,15 @@ tests:
               ports:
                 - port: 5432
                   protocol: TCP
+            - &openfga
+              to:
+                - podSelector:
+                    matchLabels:
+                      app.kubernetes.io/instance: sdg
+                      app.kubernetes.io/name: openfga
+              ports:
+                - port: 8080
+                  protocol: TCP
             - &external
               to:
                 - ipBlock:
@@ -60,9 +71,9 @@ tests:
     asserts:
       - lengthEqual:
           path: spec.egress
-          count: 4
+          count: 5
       - equal:
-          path: spec.egress[3]
+          path: spec.egress[4]
           value:
             to:
               - namespaceSelector:
@@ -80,7 +91,7 @@ tests:
       global.observability.collectorHost: observability-alloy
     asserts:
       - equal:
-          path: spec.egress[3].to
+          path: spec.egress[4].to
           value:
             - podSelector:
                 matchLabels:
@@ -99,7 +110,7 @@ tests:
     asserts:
       - lengthEqual:
           path: spec.egress
-          count: 3
+          count: 4
 
   - it: takes the DNS namespace from networkPolicy.dnsNamespaceSelector, else global.networkPolicy
     set:
@@ -122,9 +133,9 @@ tests:
     asserts:
       - lengthEqual:
           path: spec.egress
-          count: 3
+          count: 4
       - equal:
-          path: spec.egress[2]
+          path: spec.egress[3]
           value:
             to:
               - ipBlock:
@@ -142,7 +153,7 @@ tests:
           ports: [443, 8200]
     asserts:
       - equal:
-          path: spec.egress[2]
+          path: spec.egress[3]
           value:
             to:
               - ipBlock:

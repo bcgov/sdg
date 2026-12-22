@@ -19,6 +19,10 @@ set:
   console-api.vault.role: abc123-nonprod
   console-api.vault.secretPath: abc123-nonprod/console-api
   console-api.vault.serviceAccountName: abc123-vault
+  openfga.vault.role: abc123-nonprod
+  openfga.vault.serviceAccountName: abc123-vault
+  core-api.vault.role: abc123-nonprod
+  core-api.vault.serviceAccountName: abc123-vault
 tests:
   - it: global image settings reach every app image
     template: charts/portal-api/templates/deployment.yaml
@@ -350,3 +354,86 @@ tests:
               ports:
                 - port: 8080
                   protocol: TCP
+
+  - it: openfga runs in the release, reading <role>/openfga and connecting as the openfga login
+    template: charts/openfga/templates/deployment.yaml
+    asserts:
+      - equal:
+          path: metadata.name
+          value: sdg-12-openfga
+      - equal:
+          path: spec.replicas
+          value: 1
+      - equal:
+          path: spec.template.metadata.annotations["vault.hashicorp.com/agent-inject-secret-openfga"]
+          value: abc123-nonprod/openfga
+      - contains:
+          path: spec.template.spec.containers[0].env
+          content:
+            name: PGO_URI
+            valueFrom:
+              secretKeyRef:
+                name: sdg-12-postgres-pguser-openfga
+                key: uri
+
+  - it: the postgres chart creates the openfga login on its own database and admits openfga
+    template: charts/postgres/templates/postgrescluster.yaml
+    asserts:
+      - contains:
+          path: spec.users
+          content:
+            name: openfga
+            databases: [openfga]
+      - contains:
+          path: spec.users
+          content:
+            name: core
+            databases: [portal]
+
+  - it: postgres admits openfga on 5432
+    template: charts/postgres/templates/networkpolicy.yaml
+    asserts:
+      - contains:
+          path: spec.ingress[0].from
+          content:
+            podSelector:
+              matchLabels:
+                app.kubernetes.io/name: openfga
+                app.kubernetes.io/instance: sdg-12
+
+  - it: openfga admits only the release's core-api
+    template: charts/openfga/templates/networkpolicy.yaml
+    asserts:
+      - equal:
+          path: spec.ingress[0].from
+          value:
+            - podSelector:
+                matchLabels:
+                  app.kubernetes.io/name: core-api
+                  app.kubernetes.io/instance: sdg-12
+
+  - it: PROD runs two openfga replicas behind a PodDisruptionBudget
+    template: charts/openfga/templates/deployment.yaml
+    values:
+      - ../values-prod.yaml
+    asserts:
+      - equal:
+          path: spec.replicas
+          value: 2
+
+  - it: PROD renders openfga's PodDisruptionBudget
+    template: charts/openfga/templates/pdb.yaml
+    values:
+      - ../values-prod.yaml
+    asserts:
+      - hasDocuments:
+          count: 1
+      - equal:
+          path: spec.minAvailable
+          value: 1
+
+  - it: other environments render no openfga PodDisruptionBudget
+    template: charts/openfga/templates/pdb.yaml
+    asserts:
+      - hasDocuments:
+          count: 0

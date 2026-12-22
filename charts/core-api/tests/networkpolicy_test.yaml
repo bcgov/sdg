@@ -8,6 +8,8 @@ set:
   global.image.tag: pr-1
   keycloak.issuerUrl: https://keycloak.example.com/realms/portal
   keycloak.portalClientId: portal
+  vault.role: abc123-nonprod
+  vault.serviceAccountName: abc123-vault
 tests:
   - it: admits only portal-api, console-api and gateway-api on 3000, never the edge (R3)
     asserts:

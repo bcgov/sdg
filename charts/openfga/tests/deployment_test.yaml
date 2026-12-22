@@ -1,0 +1,214 @@
+suite: openfga deployment
+templates:
+  - templates/deployment.yaml
+  - templates/configmap.yaml
+release:
+  name: sdg
+set:
+  global.image.registry: ghcr.io/acme/sdg
+  global.image.tag: pr-1
+  vault.role: abc123-nonprod
+  vault.serviceAccountName: abc123-vault
+tests:
+  - it: runs the pinned upstream image by tag and digest, with the restricted security context
+    template: templates/deployment.yaml
+    asserts:
+      - equal:
+          path: spec.template.spec.containers[0].image
+          value: docker.io/openfga/openfga:v1.23.1@sha256:f13741663ffebe9ad606fe9f6ed8b38120f55555cf91cdc6e7f322f642517f54
+      - equal:
+          path: spec.template.spec.containers[0].args
+          value: [run]
+      - equal:
+          path: spec.template.spec.containers[0].securityContext
+          value:
+            allowPrivilegeEscalation: false
+            capabilities:
+              drop: [ALL]
+            readOnlyRootFilesystem: true
+      - equal:
+          path: spec.template.spec.securityContext.runAsNonRoot
+          value: true
+
+  - it: turns the playground and both check caches off and requires the preshared key
+    template: templates/configmap.yaml
+    asserts:
+      - equal:
+          path: data.OPENFGA_PLAYGROUND_ENABLED
+          value: 'false'
+      - equal:
+          path: data.OPENFGA_CHECK_QUERY_CACHE_ENABLED
+          value: 'false'
+      - equal:
+          path: data.OPENFGA_CHECK_ITERATOR_CACHE_ENABLED
+          value: 'false'
+      - equal:
+          path: data.OPENFGA_AUTHN_METHOD
+          value: preshared
+      - equal:
+          path: data.OPENFGA_DATASTORE_ENGINE
+          value: postgres
+      - equal:
+          path: data.OPENFGA_DATASTORE_MAX_OPEN_CONNS
+          value: '10'
+      - equal:
+          path: data.OPENFGA_METRICS_ADDR
+          value: 0.0.0.0:2112
+
+  - it: reads the openfga login's uri and verifies Postgres's certificate and name against PGO's CA
+    template: templates/deployment.yaml
+    asserts:
+      - equal:
+          path: spec.template.spec.containers[0].env
+          value: &datastoreEnv
+            - name: PGO_URI
+              valueFrom:
+                secretKeyRef:
+                  name: sdg-postgres-pguser-openfga
+                  key: uri
+            - name: OPENFGA_DATASTORE_URI
+              value: $(PGO_URI)?sslmode=verify-full&sslrootcert=/etc/postgres-ca/ca.crt
+      - contains:
+          path: spec.template.spec.volumes
+          content:
+            name: postgres-ca
+            secret:
+              secretName: sdg-postgres-cluster-cert
+              items:
+                - key: ca.crt
+                  path: ca.crt
+
+  - it: creates the openfga schema with the database image, then migrates with the openfga image, as the openfga login
+    template: templates/deployment.yaml
+    asserts:
+      - equal:
+          path: spec.template.spec.initContainers[0].name
+          value: schema
+      - equal:
+          path: spec.template.spec.initContainers[0].image
+          value: ghcr.io/acme/sdg/database:pr-1
+      - contains:
+          path: spec.template.spec.initContainers[0].env
+          content:
+            name: DATABASE_URL
+            valueFrom:
+              secretKeyRef:
+                name: sdg-postgres-pguser-openfga
+                key: uri
+      - matchRegex:
+          path: spec.template.spec.initContainers[0].command[2]
+          pattern: CREATE SCHEMA IF NOT EXISTS openfga
+      - equal:
+          path: spec.template.spec.initContainers[1].name
+          value: migrate
+      - equal:
+          path: spec.template.spec.initContainers[1].args
+          value: [migrate]
+      - equal:
+          path: spec.template.spec.initContainers[1].env
+          value: *datastoreEnv
+
+  - it: gives no container a service account token; only the Vault agent gets one, from a projected volume
+    template: templates/deployment.yaml
+    asserts:
+      - equal:
+          path: spec.template.spec.automountServiceAccountToken
+          value: false
+      - equal:
+          path: spec.template.spec.serviceAccountName
+          value: abc123-vault
+      - equal:
+          path: spec.template.metadata.annotations["vault.hashicorp.com/agent-service-account-token-volume-name"]
+          value: vault-token
+      - contains:
+          path: spec.template.spec.volumes
+          content:
+            name: vault-token
+            projected:
+              sources:
+                - serviceAccountToken:
+                    path: token
+                    expirationSeconds: 600
+      - notContains:
+          path: spec.template.spec.containers[0].volumeMounts
+          any: true
+          content:
+            name: vault-token
+      - equal:
+          path: spec.template.metadata.annotations["vault.hashicorp.com/agent-inject-token"]
+          value: 'false'
+      - equal:
+          path: spec.template.metadata.annotations["vault.hashicorp.com/agent-pre-populate-only"]
+          value: 'true'
+
+  - it: renders the preshared keys from <role>/openfga into /etc/openfga/config.yaml, OpenFGA's config search path
+    template: templates/deployment.yaml
+    asserts:
+      - equal:
+          path: spec.template.metadata.annotations["vault.hashicorp.com/role"]
+          value: abc123-nonprod
+      - equal:
+          path: spec.template.metadata.annotations["vault.hashicorp.com/agent-inject-secret-openfga"]
+          value: abc123-nonprod/openfga
+      - equal:
+          path: spec.template.metadata.annotations["vault.hashicorp.com/agent-inject-file-openfga"]
+          value: config.yaml
+      - equal:
+          path: spec.template.metadata.annotations["vault.hashicorp.com/secret-volume-path-openfga"]
+          value: /etc/openfga
+      - equal:
+          path: spec.template.metadata.annotations["vault.hashicorp.com/agent-inject-template-openfga"]
+          value: |
+            {{- with secret "abc123-nonprod/openfga" }}
+            authn:
+              preshared:
+                keys:
+                  - {{ index .Data.data "OPENFGA_PRESHARED_KEY" | toJSON }}
+                  {{- with index .Data.data "OPENFGA_PRESHARED_KEY_PREVIOUS" }}
+                  - {{ . | toJSON }}
+                  {{- end }}
+            {{- end }}
+
+  - it: takes the secret path from vault.secretPath when set
+    template: templates/deployment.yaml
+    set:
+      vault.secretPath: abc123-nonprod/openfga-test
+    asserts:
+      - equal:
+          path: spec.template.metadata.annotations["vault.hashicorp.com/agent-inject-secret-openfga"]
+          value: abc123-nonprod/openfga-test
+
+  - it: requires the Vault role and service account
+    template: templates/deployment.yaml
+    set:
+      vault.role: ''
+    asserts:
+      - failedTemplate:
+          errorPattern: vault.role is required
+
+  - it: serves HTTP on 8080 and metrics on 2112, ready only when /healthz answers
+    template: templates/deployment.yaml
+    asserts:
+      - equal:
+          path: spec.template.spec.containers[0].ports
+          value:
+            - name: http
+              containerPort: 8080
+              protocol: TCP
+            - name: metrics
+              containerPort: 2112
+              protocol: TCP
+      - equal:
+          path: spec.template.spec.containers[0].readinessProbe.httpGet
+          value:
+            path: /healthz
+            port: http
+
+  - it: lets Alloy scrape the metrics port when a scraper namespace is set
+    template: templates/deployment.yaml
+    set:
+      global.observability.scraperNamespace: abc123-tools
+    asserts:
+      - equal:
+          path: spec.template.metadata.annotations["sdg.gov.bc.ca/scrape-port"]
+          value: '2112'

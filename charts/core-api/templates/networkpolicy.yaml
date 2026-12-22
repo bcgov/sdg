@@ -26,11 +26,13 @@ spec:
     # The observability stack's Alloy scrapes /metrics (doc 20).
     {{- . | nindent 4 }}
     {{- end }}
-  # Out: cluster DNS, its Postgres cluster (app and migrator), HTTPS out of the cluster (Keycloak discovery, JWKS and
-  # userinfo) and, when configured, the observability stack's Alloy (OTLP).
+  # Out: cluster DNS, its Postgres cluster (app, migrator and authz-setup), the release's OpenFGA, HTTPS out of the
+  # cluster (Keycloak discovery, JWKS and userinfo; Vault for the agent) and, when configured, the observability stack's
+  # Alloy (OTLP).
   egress:
     {{- include "common.dnsEgressRule" . | nindent 4 }}
     {{- include "common.postgresEgressRule" . | nindent 4 }}
+    {{- include "common.peerEgressRule" (dict "context" . "name" "openfga" "ports" (list 8080)) | nindent 4 }}
     {{- include "common.externalEgressRule" . | nindent 4 }}
     {{- with include "common.collectorEgressRule" (dict "context" . "port" 4318) }}
     {{- . | nindent 4 }}

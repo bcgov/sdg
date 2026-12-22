@@ -22,9 +22,12 @@ spec:
         {{- with include "common.scrapeAnnotations" (dict "context" . "port" 3000) }}
         {{- . | nindent 8 }}
         {{- end }}
+        {{- include "core-api.vaultAnnotations" . | nindent 8 }}
     spec:
-      # core-api holds no secrets of its own and calls no Kubernetes API.
-      automountServiceAccountToken: false
+      # Its one secret is OpenFGA's preshared key, which the Vault agent renders to /vault/secrets/core-api.env before
+      # any container starts; the agent authenticates with this service account's token.
+      serviceAccountName: {{ .Values.vault.serviceAccountName | required "vault.serviceAccountName is required" }}
+      automountServiceAccountToken: true
       securityContext:
         {{- include "common.podSecurityContext" . | nindent 8 }}
       initContainers:
@@ -42,11 +45,31 @@ spec:
           volumeMounts:
             {{- . | nindent 12 }}
           {{- end }}
+        # Creates or reuses core-api's OpenFGA store and writes the authorization model when it changed, keeping the ids
+        # in the core schema (KTD3); a non-zero exit keeps core-api from starting.
+        - name: authz-setup
+          image: {{ include "common.image" (dict "image" .Values.image "context" $) }}
+          imagePullPolicy: {{ .Values.image.pullPolicy }}
+          command: [node, --env-file=/vault/secrets/core-api.env, dist/authz-setup.js]
+          envFrom:
+            - configMapRef:
+                name: {{ include "common.fullname" . }}
+          env:
+            {{- include "common.databaseUrlEnv" . | nindent 12 }}
+          securityContext:
+            {{- include "common.containerSecurityContext" . | nindent 12 }}
+          resources:
+            {{- toYaml .Values.authzSetup.resources | nindent 12 }}
+          {{- with include "common.postgresCaMount" . }}
+          volumeMounts:
+            {{- . | nindent 12 }}
+          {{- end }}
       containers:
-        # The image's CMD preloads OpenTelemetry (a no-op without OTEL_EXPORTER_OTLP_ENDPOINT).
         - name: core-api
           image: {{ include "common.image" (dict "image" .Values.image "context" $) }}
           imagePullPolicy: {{ .Values.image.pullPolicy }}
+          # --import preloads OpenTelemetry (a no-op without OTEL_EXPORTER_OTLP_ENDPOINT), as the image's CMD does.
+          command: [node, --env-file=/vault/secrets/core-api.env, --import=./dist/instrumentation.js, dist/main.js]
           envFrom:
             - configMapRef:
                 name: {{ include "common.fullname" . }}
@@ -68,7 +91,7 @@ spec:
               port: http
             periodSeconds: 20
           readinessProbe:
-            # Its own database only: Keycloak being down is answered per request with 503.
+            # Its own database only: Keycloak or OpenFGA being down is answered per request with 503.
             httpGet:
               path: /healthz/ready
               port: http

@@ -1,0 +1,119 @@
+# openfga: the authorization service (KTD1). core-api is its only caller (R3): its NetworkPolicy admits core-api alone,
+# and every API call needs the preshared key, from Vault. Its data lives in the openfga database of the release's PGO
+# cluster, under the openfga login (charts/postgres users). Built here rather than from the upstream chart, which needs
+# RBAC the deploy account can't create and has no NetworkPolicy.
+global:
+  image:
+    # Registry and tag of this repo's images: the schema step runs in the database (migrator) image.
+    registry: ''
+    tag: ''
+  # Observability: empty = off. See common.observability in charts/common.
+  observability:
+    collectorHost: ''
+    scraperNamespace: ''
+    environment: ''
+
+fullnameOverride: ''
+replicaCount: 1
+# Deployment rollout strategy, e.g. { type: Recreate }. Empty: Kubernetes' default RollingUpdate.
+strategy: {}
+
+# The upstream image, pinned by tag and digest (the multi-arch index).
+image:
+  repository: docker.io/openfga/openfga
+  tag: v1.23.1
+  digest: sha256:f13741663ffebe9ad606fe9f6ed8b38120f55555cf91cdc6e7f322f642517f54
+  pullPolicy: IfNotPresent
+
+# Creates the openfga schema in the openfga database before `openfga migrate` (PGO grants the login the database but
+# creates no schema in it, and public takes no tables). Runs node and pg from this repo's database image.
+schema:
+  image:
+    registry: ''
+    name: database
+    tag: ''
+    pullPolicy: IfNotPresent
+  resources:
+    requests:
+      cpu: 10m
+      memory: 64Mi
+    limits:
+      memory: 128Mi
+
+# `openfga migrate` in the openfga image, before the server starts.
+migrator:
+  resources:
+    requests:
+      cpu: 10m
+      memory: 32Mi
+    limits:
+      memory: 128Mi
+
+logLevel: info
+
+# The connection pool of each replica. Postgres's max_connections (100 by default) is shared with every service's
+# pool: PROD's two replicas take at most 20.
+datastore:
+  maxOpenConns: 10
+  maxIdleConns: 5
+
+# Crunchy PGO user Secret for the openfga login (<cluster>-pguser-openfga), whose uri names the openfga database.
+database:
+  secretName: '{{ .Release.Name }}-postgres-pguser-openfga'
+  secretKey: uri
+  # The schema step (node-postgres) reads PGSSLMODE (require = verified TLS, with NODE_EXTRA_CA_CERTS); OpenFGA's own
+  # connections use sslmode=verify-full against the same CA.
+  sslMode: require
+  # PGO's CA (<cluster>-cluster-cert). Required: OpenFGA verifies the server's certificate and name against it.
+  caSecretName: '{{ .Release.Name }}-postgres-cluster-cert'
+  caSecretKey: ca.crt
+  # The PGO PostgresCluster these pods may connect to. Empty: <release>-postgres.
+  clusterName: '{{ .Release.Name }}-postgres'
+
+# The preshared key (KTD6), from the Vault KV v2 secret core-api reads too. The Vault Agent init container renders
+# /etc/openfga/config.yaml (OpenFGA's first config search path) with authn.preshared.keys: the secret's
+# OPENFGA_PRESHARED_KEY and, while a rotation is under way, OPENFGA_PRESHARED_KEY_PREVIOUS. Only the agent gets a
+# service account token. Values must not contain newlines.
+vault:
+  # Required, e.g. abc123-nonprod
+  role: ''
+  authPath: auth/k8s-silver
+  namespace: platform-services
+  # KV v2 path. Empty: <role>/openfga.
+  secretPath: ''
+  # Required: the service account Vault's role trusts, e.g. abc123-vault
+  serviceAccountName: ''
+  # The injector's defaults (250m CPU request) don't fit small namespace quotas; the init-only agent needs little.
+  agentResources:
+    requests:
+      cpu: 10m
+      memory: 32Mi
+    limits:
+      cpu: 50m
+      memory: 64Mi
+
+# PR-level requests by default, which TEST and PROD inherit.
+resources:
+  requests:
+    cpu: 20m
+    memory: 64Mi
+  limits:
+    memory: 256Mi
+
+networkPolicy:
+  enabled: true
+  # Egress (charts/README.md, Network policies). An empty value keeps the OpenShift default from charts/common; setting
+  # it, or global.networkPolicy.<key> for the whole release, replaces that default.
+  # Namespace selector of the cluster DNS pods. Empty: openshift-dns (ports 5353 and 53).
+  dnsNamespaceSelector: {}
+  # HTTPS out of the cluster (Vault, for the Vault Agent init container), as [{ cidr, except, ports }]. Empty: TCP 443
+  # to any address outside the private, CGNAT and link-local ranges.
+  externalEgress: []
+
+podDisruptionBudget:
+  enabled: false
+  minAvailable: 1
+
+nodeSelector: {}
+tolerations: []
+affinity: {}

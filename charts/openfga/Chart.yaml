@@ -1,0 +1,10 @@
+apiVersion: v2
+name: openfga
+description: 'OpenFGA: the authorization service core-api asks about roles; reached only by core-api, data in its own database.'
+type: application
+version: 0.1.0
+appVersion: 'v1.23.1'
+dependencies:
+  - name: common
+    version: 0.1.0
+    repository: file://../common

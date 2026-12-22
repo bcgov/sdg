@@ -11,6 +11,8 @@ set:
   global.image.tag: pr-1
   keycloak.issuerUrl: https://keycloak.example.com/realms/portal
   keycloak.portalClientId: portal
+  vault.role: abc123-nonprod
+  vault.serviceAccountName: abc123-vault
 tests:
   - it: runs the core-api image with env from the ConfigMap
     template: templates/deployment.yaml
@@ -30,7 +32,82 @@ tests:
               name: sdg-core-api
       - equal:
           path: spec.template.spec.automountServiceAccountToken
-          value: false
+          value: true
+      - equal:
+          path: spec.template.spec.serviceAccountName
+          value: abc123-vault
+      - equal:
+          path: spec.template.spec.containers[0].command
+          value: [node, --env-file=/vault/secrets/core-api.env, --import=./dist/instrumentation.js, dist/main.js]
+
+  - it: renders OpenFGA's preshared key from Vault, default <role>/openfga (KTD6)
+    template: templates/deployment.yaml
+    asserts:
+      - equal:
+          path: spec.template.metadata.annotations["vault.hashicorp.com/agent-inject"]
+          value: 'true'
+      - equal:
+          path: spec.template.metadata.annotations["vault.hashicorp.com/agent-pre-populate-only"]
+          value: 'true'
+      - equal:
+          path: spec.template.metadata.annotations["vault.hashicorp.com/role"]
+          value: abc123-nonprod
+      - equal:
+          path: spec.template.metadata.annotations["vault.hashicorp.com/agent-inject-secret-core-api.env"]
+          value: abc123-nonprod/openfga
+      - matchRegex:
+          path: spec.template.metadata.annotations["vault.hashicorp.com/agent-inject-template-core-api.env"]
+          pattern: OPENFGA_PRESHARED_KEY='\{\{ index \.Data\.data "OPENFGA_PRESHARED_KEY" \}\}'
+
+  - it: reads the key from vault.secretPath when set
+    template: templates/deployment.yaml
+    set:
+      vault.secretPath: abc123-nonprod/test/openfga
+    asserts:
+      - equal:
+          path: spec.template.metadata.annotations["vault.hashicorp.com/agent-inject-secret-core-api.env"]
+          value: abc123-nonprod/test/openfga
+
+  - it: requires the Vault role and service account
+    template: templates/deployment.yaml
+    set:
+      vault.role: ''
+    asserts:
+      - failedTemplate:
+          errorMessage: vault.role is required
+
+  - it: sets up the OpenFGA store and model after migrating, with the Vault env file (KTD3)
+    template: templates/deployment.yaml
+    asserts:
+      - equal:
+          path: spec.template.spec.initContainers[1].name
+          value: authz-setup
+      - equal:
+          path: spec.template.spec.initContainers[1].image
+          value: ghcr.io/acme/sdg/core-api:pr-1
+      - equal:
+          path: spec.template.spec.initContainers[1].command
+          value: [node, --env-file=/vault/secrets/core-api.env, dist/authz-setup.js]
+      - contains:
+          path: spec.template.spec.initContainers[1].envFrom
+          content:
+            configMapRef:
+              name: sdg-core-api
+      - contains:
+          path: spec.template.spec.initContainers[1].env
+          content:
+            name: DATABASE_URL
+            valueFrom:
+              secretKeyRef:
+                name: sdg-postgres-pguser-core
+                key: uri
+
+  - it: points core-api at the release's OpenFGA
+    template: templates/configmap.yaml
+    asserts:
+      - equal:
+          path: data.OPENFGA_API_URL
+          value: http://sdg-openfga:8080
 
   - it: reads DATABASE_URL from the core login's Crunchy Secret
     template: templates/deployment.yaml

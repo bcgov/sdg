@@ -13,13 +13,17 @@ database: portal
 
 # One login per service, each owning the schema of its own name, which Postgres's default search_path
 # ("$user", public) resolves first; no login can use another's schema (init-sql.yaml). cron: true grants USAGE on the
-# cron schema, so the login can schedule its own jobs (the BFFs' session pruning).
+# cron schema, so the login can schedule its own jobs (the BFFs' session pruning). databases: the login's own databases
+# (PGO creates them and grants the login each); default [database]. openfga keeps OpenFGA's unqualified tables out of
+# the app database: PGO also adds a new entry to a live cluster, and the openfga chart creates its schema there.
 users:
   - name: core
   - name: portal
     cron: true
   - name: console
     cron: true
+  - name: openfga
+    databases: [openfga]
 
 instances:
   name: db
@@ -107,7 +111,7 @@ backups:
 networkPolicy:
   enabled: true
   # app.kubernetes.io/name of the pods (same release) allowed to connect on 5432.
-  clients: [core-api, portal-api, console-api]
+  clients: [core-api, portal-api, console-api, openfga]
   # Egress (charts/README.md, Network policies). An empty value keeps the OpenShift default from charts/common; setting
   # it, or global.networkPolicy.<key> for the whole release, replaces that default.
   # Namespace selector of the cluster DNS pods. Empty: openshift-dns (ports 5353 and 53).

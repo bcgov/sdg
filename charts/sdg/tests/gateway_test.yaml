@@ -20,6 +20,10 @@ set:
   console-api.vault.role: abc123-nonprod
   console-api.vault.secretPath: abc123-nonprod/console-api
   console-api.vault.serviceAccountName: abc123-vault
+  openfga.vault.role: abc123-nonprod
+  openfga.vault.serviceAccountName: abc123-vault
+  core-api.vault.role: abc123-nonprod
+  core-api.vault.serviceAccountName: abc123-vault
 tests:
   - it: global image settings reach gateway-api
     template: charts/gateway-api/templates/deployment.yaml
