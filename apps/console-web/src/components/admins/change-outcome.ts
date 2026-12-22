@@ -74,7 +74,7 @@ export function changeFailure(error: unknown, name: string, retry: () => void): 
       return {
         variant: 'danger',
         title: 'Something went wrong',
-        description: 'The change may not have been made. Reload the page to see the current console admins.',
+        description: 'The change may not have been made. Reload the page to see whether they are a console admin.',
         reload: true,
       };
     default:

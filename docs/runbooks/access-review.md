@@ -54,8 +54,9 @@ an automated agent: the review reads, and may change, access in OpenShift, GitHu
        node --env-file=/vault/secrets/core-api.env dist/authz-reconcile.js
      ```
 
-     Exit 0 means OpenFGA matches the history. A `pending` row or a difference that is gone on a second run was a
-     change in flight. A `tuple-without-grant` (a role held in OpenFGA with no applied history row) means someone
+     Exit 0 means OpenFGA matches the history. The command first settles any `pending` row older than 30 seconds
+     (a change whose write OpenFGA never confirmed) from what OpenFGA holds, and its summary says how many it settled.
+     A `pending` row it still lists, or a difference that is gone on a second run, was a change in flight. A `tuple-without-grant` (a role held in OpenFGA with no applied history row) means someone
      changed OpenFGA outside core-api ([privileged access](../privileged-access.md#granting-console-admin-outside-the-console)):
      handle it as an incident ([incident response](./incident-response.md)). Any other difference gets a follow-up
      ticket.

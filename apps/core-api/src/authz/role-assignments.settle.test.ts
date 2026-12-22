@@ -50,6 +50,15 @@ describe('RoleAssignmentsService settling stale rows', () => {
     await database.db.delete(roleAssignmentEvents);
   });
 
+  it('Should mark the row failed but answer unavailable when the write never reached OpenFGA', async () => {
+    vi.spyOn(fga, 'write').mockResolvedValueOnce('unavailable');
+
+    const result = await service.grant({ role: 'console-admin', principalId: BOB, actor: ADA_ACTOR, reason: 'x' });
+
+    expect(result).toEqual({ outcome: 'unavailable' });
+    expect(await rows()).toMatchObject([{ status: 'failed', settledAt: expect.any(Date) }]);
+  });
+
   it('Should record a grant whose unconfirmed write commits late as applied, not failed', async () => {
     vi.spyOn(Logger.prototype, 'error').mockImplementation(() => undefined);
     fga.queueWrites('lost');

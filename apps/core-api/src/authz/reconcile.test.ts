@@ -139,7 +139,7 @@ describe('authz reconcile', () => {
 
     const [admins] = await reconcile(database.db, client);
 
-    expect(admins).toEqual({ role: 'console-admin', status: 'ok', tuples: 2, grants: 2, differences: [] });
+    expect(admins).toEqual({ role: 'console-admin', status: 'ok', settled: 0, tuples: 2, grants: 2, differences: [] });
   });
 
   it('Should exit 1 and say so when OpenFGA is unavailable', async () => {

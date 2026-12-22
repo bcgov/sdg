@@ -8,19 +8,23 @@ import type { Database } from '../database/database.module.js';
 import type { AuthzClient } from './openfga.client.js';
 import { roleRows } from './role-assignment-records.js';
 import { holdersFilter, objectOf, principalIdOf, ROLE_NAMES, ROLES, userOf, type RoleName } from './roles.js';
+import { settleStalePending } from './settle-pending.js';
 
 export const USAGE = `Usage:
   authz-reconcile
   authz-reconcile --help
 
 Compares the roles OpenFGA holds with the role history (R16), for every role: a tuple is expected exactly when the
-person's latest applied history row for that role is a grant. Read-only: it changes neither OpenFGA nor the history.
+person's latest applied history row for that role is a grant. It never changes OpenFGA. First it settles each
+pending history row older than 30 seconds from what OpenFGA holds, under the same lock a change takes, as the next
+change to that person or role would: a grant or revoke whose write was never confirmed becomes applied or failed.
 
 Prints a tab-separated table of differences (columns kind, role, principal, event, detail), only when there are
 any, then one summary line per role. The kinds:
   tuple-without-grant  OpenFGA holds the tuple, but the person's latest applied history row is not a grant
   grant-without-tuple  the person's latest applied history row is a grant (the event), but OpenFGA has no tuple
-  pending              a grant or revoke OpenFGA has not confirmed (the event); that person is not compared otherwise
+  pending              a grant or revoke made in the last 30 seconds, still in flight (the event); that person is
+                       not compared otherwise
 A difference that is gone on a second run was a change in flight.
 
 Exit codes: 0 no differences; 1 differences found, or OpenFGA unavailable (nothing compared for that role);
@@ -42,7 +46,7 @@ export interface Difference {
 }
 
 export type RoleReport =
-  | { role: RoleName; status: 'ok'; tuples: number; grants: number; differences: Difference[] }
+  | { role: RoleName; status: 'ok'; settled: number; tuples: number; grants: number; differences: Difference[] }
   | { role: RoleName; status: 'unavailable' };
 
 export interface ReconcileDeps {
@@ -81,8 +85,13 @@ function pending(db: Database, role: RoleName): Promise<(HistoryRow & { createdA
     .orderBy(asc(roleAssignmentEvents.id));
 }
 
-/** Compares one role's tuples with its history. People with a pending row are reported as pending only. */
+/**
+ * Settles the role's stale pending rows from OpenFGA (as the next change to them would), then compares its tuples with
+ * its history. People with a pending row still in its fresh window are reported as pending only.
+ */
 export async function reconcileRole(db: Database, client: AuthzClient, role: RoleName): Promise<RoleReport> {
+  const settled = await settleStalePending(db, client, role);
+  if (settled === 'unavailable') return { role, status: 'unavailable' };
   const [read, applied, unconfirmed] = await Promise.all([
     client.read(holdersFilter(role)),
     latestApplied(db, role),
@@ -125,7 +134,7 @@ export async function reconcileRole(db: Database, client: AuthzClient, role: Rol
       detail: `${row.action} recorded ${row.createdAt.toISOString()}, not yet confirmed by OpenFGA`,
     })),
   ];
-  return { role, status: 'ok', tuples: read.tuples.length, grants: grants.size, differences };
+  return { role, status: 'ok', settled, tuples: read.tuples.length, grants: grants.size, differences };
 }
 
 /** Every role of this release, compared concurrently. */
@@ -139,7 +148,8 @@ function summary(report: RoleReport): string {
   if (report.status === 'unavailable') return `${label(report.role)}: OpenFGA unavailable, not compared`;
   const count = report.differences.length;
   const outcome = count === 0 ? 'no differences' : `${count} difference${count === 1 ? '' : 's'}`;
-  return `${label(report.role)}: ${report.tuples} tuple(s) in OpenFGA, ${report.grants} applied grant(s) compared; ${outcome}`;
+  const settled = report.settled > 0 ? `; settled ${report.settled} stale pending row(s) from OpenFGA` : '';
+  return `${label(report.role)}: ${report.tuples} tuple(s) in OpenFGA, ${report.grants} applied grant(s) compared; ${outcome}${settled}`;
 }
 
 export type ReconcileArgs = { mode: 'run' } | { mode: 'help' } | { mode: 'invalid'; problem: string };

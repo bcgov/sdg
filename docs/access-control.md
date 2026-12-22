@@ -71,11 +71,12 @@ IDIR name.
   username and a reason, and grants only to someone who has signed in to the console at least once
   ([cutover runbook](./runbooks/openfga-cutover.md)). Nobody is granted before they have signed in.
 - **History first.** Every grant and revoke writes a row in `core.role_assignment_events` (who, which role, actor,
-  reason, time) as `pending` before OpenFGA changes, then marks it `applied` or `failed`. A change that can't be recorded
-  is not made. Granting a role already held, or revoking one not held, changes nothing and writes no row. The rows have
+  reason, time) as `pending` before OpenFGA changes, then marks it `applied` or `failed`. When OpenFGA doesn't confirm the
+  write, the row stays `pending` (the caller gets a 503) until the next change to that role, or `authz-reconcile`,
+  settles it from what OpenFGA holds once it is 30 seconds old. A change that can't be recorded is not made. Granting a role already held, or revoking one not held, changes nothing and writes no row. The rows have
   no foreign keys, so they outlive deleted principals. The console's Role History page and each person's page show them.
-- **Reconciliation.** `dist/authz-reconcile.js` compares the tuples in OpenFGA with the history and reports any
-  difference; the [access review](./runbooks/access-review.md) runs it in TEST and PROD.
+- **Reconciliation.** `dist/authz-reconcile.js` settles stale `pending` rows from OpenFGA, then compares the tuples in
+  OpenFGA with the history and reports any difference; the [access review](./runbooks/access-review.md) runs it in TEST and PROD.
 - **Fail closed.** When OpenFGA can't answer, a request that needs a role is 503, and a sign-in creates no session.
 - **`consoleSignedInAt`** (on each identity) records every console sign-in, refused ones included, so a refused person
   can be found and granted. It does not mean the person is an admin.

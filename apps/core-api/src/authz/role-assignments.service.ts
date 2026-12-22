@@ -175,7 +175,8 @@ export class RoleAssignmentsService {
       return { outcome: 'unavailable' };
     }
     const [settled] = await settle(this.db, [event.id], status);
-    if (status === 'failed') return { outcome: 'failed' };
+    // A write that never reached OpenFGA changed nothing: the row is failed, but the caller hears unavailable (503).
+    if (status === 'failed') return { outcome: written === 'unavailable' ? 'unavailable' : 'failed' };
     return { outcome: 'changed', event: toRoleEventView(settled ?? { ...event, status }, subjectName) };
   }
 

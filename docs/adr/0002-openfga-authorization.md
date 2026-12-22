@@ -73,7 +73,9 @@ Keycloak `admin` role is no longer read, with no import of its holders.
 ## Notes
 
 - **History first.** core-api's `RoleAssignmentsService` takes an advisory lock, records the row as `pending`, writes
-  to OpenFGA, then marks the row `applied` or `failed`; an unknown outcome is settled from an OpenFGA read. A grant or
+  to OpenFGA, then marks the row `applied` or `failed`. An unknown outcome is `applied` when a re-read shows the
+  change; otherwise the row stays `pending`, and once it is 30 seconds old the next change under the same lock, or
+  `authz-reconcile`, settles it from an OpenFGA read. A grant or
   revoke that changes nothing writes no row. This was chosen over changing OpenFGA first and undoing it, and over a
   worker that applies history, so a crash can't leave an unrecorded change.
 - **Guards check derived relations** (`can_access`) on `user:<principalId>`, never an email or IDIR name.
