@@ -105,6 +105,11 @@ and path, in the same order.
 | `PUT /api/v1/console/feature-flags/:key/overrides/:principalId`    | Console        | Console BFF             | 401  |  403   |       403       |   403   |  ✅   | 403 |  403   |
 | `DELETE /api/v1/console/feature-flags/:key/overrides/:principalId` | Console        | Console BFF             | 401  |  403   |       403       |   403   |  ✅   | 403 |  403   |
 | `POST /api/v1/console/people/search`                               | Console        | Console BFF             | 401  |  403   |       403       |   403   |  ✅   | 403 |  403   |
+| `GET /api/v1/console/people/:principalId`                          | Console        | Console BFF             | 401  |  403   |       403       |   403   |  ✅   | 403 |  403   |
+| `GET /api/v1/console/admins`                                       | Console        | Console BFF             | 401  |  403   |       403       |   403   |  ✅   | 403 |  403   |
+| `PUT /api/v1/console/admins/:principalId`                          | Console        | Console BFF             | 401  |  403   |       403       |   403   |  ✅   | 403 |  403   |
+| `DELETE /api/v1/console/admins/:principalId`                       | Console        | Console BFF             | 401  |  403   |       403       |   403   |  ✅   | 403 |  403   |
+| `GET /api/v1/console/role-history`                                 | Console        | Console BFF             | 401  |  403   |       403       |   403   |  ✅   | 403 |  403   |
 | `GET /api/v1/console/service-clients`                              | Console        | Console BFF             | 401  |  403   |       403       |   403   |  ✅   | 403 |  403   |
 | `POST /api/v1/console/service-clients`                             | Console        | Console BFF             | 401  |  403   |       403       |   403   |  ✅   | 403 |  403   |
 | `GET /api/v1/console/service-clients/history`                      | Console        | Console BFF             | 401  |  403   |       403       |   403   |  ✅   | 403 |  403   |

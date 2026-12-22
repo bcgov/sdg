@@ -1,6 +1,8 @@
 import { FEATURE_FLAG_AUDIENCES } from '@repo/database';
 import { z } from 'zod';
 
+import { roleNameSchema } from '../authz/authz.schemas.js';
+
 /** POST /internal/principals/login: the principal, and the profile the BFF keeps in its session for /api/auth/me. */
 export const loginResponseSchema = z.object({
   principalId: z.uuid(),
@@ -46,3 +48,25 @@ export const peopleSearchResultSchema = z.object({
   more: z.boolean(),
 });
 export type PeopleSearchResult = z.infer<typeof peopleSearchResultSchema>;
+
+/** The roles a person holds now, from OpenFGA, or `unavailable` when it could not answer (KTD13). */
+export const personRolesSchema = z.discriminatedUnion('status', [
+  z.object({ status: z.literal('ok'), held: z.array(roleNameSchema) }),
+  z.object({ status: z.literal('unavailable') }),
+]);
+export type PersonRoles = z.infer<typeof personRolesSchema>;
+
+/**
+ * GET /api/v1/console/people/:principalId (R18): details, the latest sign-in through each app (null if never), and the
+ * roles held now. Their history is `GET /api/v1/console/role-history?principalId=`.
+ */
+export const personDetailSchema = z.object({
+  principalId: z.uuid(),
+  displayName: z.string(),
+  email: z.string().nullable(),
+  createdAt: z.iso.datetime(),
+  portalSignedInAt: z.iso.datetime().nullable(),
+  consoleSignedInAt: z.iso.datetime().nullable(),
+  roles: personRolesSchema,
+});
+export type PersonDetail = z.infer<typeof personDetailSchema>;
