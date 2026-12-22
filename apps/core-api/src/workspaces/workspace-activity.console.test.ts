@@ -1,3 +1,4 @@
+import { roleAssignmentEvents } from '@repo/database';
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 
 import { createTestApp, type SignedIn, type TestApp } from '../testing/app.js';
@@ -6,7 +7,7 @@ import { createWorkspace, resetWorkspaces, signInStaff, WORKSPACES } from '../te
 interface Item {
   source: 'workspace' | 'role';
   cursor: string;
-  event: { kind?: string; action?: string; role?: string };
+  event: { kind?: string; action?: string; role?: string; status?: string };
 }
 
 const label = ({ source, event }: Item) => (source === 'workspace' ? event.kind : `${event.action} ${event.role}`);
@@ -15,6 +16,7 @@ describe('Workspace Activity /api/v1/console/workspaces/:workspaceId/activity (R
   let t: TestApp;
   let admin: SignedIn;
   let workspaceId: string;
+  let alexId: string;
 
   const activity = (query = '', id = workspaceId) =>
     t.http().get(`${WORKSPACES}/${id}/activity${query}`).set('Authorization', `Bearer ${admin.token}`);
@@ -33,6 +35,7 @@ describe('Workspace Activity /api/v1/console/workspaces/:workspaceId/activity (R
       signInStaff(t, 'idir-activity-priya'),
       signInStaff(t, 'idir-activity-alex'),
     ]);
+    alexId = alex.principalId;
     workspaceId = await createWorkspace(t, admin.token, 'Housing Supports', priya.principalId);
     const rename = { name: 'Housing Help' };
     await t.http().patch(`${WORKSPACES}/${workspaceId}`).set('Authorization', `Bearer ${admin.token}`).send(rename);
@@ -63,6 +66,29 @@ describe('Workspace Activity /api/v1/console/workspaces/:workspaceId/activity (R
     expect(second.body.older).toBeNull();
     const back = await activity(`?limit=2&after=${second.body.newer}`);
     expect(back.body.items.map(label)).toEqual(['grant workspace-editor', 'renamed']);
+  });
+
+  it('Should show a failed role change as unconfirmed and hide an abandoned one', async () => {
+    const onWorkspace = { subjectPrincipalId: alexId, objectType: 'workspace', objectId: workspaceId } as const;
+    await t.database.db.insert(roleAssignmentEvents).values([
+      { ...onWorkspace, relation: 'viewer', action: 'grant', status: 'failed', actorKind: 'system' },
+      { ...onWorkspace, relation: 'editor', action: 'revoke', status: 'abandoned', actorKind: 'system' },
+    ]);
+
+    const all = await activity();
+    expect(all.body.items.map(label)).toEqual([
+      'grant workspace-viewer',
+      'grant workspace-editor',
+      'renamed',
+      'grant workspace-admin',
+      'created',
+    ]);
+    expect(all.body.items[0].event.status).toBe('unconfirmed');
+    const first = await activity('?limit=1');
+    expect(first.body.newer).toBeNull();
+    const back = await activity(`?limit=1&after=${all.body.items[1].cursor}`);
+    expect(back.body.items.map(label)).toEqual(['grant workspace-viewer']);
+    expect([back.body.older, back.body.newer]).toEqual([back.body.items[0].cursor, null]);
   });
 
   it('Should answer 400 to a malformed cursor or both cursors, and 404 for no such workspace', async () => {

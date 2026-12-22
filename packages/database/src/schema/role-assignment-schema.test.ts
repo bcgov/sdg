@@ -54,7 +54,7 @@ describe('role assignment schema', () => {
         expect(columns.get(name)?.notNull).toBe(false);
       }
       expectTypeOf<RoleAssignmentEvent['action']>().toEqualTypeOf<'grant' | 'revoke'>();
-      expectTypeOf<RoleAssignmentEvent['status']>().toEqualTypeOf<'pending' | 'applied' | 'failed'>();
+      expectTypeOf<RoleAssignmentEvent['status']>().toEqualTypeOf<'pending' | 'applied' | 'failed' | 'abandoned'>();
       expectTypeOf<RoleAssignmentEvent['actorKind']>().toEqualTypeOf<'principal' | 'system' | 'bootstrap'>();
       expectTypeOf<RoleAssignmentEvent['actorPrincipalId']>().toEqualTypeOf<string | null>();
       expectTypeOf<RoleAssignmentEvent['settledAt']>().toEqualTypeOf<Date | null>();
@@ -63,7 +63,7 @@ describe('role assignment schema', () => {
     it('Should have no foreign key and check the action, status, actor kind and actor principal (KTD7)', () => {
       expect(config.foreignKeys).toEqual([]);
       expect(ROLE_ASSIGNMENT_ACTIONS).toEqual(['grant', 'revoke']);
-      expect(ROLE_ASSIGNMENT_STATUSES).toEqual(['pending', 'applied', 'failed']);
+      expect(ROLE_ASSIGNMENT_STATUSES).toEqual(['pending', 'applied', 'failed', 'abandoned']);
       expect(ROLE_ASSIGNMENT_ACTOR_KINDS).toEqual(['principal', 'system', 'bootstrap']);
       expect(config.checks.map((check) => check.name)).toEqual([
         'role_assignment_events_action_check',
@@ -73,9 +73,16 @@ describe('role assignment schema', () => {
       ]);
     });
 
-    it('Should index a person’s history by id and the pending rows per tuple', () => {
+    it('Should index a person’s history by id, an object’s history by time and the pending rows per tuple', () => {
       expect(indexColumns(findIndex(config, 'role_assignment_events_subject_id_idx'))).toEqual([
         'subject_principal_id',
+        'id',
+      ]);
+      // A workspace's Activity: its rows newest first by (created_at, id).
+      expect(indexColumns(findIndex(config, 'role_assignment_events_object_created_at_idx'))).toEqual([
+        'object_type',
+        'object_id',
+        'created_at',
         'id',
       ]);
       const pending = findIndex(config, 'role_assignment_events_pending_idx');

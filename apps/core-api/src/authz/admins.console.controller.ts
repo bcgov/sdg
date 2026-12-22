@@ -29,11 +29,11 @@ import {
   ApiTags,
   ApiUnauthorizedResponse,
 } from '@nestjs/swagger';
-import { z } from 'zod';
 
 import { PlatformGuard } from '../auth/audience.guards.js';
 import type { Caller } from '../auth/caller.js';
 import { CurrentCaller } from '../auth/current-caller.decorator.js';
+import { idParam } from '../common/id-schema.js';
 import { InjectDatabase, type Database } from '../database/database.module.js';
 import { PrincipalsService } from '../principals/principals.service.js';
 import { listAdmins } from './admins.query.js';
@@ -50,7 +50,7 @@ import {
 import { RoleAssignmentsService, type RoleActor, type RoleChangeResult } from './role-assignments.service.js';
 import { AUTHZ_UNAVAILABLE_MESSAGE } from './roles.js';
 
-const principalIdParam = { schema: z.uuid() };
+const principalIdParam = idParam;
 
 /** A refusal in Nest's error shape plus the machine-readable `reason` console-web reads. */
 function refusal(statusCode: 403 | 409 | 500, reason: string, message: string): HttpException {

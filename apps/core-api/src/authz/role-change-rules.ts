@@ -1,4 +1,5 @@
-import type { RoleAssignmentAction, WorkspaceMember } from '@repo/database';
+import { workspaces, type RoleAssignmentAction, type WorkspaceMember } from '@repo/database';
+import { eq } from 'drizzle-orm';
 
 import type { AuthzClient, TupleKey } from './openfga.client.js';
 import { settleStale, type PendingRow, type RoleChange } from './role-assignment-records.js';
@@ -70,6 +71,13 @@ async function checkActor(decision: Decision, may: () => Promise<boolean | 'unav
   return allowed ? decision : { kind: 'refused', reason: 'actor-role-required' };
 }
 
+/** Whether the workspace is archived in the tables, read under its lock. */
+async function isArchived(tx: Transaction, workspaceId: string): Promise<boolean> {
+  const [row] = await tx.select({ status: workspaces.status }).from(workspaces).where(eq(workspaces.id, workspaceId));
+  return row?.status === 'archived';
+}
+
+/** A workspace role: refused while the workspace is archived (it is read-only), then decided from its members. */
 async function decideWorkspace(
   tx: Transaction,
   client: AuthzClient,
@@ -77,8 +85,10 @@ async function decideWorkspace(
   change: RoleChange & { role: WorkspaceRoleName },
   stale: PendingRow[],
 ): Promise<Decided> {
-  const members = await memberRows(tx, targetObjectId(change));
+  const workspaceId = targetObjectId(change);
+  const [members, archived] = await Promise.all([memberRows(tx, workspaceId), isArchived(tx, workspaceId)]);
   await settleStaleRows(tx, client, change, stale, null);
+  if (archived) return { kind: 'refused', reason: 'workspace-archived' };
   const member = members.find(({ principalId }) => principalId === change.principalId);
   const admins = members.filter(({ state, role }) => state === 'active' && role === 'admin').length;
   const decision = decideMember(action, change.role, member, admins);

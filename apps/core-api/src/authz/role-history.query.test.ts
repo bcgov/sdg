@@ -33,6 +33,8 @@ describe('readRoleHistory', () => {
         row({ status: 'failed' }),
         row({ action: 'revoke', status: 'pending' }),
         row({ actorKind: 'bootstrap', actorName: 'oper', reason: 'first admin' }),
+        // From before the tables, when `failed` meant nothing changed: migration 0005 marked it abandoned.
+        row({ action: 'revoke', status: 'abandoned' }),
       ])
       .returning({ id: roleAssignmentEvents.id });
     ids = inserted.map(({ id }) => id);
@@ -81,6 +83,16 @@ describe('readRoleHistory', () => {
     const back = await readRoleHistory(database.db, { limit: 1, after: second.newer ?? 0 });
     expect(back.items.map(({ id }) => id)).toEqual([ids[3]]);
     expect(back).toMatchObject({ older: ids[3], newer: ids[3] });
+  });
+
+  it('Should hide abandoned rows from every page and from the older and newer links', async () => {
+    const newest = await readRoleHistory(database.db, { limit: 1, after: ids[3] ?? 0 });
+    expect(newest.items.map(({ id }) => id)).toEqual([ids[4]]);
+    expect(newest).toMatchObject({ older: ids[4], newer: null });
+
+    const before = await readRoleHistory(database.db, { limit: 20, principalId: ADA, before: ids[5] ?? 0 });
+    expect(before.items.map(({ id }) => id)).toEqual([ids[4], ids[3], ids[2], ids[0]]);
+    expect(before).toMatchObject({ older: null, newer: null });
   });
 
   it('Should filter by principalId', async () => {

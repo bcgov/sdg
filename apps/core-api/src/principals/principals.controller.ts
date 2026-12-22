@@ -27,7 +27,7 @@ import { ConsoleGate } from '../auth/console-gate.js';
 import { CurrentCaller } from '../auth/current-caller.decorator.js';
 import { warnOnTokenProfileClaims } from '../auth/profile-claims.js';
 import { UserinfoClient } from '../auth/userinfo.client.js';
-import { RoleAssignmentsService, type RoleChange } from '../authz/role-assignments.service.js';
+import { RoleAssignmentsService, type RoleChange, type RoleChangeResult } from '../authz/role-assignments.service.js';
 import type { GlobalRoleName } from '../authz/roles.js';
 import { loginResponseSchema, type LoginResponse } from './principals.schemas.js';
 import { PrincipalsService } from './principals.service.js';
@@ -36,6 +36,8 @@ import { PrincipalsService } from './principals.service.js';
 export const GRANT_IN_PROGRESS_RETRY_MS = 500;
 
 const UNAVAILABLE_MESSAGE = 'Sign-in is temporarily unavailable';
+
+const isHeld = ({ outcome }: RoleChangeResult): boolean => outcome === 'changed' || outcome === 'unchanged';
 
 /**
  * The BFFs' sign-in step: after the code exchange, the BFF sends the fresh access token and core-api creates or
@@ -84,26 +86,44 @@ export class PrincipalsController {
     const profile = await readCallerProfile(this.userinfo, caller, this.logger, UNAVAILABLE_MESSAGE);
     const { principalId } = await this.principals.upsertFromLogin(profile, caller.kind);
     if (caller.kind === 'console-user') {
-      await this.grantAtSignIn('console-staff', principalId);
+      await this.grantStaffAtSignIn(principalId);
       await this.gate.admitPrincipal(principalId);
     } else {
-      await this.grantAtSignIn('portal-user', principalId);
+      this.requireHeld('portal-user', principalId, await this.grantAtSignIn('portal-user', principalId));
     }
     return { principalId, name: profile.name, email: profile.email };
   }
 
-  /**
-   * Grants the app's sign-in role as the system; asks once more after a short wait when it is in progress.
-   * Anything but held is 503.
-   */
-  private async grantAtSignIn(role: GlobalRoleName, principalId: string): Promise<void> {
+  /** Grants the app's sign-in role as the system; asks once more after a short wait when it is in progress. */
+  private async grantAtSignIn(role: GlobalRoleName, principalId: string): Promise<RoleChangeResult> {
     const change: RoleChange = { role, principalId, actor: { kind: 'system' } };
-    let result = await this.roles.grant(change);
-    if (result.outcome === 'in-progress') {
-      await sleep(GRANT_IN_PROGRESS_RETRY_MS);
-      result = await this.roles.grant(change);
+    const result = await this.roles.grant(change);
+    if (result.outcome !== 'in-progress') return result;
+    await sleep(GRANT_IN_PROGRESS_RETRY_MS);
+    return this.roles.grant(change);
+  }
+
+  /**
+   * Console staff at a console sign-in. A console admin needs no staff role, so when it isn't confirmed (a saved
+   * grant is pushed later by the sync job) they still sign in; anyone else is 503.
+   */
+  private async grantStaffAtSignIn(principalId: string): Promise<void> {
+    const result = await this.grantAtSignIn('console-staff', principalId);
+    if (isHeld(result) || !(await this.gate.holdsConsoleAdmin(principalId))) {
+      this.requireHeld('console-staff', principalId, result);
+      return;
     }
-    if (result.outcome === 'changed' || result.outcome === 'unchanged') return;
+    this.logger.warn({
+      msg: 'Signed a console admin in although their console staff grant could not be confirmed',
+      principalId,
+      role: 'console-staff',
+      outcome: result.outcome,
+    });
+  }
+
+  /** 503 unless the sign-in role is held. */
+  private requireHeld(role: GlobalRoleName, principalId: string, result: RoleChangeResult): void {
+    if (isHeld(result)) return;
     this.logger.warn({
       msg: 'Refused a sign-in: its role grant could not be confirmed',
       principalId,

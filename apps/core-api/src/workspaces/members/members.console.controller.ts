@@ -28,14 +28,14 @@ import {
   ApiTags,
   ApiUnauthorizedResponse,
 } from '@nestjs/swagger';
-import { z } from 'zod';
 
 import type { Caller } from '../../auth/caller.js';
 import { CurrentCaller } from '../../auth/current-caller.decorator.js';
 import type { RoleActor } from '../../authz/role-assignments.service.js';
 import { AUTHZ_UNAVAILABLE_MESSAGE } from '../../authz/roles.js';
+import { idParam } from '../../common/id-schema.js';
 import { PrincipalsService } from '../../principals/principals.service.js';
-import { WorkspaceManageGuard, WorkspaceViewGuard } from '../workspace.guard.js';
+import { refuse, WorkspaceManageGuard, WorkspaceViewGuard } from '../workspace.guard.js';
 import { workspaceIdParam } from '../workspaces.schemas.js';
 import { WorkspacesService } from '../workspaces.service.js';
 import {
@@ -56,7 +56,7 @@ import {
 } from './members.schemas.js';
 import { MembersService, type MemberChangeResult } from './members.service.js';
 
-const principalIdParam = { schema: z.uuid() };
+const principalIdParam = idParam;
 
 const refusal = (statusCode: 403 | 409, reason: string, message: string): HttpException =>
   statusCode === 403
@@ -69,6 +69,7 @@ const SAVED: ReadonlySet<string> = new Set(['changed', 'pending', 'failed']);
 /** The exception a change that saved nothing answers with. */
 function refusalOf(result: MemberChangeResult['result']): HttpException {
   if (result.outcome === 'refused') {
+    if (result.reason === 'workspace-archived') return refuse(result.reason);
     if (result.reason === 'last-admin') return refusal(409, result.reason, 'A workspace needs at least one admin');
     if (result.reason === 'not-console-principal') {
       return refusal(409, result.reason, 'Only a person who has signed in to the console can be added');

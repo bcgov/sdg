@@ -78,8 +78,11 @@ name.
 A person holds at most one role per workspace; admin includes editor and editor includes viewer. Console admins act as
 admin of every workspace (`workspace:<id>#platform@console:sdg`, `admin from platform`) without being in its member
 list, and don't count toward its last admin. An archived workspace has an `archived` tuple: its members keep their
-roles but can't open it, and console admins can read it (`can_view_archived`). Workspace roles go only to people who
-have signed in to the console.
+roles but can't open it, and console admins can read it (`can_view_archived`). It is read-only from
+`workspaces.status`, read under the workspace's lock, even before OpenFGA has the tuple: an edit or any membership
+change (leaving included) is 403 `workspace-archived`, and only Restore applies. Workspace roles go only to people who
+have signed in to the console. A console admin needs no staff role, so when their console staff grant can't be
+confirmed at sign-in they still sign in (the sync job pushes the saved grant); anyone else is 503.
 
 - **Only these grant a role.** No route grants console admin without a console admin caller, or a workspace role without
   a console admin or that workspace's admin. `grant-admin` (`dist/grant-admin.js` in the core-api image) runs in a
@@ -93,7 +96,8 @@ have signed in to the console.
   OpenFGA. A history row is `applied` once OpenFGA has it, and `failed` when the push didn't land: the change is saved in
   SDG but not yet in OpenFGA, and the console shows it as unconfirmed (access pending, or removal pending with the old
   access kept) until the sync job pushes it. A push whose outcome is unknown stays `pending` until it is settled from
-  what OpenFGA holds once it is 30 seconds old. A change that can't be saved is not made. Granting a role already held,
+  what OpenFGA holds once it is 30 seconds old. Rows that were `failed` before migration 0005, when `failed` meant the
+  change never happened, are `abandoned`: kept, never shown or pushed. A change that can't be saved is not made. Granting a role already held,
   or revoking one not held, changes nothing and writes no row. The history rows have no foreign keys, so they outlive
   deleted principals. The console's Role History page, each person's page and a workspace's Activity show them.
 - **Sync job.** A core-api CronJob runs `dist/authz-reconcile.js --repair` every 5 minutes: it pushes pending rows
@@ -229,7 +233,8 @@ workspace refuses its members (403 `workspace-archived`), and an admin whose own
 manage it (403 `workspace-role-insufficient`). The member routes read and change only the memberships of the
 workspace in the path (`:principalId` names a member of it; leaving removes the caller's own), and their people
 search returns only people who have signed in to the console, never residents. Console admins act as admin on every
-workspace, and read an archived one read-only. The other routes that take an object id (`:key`, `:principalId`,
+workspace, and read an archived one read-only. Workspace and principal ids are lowercased as they are parsed, so an
+id in another case names the same lock, rows and tuples. The other routes that take an object id (`:key`, `:principalId`,
 `:clientId`, and `:workspaceId` behind `Platform`) are console-admin routes, where console admins manage every object
 by design. Resident-facing routes (`/api/v1/portal/*`, `/api/v1/shared/*`) take no object id: each answers for the
 caller's own principal, found from the token.

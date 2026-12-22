@@ -72,16 +72,23 @@ export class MembersService {
     });
   }
 
-  /** Removes the member's role, or the caller's own when they leave; 404 `not-member` when there is none. */
+  /**
+   * Removes the member's role, or the caller's own when they leave, whichever role they hold when the workspace's
+   * lock is taken; 404 `not-member` when there is none.
+   */
   async remove(workspaceId: string, principalId: string, actor: RoleActor): Promise<MemberChangeResult> {
-    const current = await this.row(this.db, workspaceId, principalId);
-    if (!current) throw notMember();
-    const result = await this.roles.revoke({
-      role: workspaceRoleOf(current.role),
+    const setup = async (tx: Transaction) => {
+      await lockRoleChange(tx, workspaceLockKey(workspaceId));
+      const current = await this.row(tx, workspaceId, principalId);
+      if (!current) throw notMember();
+      return current.role;
+    };
+    const { result } = await this.roles.revokeWith(setup, (role) => ({
+      role: workspaceRoleOf(role),
       principalId,
       objectId: workspaceId,
       actor,
-    });
+    }));
     return { result, member: await readMember(this.db, workspaceId, principalId) };
   }
 

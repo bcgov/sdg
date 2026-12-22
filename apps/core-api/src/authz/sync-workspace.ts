@@ -39,7 +39,7 @@ export const isWorkspaceTuple = ({ relation }: TupleKey): boolean =>
 
 export type WorkspaceSyncResult =
   | { status: 'pushed'; changes: TupleChanges }
-  | { status: 'matched' | 'skipped' | 'gone' | 'unavailable' };
+  | { status: 'matched' | 'skipped' | 'gone' | 'refused' | 'unavailable' };
 
 /** The workspace's lock (`core-api:workspace:<id>`): every membership change and status change takes it. */
 export const workspaceLockKey = (workspaceId: string): string =>
@@ -48,7 +48,8 @@ export const workspaceLockKey = (workspaceId: string): string =>
 /**
  * Brings a workspace's `platform` and `archived` tuples in line with `workspaces.status`, under the workspace's
  * lock, re-reading the row there. Skips a workspace changed within the fresh window. Records each tuple it changed as
- * a `sync-repaired` workspace event and marks the workspace synced.
+ * a `sync-repaired` workspace event and marks the workspace synced. `refused`: OpenFGA refused the write (4xx), so
+ * the workspace stays pending; `unavailable`: it didn't answer or confirm it.
  */
 export function syncWorkspace(db: Database, client: AuthzClient, workspaceId: string): Promise<WorkspaceSyncResult> {
   return db.transaction(async (tx): Promise<WorkspaceSyncResult> => {
@@ -67,9 +68,9 @@ export function syncWorkspace(db: Database, client: AuthzClient, workspaceId: st
     if (read.status !== 'ok') return { status: 'unavailable' };
     const changes = missingChanges(read.tuples.filter(isWorkspaceTuple), workspaceTuples(row));
     const { writes = [], deletes = [] } = changes;
-    if (writes.length + deletes.length > 0 && (await client.write(changes)) !== 'applied') {
-      return { status: 'unavailable' };
-    }
+    const written = writes.length + deletes.length > 0 ? await client.write(changes) : 'applied';
+    if (written === 'refused') return { status: 'refused' };
+    if (written !== 'applied') return { status: 'unavailable' };
     const events = [
       ...deletes.map((tuple) => ({ before: tupleKey(tuple), after: null })),
       ...writes.map((tuple) => ({ before: null, after: tupleKey(tuple) })),

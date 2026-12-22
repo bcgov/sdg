@@ -1,6 +1,7 @@
 import { WORKSPACE_ROLES } from '@repo/database';
 import { z } from 'zod';
 
+import { idSchema } from '../../common/id-schema.js';
 import { numberedPageSchema, numberedQuerySchema } from '../../common/list-query.js';
 
 const roleSchema = z.enum(WORKSPACE_ROLES);
@@ -34,7 +35,7 @@ export const memberPageSchema = numberedPageSchema(memberSchema).extend({ readOn
 export type MemberPage = z.infer<typeof memberPageSchema>;
 
 /** POST …/members: whom to add, and their role, viewer unless chosen. */
-export const addMemberBodySchema = z.object({ principalId: z.uuid(), role: roleSchema.default('viewer') });
+export const addMemberBodySchema = z.object({ principalId: idSchema, role: roleSchema.default('viewer') });
 export type AddMemberBody = z.output<typeof addMemberBodySchema>;
 
 /** PUT …/members/:principalId: the member's new role. */

@@ -42,17 +42,25 @@ const IN_FLIGHT_POLL_MS = 100;
 
 export type { RoleActor, RoleChange } from './role-assignment-records.js';
 
+/** A change `setup` named, recorded in the transaction `setup` ran in. */
+interface Recorded<T> {
+  kind: 'recorded';
+  prepared: Extract<Prepared, { kind: 'recorded' }>;
+  value: T;
+  change: RoleChange;
+}
+
 type Prepared =
   | { kind: 'done'; result: RoleChangeResult }
   | { kind: 'in-flight'; eventId: number }
   | { kind: 'recorded'; events: RoleAssignmentEvent[]; subjectName: string; push: PushTarget };
 
-/** Thrown inside `grantWith`'s transaction to roll its setup back when the grant saves nothing. */
+/** Thrown inside `grantWith`'s or `revokeWith`'s transaction to roll its setup back when the change saves nothing. */
 class RolledBack extends Error {
   readonly prepared: Exclude<Prepared, { kind: 'recorded' }>;
 
   constructor(prepared: Exclude<Prepared, { kind: 'recorded' }>) {
-    super('The grant saved nothing, so its setup is rolled back');
+    super('The change saved nothing, so its setup is rolled back');
     this.prepared = prepared;
   }
 }
@@ -61,6 +69,12 @@ const resultOf = (decided: Exclude<Decided, { kind: 'proceed' }>): RoleChangeRes
   if (decided.kind === 'refused') return { outcome: 'refused', reason: decided.reason };
   return { outcome: decided.kind };
 };
+
+const SELF_REVOKE = { kind: 'done', result: { outcome: 'refused', reason: 'self-revoke' } } as const;
+
+/** Revoking your own role that keeps its holder (console admin). */
+const isSelfRevoke = (action: RoleAssignmentAction, { actor, role, principalId }: RoleChange): boolean =>
+  action === 'revoke' && ROLES[role].keepsHolder && actor.kind === 'principal' && actor.principalId === principalId;
 
 /**
  * Grants and revokes roles with the tables deciding and OpenFGA following: under the advisory lock, read
@@ -84,10 +98,7 @@ export class RoleAssignmentsService {
 
   /** Revoking your own console admin is refused before anything is read. */
   revoke(change: RoleChange): Promise<RoleChangeResult> {
-    const { actor, role, principalId } = change;
-    if (ROLES[role].keepsHolder && actor.kind === 'principal' && actor.principalId === principalId) {
-      return Promise.resolve({ outcome: 'refused', reason: 'self-revoke' });
-    }
+    if (isSelfRevoke('revoke', change)) return Promise.resolve(SELF_REVOKE.result);
     return this.change('revoke', change);
   }
 
@@ -124,28 +135,58 @@ export class RoleAssignmentsService {
   /**
    * Runs `setup`, then a grant of the change it names, in one transaction, then pushes the grant as `grant` does (a
    * workspace and its first admin). When the grant would save nothing (refused, not found, in progress), `setup`
-   * is rolled back with it and only the result is answered.
+   * is rolled back with it and only the result is answered; an in-flight change is waited for once, as `grant` does.
    */
-  async grantWith<T>(
+  grantWith<T>(
     setup: (tx: Transaction) => Promise<T>,
     changeOf: (value: T) => RoleChange,
   ): Promise<{ value?: T; result: RoleChangeResult }> {
-    let value: T | undefined;
-    let change: RoleChange | undefined;
+    return this.changeWith('grant', setup, changeOf);
+  }
+
+  /**
+   * As `grantWith`, for a revoke: `setup` can read, under a lock it takes, which role the revoke removes. Like
+   * `revoke`, it waits for an in-flight change under the same key to settle, and refuses revoking your own console admin.
+   */
+  revokeWith<T>(
+    setup: (tx: Transaction) => Promise<T>,
+    changeOf: (value: T) => RoleChange,
+  ): Promise<{ value?: T; result: RoleChangeResult }> {
+    return this.changeWith('revoke', setup, changeOf);
+  }
+
+  /** `change` with a setup in its transaction: tried once more after an in-flight change settles. */
+  private async changeWith<T>(
+    action: RoleAssignmentAction,
+    setup: (tx: Transaction) => Promise<T>,
+    changeOf: (value: T) => RoleChange,
+  ): Promise<{ value?: T; result: RoleChangeResult }> {
+    let attempt = await this.prepareWith(action, setup, changeOf);
+    if (attempt.kind === 'in-flight' && (await this.waitForSettle(attempt.eventId))) {
+      attempt = await this.prepareWith(action, setup, changeOf);
+    }
+    if (attempt.kind === 'in-flight') return { result: { outcome: 'in-progress' } };
+    if (attempt.kind === 'done') return { result: attempt.result };
+    return { value: attempt.value, result: await this.apply(attempt.prepared, attempt.change) };
+  }
+
+  /** Step 1 after `setup`, in its transaction; rolled back with it unless the change is recorded. */
+  private async prepareWith<T>(
+    action: RoleAssignmentAction,
+    setup: (tx: Transaction) => Promise<T>,
+    changeOf: (value: T) => RoleChange,
+  ): Promise<Exclude<Prepared, { kind: 'recorded' }> | Recorded<T>> {
     try {
-      const prepared = await this.db.transaction(async (tx) => {
-        value = await setup(tx);
-        change = changeOf(value);
-        const done = await this.prepareIn(tx, 'grant', change);
-        if (done.kind !== 'recorded') throw new RolledBack(done);
-        return done;
+      return await this.db.transaction(async (tx) => {
+        const value = await setup(tx);
+        const change = changeOf(value);
+        const prepared = isSelfRevoke(action, change) ? SELF_REVOKE : await this.prepareIn(tx, action, change);
+        if (prepared.kind !== 'recorded') throw new RolledBack(prepared);
+        return { kind: 'recorded', prepared, value, change } as const;
       });
-      if (change === undefined) throw new Error('A prepared grant has no change');
-      return { value, result: await this.apply(prepared, change) };
     } catch (error) {
-      if (!(error instanceof RolledBack)) throw error;
-      const { prepared } = error;
-      return { result: prepared.kind === 'done' ? prepared.result : { outcome: 'in-progress' } };
+      if (error instanceof RolledBack) return error.prepared;
+      throw error;
     }
   }
 

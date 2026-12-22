@@ -217,4 +217,21 @@ describe('authz reconcile --repair (the sync job)', () => {
     expect(summary()).toMatchObject({ level: 'error', openfgaUnavailable: true });
     expect((await rows())[0]?.sync).toBe('pending');
   });
+
+  it('Should count a pending row or workspace OpenFGA refuses (4xx) as refused and push the rest', async () => {
+    await seedWorkspace('archived', 'pending');
+    fga.add(roleTuple('portal-user', CAL));
+    await seedRole(database.db, { principalId: CAL, role: 'portal-user', state: 'revoked', sync: 'pending' });
+    await seedRole(database.db, { principalId: BOB, role: 'console-staff', sync: 'pending' });
+    fga.queueWrites('refused', 'refused');
+
+    expect(await repair()).toBe(0);
+    expect(fga.has(roleTuple('console-staff', BOB))).toBe(true);
+    expect([fga.has(roleTuple('portal-user', CAL)), fga.has(archivedTuple(WS))]).toEqual([true, false]);
+    expect(summary()).toMatchObject({ pendingFound: 3, pushed: 1, refused: 2, openfgaUnavailable: false });
+    expect((await rows()).map(({ principalId, sync }) => [principalId, sync])).toEqual([
+      [BOB, 'synced'],
+      [CAL, 'pending'],
+    ]);
+  });
 });

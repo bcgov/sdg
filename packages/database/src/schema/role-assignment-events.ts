@@ -18,8 +18,17 @@ import { coreSchema } from './core-schema.js';
 export const ROLE_ASSIGNMENT_ACTIONS: readonly ['grant', 'revoke'] = ['grant', 'revoke'];
 export type RoleAssignmentAction = (typeof ROLE_ASSIGNMENT_ACTIONS)[number];
 
-/** Where the change stands in OpenFGA: written first as `pending`, then settled as `applied` or `failed`. */
-export const ROLE_ASSIGNMENT_STATUSES: readonly ['pending', 'applied', 'failed'] = ['pending', 'applied', 'failed'];
+/**
+ * Where the change stands in OpenFGA: written first as `pending`, then settled as `applied`, or `failed` when it is
+ * saved but not yet in OpenFGA. `abandoned` marks a `failed` row from before migration 0005, when `failed` meant the
+ * change never happened: it stays in the table as history but is never shown or applied.
+ */
+export const ROLE_ASSIGNMENT_STATUSES: readonly ['pending', 'applied', 'failed', 'abandoned'] = [
+  'pending',
+  'applied',
+  'failed',
+  'abandoned',
+];
 export type RoleAssignmentStatus = (typeof ROLE_ASSIGNMENT_STATUSES)[number];
 
 /** Who made the change: a signed-in principal, the system itself, or the bootstrap of the first administrator. */
@@ -87,6 +96,13 @@ export const roleAssignmentEvents: RoleAssignmentEventsTable = coreSchema.table(
     ),
     // One person's history, newest first by id (cursor lists).
     index('role_assignment_events_subject_id_idx').on(table.subjectPrincipalId, table.id),
+    // One object's history by time (a workspace's Activity, keyed by created_at then id).
+    index('role_assignment_events_object_created_at_idx').on(
+      table.objectType,
+      table.objectId,
+      table.createdAt,
+      table.id,
+    ),
     // The pending changes for one relation tuple.
     index('role_assignment_events_pending_idx')
       .on(table.relation, table.objectType, table.objectId, table.subjectPrincipalId)

@@ -113,6 +113,7 @@ describe('database migrations', () => {
         '0002_feature_flags',
         '0003_role_assignments',
         '0004_roles_and_workspaces',
+        '0005_role_events_activity',
       ]);
       expect(await appliedCount()).toBe(readJournal().entries.length);
     });

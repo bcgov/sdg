@@ -96,6 +96,11 @@ export class ConsoleGate {
     throw refuse('platform-admin-required');
   }
 
+  /** Whether the principal holds console admin in OpenFGA; 503 when it can't answer. */
+  holdsConsoleAdmin(principalId: string): Promise<boolean> {
+    return this.isAdmin(principalId);
+  }
+
   private async principalIdOf(caller: Caller): Promise<string | undefined> {
     return (await this.principals.findByIdentity(caller.user.issuer, caller.user.subject))?.id;
   }

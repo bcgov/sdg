@@ -7,9 +7,15 @@ import { ROLES, workspaceRoleOf, type RoleName, type WorkspaceRoleName } from '.
  * `self-revoke`: revoking your own console admin. `last-admin`: it would leave console admin, or a workspace,
  * without an active admin. `not-console-principal`: a console role for someone who never signed in to the
  * console. `actor-role-required`: the actor doesn't hold, in the tables, the role the change needs, e.g. their
- * own removal is pending.
+ * own removal is pending. `workspace-archived`: the workspace is archived, so its members can't change until it is
+ * restored, even while OpenFGA doesn't have the archive yet.
  */
-export type RoleRefusal = 'self-revoke' | 'last-admin' | 'not-console-principal' | 'actor-role-required';
+export type RoleRefusal =
+  | 'self-revoke'
+  | 'last-admin'
+  | 'not-console-principal'
+  | 'actor-role-required'
+  | 'workspace-archived';
 
 /** One history row a change records. */
 export interface HistoryEntry {

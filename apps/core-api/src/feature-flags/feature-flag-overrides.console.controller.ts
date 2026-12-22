@@ -9,11 +9,11 @@ import {
   ApiTags,
   ApiUnauthorizedResponse,
 } from '@nestjs/swagger';
-import { z } from 'zod';
 
 import { PlatformGuard } from '../auth/audience.guards.js';
 import type { Caller } from '../auth/caller.js';
 import { CurrentCaller } from '../auth/current-caller.decorator.js';
+import { idParam } from '../common/id-schema.js';
 import { PrincipalsService } from '../principals/principals.service.js';
 import { FeatureFlagOverridesService } from './feature-flag-overrides.service.js';
 import { actorOf } from './feature-flag-records.js';
@@ -25,7 +25,7 @@ import {
   type SetOverride,
 } from './feature-flags.schemas.js';
 
-const principalIdParam = { schema: z.uuid() };
+const principalIdParam = idParam;
 
 /** Per-person overrides of a flag, for administrators (R18, R20). */
 @ApiTags('console')

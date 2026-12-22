@@ -30,7 +30,8 @@ const objectColumns = (target: RoleTarget) => ({
 
 /**
  * The `failed` rows newer than their relation's latest `applied` row: changes saved but not yet in OpenFGA.
- * Older `failed` rows predate an applied change, or are from before the tables, when `failed` meant "nothing changed".
+ * Older `failed` rows predate an applied change. Rows from before migration 0005, when `failed` meant "nothing
+ * changed", are `abandoned`.
  */
 async function unsettledRows(tx: Transaction, target: RoleTarget): Promise<HistoryRow[]> {
   const { objectType, objectId } = objectColumns(target);

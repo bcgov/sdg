@@ -1,5 +1,6 @@
 import { Logger } from '@nestjs/common';
 import { identities, principalRoles, principals, roleAssignmentEvents } from '@repo/database';
+import { and, eq } from 'drizzle-orm';
 import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { RoleAssignmentsService } from '../authz/role-assignments.service.js';
@@ -112,6 +113,23 @@ describe('POST /internal/principals/login for console users (R9, R10, KTD15)', (
     expect(await rowCounts()).toEqual({ principals: 1, identities: 1 });
     const [identity] = await t.database.db.select().from(identities);
     expect(identity?.consoleSignedInAt).toBeInstanceOf(Date);
+  });
+
+  it('Should sign a console admin in when OpenFGA refuses their staff grant, and answer 503 to a staff-only caller', async () => {
+    await makeConsoleAdmin();
+    const [identity] = await t.database.db.select().from(identities);
+    const adminId = identity!.principalId;
+    await t.database.db
+      .delete(principalRoles)
+      .where(and(eq(principalRoles.principalId, adminId), eq(principalRoles.role, 'console-staff')));
+    await t.authz.write({ deletes: [roleTuple('console-staff', adminId)] });
+    t.authz.queueWrites('refused', 'refused');
+
+    expect((await login(await t.idp.consoleToken([]))).status).toBe(200);
+    expect(await t.database.db.select().from(principalRoles).where(eq(principalRoles.role, 'console-staff'))).toEqual([
+      expect.objectContaining({ principalId: adminId, state: 'active', sync: 'pending' }),
+    ]);
+    expect((await login(await t.idp.consoleToken([], { sub: 'idir-staff-only' }))).status).toBe(503);
   });
 
   it('Should record a console sign-in as console_signed_in_at only (R18)', async () => {

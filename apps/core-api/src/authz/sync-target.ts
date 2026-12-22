@@ -13,7 +13,7 @@ import { consoleAdminGrantRecorded, recordSynced } from './sync-history.js';
 /**
  * `pushed`: OpenFGA now holds the saved state, `changes` written. `matched`: it already did. `skipped`: a change under
  * the lock key is in flight (fresh pending history). `refused`: a console admin tuple with no
- * recorded grant behind it.
+ * recorded grant behind it, or OpenFGA refused the write (4xx); the row stays pending and the run goes on.
  * `not-cut-over`: no row for a role OpenFGA still decides, so nothing to push. `unavailable`: OpenFGA didn't
  * answer, or didn't confirm the write; the row stays pending.
  */
@@ -81,7 +81,9 @@ async function syncLocked(
   if (grantsConsoleAdmin(changes) && !(await consoleAdminGrantRecorded(tx, target.principalId))) {
     return { status: 'refused' };
   }
-  if (!isEmpty(changes) && (await client.write(changes)) !== 'applied') return { status: 'unavailable' };
+  const written = isEmpty(changes) ? 'applied' : await client.write(changes);
+  if (written === 'refused') return { status: 'refused' };
+  if (written !== 'applied') return { status: 'unavailable' };
   await recordSynced(tx, push, changes);
   if (!removalsHeld) await confirmPushed(tx, push);
   return isEmpty(changes) ? { status: 'matched' } : { status: 'pushed', changes };

@@ -21,11 +21,11 @@ import {
   ApiTags,
   ApiUnauthorizedResponse,
 } from '@nestjs/swagger';
-import { z } from 'zod';
 
 import { PlatformGuard } from '../auth/audience.guards.js';
 import { RoleAssignmentsService } from '../authz/role-assignments.service.js';
 import { AUTHZ_UNAVAILABLE_MESSAGE } from '../authz/roles.js';
+import { idParam } from '../common/id-schema.js';
 import { InjectDatabase, type Database } from '../database/database.module.js';
 import { listPeople } from './people-list.query.js';
 import { PeopleSearchService } from './people-search.service.js';
@@ -105,7 +105,7 @@ export class PeopleConsoleController {
   })
   @ApiBadRequestResponse({ description: 'A malformed principal id' })
   @ApiNotFoundResponse({ description: 'No such principal' })
-  async detail(@Param('principalId', { schema: z.uuid() }) principalId: string): Promise<PersonDetail> {
+  async detail(@Param('principalId', idParam) principalId: string): Promise<PersonDetail> {
     const [person, roles] = await Promise.all([readPerson(this.db, principalId), this.roles.rolesOf(principalId)]);
     if (person === undefined) throw new NotFoundException('No such principal');
     return { ...person, roles: roles.status === 'ok' ? { status: 'ok', held: roles.roles } : roles };

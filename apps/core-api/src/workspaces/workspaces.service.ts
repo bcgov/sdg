@@ -10,6 +10,7 @@ import { pushWorkspace, workspaceLockKey } from '../authz/sync-workspace.js';
 import { InjectDatabase, type Database } from '../database/database.module.js';
 import { editChanges, recordWorkspaceEvents, type WorkspaceActor } from './workspace-events.js';
 import { listWorkspaces, readView } from './workspace-views.js';
+import { refuse } from './workspace.guard.js';
 import type {
   CreateWorkspaceBody,
   EditWorkspaceBody,
@@ -123,6 +124,7 @@ export class WorkspacesService {
       this.db.transaction(async (tx) => {
         await lockRoleChange(tx, workspaceLockKey(workspaceId));
         const current = await this.lockedRow(tx, workspaceId);
+        if (current.status === 'archived') throw refuse('workspace-archived');
         const changes = editChanges(current, body);
         if (changes.length === 0) return;
         await tx

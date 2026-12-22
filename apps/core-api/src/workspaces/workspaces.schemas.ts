@@ -8,6 +8,7 @@ import {
 import { z } from 'zod';
 
 import { roleEventSchema } from '../authz/authz.schemas.js';
+import { idParam, idSchema } from '../common/id-schema.js';
 import { LIST_DEFAULT_LIMIT, LIST_MAX_LIMIT, numberedPageSchema, numberedQuerySchema } from '../common/list-query.js';
 
 export const WORKSPACE_NAME_MAX = 100;
@@ -23,13 +24,13 @@ const descriptionSchema = z
   .nullable();
 
 /** The `:workspaceId` path parameter. */
-export const workspaceIdParam = { schema: z.uuid() };
+export const workspaceIdParam = idParam;
 
 /** POST /api/v1/console/workspaces: the name, an optional description and the first workspace admin. */
 export const createWorkspaceBodySchema = z.object({
   name: nameSchema,
   description: descriptionSchema.optional(),
-  firstAdminPrincipalId: z.uuid(),
+  firstAdminPrincipalId: idSchema,
 });
 export type CreateWorkspaceBody = z.output<typeof createWorkspaceBodySchema>;
 

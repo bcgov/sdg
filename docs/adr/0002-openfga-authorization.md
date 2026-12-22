@@ -108,7 +108,8 @@ workspace roles), saves the row and its history row together, then pushes the pe
 object to OpenFGA. A failed push leaves the change saved: its history row is `failed`, meaning "saved in SDG, not yet in
 OpenFGA" (the console shows it as unconfirmed), and the row stays pending until the sync job, a core-api CronJob running
 `authz-reconcile --repair` every 5 minutes, pushes it (removals first) and fixes any drift. A push whose outcome is
-unknown stays `pending` and is settled from OpenFGA after 30 seconds. A removal stays a revoked row, and the person keeps
+unknown stays `pending` and is settled from OpenFGA after 30 seconds. Rows that were `failed` before this change, when
+that meant nothing changed, become `abandoned` (migration 0005): kept as history, never shown or pushed. A removal stays a revoked row, and the person keeps
 their old access, until OpenFGA confirms it. Each environment's existing console admin and portal user holders are copied
 into the table once with `authz-copy`; until a role's copy is recorded, OpenFGA still decides that role and the sync job
 removes none of its tuples, and after it a run with more than 10 drift removals makes none unless an operator forces it.

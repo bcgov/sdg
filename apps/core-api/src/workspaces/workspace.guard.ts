@@ -11,7 +11,6 @@ import {
 } from '@nestjs/common';
 import { workspaceMembers, workspaces } from '@repo/database';
 import { and, eq } from 'drizzle-orm';
-import { z } from 'zod';
 
 import type { CallerRequest } from '../auth/caller.js';
 import { ConsoleGate, type AdmittedCaller } from '../auth/console-gate.js';
@@ -20,6 +19,7 @@ import { AUTHZ_CLIENT } from '../authz/authz-client.token.js';
 import type { AuthzClient } from '../authz/openfga.client.js';
 import { AUTHZ_UNAVAILABLE_MESSAGE, userOf } from '../authz/roles.js';
 import { workspaceObject } from '../authz/sync-workspace.js';
+import { idSchema } from '../common/id-schema.js';
 import { InjectDatabase, type Database } from '../database/database.module.js';
 
 /**
@@ -34,10 +34,9 @@ export const WORKSPACE_REFUSALS = {
 
 export type WorkspaceRefusal = keyof typeof WORKSPACE_REFUSALS;
 
-const refuse = (reason: WorkspaceRefusal) =>
+/** A workspace refusal: 403 with the reason console-web reads. */
+export const refuse = (reason: WorkspaceRefusal) =>
   new ForbiddenException({ statusCode: 403, error: 'Forbidden', message: WORKSPACE_REFUSALS[reason], reason });
-
-const workspaceIdSchema = z.uuid();
 
 /** What the route needs on the `:workspaceId` object: to view it, or to manage it. */
 export type WorkspaceAccess = 'view' | 'manage';
@@ -68,9 +67,9 @@ export abstract class WorkspaceGuard implements CanActivate {
     const caller = await this.resolver.resolve(request);
     if (caller.kind !== 'console-user') throw new ForbiddenException();
     const admitted = await this.gate.admitted(caller);
-    const parsed = workspaceIdSchema.safeParse(request.params?.['workspaceId']);
+    const parsed = idSchema.safeParse(request.params?.['workspaceId']);
     if (!parsed.success) throw new BadRequestException('Malformed workspace id');
-    const workspaceId = parsed.data.toLowerCase();
+    const workspaceId = parsed.data;
     if (this.access === 'view') return this.requireView(admitted, workspaceId);
     return this.requireManage(admitted, workspaceId);
   }

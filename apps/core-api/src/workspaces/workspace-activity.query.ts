@@ -2,7 +2,7 @@ import { BadRequestException } from '@nestjs/common';
 import { principals, roleAssignmentEvents, workspaceEvents, workspaces } from '@repo/database';
 import { eq, inArray, sql, type SQL } from 'drizzle-orm';
 
-import { toRoleEventView, workspaceOfEvent } from '../authz/role-history.query.js';
+import { shownEvents, toRoleEventView, workspaceOfEvent } from '../authz/role-history.query.js';
 import type { Database } from '../database/database.module.js';
 import { toWorkspaceEventView } from './workspace-events.js';
 import type { ActivityItem, ActivityPage, ActivityQuery } from './workspaces.schemas.js';
@@ -11,7 +11,8 @@ import type { ActivityItem, ActivityPage, ActivityQuery } from './workspaces.sch
  * A workspace's Activity: its own events merged with the role changes on `workspace:<id>`, newest first, as one
  * cursor list. The two histories have their own ids, so items are ordered by time, then source (a role change after
  * a workspace event of the same instant, as when a workspace and its first admin are created together), then id, and
- * a cursor is that triple, opaque to clients.
+ * a cursor is that triple, opaque to clients. Role changes come from the object's index by time
+ * (`role_assignment_events_object_created_at_idx`), leaving out `abandoned` rows as Role History does.
  */
 
 /** Where an item comes from; the number orders two items of the same instant. */
@@ -58,6 +59,7 @@ async function readKeys(
       select 'role', ${SOURCES.role}::int, id, created_at
         from ${roleAssignmentEvents}
         where ${roleAssignmentEvents.objectType} = 'workspace' and ${roleAssignmentEvents.objectId} = ${workspaceId}
+          and ${shownEvents}
     ) activity
     ${where === undefined ? sql`` : sql`where ${where}`}
     order by at ${sql.raw(order)}, rank ${sql.raw(order)}, id ${sql.raw(order)}

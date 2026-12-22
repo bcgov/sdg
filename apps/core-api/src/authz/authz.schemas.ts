@@ -1,6 +1,7 @@
 import { ROLE_ASSIGNMENT_ACTIONS, ROLE_ASSIGNMENT_ACTOR_KINDS } from '@repo/database';
 import { z } from 'zod';
 
+import { idSchema } from '../common/id-schema.js';
 import { cursorPageSchema, cursorQuerySchema, numberedPageSchema, numberedQuerySchema } from '../common/list-query.js';
 import { ROLE_NAMES } from './roles.js';
 
@@ -27,7 +28,7 @@ export const roleEventSchema = z.object({
 });
 
 /** GET /api/v1/console/role-history?principalId=&limit=&before=|after=. */
-export const roleHistoryQuerySchema = cursorQuerySchema({ principalId: z.uuid().optional() });
+export const roleHistoryQuerySchema = cursorQuerySchema({ principalId: idSchema.optional() });
 export type RoleHistoryQueryInput = z.output<typeof roleHistoryQuerySchema>;
 
 /** Every grant and revoke newest first, with the cursors for the next older and newer pages. */
