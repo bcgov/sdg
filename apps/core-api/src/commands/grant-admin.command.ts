@@ -176,7 +176,10 @@ function failure(
   if (result.outcome === 'refused') return `Refused (${result.reason}). Nothing changed.`;
   if (result.outcome === 'not-found') return `Principal ${person.id} no longer exists. Nothing changed.`;
   if (result.outcome === 'failed') {
-    return 'OpenFGA refused the write. The history row is marked failed; nothing changed.';
+    return 'OpenFGA refused the write. The history row is marked failed; the grant is saved and waits for the sync job.';
+  }
+  if (result.outcome === 'pending') {
+    return 'The grant is saved, but OpenFGA has not confirmed it yet (or authz-setup has not recorded its store). It takes effect once OpenFGA applies it: run again in a minute, or let the sync job push it.';
   }
   return 'OpenFGA is unavailable (or authz-setup has not recorded its store), or did not confirm the write. The grant is not confirmed: run again in a minute, once OpenFGA answers; that settles any unconfirmed row first.';
 }

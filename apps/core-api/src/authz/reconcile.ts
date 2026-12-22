@@ -7,7 +7,16 @@ import { errorMessage } from '../commands/entrypoint.js';
 import type { Database } from '../database/database.module.js';
 import type { AuthzClient } from './openfga.client.js';
 import { roleRows } from './role-assignment-records.js';
-import { CUTOVER_ROLE_NAMES, holdersFilter, objectOf, principalIdOf, ROLES, userOf, type RoleName } from './roles.js';
+import {
+  CUTOVER_ROLE_NAMES,
+  holdersFilter,
+  type GlobalRoleName,
+  objectOf,
+  principalIdOf,
+  ROLES,
+  userOf,
+  type RoleName,
+} from './roles.js';
 import { settleStalePending } from './settle-pending.js';
 
 export const USAGE = `Usage:
@@ -89,7 +98,7 @@ function pending(db: Database, role: RoleName): Promise<(HistoryRow & { createdA
  * Settles the role's stale pending rows from OpenFGA (as the next change to them would), then compares its tuples with
  * its history. People with a pending row still in its fresh window are reported as pending only.
  */
-export async function reconcileRole(db: Database, client: AuthzClient, role: RoleName): Promise<RoleReport> {
+export async function reconcileRole(db: Database, client: AuthzClient, role: GlobalRoleName): Promise<RoleReport> {
   const settled = await settleStalePending(db, client, role);
   if (settled === 'unavailable') return { role, status: 'unavailable' };
   const [read, applied, unconfirmed] = await Promise.all([

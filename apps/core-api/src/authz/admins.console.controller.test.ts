@@ -1,9 +1,10 @@
 import { Logger } from '@nestjs/common';
-import { principals, roleAssignmentEvents } from '@repo/database';
+import { roleAssignmentEvents } from '@repo/database';
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { PrincipalsService } from '../principals/principals.service.js';
 import { createTestApp, type SignedIn, type TestApp } from '../testing/app.js';
+import { deletePrincipals } from '../testing/database.js';
 import { holdersFilter, roleTuple } from './roles.js';
 
 const ADMINS = '/api/v1/console/admins';
@@ -50,7 +51,7 @@ describe('Console admins /api/v1/console/admins (R7, R8, KTD10, KTD13)', () => {
     t.authz.available = true;
     const held = await t.authz.read(holdersFilter('console-admin'));
     if (held.status === 'ok') await t.authz.write({ deletes: held.tuples });
-    await Promise.all([t.database.db.delete(principals), t.database.db.delete(roleAssignmentEvents)]);
+    await Promise.all([deletePrincipals(t.database.db), t.database.db.delete(roleAssignmentEvents)]);
     me = await admin('idir-me', 'Margaret Hamilton', 'margaret@example.com');
   });
 

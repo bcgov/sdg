@@ -1,3 +1,5 @@
+import type { WorkspaceRole } from '@repo/database';
+
 import type { TupleFilter, TupleKey } from './openfga.client.js';
 
 /** What one role is in OpenFGA, and how the role-assignment protocol treats it (KTD4, KTD8, KTD11). */
@@ -85,12 +87,16 @@ export const AUTHZ_UNAVAILABLE_MESSAGE = 'Authorization is temporarily unavailab
 /** The derived relation guards check (KTD4), so a later suspension changes the model, not the code. */
 export const ACCESS_RELATION = 'can_access';
 
-/** The role's object id: its fixed `sdg`, or the workspace id the caller supplied. Throws when they don't fit. */
-export function objectIdOf<R extends RoleName>(role: R, ...[objectId]: ObjectIdArgs<R>): string {
+function resolveObjectId(role: RoleName, objectId: string | undefined): string {
   const fixed: string | null = ROLES[role].objectId;
   if (fixed !== null && (objectId === undefined || objectId === fixed)) return fixed;
   if (fixed === null && objectId) return objectId;
   throw new Error(`Role ${role} ${fixed === null ? 'needs an object id' : `is on ${fixed} only`}`);
+}
+
+/** The role's object id: its fixed `sdg`, or the workspace id the caller supplied. Throws when they don't fit. */
+export function objectIdOf<R extends RoleName>(role: R, ...[objectId]: ObjectIdArgs<R>): string {
+  return resolveObjectId(role, objectId);
 }
 
 /** `console:sdg`, `workspace:<workspaceId>` */
@@ -141,3 +147,43 @@ export function roleNamed(relation: string, objectType: string, objectId: string
     }) ?? null
   );
 }
+
+/** The roles held outside any workspace: one `principal_roles` row per principal and role (KTD1). */
+export type GlobalRoleName = Exclude<RoleName, WorkspaceRoleName>;
+
+export function isWorkspaceRole(role: RoleName): role is WorkspaceRoleName {
+  return ROLES[role].objectType === 'workspace';
+}
+
+/** One person's role on one object: the workspace id is required for a workspace role, absent for a global one. */
+export interface RoleTarget {
+  role: RoleName;
+  principalId: string;
+  /** The workspace id, for a workspace role. */
+  objectId?: string;
+}
+
+/** `objectIdOf` for a target. */
+export const targetObjectId = ({ role, objectId }: Pick<RoleTarget, 'role' | 'objectId'>): string =>
+  resolveObjectId(role, objectId);
+
+/** `objectOf` for a target: `console:sdg`, `workspace:<workspaceId>`. */
+export const targetObject = (target: Pick<RoleTarget, 'role' | 'objectId'>): string =>
+  `${ROLES[target.role].objectType}:${targetObjectId(target)}`;
+
+/** `roleTuple` for a target. */
+export const targetTuple = (target: RoleTarget): TupleKey => ({
+  user: userOf(target.principalId),
+  relation: ROLES[target.role].relation,
+  object: targetObject(target),
+});
+
+const MEMBER_ROLES = {
+  'workspace-admin': 'admin',
+  'workspace-editor': 'editor',
+  'workspace-viewer': 'viewer',
+} as const satisfies Record<WorkspaceRoleName, WorkspaceRole>;
+
+/** `workspace-editor` for a `workspace_members` row's `editor`, and back. */
+export const workspaceRoleOf = (memberRole: WorkspaceRole): WorkspaceRoleName => `workspace-${memberRole}`;
+export const memberRoleOf = (role: WorkspaceRoleName): WorkspaceRole => MEMBER_ROLES[role];

@@ -3,7 +3,7 @@ import { identities, principals, type Database } from '@repo/database';
 import { eq } from 'drizzle-orm';
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 
-import { createTestDatabase, type TestDatabase } from '../testing/database.js';
+import { createTestDatabase, deletePrincipals, type TestDatabase } from '../testing/database.js';
 import { PrincipalsService } from './principals.service.js';
 
 const ISSUER = 'https://keycloak.example.com/realms/portal';
@@ -101,7 +101,7 @@ describe('PrincipalsService Unit Test Suite', () => {
   afterAll(() => database.close());
 
   beforeEach(async () => {
-    await database.db.delete(principals);
+    await deletePrincipals(database.db);
   });
 
   describe('first login', () => {

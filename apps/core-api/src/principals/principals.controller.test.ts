@@ -9,6 +9,7 @@ import { UserinfoClient } from '../auth/userinfo.client.js';
 import { RoleAssignmentsService } from '../authz/role-assignments.service.js';
 import { roleTuple } from '../authz/roles.js';
 import { createTestApp, type TestApp } from '../testing/app.js';
+import { deletePrincipals } from '../testing/database.js';
 import { PrincipalsController } from './principals.controller.js';
 
 const LOGIN = '/internal/principals/login';
@@ -32,7 +33,7 @@ describe('POST /internal/principals/login (KTD5, KTD6)', () => {
     t.idp.reset();
     t.authz.available = true;
     vi.restoreAllMocks();
-    await Promise.all([t.database.db.delete(principals), t.database.db.delete(roleAssignmentEvents)]);
+    await Promise.all([deletePrincipals(t.database.db), t.database.db.delete(roleAssignmentEvents)]);
   });
 
   const grantRows = () => t.database.db.select().from(roleAssignmentEvents);

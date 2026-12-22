@@ -8,8 +8,9 @@ import {
 import { and, eq, inArray, sql, type SQL } from 'drizzle-orm';
 
 import type { Database } from '../database/database.module.js';
+import type { TupleKey } from './openfga.client.js';
 import type { Transaction } from './role-locks.js';
-import { objectIdOf, ROLES, type RoleName } from './roles.js';
+import { ROLES, targetObjectId, userOf, type ObjectIdArgs, type RoleName, type RoleTarget } from './roles.js';
 
 /** What a grant or revoke records (R13): see `RoleAssignmentsService`. */
 export type RoleActor =
@@ -17,9 +18,8 @@ export type RoleActor =
   | { kind: 'system' }
   | { kind: 'bootstrap'; operator: string };
 
-export interface RoleChange {
-  role: RoleName;
-  principalId: string;
+/** A grant or revoke of `role` for `principalId`, on the workspace `objectId` for a workspace role. */
+export interface RoleChange extends RoleTarget {
   actor: RoleActor;
   /** Required by the console and the bootstrap (R7, R10); the system's sign-in grant has none. */
   reason?: string;
@@ -33,6 +33,7 @@ export const FRESH_PENDING_MS = 30_000;
 export interface PendingRow {
   id: number;
   subjectPrincipalId: string;
+  relation: string;
   action: RoleAssignmentAction;
   fresh: boolean;
 }
@@ -40,23 +41,44 @@ export interface PendingRow {
 const pendingColumns = {
   id: roleAssignmentEvents.id,
   subjectPrincipalId: roleAssignmentEvents.subjectPrincipalId,
+  relation: roleAssignmentEvents.relation,
   action: roleAssignmentEvents.action,
   fresh: sql<boolean>`${roleAssignmentEvents.createdAt} > now() - make_interval(secs => ${FRESH_PENDING_MS / 1000})`,
 };
 
-/** The history rows of the role: its relation on its object. */
-export function roleRows(role: RoleName): SQL | undefined {
-  const { relation, objectType } = ROLES[role];
+/** The history rows on the target role's object, of every relation. */
+function objectRows(target: Omit<RoleTarget, 'principalId'>): SQL | undefined {
   return and(
-    eq(roleAssignmentEvents.relation, relation),
-    eq(roleAssignmentEvents.objectType, objectType),
-    eq(roleAssignmentEvents.objectId, objectIdOf(role)),
+    eq(roleAssignmentEvents.objectType, ROLES[target.role].objectType),
+    eq(roleAssignmentEvents.objectId, targetObjectId(target)),
   );
 }
 
+/** The history rows of the target role: its relation on its object. */
+const targetRoleRows = (target: Omit<RoleTarget, 'principalId'>): SQL | undefined =>
+  and(eq(roleAssignmentEvents.relation, ROLES[target.role].relation), objectRows(target));
+
+/** The history rows of the role: its relation on its object. */
+export function roleRows<R extends RoleName>(role: R, ...[objectId]: ObjectIdArgs<R>): SQL | undefined {
+  return targetRoleRows({ role, objectId });
+}
+
 /** The role's applied grants. */
-export function appliedGrants(role: RoleName): SQL | undefined {
-  return and(roleRows(role), eq(roleAssignmentEvents.action, 'grant'), eq(roleAssignmentEvents.status, 'applied'));
+export function appliedGrants<R extends RoleName>(role: R, ...objectId: ObjectIdArgs<R>): SQL | undefined {
+  return and(
+    roleRows(role, ...objectId),
+    eq(roleAssignmentEvents.action, 'grant'),
+    eq(roleAssignmentEvents.status, 'applied'),
+  );
+}
+
+/** The history rows under the target's lock key: the role's, the one person's role, or the whole workspace's. */
+function lockKeyRows(target: RoleTarget): SQL | undefined {
+  const { role, principalId } = target;
+  const scope = ROLES[role].lockScope;
+  if (scope === 'object') return objectRows(target);
+  const rows = targetRoleRows(target);
+  return scope === 'role' ? rows : and(rows, eq(roleAssignmentEvents.subjectPrincipalId, principalId));
 }
 
 /** Whether OpenFGA's state matches what the row asked for, so it can be settled `applied`. */
@@ -84,23 +106,22 @@ function actorNameOf(actor: RoleActor): string | null {
   return null;
 }
 
-/** The pending rows under this lock key: the role's for a role-scoped lock, else the one tuple's. */
-export function pendingRows(tx: Transaction, role: RoleName, principalId: string): Promise<PendingRow[]> {
+/** The pending history rows under the target's lock key (KTD8, KTD5). */
+export function pendingRows(tx: Transaction, target: RoleTarget): Promise<PendingRow[]> {
   return tx
     .select(pendingColumns)
     .from(roleAssignmentEvents)
-    .where(
-      and(
-        eq(roleAssignmentEvents.status, 'pending'),
-        roleRows(role),
-        ROLES[role].lockScope === 'role' ? undefined : eq(roleAssignmentEvents.subjectPrincipalId, principalId),
-      ),
-    );
+    .where(and(eq(roleAssignmentEvents.status, 'pending'), lockKeyRows(target)));
 }
 
-/** Settles stale pending rows from what OpenFGA holds now (KTD8). */
-export async function settleStale(tx: Transaction, stale: PendingRow[], holders: Set<string>): Promise<void> {
-  const applied = stale.filter((row) => settledAs(row.action, holders.has(row.subjectPrincipalId)) === 'applied');
+/**
+ * Settles stale pending rows from the tuples OpenFGA holds under their lock key now (KTD8): `applied` when OpenFGA
+ * shows what the row asked for, else `failed`, which since KTD2 means "saved, not yet in OpenFGA".
+ */
+export async function settleStale(tx: Transaction, stale: PendingRow[], tuples: readonly TupleKey[]): Promise<void> {
+  const held = new Set(tuples.map(({ user, relation }) => `${relation}@${user}`));
+  const holds = (row: PendingRow) => held.has(`${row.relation}@${userOf(row.subjectPrincipalId)}`);
+  const applied = stale.filter((row) => settledAs(row.action, holds(row)) === 'applied');
   const failed = stale.filter((row) => !applied.includes(row));
   await Promise.all([
     settle(
@@ -129,13 +150,16 @@ export function settle(
     .returning();
 }
 
+/** Records one grant or revoke of `role` (the change's own, or the role a workspace member had) as `pending`. */
 export async function recordPending(
   tx: Transaction,
   action: RoleAssignmentAction,
-  { role, principalId, actor, reason }: RoleChange,
+  change: RoleChange,
+  role: RoleName = change.role,
 ): Promise<RoleAssignmentEvent> {
+  const { principalId, actor, reason } = change;
   const { relation, objectType } = ROLES[role];
-  const objectId = objectIdOf(role);
+  const objectId = targetObjectId({ ...change, role });
   const [event] = await tx
     .insert(roleAssignmentEvents)
     .values({

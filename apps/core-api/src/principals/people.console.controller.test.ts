@@ -2,6 +2,7 @@ import { identities, principals } from '@repo/database';
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 
 import { createTestApp, type TestApp } from '../testing/app.js';
+import { deletePrincipals } from '../testing/database.js';
 
 const SEARCH = '/api/v1/console/people/search';
 
@@ -59,7 +60,7 @@ describe('POST /api/v1/console/people/search (R18, R20, KTD9)', () => {
 
   beforeEach(async () => {
     t.idp.reset();
-    await t.database.db.delete(principals);
+    await deletePrincipals(t.database.db);
     ({ token } = await t.signInConsoleAdmin());
   });
 

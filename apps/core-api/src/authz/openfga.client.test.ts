@@ -1,5 +1,6 @@
 import { Logger } from '@nestjs/common';
 import { afterEach, beforeEach, describe, expect, it, vi, type MockInstance } from 'vitest';
+import { z } from 'zod';
 
 import { OpenfgaClient, type OpenfgaFetch } from './openfga.client.js';
 
@@ -146,6 +147,48 @@ describe('OpenfgaClient.write', () => {
     const { impl } = fakeFetch(answer, answer);
     expect(await client(impl).write({ deletes: [ADMIN] })).toBe('unknown');
     expect(impl).toHaveBeenCalledTimes(2);
+  });
+});
+
+const keys = (count: number, relation: string) =>
+  Array.from({ length: count }, (_, i) => ({ user: `user:${i}`, relation, object: 'workspace:w1' }));
+
+const chunkBody = z.object({
+  writes: z.object({ tuple_keys: z.array(z.unknown()) }).optional(),
+  deletes: z.object({ tuple_keys: z.array(z.unknown()) }).optional(),
+});
+
+/** How many deletes and writes one write request carried. */
+function sizes(body: unknown) {
+  const { writes, deletes } = chunkBody.parse(body);
+  return { deletes: deletes?.tuple_keys.length ?? 0, writes: writes?.tuple_keys.length ?? 0 };
+}
+
+describe('OpenfgaClient.write in chunks (KTD6)', () => {
+  it('Should send 250 tuples as three calls of at most 100, every delete before any write', async () => {
+    const { impl, calls } = fakeFetch(json({}), json({}), json({}));
+    expect(await client(impl).write({ writes: keys(120, 'viewer'), deletes: keys(130, 'editor') })).toBe('applied');
+    expect(calls.map(({ body }) => sizes(body))).toEqual([
+      { deletes: 100, writes: 0 },
+      { deletes: 30, writes: 70 },
+      { deletes: 0, writes: 50 },
+    ]);
+  });
+
+  it('Should stop at the first chunk that fails, answering unknown once an earlier chunk has landed', async () => {
+    const refusedFirst = fakeFetch(json({}, 400));
+    expect(await client(refusedFirst.impl).write({ writes: keys(150, 'viewer') })).toBe('refused');
+    expect(refusedFirst.impl).toHaveBeenCalledTimes(1);
+
+    const refusedLater = fakeFetch(json({}), json({}, 400));
+    expect(await client(refusedLater.impl).write({ writes: keys(250, 'viewer') })).toBe('unknown');
+    expect(refusedLater.impl).toHaveBeenCalledTimes(2);
+  });
+
+  it('Should send nothing for an empty change', async () => {
+    const { impl } = fakeFetch();
+    expect(await client(impl).write({})).toBe('applied');
+    expect(impl).not.toHaveBeenCalled();
   });
 });
 

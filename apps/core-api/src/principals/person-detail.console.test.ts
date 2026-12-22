@@ -1,7 +1,7 @@
-import { principals } from '@repo/database';
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 
 import { createTestApp, type SignedIn, type TestApp } from '../testing/app.js';
+import { deletePrincipals } from '../testing/database.js';
 
 const PEOPLE = '/api/v1/console/people';
 
@@ -20,7 +20,7 @@ describe('GET /api/v1/console/people/:principalId (R18, KTD13)', () => {
 
   beforeEach(async () => {
     t.idp.reset();
-    await t.database.db.delete(principals);
+    await deletePrincipals(t.database.db);
     me = await t.signInConsoleAdmin({ sub: 'idir-me' });
   });
 

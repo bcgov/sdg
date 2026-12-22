@@ -67,14 +67,17 @@ function refusalOf(result: Unchanging): HttpException {
     case 'refused':
       if (result.reason === 'self-revoke') return refusal(403, result.reason, 'You cannot revoke your own admin');
       if (result.reason === 'last-admin') return refusal(403, result.reason, 'The last admin cannot be revoked');
+      if (result.reason === 'actor-role-required') {
+        return refusal(403, result.reason, 'You no longer hold console admin, so you cannot change admins');
+      }
       return refusal(409, result.reason, 'Only a person who has signed in to the console can be granted admin');
     case 'in-progress':
       return refusal(409, 'change-in-progress', 'Another change to console admin is in progress; try again');
     case 'not-found':
       return new NotFoundException('No such principal');
     case 'failed':
-      return refusal(500, 'role-change-failed', 'OpenFGA refused the change; nothing changed');
-    default: // 'unavailable'
+      return refusal(500, 'role-change-failed', 'OpenFGA refused the change; it is saved and waits to be applied');
+    default: // 'pending' (saved, not yet in OpenFGA) or 'unavailable'
       return new ServiceUnavailableException(AUTHZ_UNAVAILABLE_MESSAGE);
   }
 }
@@ -95,7 +98,7 @@ export function answer(result: RoleChangeResult): RoleChangeResponse {
 @ApiUnauthorizedResponse({ description: 'Missing or invalid token' })
 @ApiForbiddenResponse({
   description:
-    'Not an administrator (reason `console-admin-required`), or a refused revoke (`self-revoke`, `last-admin`)',
+    'Not an administrator (reason `console-admin-required`), a refused revoke (`self-revoke`, `last-admin`), or an admin whose own removal is pending (`actor-role-required`)',
 })
 @ApiServiceUnavailableResponse({ description: 'OpenFGA could not answer, or the change is unconfirmed' })
 @Controller({ path: 'console/admins', version: '1' })

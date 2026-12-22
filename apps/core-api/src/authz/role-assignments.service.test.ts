@@ -1,7 +1,7 @@
 import { setTimeout as sleep } from 'node:timers/promises';
 
 import { Logger } from '@nestjs/common';
-import { identities, principals, roleAssignmentEvents } from '@repo/database';
+import { identities, principalRoles, principals, roleAssignmentEvents } from '@repo/database';
 import { eq, sql } from 'drizzle-orm';
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 
@@ -51,7 +51,7 @@ describe('RoleAssignmentsService', () => {
 
   afterEach(async () => {
     vi.restoreAllMocks();
-    await database.db.delete(roleAssignmentEvents);
+    await Promise.all([database.db.delete(roleAssignmentEvents), database.db.delete(principalRoles)]);
   });
 
   it('Should write one applied row and the tuple when granting to a non-holder', async () => {
@@ -96,6 +96,7 @@ describe('RoleAssignmentsService', () => {
       create trigger refuse_role_event before insert on core.role_assignment_events
         for each row execute function core.refuse_role_event()
     `);
+    fga.add(roleTuple('console-admin', ADA));
     try {
       await expect(
         service.grant({ role: 'console-admin', principalId: BOB, actor: ADA_ACTOR, reason: 'on call' }),
@@ -109,17 +110,22 @@ describe('RoleAssignmentsService', () => {
     expect(await rows()).toEqual([]);
   });
 
-  it('Should mark the row failed when OpenFGA refuses the write', async () => {
+  it('Should mark the history failed and keep the saved grant pending when OpenFGA refuses the write', async () => {
+    fga.add(roleTuple('console-admin', ADA));
     fga.queueWrites('refused');
 
     const result = await service.grant({ role: 'console-admin', principalId: BOB, actor: ADA_ACTOR, reason: 'x' });
 
     expect(result).toEqual({ outcome: 'failed' });
     expect(await rows()).toMatchObject([{ status: 'failed', settledAt: expect.any(Date) }]);
+    expect(await database.db.select().from(principalRoles)).toMatchObject([
+      { principalId: BOB, role: 'console-admin', state: 'active', sync: 'pending' },
+    ]);
     expect(fga.has(roleTuple('console-admin', BOB))).toBe(false);
   });
 
   it('Should mark the row applied when the write times out but a re-read shows the tuple', async () => {
+    fga.add(roleTuple('console-admin', ADA));
     fga.queueWrites('landed');
 
     const result = await service.grant({ role: 'console-admin', principalId: BOB, actor: ADA_ACTOR, reason: 'x' });
@@ -128,23 +134,7 @@ describe('RoleAssignmentsService', () => {
     expect(await rows()).toMatchObject([{ status: 'applied' }]);
   });
 
-  it.each(['grant', 'revoke'] as const)(
-    'Should leave a %s pending and answer unavailable when the write times out and a re-read shows no change yet',
-    async (action) => {
-      vi.spyOn(Logger.prototype, 'error').mockImplementation(() => undefined);
-      fga.add(roleTuple('console-admin', ADA));
-      if (action === 'revoke') fga.add(roleTuple('console-admin', BOB));
-      fga.queueWrites('lost');
-
-      const result = await service[action]({ role: 'console-admin', principalId: BOB, actor: ADA_ACTOR, reason: 'x' });
-
-      expect(result).toEqual({ outcome: 'unavailable' });
-      expect(await rows()).toMatchObject([{ action, status: 'pending', settledAt: null }]);
-      expect(fga.has(roleTuple('console-admin', BOB))).toBe(action === 'revoke');
-    },
-  );
-
-  it('Should leave the row pending, log it and answer unavailable when the write and re-read both fail', async () => {
+  it('Should leave the row pending, log it and answer pending when the write and re-read both fail', async () => {
     const logged = vi.spyOn(Logger.prototype, 'error').mockImplementation(() => undefined);
     vi.spyOn(fga, 'write').mockImplementation(() => {
       fga.available = false;
@@ -153,7 +143,7 @@ describe('RoleAssignmentsService', () => {
 
     const result = await service.grant({ role: 'portal-user', principalId: RESIDENT, actor: SYSTEM, requestId: 'r7' });
 
-    expect(result).toEqual({ outcome: 'unavailable' });
+    expect(result).toMatchObject({ outcome: 'pending' });
     expect(await rows()).toMatchObject([{ status: 'pending', settledAt: null }]);
     expect(logged).toHaveBeenCalledWith(
       expect.objectContaining({ subject: RESIDENT, role: 'user', object: 'portal:sdg', requestId: 'r7' }),

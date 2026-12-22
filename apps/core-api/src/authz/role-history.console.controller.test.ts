@@ -1,7 +1,8 @@
-import { principals, roleAssignmentEvents } from '@repo/database';
+import { roleAssignmentEvents } from '@repo/database';
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 
 import { createTestApp, type SignedIn, type TestApp } from '../testing/app.js';
+import { deletePrincipals } from '../testing/database.js';
 
 const HISTORY = '/api/v1/console/role-history';
 
@@ -32,7 +33,7 @@ describe('GET /api/v1/console/role-history, a cursor list (R17, R18, KTD13)', ()
 
   beforeEach(async () => {
     t.idp.reset();
-    await Promise.all([t.database.db.delete(principals), t.database.db.delete(roleAssignmentEvents)]);
+    await Promise.all([deletePrincipals(t.database.db), t.database.db.delete(roleAssignmentEvents)]);
     // The test kit's grant: a bootstrap actor.
     me = await t.signInConsoleAdmin({ sub: 'idir-me' });
   });

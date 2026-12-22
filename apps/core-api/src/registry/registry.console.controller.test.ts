@@ -1,7 +1,8 @@
-import { principals, serviceClientEvents, serviceClients } from '@repo/database';
+import { serviceClientEvents, serviceClients } from '@repo/database';
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 
 import { createTestApp, type TestApp } from '../testing/app.js';
+import { deletePrincipals } from '../testing/database.js';
 import { CONSOLE_CLIENT_ID, PORTAL_CLIENT_ID } from '../testing/idp.js';
 
 const BASE = '/api/v1/console/service-clients';
@@ -25,7 +26,7 @@ describe('Console registry routes /api/v1/console/service-clients (R16, R17, F3)
   beforeEach(async () => {
     t.idp.reset();
     await Promise.all([
-      t.database.db.delete(principals),
+      deletePrincipals(t.database.db),
       t.database.db.delete(serviceClients),
       t.database.db.delete(serviceClientEvents),
     ]);

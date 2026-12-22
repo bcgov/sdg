@@ -3,6 +3,7 @@ import { inArray } from 'drizzle-orm';
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 
 import { createTestApp, type TestApp } from '../testing/app.js';
+import { deletePrincipals } from '../testing/database.js';
 
 const FLAGS = '/api/v1/console/feature-flags';
 
@@ -39,7 +40,7 @@ describe('Console flag list GET /api/v1/console/feature-flags (R12, R14–R17)',
 
   beforeEach(async () => {
     t.idp.reset();
-    await Promise.all([t.database.db.delete(featureFlags), t.database.db.delete(principals)]);
+    await Promise.all([t.database.db.delete(featureFlags), deletePrincipals(t.database.db)]);
     ({ token } = await t.signInConsoleAdmin());
   });
 

@@ -12,6 +12,9 @@ export const OPENFGA_TIMEOUT_MS = 1000;
 
 const READ_PAGE_SIZE = 100;
 
+/** OpenFGA v1.23.1 refuses a write of more than 100 tuples (KTD6). */
+export const WRITE_CHUNK_SIZE = 100;
+
 /** A relationship tuple: `user:<principalId>` holds `relation` on `object` (e.g. `console:sdg`). */
 export interface TupleKey {
   user: string;
@@ -37,9 +40,28 @@ export type CheckResult = 'allowed' | 'denied' | 'unavailable';
 export type ReadResult = { status: 'ok'; tuples: TupleKey[] } | { status: 'unavailable' };
 
 /**
+ * The change as requests of at most `WRITE_CHUNK_SIZE` tuples, every delete before any write (KTD6), so a run cut
+ * short removes access rather than adding it.
+ */
+export function chunkChanges({ writes = [], deletes = [] }: TupleChanges): TupleChanges[] {
+  const chunks: TupleChanges[] = [];
+  for (let start = 0; start < deletes.length + writes.length; start += WRITE_CHUNK_SIZE) {
+    const end = start + WRITE_CHUNK_SIZE;
+    const chunkDeletes = deletes.slice(start, end);
+    const chunkWrites = writes.slice(Math.max(0, start - deletes.length), Math.max(0, end - deletes.length));
+    chunks.push({
+      ...(chunkDeletes.length ? { deletes: chunkDeletes } : {}),
+      ...(chunkWrites.length ? { writes: chunkWrites } : {}),
+    });
+  }
+  return chunks;
+}
+
+/**
  * `applied`: OpenFGA confirmed (a duplicate write or a missing delete counts). `refused`: OpenFGA answered 4xx, so
  * nothing changed. `unknown`: a request may have reached OpenFGA without an answer, so read the tuple to settle it.
- * `unavailable`: nothing was sent (no store ids).
+ * `unavailable`: nothing was sent (no store ids). A change over `WRITE_CHUNK_SIZE` tuples goes out in chunks and stops
+ * at the first that isn't applied; a refusal after an earlier chunk landed answers `unknown`, since part of it changed.
  */
 export type WriteResult = 'applied' | 'refused' | 'unknown' | 'unavailable';
 
@@ -119,6 +141,16 @@ export class OpenfgaClient implements AuthzClient {
   async write(changes: TupleChanges): Promise<WriteResult> {
     const store = this.options.store;
     if (!store) return this.noStore('write');
+    const chunks = chunkChanges(changes);
+    for (const [index, chunk] of chunks.entries()) {
+      // oxlint-disable-next-line no-await-in-loop -- in order: every delete lands before any write (KTD6).
+      const result = await this.writeChunk(store, chunk);
+      if (result !== 'applied') return index > 0 && result === 'refused' ? 'unknown' : result;
+    }
+    return 'applied';
+  }
+
+  private async writeChunk(store: StoreIds, changes: TupleChanges): Promise<WriteResult> {
     const body = {
       authorization_model_id: store.modelId,
       ...(changes.writes?.length ? { writes: { tuple_keys: changes.writes, on_duplicate: 'ignore' } } : {}),

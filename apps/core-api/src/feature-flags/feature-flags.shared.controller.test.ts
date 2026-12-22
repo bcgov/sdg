@@ -5,6 +5,7 @@ import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from 'vites
 
 import { roleTuple } from '../authz/roles.js';
 import { createTestApp, type TestApp } from '../testing/app.js';
+import { deletePrincipals } from '../testing/database.js';
 import { FlagCache } from './flag-cache.service.js';
 import { FlagEvaluationService } from './flag-evaluation.service.js';
 
@@ -77,7 +78,7 @@ describe('Shared flag routes /api/v1/shared/flags and /hello-world (R3–R7, R10
   beforeEach(async () => {
     t.idp.reset();
     vi.restoreAllMocks();
-    await Promise.all([t.database.db.delete(featureFlags), t.database.db.delete(principals)]);
+    await Promise.all([t.database.db.delete(featureFlags), deletePrincipals(t.database.db)]);
     clearFlagCache();
   });
 

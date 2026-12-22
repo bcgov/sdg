@@ -11,6 +11,7 @@ import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import { z } from 'zod';
 
 import { createTestApp, type TestApp } from '../testing/app.js';
+import { deletePrincipals } from '../testing/database.js';
 
 const FLAGS = '/api/v1/console/feature-flags';
 const HISTORY = '/api/v1/console/feature-flag-history';
@@ -62,7 +63,7 @@ describe('Console override routes /api/v1/console/feature-flags/:key/overrides/:
     await Promise.all([
       t.database.db.delete(featureFlags),
       t.database.db.delete(featureFlagEvents),
-      t.database.db.delete(principals),
+      deletePrincipals(t.database.db),
     ]);
     ({ token, principalId: adminId } = await t.signInConsoleAdmin());
   });

@@ -7,35 +7,24 @@ import { eq } from 'drizzle-orm';
 import { InjectDatabase, type Database } from '../database/database.module.js';
 import { AUTHZ_CLIENT } from './authz-client.token.js';
 import type { AuthzClient } from './openfga.client.js';
-import {
-  pendingRows,
-  recordPending,
-  settle,
-  settledAs,
-  settleStale,
-  subjectOf,
-  type RoleChange,
-} from './role-assignment-records.js';
+import { pendingRows, recordPending, settle, subjectOf, type RoleChange } from './role-assignment-records.js';
+import { decideUnderLock, saveDecision, type Decided } from './role-change-rules.js';
+import type { RoleRefusal } from './role-decision.js';
 import { hasAppliedGrant, toRoleEventView, type RoleEventView } from './role-history.query.js';
-import { lockRoleChange, roleLockKey } from './role-locks.js';
-import {
-  holderFilter,
-  holdersFilter,
-  objectOf,
-  principalIdOf,
-  CUTOVER_ROLE_NAMES,
-  ROLES,
-  roleTuple,
-  type RoleName,
-} from './roles.js';
+import { lockKeyOf, lockRoleChange } from './role-locks.js';
+import { pushCurrent, type PushTarget } from './role-push.js';
+import { confirmPushed, readHeld, readHolders } from './role-store.js';
+import { CUTOVER_ROLE_NAMES, ROLES, targetObject, type GlobalRoleName, type RoleName } from './roles.js';
 
-export type RoleRefusal = 'self-revoke' | 'last-admin' | 'not-console-principal';
+export type { RoleRefusal } from './role-decision.js';
 
 /**
- * `changed`: applied, with its history event. `unchanged`: already as asked, no row (R15). `in-progress`: another change
- * to the same key is still pending (KTD8). `refused`: a rule refused it, no row and no OpenFGA write. `not-found`: no
- * such principal. `failed`: OpenFGA refused the write, row `failed`. `unavailable`: OpenFGA couldn't be read, or the
- * write's outcome is still unknown (row left `pending`).
+ * `changed`: saved and in OpenFGA, with its history event. `unchanged`: already as asked, no row (R15).
+ * `in-progress`: another change under the same lock key is still being pushed (KTD8). `refused`: a rule refused it,
+ * nothing saved. `not-found`: no such principal. `pending`: saved, OpenFGA not yet (KTD2, R4): the event is `failed`
+ * when the push didn't reach OpenFGA, or still `pending` when its outcome is unknown; the sync job pushes the saved
+ * state. `failed`: saved, but OpenFGA refused the push (4xx). `unavailable`: nothing saved, because OpenFGA couldn't
+ * be read for a role it still holds (before cutover, KTD9).
  */
 export type RoleChangeResult =
   | { outcome: 'changed'; event: RoleEventView }
@@ -43,6 +32,7 @@ export type RoleChangeResult =
   | { outcome: 'in-progress' }
   | { outcome: 'refused'; reason: RoleRefusal }
   | { outcome: 'not-found' }
+  | { outcome: 'pending'; event: RoleEventView }
   | { outcome: 'failed' }
   | { outcome: 'unavailable' };
 
@@ -55,11 +45,17 @@ export type { RoleActor, RoleChange } from './role-assignment-records.js';
 type Prepared =
   | { kind: 'done'; result: RoleChangeResult }
   | { kind: 'in-flight'; eventId: number }
-  | { kind: 'recorded'; event: RoleAssignmentEvent; subjectName: string };
+  | { kind: 'recorded'; events: RoleAssignmentEvent[]; subjectName: string; push: PushTarget };
+
+const resultOf = (decided: Exclude<Decided, { kind: 'proceed' }>): RoleChangeResult => {
+  if (decided.kind === 'refused') return { outcome: 'refused', reason: decided.reason };
+  return { outcome: decided.kind };
+};
 
 /**
- * Grants and revokes roles history-first (KTD7): under the KTD8 advisory lock, read OpenFGA and record a `pending`
- * row; then, outside the transaction, write OpenFGA and settle the row. No OpenFGA change is made without its row.
+ * Grants and revokes roles with the tables deciding and OpenFGA following (KTD2–KTD5): under the advisory lock, read
+ * the saved roles, apply the rules, save the row and its `pending` history together; then, outside the transaction,
+ * push the person's current roles on the object to OpenFGA and settle both. Nothing reaches OpenFGA unsaved.
  */
 @Injectable()
 export class RoleAssignmentsService {
@@ -85,24 +81,18 @@ export class RoleAssignmentsService {
     return this.change('revoke', change);
   }
 
-  /** The principal ids holding the role now, from OpenFGA. */
-  async holders(role: RoleName): Promise<{ status: 'ok'; principalIds: string[] } | { status: 'unavailable' }> {
-    const read = await this.client.read(holdersFilter(role));
-    if (read.status !== 'ok') return read;
-    return { status: 'ok', principalIds: read.tuples.flatMap(({ user }) => principalIdOf(user) ?? []) };
+  /** The principal ids holding the role now: OpenFGA's before its cutover, the tables' after (KTD9). */
+  holders(role: GlobalRoleName): Promise<{ status: 'ok'; principalIds: string[] } | { status: 'unavailable' }> {
+    return readHolders(this.db, this.client, role);
   }
 
-  /** The cutover roles one person holds now, from OpenFGA (R18). */
+  /** The cutover roles one person holds now, each from the same source as `holders` (R18, KTD9). */
   async rolesOf(principalId: string): Promise<{ status: 'ok'; roles: RoleName[] } | { status: 'unavailable' }> {
-    const reads = await Promise.all(
-      CUTOVER_ROLE_NAMES.map(async (role) => ({ role, read: await this.client.read(holderFilter(role, principalId)) })),
+    const held = await Promise.all(
+      CUTOVER_ROLE_NAMES.map(async (role) => ({ role, held: await readHeld(this.db, this.client, role, principalId) })),
     );
-    const roles: RoleName[] = [];
-    for (const { role, read } of reads) {
-      if (read.status !== 'ok') return { status: 'unavailable' };
-      if (read.tuples.length > 0) roles.push(role);
-    }
-    return { status: 'ok', roles };
+    if (held.some((entry) => entry.held === 'unavailable')) return { status: 'unavailable' };
+    return { status: 'ok', roles: held.filter((entry) => entry.held === true).map((entry) => entry.role) };
   }
 
   /** Whether the person was ever granted the role and OpenFGA confirmed it (KTD9). */
@@ -118,65 +108,69 @@ export class RoleAssignmentsService {
     }
     if (prepared.kind === 'in-flight') return { outcome: 'in-progress' };
     if (prepared.kind === 'done') return prepared.result;
-    return this.apply(prepared.event, prepared.subjectName, change);
+    return this.apply(prepared, change);
   }
 
-  /** KTD7 step 1: lock, refuse or settle what blocks the change, read OpenFGA once (no retry), record `pending`. */
+  /** Step 1: lock, refuse or settle what blocks the change, decide from the saved roles, save and record `pending`. */
   private prepare(action: RoleAssignmentAction, change: RoleChange): Promise<Prepared> {
     const { role, principalId } = change;
     return this.db.transaction(async (tx): Promise<Prepared> => {
-      await lockRoleChange(tx, roleLockKey(role, principalId));
+      await lockRoleChange(tx, lockKeyOf(change));
       const subject = await subjectOf(tx, principalId);
       if (!subject) return { kind: 'done', result: { outcome: 'not-found' } };
       if (action === 'grant' && ROLES[role].consoleOnly && !subject.console) {
         return { kind: 'done', result: { outcome: 'refused', reason: 'not-console-principal' } };
       }
-      const pending = await pendingRows(tx, role, principalId);
+      const pending = await pendingRows(tx, change);
       const inFlight = pending.find((row) => row.fresh);
       if (inFlight) return { kind: 'in-flight', eventId: inFlight.id };
 
-      const filter = ROLES[role].lockScope === 'role' ? holdersFilter(role) : holderFilter(role, principalId);
-      const read = await this.client.read(filter, { retry: false });
-      if (read.status !== 'ok') return { kind: 'done', result: { outcome: 'unavailable' } };
-      const holders = new Set(read.tuples.flatMap(({ user }) => principalIdOf(user) ?? []));
-      await settleStale(tx, pending, holders);
-
-      if ((action === 'grant') === holders.has(principalId)) return { kind: 'done', result: { outcome: 'unchanged' } };
-      if (action === 'revoke' && ROLES[role].keepsHolder && holders.size <= 1) {
-        return { kind: 'done', result: { outcome: 'refused', reason: 'last-admin' } };
+      const decided = await decideUnderLock(tx, this.client, action, change, pending);
+      if (decided.kind !== 'proceed') return { kind: 'done', result: resultOf(decided) };
+      const events: RoleAssignmentEvent[] = [];
+      for (const entry of decided.history) {
+        // oxlint-disable-next-line no-await-in-loop -- in order, so a role change's revoke precedes its grant.
+        events.push(await recordPending(tx, entry.action, change, entry.role));
       }
-      const event = await recordPending(tx, action, change);
-      return { kind: 'recorded', event, subjectName: subject.name };
+      await saveDecision(tx, change, decided.held);
+      return { kind: 'recorded', events, subjectName: subject.name, push: { ...change, held: decided.held } };
     });
   }
 
-  /** KTD7 steps 2 and 3, outside any transaction: write OpenFGA, then settle the row from its answer or a re-read. */
-  private async apply(event: RoleAssignmentEvent, subjectName: string, change: RoleChange): Promise<RoleChangeResult> {
-    const tuple = roleTuple(change.role, change.principalId);
-    const written = await this.client.write(event.action === 'grant' ? { writes: [tuple] } : { deletes: [tuple] });
-    let status: 'applied' | 'failed' | 'pending' = written === 'applied' ? 'applied' : 'failed';
-    if (written === 'unknown') {
-      // A re-read showing the change confirms it, but one not showing it may only have beaten a write still in
-      // flight: that row stays pending until settleStale reads it again once it is no longer fresh.
-      const read = await this.client.read(holderFilter(change.role, change.principalId));
-      const landed = read.status === 'ok' && settledAs(event.action, read.tuples.length > 0) === 'applied';
-      status = landed ? 'applied' : 'pending';
-    }
-    if (status === 'pending') {
+  /** Steps 2 and 3, outside any transaction: push the current roles, then settle the history and the row together. */
+  private async apply(
+    prepared: Extract<Prepared, { kind: 'recorded' }>,
+    change: RoleChange,
+  ): Promise<RoleChangeResult> {
+    const { events, subjectName, push } = prepared;
+    const main = events.at(-1);
+    if (!main) throw new Error('A recorded role change has no history row');
+    const pushed = await pushCurrent(this.client, push);
+    if (pushed === 'unconfirmed') {
+      // A write that may still land keeps its history pending, so the next change under this key waits for it to
+      // settle (in-progress, or settled from OpenFGA once stale) rather than racing it.
       this.logger.error({
         msg: 'Role change left unconfirmed: OpenFGA did not confirm the write',
-        eventId: event.id,
+        eventId: main.id,
         subject: change.principalId,
         role: ROLES[change.role].relation,
-        object: objectOf(change.role),
+        object: targetObject(change),
         requestId: change.requestId,
       });
-      return { outcome: 'unavailable' };
+      return { outcome: 'pending', event: toRoleEventView(main, subjectName) };
     }
-    const [settled] = await settle(this.db, [event.id], status);
-    // A write that never reached OpenFGA changed nothing: the row is failed, but the caller hears unavailable (503).
-    if (status === 'failed') return { outcome: written === 'unavailable' ? 'unavailable' : 'failed' };
-    return { outcome: 'changed', event: toRoleEventView(settled ?? { ...event, status }, subjectName) };
+    const status = pushed === 'applied' ? 'applied' : 'failed';
+    const settled = await this.db.transaction(async (tx) => {
+      if (status === 'applied') await confirmPushed(tx, push);
+      return settle(
+        tx,
+        events.map(({ id }) => id),
+        status,
+      );
+    });
+    const event = toRoleEventView(settled.find(({ id }) => id === main.id) ?? { ...main, status }, subjectName);
+    if (pushed === 'applied') return { outcome: 'changed', event };
+    return pushed === 'refused' ? { outcome: 'failed' } : { outcome: 'pending', event };
   }
 
   /** Polls the in-flight row until it is no longer `pending`; false when the wait runs out. */
