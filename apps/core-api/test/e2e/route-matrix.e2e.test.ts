@@ -6,7 +6,7 @@ import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { createTestApp, type TestApp } from '../../src/testing/app.js';
 import {
   CALLER_KINDS,
-  concretePath,
+  entryPath,
   expectationFor,
   type FrontDoor,
   type MatrixEntry,
@@ -130,9 +130,9 @@ describe('Route authorization matrix (SDG-761, ISRA PR.AC-4)', () => {
   it.each(ROUTE_MATRIX.map((entry) => [entry.route, entry] as const))(
     'Should answer %s as the matrix says for every caller, refusals without data',
     async (_route, entry) => {
-      const { method, path } = splitRoute(entry.route);
+      const { method } = splitRoute(entry.route);
       const responses = await Promise.all(
-        CALLER_KINDS.map((caller) => send(t, method, concretePath(path), tokenFor(callers, entry, caller))),
+        CALLER_KINDS.map((caller) => send(t, method, entryPath(entry), tokenFor(callers, entry, caller))),
       );
       // An admitted caller's body is the handler's; only a refusal must carry no data.
       const actual = CALLER_KINDS.map((caller, i) => {
@@ -148,7 +148,8 @@ describe('Route authorization matrix (SDG-761, ISRA PR.AC-4)', () => {
     const before = await snapshotCore(t);
     const body = { clientId: 'matrix-denied', displayName: 'Denied', key: 'matrix-denied', enabled: true };
     const denied = ROUTE_MATRIX.flatMap((entry) => {
-      const { method, path } = splitRoute(entry.route);
+      const { method } = splitRoute(entry.route);
+      const path = entryPath(entry);
       if (method === 'GET') return [];
       return CALLER_KINDS.flatMap((caller) => {
         const expected = expectationFor(entry, caller);
@@ -156,9 +157,7 @@ describe('Route authorization matrix (SDG-761, ISRA PR.AC-4)', () => {
         return [{ label: `${caller} ${entry.route}`, method, path, token: tokenFor(callers, entry, caller), expected }];
       });
     });
-    const responses = await inBatches(denied, ({ method, path, token }) =>
-      send(t, method, concretePath(path), token, body),
-    );
+    const responses = await inBatches(denied, ({ method, path, token }) => send(t, method, path, token, body));
     expect(responses.map((res, i) => [denied[i]!.label, outcome(res.status)])).toEqual(
       denied.map(({ label, expected }) => [label, expected]),
     );
@@ -168,7 +167,7 @@ describe('Route authorization matrix (SDG-761, ISRA PR.AC-4)', () => {
   it.each(ROUTE_MATRIX.map((entry) => [entry.route, entry] as const))(
     'Should reach %s only through its front doors',
     (_route, entry) => {
-      expect(frontDoorsOf(concretePath(splitRoute(entry.route).path))).toEqual(entry.frontDoors);
+      expect(frontDoorsOf(entryPath(entry))).toEqual(entry.frontDoors);
     },
   );
 

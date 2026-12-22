@@ -5,6 +5,7 @@ import type supertest from 'supertest';
 import { PrincipalsService } from '../../../src/principals/principals.service.js';
 import type { TestApp } from '../../../src/testing/app.js';
 import type { CallerKey, MatrixEntry } from '../route-matrix.js';
+import { prepareWorkspaces } from './workspaces.js';
 
 /** Registry entries the gateway columns need: one registered and enabled, one registered and disabled. */
 export const ENABLED_CLIENT = 'matrix-partner-enabled';
@@ -90,26 +91,60 @@ export async function seedResidentWithoutRole(
     .values({ principalId: principal.id, issuer: t.idp.issuer, subject, ...signedIn });
 }
 
+/** The staff kinds: console users who hold console staff only, plus any workspace role (`support/workspaces.ts`). */
+export const STAFF_KINDS = [
+  'staff',
+  'staffOff',
+  'wsNone',
+  'wsViewer',
+  'wsEditor',
+  'wsAdmin',
+  'wsOtherAdmin',
+  'wsAdminOff',
+] as const satisfies readonly CallerKey[];
+export type StaffKind = (typeof STAFF_KINDS)[number];
+
+/** The staff kinds `self_service` is not enabled for. */
+const SELF_SERVICE_OFF: readonly StaffKind[] = ['staffOff', 'wsAdminOff'];
+
+export interface StaffMember {
+  token: string;
+  principalId: string;
+}
+
+/** The staff member of each kind. */
+export type StaffMembers = (kind: StaffKind) => StaffMember;
+
 /**
- * Two staff members, each signed in once (granted staff, refused while `self_service` is off), then the flag turned on
- * at 0% with an override for `staff` only (AE2): their tokens.
+ * The staff members, each signed in once (granted staff, refused while `self_service` is off), then the flag turned on
+ * at 0% with an override for everyone but `staffOff` and `wsAdminOff` (AE2): their tokens and principals.
  */
-async function prepareStaff(t: TestApp, admin: string): Promise<{ staff: string; staffOff: string }> {
-  const [staff, staffOff] = await Promise.all([
-    t.idp.consoleToken([], { sub: 'matrix-staff' }),
-    t.idp.consoleToken([], { sub: 'matrix-staff-off' }),
-  ]);
-  for (const token of [staff, staffOff]) {
-    // oxlint-disable-next-line no-await-in-loop -- two sign-ins, each checked.
-    requireStatus(await send(t, 'POST', LOGIN_PATH, token), 403, 'a staff sign-in while self_service is off');
-  }
-  const principal = await t.app.get(PrincipalsService).findByIdentity(t.idp.issuer, 'matrix-staff');
-  if (principal === undefined) throw new Error('The staff sign-in recorded no principal');
+async function prepareStaff(t: TestApp, admin: string): Promise<StaffMembers> {
+  const staff = await Promise.all(
+    STAFF_KINDS.map(async (kind) => {
+      const sub = `matrix-${kind}`;
+      const token = await t.idp.consoleToken([], { sub });
+      requireStatus(await send(t, 'POST', LOGIN_PATH, token), 403, 'a staff sign-in while self_service is off');
+      const principal = await t.app.get(PrincipalsService).findByIdentity(t.idp.issuer, sub);
+      if (principal === undefined) throw new Error(`The sign-in of ${sub} recorded no principal`);
+      return [kind, { token, principalId: principal.id }] as const;
+    }),
+  );
   const flag = await send(t, 'PATCH', SELF_SERVICE, admin, { enabled: true, rolloutPct: 0 });
   requireStatus(flag, 200, 'turning self_service on at 0%');
-  const set = await send(t, 'PUT', `${SELF_SERVICE}/overrides/${principal.id}`, admin, { enabled: true });
-  requireStatus(set, 200, 'enabling self_service for the staff member');
-  return { staff, staffOff };
+  const enabled = staff.filter(([kind]) => !SELF_SERVICE_OFF.includes(kind));
+  const overrides = await Promise.all(
+    enabled.map(([, { principalId }]) =>
+      send(t, 'PUT', `${SELF_SERVICE}/overrides/${principalId}`, admin, { enabled: true }),
+    ),
+  );
+  for (const res of overrides) requireStatus(res, 200, 'enabling self_service for a staff member');
+  const byKind = new Map(staff);
+  return (kind) => {
+    const member = byKind.get(kind);
+    if (member === undefined) throw new Error(`No staff member of kind ${kind}`);
+    return member;
+  };
 }
 
 /**
@@ -125,7 +160,8 @@ export async function prepareCallers(t: TestApp): Promise<MatrixCallers> {
     seedResidentWithoutRole(t, 'matrix-resident-no-role-sign-in'),
     seedResidentWithoutRole(t, 'matrix-console-no-role', 'console'),
   ]);
-  const { staff, staffOff } = await prepareStaff(t, admin);
+  const staff = await prepareStaff(t, admin);
+  await prepareWorkspaces(t, admin, staff);
   const registered = await Promise.all(
     [ENABLED_CLIENT, DISABLED_CLIENT].map((clientId) =>
       send(t, 'POST', '/api/v1/console/service-clients', admin, { clientId, displayName: clientId }),
@@ -142,7 +178,24 @@ export async function prepareCallers(t: TestApp): Promise<MatrixCallers> {
     t.idp.serviceAccountToken(ENABLED_CLIENT),
     t.idp.serviceAccountToken(DISABLED_CLIENT),
   ]);
-  const tokens = { anon: undefined, portal, portalNoRole, console: consoleNoRole, staff, staffOff, admin, sa, saOff };
+  const token = (kind: StaffKind) => staff(kind).token;
+  const tokens = {
+    anon: undefined,
+    portal,
+    portalNoRole,
+    console: consoleNoRole,
+    staff: token('staff'),
+    staffOff: token('staffOff'),
+    admin,
+    sa,
+    saOff,
+    wsNone: token('wsNone'),
+    wsViewer: token('wsViewer'),
+    wsEditor: token('wsEditor'),
+    wsAdmin: token('wsAdmin'),
+    wsOtherAdmin: token('wsOtherAdmin'),
+    wsAdminOff: token('wsAdminOff'),
+  };
   return { tokens, signInNoRole, signInConsole };
 }
 
@@ -159,10 +212,10 @@ export function tokenFor(callers: MatrixCallers, entry: MatrixEntry, caller: Cal
 
 /**
  * Whether a denied call writes by design: a console user refused at sign-in is still recorded, with their sign-in
- * time and console staff (R6, R9, KTD15).
+ * time and console staff (R6, R9, KTD15). (`staffOff` and `wsAdminOff` were already; a second sign-in records the time.)
  */
 export function refusalRecords(entry: MatrixEntry, caller: CallerKey): boolean {
-  return entry.guard === 'Internal' && (caller === 'console' || caller === 'staffOff');
+  return entry.guard === 'Internal' && (caller === 'console' || SELF_SERVICE_OFF.some((kind) => kind === caller));
 }
 
 /** Whether a refusal's body is empty or Nest's error shape and nothing else. */

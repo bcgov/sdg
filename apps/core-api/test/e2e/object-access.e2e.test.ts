@@ -1,12 +1,15 @@
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 
-import { createTestApp, type TestApp } from '../../src/testing/app.js';
+import { createTestApp, type SignedIn, type TestApp } from '../../src/testing/app.js';
+import { createWorkspace, setSelfService, signInStaff, WORKSPACES } from '../../src/testing/workspaces.js';
 import { hasNoData, send } from './support/callers.js';
 
 /**
  * Object-level authorization (SDG-767, BOLA/IDOR). Resident-facing routes take no object id: each answers for the
  * principal of the caller's own token. Resident B's id, sent every way a client could, must not get B's record for A.
- * (The only routes that take an id are console-admin routes, where an admin manages every object by design.)
+ * Workspace routes take the workspace's id: an admin of one workspace, sending it every way a client could, can neither
+ * read nor change another (R18, KTD13). Every other route that takes an id is a console-admin route, where an admin
+ * manages every object by design.
  */
 
 interface Resident {
@@ -86,4 +89,49 @@ describe('Object-level authorization: residents see only their own record (SDG-7
       expect(actual).toEqual(responses.map(() => [true, true, false]));
     },
   );
+});
+
+describe('Object-level authorization: a workspace admin acts only on their own workspace (R18, KTD13)', () => {
+  let t: TestApp;
+  let priya: SignedIn;
+  let housing: string;
+  let parks: string;
+
+  beforeAll(async () => {
+    t = await createTestApp();
+    await setSelfService(t, true);
+    const admin = await t.signInConsoleAdmin({ sub: 'object-access-admin' });
+    const [p, alex] = await Promise.all([signInStaff(t, 'object-access-priya'), signInStaff(t, 'object-access-alex')]);
+    priya = p;
+    housing = await createWorkspace(t, admin.token, 'Housing Supports', priya.principalId);
+    parks = await createWorkspace(t, admin.token, 'Parks Permits', alex.principalId);
+  });
+
+  afterAll(() => t.close());
+
+  it("Should refuse the admin of Housing Supports Parks Permits' detail and edit, whatever id is sent alongside", async () => {
+    const auth = `Bearer ${priya.token}`;
+    const own = { workspaceId: housing, id: housing };
+    const responses = await Promise.all([
+      send(t, 'GET', `${WORKSPACES}/${parks}?workspaceId=${housing}`, priya.token),
+      t.http().get(`${WORKSPACES}/${parks}`).set('Authorization', auth).set('X-Workspace-Id', housing),
+      t
+        .http()
+        .patch(`${WORKSPACES}/${parks}`)
+        .set('Authorization', auth)
+        .send({ name: 'Taken over', ...own }),
+      t
+        .http()
+        .patch(`${WORKSPACES}/${parks}?workspaceId=${housing}`)
+        .set('Authorization', auth)
+        .send({ name: 'Taken' }),
+    ]);
+    expect(responses.map((res) => [res.status, res.body.reason, hasNoData(res.body)])).toEqual(
+      responses.map(() => [403, 'workspace-not-member', true]),
+    );
+    const own200 = await t.http().patch(`${WORKSPACES}/${housing}`).set('Authorization', auth).send({ name: 'Mine' });
+    expect([own200.status, own200.body.id]).toEqual([200, housing]);
+    const parksNow = await t.database.db.query.workspaces.findFirst({ where: (w, { eq }) => eq(w.id, parks) });
+    expect(parksNow?.name).toBe('Parks Permits');
+  });
 });

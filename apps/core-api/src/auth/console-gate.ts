@@ -29,6 +29,12 @@ export type ConsoleRefusal = keyof typeof CONSOLE_REFUSALS;
 const refuse = (reason: ConsoleRefusal) =>
   new ForbiddenException({ statusCode: 403, error: 'Forbidden', message: CONSOLE_REFUSALS[reason], reason });
 
+/** A caller the console gate admitted: their principal, and whether they hold console admin (platform admin). */
+export interface AdmittedCaller {
+  principalId: string;
+  platformAdmin: boolean;
+}
+
 /** `can_enter` on `console:sdg`: staff or admin (KTD11). */
 const enterTuple = (principalId: string): TupleKey => ({
   user: userOf(principalId),
@@ -60,16 +66,28 @@ export class ConsoleGate {
 
   /** The console gate for a request's caller (`ConsoleGuard`, and the console branch of the shared guards). */
   async admit(caller: Caller): Promise<void> {
-    await this.admitPrincipal(await this.principalIdOf(caller));
+    await this.admitted(caller);
   }
 
-  /** The console gate for a principal already looked up (sign-in has just upserted it); undefined is no principal. */
-  async admitPrincipal(principalId: string | undefined): Promise<void> {
-    if (await this.isAdmin(principalId)) return;
+  /** `admit`, answering who the admitted caller is and whether they are a console admin (`WorkspaceGuard`, KTD13). */
+  async admitted(caller: Caller): Promise<AdmittedCaller> {
+    const principalId = await this.principalIdOf(caller);
+    const platformAdmin = await this.admitPrincipal(principalId);
+    if (principalId === undefined) throw refuse(CONSOLE_ADMIN_REQUIRED);
+    return { principalId, platformAdmin };
+  }
+
+  /**
+   * The console gate for a principal already looked up (sign-in has just upserted it); undefined is no principal.
+   * Answers whether they were admitted as a console admin.
+   */
+  async admitPrincipal(principalId: string | undefined): Promise<boolean> {
+    if (await this.isAdmin(principalId)) return true;
     const staffId = await this.requireStaff(principalId);
     const state = await this.flags.stateFor(SELF_SERVICE_FLAG, 'console', staffId);
     if (state === 'off') throw refuse('console-closed');
     if (state === 'not-enabled') throw refuse('self-service-not-enabled');
+    return false;
   }
 
   /** `PlatformGuard`: console admins only; staff are refused in place, whatever the flag says (R11). */

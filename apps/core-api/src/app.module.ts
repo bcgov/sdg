@@ -11,6 +11,7 @@ import { readiness } from './health/readiness.js';
 import { PrincipalsModule } from './principals/principals.module.js';
 import { ProfileModule } from './profile/profile.module.js';
 import { RegistryModule } from './registry/registry.module.js';
+import { WorkspacesModule } from './workspaces/workspaces.module.js';
 
 /** Routes served outside /api (configureApp's `unprefixed`): the BFF-only /internal/*, never forwarded. */
 export const UNPREFIXED_ROUTES: readonly string[] = ['internal/{*path}'];
@@ -27,6 +28,7 @@ export const UNPREFIXED_ROUTES: readonly string[] = ['internal/{*path}'];
     RegistryModule,
     FeatureFlagsModule,
     AuthzConsoleModule,
+    WorkspacesModule,
     HealthModule.forRootAsync(readiness),
   ],
 })

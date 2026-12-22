@@ -4,7 +4,7 @@ import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 
 import { createTestApp, type TestApp } from '../../src/testing/app.js';
 import { PORTAL_CLIENT_ID } from '../../src/testing/idp.js';
-import { CALLER_KINDS, concretePath, expectationFor, ROUTE_MATRIX, splitRoute } from './route-matrix.js';
+import { CALLER_KINDS, concretePath, entryPath, expectationFor, ROUTE_MATRIX, splitRoute } from './route-matrix.js';
 import {
   type CallerTokens,
   hasNoData,
@@ -91,6 +91,9 @@ async function refusals(t: TestApp, cases: readonly Case[]): Promise<{ actual: u
   };
 }
 
+/** Every unrouted method on every path, for each of the matrix's caller kinds: over a thousand requests. */
+const NOT_ROUTED_TIMEOUT_MS = 30_000;
+
 /** Each matrix route with one caller kind it refuses, and the refusal. */
 const DENIALS = ROUTE_MATRIX.flatMap((entry) =>
   CALLER_KINDS.flatMap((caller) => {
@@ -112,8 +115,8 @@ describe('Negative authorization variants (SDG-766)', () => {
 
   it('Should refuse a trailing slash and different casing as it refuses the route itself', async () => {
     const cases = DENIALS.flatMap(({ entry, caller, expected }) => {
-      const { method, path } = splitRoute(entry.route);
-      const concrete = concretePath(path);
+      const { method } = splitRoute(entry.route);
+      const concrete = entryPath(entry);
       return [`${concrete}/`, concrete.toUpperCase()].map((variant) => ({
         label: `${caller} ${method} ${variant}`,
         method,
@@ -129,7 +132,7 @@ describe('Negative authorization variants (SDG-766)', () => {
   it('Should refuse HEAD on a GET route as it refuses GET', async () => {
     const cases = DENIALS.filter(({ entry }) => splitRoute(entry.route).method === 'GET').map(
       ({ entry, caller, expected }) => {
-        const path = concretePath(splitRoute(entry.route).path);
+        const path = entryPath(entry);
         return { label: `${caller} HEAD ${path}`, method: 'HEAD', path, token: tokens[caller], expected };
       },
     );
@@ -137,29 +140,33 @@ describe('Negative authorization variants (SDG-766)', () => {
     expect(actual).toEqual(expected);
   });
 
-  it('Should answer 404 to a method a path does not register, for every caller', async () => {
-    const byPath = new Map<string, Set<string>>();
-    for (const entry of ROUTE_MATRIX) {
-      const { method, path } = splitRoute(entry.route);
-      byPath.set(path, (byPath.get(path) ?? new Set()).add(method));
-    }
-    const cases = [...byPath].flatMap(([path, registered]) => {
-      const concrete = concretePath(path);
-      // e.g. DELETE …/service-clients/history is DELETE …/service-clients/:clientId, checked by the matrix test.
-      const unrouted = METHODS.filter((m) => !registered.has(m) && !matchesAnotherRoute(m, concrete));
-      return unrouted.flatMap((method) =>
-        CALLER_KINDS.map((caller) => ({
-          label: `${caller} ${method} ${path}`,
-          method,
-          path: concrete,
-          token: tokens[caller],
-          expected: 404,
-        })),
-      );
-    });
-    const { actual, expected } = await refusals(t, cases);
-    expect(actual).toEqual(expected);
-  });
+  it(
+    'Should answer 404 to a method a path does not register, for every caller',
+    async () => {
+      const byPath = new Map<string, Set<string>>();
+      for (const entry of ROUTE_MATRIX) {
+        const { method, path } = splitRoute(entry.route);
+        byPath.set(path, (byPath.get(path) ?? new Set()).add(method));
+      }
+      const cases = [...byPath].flatMap(([path, registered]) => {
+        const concrete = concretePath(path);
+        // e.g. DELETE …/service-clients/history is DELETE …/service-clients/:clientId, checked by the matrix test.
+        const unrouted = METHODS.filter((m) => !registered.has(m) && !matchesAnotherRoute(m, concrete));
+        return unrouted.flatMap((method) =>
+          CALLER_KINDS.map((caller) => ({
+            label: `${caller} ${method} ${path}`,
+            method,
+            path: concrete,
+            token: tokens[caller],
+            expected: 404,
+          })),
+        );
+      });
+      const { actual, expected } = await refusals(t, cases);
+      expect(actual).toEqual(expected);
+    },
+    NOT_ROUTED_TIMEOUT_MS,
+  );
 
   it('Should answer 401 with no data to an invalid token on every kind of route', async () => {
     const invalid = Object.entries(await invalidTokens(t));

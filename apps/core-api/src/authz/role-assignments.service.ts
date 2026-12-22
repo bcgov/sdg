@@ -11,7 +11,7 @@ import { pendingRows, recordPending, settle, subjectOf, type RoleChange } from '
 import { decideUnderLock, saveDecision, type Decided } from './role-change-rules.js';
 import type { RoleRefusal } from './role-decision.js';
 import { hasAppliedGrant, toRoleEventView, type RoleEventView } from './role-history.query.js';
-import { lockKeyOf, lockRoleChange } from './role-locks.js';
+import { lockKeyOf, lockRoleChange, type Transaction } from './role-locks.js';
 import { pushCurrent, type PushTarget } from './role-push.js';
 import { confirmPushed, readHeld, readHolders } from './role-store.js';
 import { CUTOVER_ROLE_NAMES, ROLES, targetObject, type GlobalRoleName, type RoleName } from './roles.js';
@@ -46,6 +46,16 @@ type Prepared =
   | { kind: 'done'; result: RoleChangeResult }
   | { kind: 'in-flight'; eventId: number }
   | { kind: 'recorded'; events: RoleAssignmentEvent[]; subjectName: string; push: PushTarget };
+
+/** Thrown inside `grantWith`'s transaction to roll its setup back when the grant saves nothing. */
+class RolledBack extends Error {
+  readonly prepared: Exclude<Prepared, { kind: 'recorded' }>;
+
+  constructor(prepared: Exclude<Prepared, { kind: 'recorded' }>) {
+    super('The grant saved nothing, so its setup is rolled back');
+    this.prepared = prepared;
+  }
+}
 
 const resultOf = (decided: Exclude<Decided, { kind: 'proceed' }>): RoleChangeResult => {
   if (decided.kind === 'refused') return { outcome: 'refused', reason: decided.reason };
@@ -111,30 +121,60 @@ export class RoleAssignmentsService {
     return this.apply(prepared, change);
   }
 
+  /**
+   * Runs `setup`, then a grant of the change it names, in one transaction, then pushes the grant as `grant` does (a
+   * workspace and its first admin, R14). When the grant would save nothing (refused, not found, in progress), `setup`
+   * is rolled back with it and only the result is answered.
+   */
+  async grantWith<T>(
+    setup: (tx: Transaction) => Promise<T>,
+    changeOf: (value: T) => RoleChange,
+  ): Promise<{ value?: T; result: RoleChangeResult }> {
+    let value: T | undefined;
+    let change: RoleChange | undefined;
+    try {
+      const prepared = await this.db.transaction(async (tx) => {
+        value = await setup(tx);
+        change = changeOf(value);
+        const done = await this.prepareIn(tx, 'grant', change);
+        if (done.kind !== 'recorded') throw new RolledBack(done);
+        return done;
+      });
+      if (change === undefined) throw new Error('A prepared grant has no change');
+      return { value, result: await this.apply(prepared, change) };
+    } catch (error) {
+      if (!(error instanceof RolledBack)) throw error;
+      const { prepared } = error;
+      return { result: prepared.kind === 'done' ? prepared.result : { outcome: 'in-progress' } };
+    }
+  }
+
   /** Step 1: lock, refuse or settle what blocks the change, decide from the saved roles, save and record `pending`. */
   private prepare(action: RoleAssignmentAction, change: RoleChange): Promise<Prepared> {
-    const { role, principalId } = change;
-    return this.db.transaction(async (tx): Promise<Prepared> => {
-      await lockRoleChange(tx, lockKeyOf(change));
-      const subject = await subjectOf(tx, principalId);
-      if (!subject) return { kind: 'done', result: { outcome: 'not-found' } };
-      if (action === 'grant' && ROLES[role].consoleOnly && !subject.console) {
-        return { kind: 'done', result: { outcome: 'refused', reason: 'not-console-principal' } };
-      }
-      const pending = await pendingRows(tx, change);
-      const inFlight = pending.find((row) => row.fresh);
-      if (inFlight) return { kind: 'in-flight', eventId: inFlight.id };
+    return this.db.transaction((tx) => this.prepareIn(tx, action, change));
+  }
 
-      const decided = await decideUnderLock(tx, this.client, action, change, pending);
-      if (decided.kind !== 'proceed') return { kind: 'done', result: resultOf(decided) };
-      const events: RoleAssignmentEvent[] = [];
-      for (const entry of decided.history) {
-        // oxlint-disable-next-line no-await-in-loop -- in order, so a role change's revoke precedes its grant.
-        events.push(await recordPending(tx, entry.action, change, entry.role));
-      }
-      await saveDecision(tx, change, decided.held);
-      return { kind: 'recorded', events, subjectName: subject.name, push: { ...change, held: decided.held } };
-    });
+  private async prepareIn(tx: Transaction, action: RoleAssignmentAction, change: RoleChange): Promise<Prepared> {
+    const { role, principalId } = change;
+    await lockRoleChange(tx, lockKeyOf(change));
+    const subject = await subjectOf(tx, principalId);
+    if (!subject) return { kind: 'done', result: { outcome: 'not-found' } };
+    if (action === 'grant' && ROLES[role].consoleOnly && !subject.console) {
+      return { kind: 'done', result: { outcome: 'refused', reason: 'not-console-principal' } };
+    }
+    const pending = await pendingRows(tx, change);
+    const inFlight = pending.find((row) => row.fresh);
+    if (inFlight) return { kind: 'in-flight', eventId: inFlight.id };
+
+    const decided = await decideUnderLock(tx, this.client, action, change, pending);
+    if (decided.kind !== 'proceed') return { kind: 'done', result: resultOf(decided) };
+    const events: RoleAssignmentEvent[] = [];
+    for (const entry of decided.history) {
+      // oxlint-disable-next-line no-await-in-loop -- in order, so a role change's revoke precedes its grant.
+      events.push(await recordPending(tx, entry.action, change, entry.role));
+    }
+    await saveDecision(tx, change, decided.held);
+    return { kind: 'recorded', events, subjectName: subject.name, push: { ...change, held: decided.held } };
   }
 
   /** Steps 2 and 3, outside any transaction: push the current roles, then settle the history and the row together. */

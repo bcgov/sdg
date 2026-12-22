@@ -1,4 +1,4 @@
-import { workspaceEvents, workspaces, type Workspace } from '@repo/database';
+import { workspaceEvents, workspaces, type SyncState, type Workspace } from '@repo/database';
 import { eq, sql } from 'drizzle-orm';
 
 import type { Database } from '../database/database.module.js';
@@ -42,7 +42,8 @@ export type WorkspaceSyncResult =
   | { status: 'pushed'; changes: TupleChanges }
   | { status: 'matched' | 'skipped' | 'gone' | 'unavailable' };
 
-const lockKey = (workspaceId: string): string =>
+/** The workspace's lock (`core-api:workspace:<id>`, KTD5): every membership change and status change takes it. */
+export const workspaceLockKey = (workspaceId: string): string =>
   lockKeyOf({ role: 'workspace-admin', principalId: '', objectId: workspaceId });
 
 const described = (tuple: TupleKey): string => `${tuple.object}#${tuple.relation}@${tuple.user}`;
@@ -54,7 +55,7 @@ const described = (tuple: TupleKey): string => `${tuple.object}#${tuple.relation
  */
 export function syncWorkspace(db: Database, client: AuthzClient, workspaceId: string): Promise<WorkspaceSyncResult> {
   return db.transaction(async (tx): Promise<WorkspaceSyncResult> => {
-    await lockRoleChange(tx, lockKey(workspaceId));
+    await lockRoleChange(tx, workspaceLockKey(workspaceId));
     const [row] = await tx
       .select({
         id: workspaces.id,
@@ -91,5 +92,28 @@ export function syncWorkspace(db: Database, client: AuthzClient, workspaceId: st
       .set({ sync: 'synced', updatedAt: sql`${workspaces.updatedAt}` })
       .where(eq(workspaces.id, workspaceId));
     return events.length > 0 ? { status: 'pushed', changes } : { status: 'matched' };
+  });
+}
+
+/**
+ * Pushes a workspace's `platform` and `archived` tuples after a change saved it `sync = pending` (create, archive,
+ * restore): under its lock, re-reads the row and writes the tuples its status calls for, then marks it synced. When
+ * OpenFGA doesn't confirm the write the row stays pending for the sync job (KTD7). Answers the row's sync state.
+ */
+export function pushWorkspace(db: Database, client: AuthzClient, workspaceId: string): Promise<SyncState> {
+  return db.transaction(async (tx): Promise<SyncState> => {
+    await lockRoleChange(tx, workspaceLockKey(workspaceId));
+    const [row] = await tx
+      .select({ id: workspaces.id, status: workspaces.status, sync: workspaces.sync })
+      .from(workspaces)
+      .where(eq(workspaces.id, workspaceId));
+    if (!row) throw new Error(`Workspace ${workspaceId} is gone`);
+    if (row.sync === 'synced') return 'synced';
+    if ((await client.write(workspaceTuples(row))) !== 'applied') return 'pending';
+    await tx
+      .update(workspaces)
+      .set({ sync: 'synced', updatedAt: sql`${workspaces.updatedAt}` })
+      .where(eq(workspaces.id, workspaceId));
+    return 'synced';
   });
 }

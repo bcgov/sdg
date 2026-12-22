@@ -37,8 +37,9 @@ export const ROLE_NAMES = ['console-admin', 'console-staff', 'portal-user', ...W
 export type RoleName = (typeof ROLE_NAMES)[number];
 
 /**
- * The roles copied from OpenFGA at cutover (KTD9): until their copy is recorded, OpenFGA stays their source, and the
- * code that reads holders or compares history (`rolesOf`, `reconcile`) covers only these.
+ * The roles copied from OpenFGA at cutover (KTD9): until their copy is recorded, OpenFGA stays their source (`rolesOf`,
+ * `holders`), and `authz-reconcile` compares their tuples with the role history instead of the tables and removes no
+ * drift for them. Every other role, and the workspace tuples, sync from the tables from the first run.
  */
 export const CUTOVER_ROLE_NAMES = ['console-admin', 'portal-user'] as const satisfies readonly RoleName[];
 

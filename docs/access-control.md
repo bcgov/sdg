@@ -137,49 +137,67 @@ passes the route on from the edge; `/internal/*` and `/healthz/*` are never forw
 and the handler answers. Any token that fails verification is 401, and Keycloak being unreachable is 503, on every row.
 Portal holds portal user and Admin console admin in OpenFGA; "Portal, no role" is a resident who signed in before portal
 user existed, Console a console user holding no console role, and Staff and Staff off console staff with `self_service`
-enabled or not for them. OpenFGA being unreachable is 503 wherever a role is checked.
+enabled or not for them. The Ws columns are staff with `self_service` enabled, on the workspace in the path: Ws none
+holds no role in it, Ws viewer, Ws editor and Ws admin hold that role, Ws other admin is admin of another workspace
+only, and Ws admin off is its admin with `self_service` not enabled for them. OpenFGA being unreachable is 503 wherever
+a role is checked.
 
 This table is checked against the tests' matrix (`apps/core-api/test/e2e/route-matrix.ts`): keep one row per method
 and path, in the same order.
 
-| Route                                                              | Guard          | Reached through         | Anon | Portal | Portal, no role | Console | Staff | Staff off | Admin | SA  | SA off |
-| :----------------------------------------------------------------- | :------------- | :---------------------- | :--: | :----: | :-------------: | :-----: | :---: | :-------: | :---: | :-: | :----: |
-| `GET /api/v1/shared/flags`                                         | OptionalShared | Portal BFF, Console BFF |  ✅  |   ✅   |       401       |   403   |  ✅   |    403    |  ✅   | 403 |  403   |
-| `GET /api/v1/shared/hello-world`                                   | OptionalShared | Portal BFF, Console BFF |  ✅  |   ✅   |       401       |   403   |  ✅   |    403    |  ✅   | 403 |  403   |
-| `GET /api/v1/shared/me`                                            | Shared         | Portal BFF, Console BFF | 401  |   ✅   |       401       |   403   |  ✅   |    403    |  ✅   | 403 |  403   |
-| `GET /api/v1/portal/profile`                                       | Portal         | Portal BFF              | 401  |   ✅   |       401       |   403   |  403  |    403    |  403  | 403 |  403   |
-| `GET /api/v1/console/feature-flags`                                | Platform       | Console BFF             | 401  |  403   |       403       |   403   |  403  |    403    |  ✅   | 403 |  403   |
-| `POST /api/v1/console/feature-flags`                               | Platform       | Console BFF             | 401  |  403   |       403       |   403   |  403  |    403    |  ✅   | 403 |  403   |
-| `GET /api/v1/console/feature-flags/:key`                           | Platform       | Console BFF             | 401  |  403   |       403       |   403   |  403  |    403    |  ✅   | 403 |  403   |
-| `PATCH /api/v1/console/feature-flags/:key`                         | Platform       | Console BFF             | 401  |  403   |       403       |   403   |  403  |    403    |  ✅   | 403 |  403   |
-| `DELETE /api/v1/console/feature-flags/:key`                        | Platform       | Console BFF             | 401  |  403   |       403       |   403   |  403  |    403    |  ✅   | 403 |  403   |
-| `GET /api/v1/console/feature-flag-history`                         | Platform       | Console BFF             | 401  |  403   |       403       |   403   |  403  |    403    |  ✅   | 403 |  403   |
-| `PUT /api/v1/console/feature-flags/:key/overrides/:principalId`    | Platform       | Console BFF             | 401  |  403   |       403       |   403   |  403  |    403    |  ✅   | 403 |  403   |
-| `DELETE /api/v1/console/feature-flags/:key/overrides/:principalId` | Platform       | Console BFF             | 401  |  403   |       403       |   403   |  403  |    403    |  ✅   | 403 |  403   |
-| `GET /api/v1/console/people`                                       | Platform       | Console BFF             | 401  |  403   |       403       |   403   |  403  |    403    |  ✅   | 403 |  403   |
-| `POST /api/v1/console/people/search`                               | Platform       | Console BFF             | 401  |  403   |       403       |   403   |  403  |    403    |  ✅   | 403 |  403   |
-| `GET /api/v1/console/people/:principalId`                          | Platform       | Console BFF             | 401  |  403   |       403       |   403   |  403  |    403    |  ✅   | 403 |  403   |
-| `GET /api/v1/console/admins`                                       | Platform       | Console BFF             | 401  |  403   |       403       |   403   |  403  |    403    |  ✅   | 403 |  403   |
-| `PUT /api/v1/console/admins/:principalId`                          | Platform       | Console BFF             | 401  |  403   |       403       |   403   |  403  |    403    |  ✅   | 403 |  403   |
-| `DELETE /api/v1/console/admins/:principalId`                       | Platform       | Console BFF             | 401  |  403   |       403       |   403   |  403  |    403    |  ✅   | 403 |  403   |
-| `GET /api/v1/console/role-history`                                 | Platform       | Console BFF             | 401  |  403   |       403       |   403   |  403  |    403    |  ✅   | 403 |  403   |
-| `GET /api/v1/console/service-clients`                              | Platform       | Console BFF             | 401  |  403   |       403       |   403   |  403  |    403    |  ✅   | 403 |  403   |
-| `POST /api/v1/console/service-clients`                             | Platform       | Console BFF             | 401  |  403   |       403       |   403   |  403  |    403    |  ✅   | 403 |  403   |
-| `GET /api/v1/console/service-clients/history`                      | Platform       | Console BFF             | 401  |  403   |       403       |   403   |  403  |    403    |  ✅   | 403 |  403   |
-| `POST /api/v1/console/service-clients/:clientId/disable`           | Platform       | Console BFF             | 401  |  403   |       403       |   403   |  403  |    403    |  ✅   | 403 |  403   |
-| `POST /api/v1/console/service-clients/:clientId/enable`            | Platform       | Console BFF             | 401  |  403   |       403       |   403   |  403  |    403    |  ✅   | 403 |  403   |
-| `DELETE /api/v1/console/service-clients/:clientId`                 | Platform       | Console BFF             | 401  |  403   |       403       |   403   |  403  |    403    |  ✅   | 403 |  403   |
-| `POST /internal/principals/login`                                  | Internal       | None                    | 401  |   ✅   |       ✅        |   403   |  ✅   |    403    |  ✅   | 403 |  403   |
-| `GET /api/v1/gateway/me`                                           | Gateway        | Gateway                 | 401  |  403   |       403       |   403   |  403  |    403    |  403  | ✅  |  403   |
-| `GET /healthz/live`                                                | None           | None                    |  ✅  |   ✅   |       ✅        |   ✅    |  ✅   |    ✅     |  ✅   | ✅  |   ✅   |
-| `GET /healthz/ready`                                               | None           | None                    |  ✅  |   ✅   |       ✅        |   ✅    |  ✅   |    ✅     |  ✅   | ✅  |   ✅   |
+| Route                                                              | Guard           | Reached through         | Anon | Portal | Portal, no role | Console | Staff | Staff off | Admin | SA  | SA off | Ws none | Ws viewer | Ws editor | Ws admin | Ws other admin | Ws admin off |
+| :----------------------------------------------------------------- | :-------------- | :---------------------- | :--: | :----: | :-------------: | :-----: | :---: | :-------: | :---: | :-: | :----: | :-----: | :-------: | :-------: | :------: | :------------: | :----------: |
+| `GET /api/v1/shared/flags`                                         | OptionalShared  | Portal BFF, Console BFF |  ✅  |   ✅   |       401       |   403   |  ✅   |    403    |  ✅   | 403 |  403   |   ✅    |    ✅     |    ✅     |    ✅    |       ✅       |     403      |
+| `GET /api/v1/shared/hello-world`                                   | OptionalShared  | Portal BFF, Console BFF |  ✅  |   ✅   |       401       |   403   |  ✅   |    403    |  ✅   | 403 |  403   |   ✅    |    ✅     |    ✅     |    ✅    |       ✅       |     403      |
+| `GET /api/v1/shared/me`                                            | Shared          | Portal BFF, Console BFF | 401  |   ✅   |       401       |   403   |  ✅   |    403    |  ✅   | 403 |  403   |   ✅    |    ✅     |    ✅     |    ✅    |       ✅       |     403      |
+| `GET /api/v1/portal/profile`                                       | Portal          | Portal BFF              | 401  |   ✅   |       401       |   403   |  403  |    403    |  403  | 403 |  403   |   403   |    403    |    403    |   403    |      403       |     403      |
+| `GET /api/v1/console/feature-flags`                                | Platform        | Console BFF             | 401  |  403   |       403       |   403   |  403  |    403    |  ✅   | 403 |  403   |   403   |    403    |    403    |   403    |      403       |     403      |
+| `POST /api/v1/console/feature-flags`                               | Platform        | Console BFF             | 401  |  403   |       403       |   403   |  403  |    403    |  ✅   | 403 |  403   |   403   |    403    |    403    |   403    |      403       |     403      |
+| `GET /api/v1/console/feature-flags/:key`                           | Platform        | Console BFF             | 401  |  403   |       403       |   403   |  403  |    403    |  ✅   | 403 |  403   |   403   |    403    |    403    |   403    |      403       |     403      |
+| `PATCH /api/v1/console/feature-flags/:key`                         | Platform        | Console BFF             | 401  |  403   |       403       |   403   |  403  |    403    |  ✅   | 403 |  403   |   403   |    403    |    403    |   403    |      403       |     403      |
+| `DELETE /api/v1/console/feature-flags/:key`                        | Platform        | Console BFF             | 401  |  403   |       403       |   403   |  403  |    403    |  ✅   | 403 |  403   |   403   |    403    |    403    |   403    |      403       |     403      |
+| `GET /api/v1/console/feature-flag-history`                         | Platform        | Console BFF             | 401  |  403   |       403       |   403   |  403  |    403    |  ✅   | 403 |  403   |   403   |    403    |    403    |   403    |      403       |     403      |
+| `PUT /api/v1/console/feature-flags/:key/overrides/:principalId`    | Platform        | Console BFF             | 401  |  403   |       403       |   403   |  403  |    403    |  ✅   | 403 |  403   |   403   |    403    |    403    |   403    |      403       |     403      |
+| `DELETE /api/v1/console/feature-flags/:key/overrides/:principalId` | Platform        | Console BFF             | 401  |  403   |       403       |   403   |  403  |    403    |  ✅   | 403 |  403   |   403   |    403    |    403    |   403    |      403       |     403      |
+| `GET /api/v1/console/people`                                       | Platform        | Console BFF             | 401  |  403   |       403       |   403   |  403  |    403    |  ✅   | 403 |  403   |   403   |    403    |    403    |   403    |      403       |     403      |
+| `POST /api/v1/console/people/search`                               | Platform        | Console BFF             | 401  |  403   |       403       |   403   |  403  |    403    |  ✅   | 403 |  403   |   403   |    403    |    403    |   403    |      403       |     403      |
+| `GET /api/v1/console/people/:principalId`                          | Platform        | Console BFF             | 401  |  403   |       403       |   403   |  403  |    403    |  ✅   | 403 |  403   |   403   |    403    |    403    |   403    |      403       |     403      |
+| `GET /api/v1/console/admins`                                       | Platform        | Console BFF             | 401  |  403   |       403       |   403   |  403  |    403    |  ✅   | 403 |  403   |   403   |    403    |    403    |   403    |      403       |     403      |
+| `PUT /api/v1/console/admins/:principalId`                          | Platform        | Console BFF             | 401  |  403   |       403       |   403   |  403  |    403    |  ✅   | 403 |  403   |   403   |    403    |    403    |   403    |      403       |     403      |
+| `DELETE /api/v1/console/admins/:principalId`                       | Platform        | Console BFF             | 401  |  403   |       403       |   403   |  403  |    403    |  ✅   | 403 |  403   |   403   |    403    |    403    |   403    |      403       |     403      |
+| `GET /api/v1/console/role-history`                                 | Platform        | Console BFF             | 401  |  403   |       403       |   403   |  403  |    403    |  ✅   | 403 |  403   |   403   |    403    |    403    |   403    |      403       |     403      |
+| `GET /api/v1/console/workspaces`                                   | Platform        | Console BFF             | 401  |  403   |       403       |   403   |  403  |    403    |  ✅   | 403 |  403   |   403   |    403    |    403    |   403    |      403       |     403      |
+| `POST /api/v1/console/workspaces`                                  | Platform        | Console BFF             | 401  |  403   |       403       |   403   |  403  |    403    |  ✅   | 403 |  403   |   403   |    403    |    403    |   403    |      403       |     403      |
+| `GET /api/v1/console/workspaces/:workspaceId`                      | WorkspaceView   | Console BFF             | 401  |  403   |       403       |   403   |  403  |    403    |  ✅   | 403 |  403   |   403   |    ✅     |    ✅     |    ✅    |      403       |     403      |
+| `PATCH /api/v1/console/workspaces/:workspaceId`                    | WorkspaceManage | Console BFF             | 401  |  403   |       403       |   403   |  403  |    403    |  ✅   | 403 |  403   |   403   |    403    |    403    |    ✅    |      403       |     403      |
+| `POST /api/v1/console/workspaces/:workspaceId/archive`             | Platform        | Console BFF             | 401  |  403   |       403       |   403   |  403  |    403    |  ✅   | 403 |  403   |   403   |    403    |    403    |   403    |      403       |     403      |
+| `POST /api/v1/console/workspaces/:workspaceId/restore`             | Platform        | Console BFF             | 401  |  403   |       403       |   403   |  403  |    403    |  ✅   | 403 |  403   |   403   |    403    |    403    |   403    |      403       |     403      |
+| `GET /api/v1/console/workspaces/:workspaceId/activity`             | Platform        | Console BFF             | 401  |  403   |       403       |   403   |  403  |    403    |  ✅   | 403 |  403   |   403   |    403    |    403    |   403    |      403       |     403      |
+| `GET /api/v1/console/dashboard`                                    | Platform        | Console BFF             | 401  |  403   |       403       |   403   |  403  |    403    |  ✅   | 403 |  403   |   403   |    403    |    403    |   403    |      403       |     403      |
+| `GET /api/v1/console/me/workspaces`                                | Console         | Console BFF             | 401  |  403   |       403       |   403   |  ✅   |    403    |  ✅   | 403 |  403   |   ✅    |    ✅     |    ✅     |    ✅    |       ✅       |     403      |
+| `GET /api/v1/console/service-clients`                              | Platform        | Console BFF             | 401  |  403   |       403       |   403   |  403  |    403    |  ✅   | 403 |  403   |   403   |    403    |    403    |   403    |      403       |     403      |
+| `POST /api/v1/console/service-clients`                             | Platform        | Console BFF             | 401  |  403   |       403       |   403   |  403  |    403    |  ✅   | 403 |  403   |   403   |    403    |    403    |   403    |      403       |     403      |
+| `GET /api/v1/console/service-clients/history`                      | Platform        | Console BFF             | 401  |  403   |       403       |   403   |  403  |    403    |  ✅   | 403 |  403   |   403   |    403    |    403    |   403    |      403       |     403      |
+| `POST /api/v1/console/service-clients/:clientId/disable`           | Platform        | Console BFF             | 401  |  403   |       403       |   403   |  403  |    403    |  ✅   | 403 |  403   |   403   |    403    |    403    |   403    |      403       |     403      |
+| `POST /api/v1/console/service-clients/:clientId/enable`            | Platform        | Console BFF             | 401  |  403   |       403       |   403   |  403  |    403    |  ✅   | 403 |  403   |   403   |    403    |    403    |   403    |      403       |     403      |
+| `DELETE /api/v1/console/service-clients/:clientId`                 | Platform        | Console BFF             | 401  |  403   |       403       |   403   |  403  |    403    |  ✅   | 403 |  403   |   403   |    403    |    403    |   403    |      403       |     403      |
+| `POST /internal/principals/login`                                  | Internal        | None                    | 401  |   ✅   |       ✅        |   403   |  ✅   |    403    |  ✅   | 403 |  403   |   ✅    |    ✅     |    ✅     |    ✅    |       ✅       |     403      |
+| `GET /api/v1/gateway/me`                                           | Gateway         | Gateway                 | 401  |  403   |       403       |   403   |  403  |    403    |  403  | ✅  |  403   |   403   |    403    |    403    |   403    |      403       |     403      |
+| `GET /healthz/live`                                                | None            | None                    |  ✅  |   ✅   |       ✅        |   ✅    |  ✅   |    ✅     |  ✅   | ✅  |   ✅   |   ✅    |    ✅     |    ✅     |    ✅    |       ✅       |      ✅      |
+| `GET /healthz/ready`                                               | None            | None                    |  ✅  |   ✅   |       ✅        |   ✅    |  ✅   |    ✅     |  ✅   | ✅  |   ✅   |   ✅    |    ✅     |    ✅     |    ✅    |       ✅       |      ✅      |
 
 Health and `/metrics` (middleware, not a route) carry no data beyond liveness and counters and are reachable only
 inside the namespace (probes, and Alloy when observability is on). Swagger UI (`/api/docs`) exists only outside production.
 
-**Object-level authorization (BOLA/IDOR).** The only routes that take an object id (`:key`, `:principalId`,
-`:clientId`) are console-admin routes, and console admins manage every object by design. Resident-facing routes
-(`/api/v1/portal/*`, `/api/v1/shared/*`) take no object id: each answers for the caller's own principal, found from the token.
+**Object-level authorization (BOLA/IDOR).** Routes that take a workspace id (`:workspaceId`) behind `WorkspaceView`
+or `WorkspaceManage` run the console gate, then check `can_view` or `can_manage` in OpenFGA on exactly the workspace
+in the path, so a member or admin of one workspace can do nothing in another (403 `workspace-not-member`); an archived
+workspace refuses its members (403 `workspace-archived`), and an admin whose own removal is pending can no longer
+manage it (403 `workspace-role-insufficient`). Console admins act as admin on every workspace, and read an archived
+one read-only. The other routes that take an object id (`:key`, `:principalId`, `:clientId`, and `:workspaceId`
+behind `Platform`) are console-admin routes, where console admins manage every object by design. Resident-facing
+routes (`/api/v1/portal/*`, `/api/v1/shared/*`) take no object id: each answers for the caller's own principal, found
+from the token.
 
 ### The BFFs (portal and console hosts)
 
