@@ -23,7 +23,7 @@ import {
 } from '@nestjs/swagger';
 import { z } from 'zod';
 
-import { ConsoleGuard } from '../auth/audience.guards.js';
+import { PlatformGuard } from '../auth/audience.guards.js';
 import { RoleAssignmentsService } from '../authz/role-assignments.service.js';
 import { AUTHZ_UNAVAILABLE_MESSAGE } from '../authz/roles.js';
 import { InjectDatabase, type Database } from '../database/database.module.js';
@@ -53,7 +53,7 @@ import {
 @ApiUnauthorizedResponse({ description: 'Missing or invalid token' })
 @ApiForbiddenResponse({ description: 'Not an administrator' })
 @Controller({ path: 'console/people', version: '1' })
-@UseGuards(ConsoleGuard)
+@UseGuards(PlatformGuard)
 export class PeopleConsoleController {
   private readonly people: PeopleSearchService;
   private readonly roles: RoleAssignmentsService;

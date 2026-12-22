@@ -7,16 +7,27 @@
 /**
  * The kinds of caller the matrix covers (columns of the docs' table, in order). `portal` holds portal user and `admin`
  * console admin in OpenFGA; `portalNoRole` is a resident who signed in before portal user existed and holds no role;
- * `console` is a console user without console admin, recorded by a refused sign-in (R6). On the sign-in route
- * `portalNoRole` is a second such resident (`tokenFor`), since signing in grants portal user (R11).
+ * `console` is a console token holding no console role; `staff` holds console staff with `self_service` enabled for
+ * them, `staffOff` console staff with it not enabled for them (R10). Signing in grants a role (portal user, R11;
+ * console staff, R9), so on the sign-in route `portalNoRole` and `console` are second such callers (`tokenFor`).
  */
-export const CALLER_KINDS = ['anon', 'portal', 'portalNoRole', 'console', 'admin', 'sa', 'saOff'] as const;
+export const CALLER_KINDS = [
+  'anon',
+  'portal',
+  'portalNoRole',
+  'console',
+  'staff',
+  'staffOff',
+  'admin',
+  'sa',
+  'saOff',
+] as const;
 export type CallerKey = (typeof CALLER_KINDS)[number];
 
 /** `ok`: the guard admits the caller (the handler then answers); 401 or 403: refused before the handler. */
 export type Expected = 'ok' | 401 | 403;
 
-export type Guard = 'OptionalShared' | 'Shared' | 'Portal' | 'Console' | 'Internal' | 'Gateway' | 'None';
+export type Guard = 'OptionalShared' | 'Shared' | 'Portal' | 'Console' | 'Platform' | 'Internal' | 'Gateway' | 'None';
 
 /** Which forwarder passes the route on from the edge; `none`: in-cluster only. */
 export type FrontDoor = 'portal-bff' | 'console-bff' | 'gateway';
@@ -31,16 +42,99 @@ export interface MatrixEntry {
 
 /** What each guard answers each caller kind (`apps/core-api/src/auth/audience.guards.ts`, `registry/gateway.guard.ts`). */
 export const GUARD_EXPECTATIONS: Readonly<Record<Guard, Readonly<Record<CallerKey, Expected>>>> = {
-  // A person token on a shared route needs its own app's role (KTD9): portal user, or console admin.
-  OptionalShared: { anon: 'ok', portal: 'ok', portalNoRole: 401, console: 403, admin: 'ok', sa: 403, saOff: 403 },
-  Shared: { anon: 401, portal: 'ok', portalNoRole: 401, console: 403, admin: 'ok', sa: 403, saOff: 403 },
-  Portal: { anon: 401, portal: 'ok', portalNoRole: 401, console: 403, admin: 403, sa: 403, saOff: 403 },
-  Console: { anon: 401, portal: 403, portalNoRole: 403, console: 403, admin: 'ok', sa: 403, saOff: 403 },
-  // Sign-in checks console admin or grants portal user itself, so a console user without console admin is a 403 from
-  // the handler, after their principal is recorded (KTD12).
-  Internal: { anon: 401, portal: 'ok', portalNoRole: 'ok', console: 403, admin: 'ok', sa: 403, saOff: 403 },
-  Gateway: { anon: 401, portal: 403, portalNoRole: 403, console: 403, admin: 403, sa: 'ok', saOff: 403 },
-  None: { anon: 'ok', portal: 'ok', portalNoRole: 'ok', console: 'ok', admin: 'ok', sa: 'ok', saOff: 'ok' },
+  // A person token on a shared route needs its own app's role (KTD9): portal user, or the console gate (KTD12).
+  OptionalShared: {
+    anon: 'ok',
+    portal: 'ok',
+    portalNoRole: 401,
+    console: 403,
+    staff: 'ok',
+    staffOff: 403,
+    admin: 'ok',
+    sa: 403,
+    saOff: 403,
+  },
+  Shared: {
+    anon: 401,
+    portal: 'ok',
+    portalNoRole: 401,
+    console: 403,
+    staff: 'ok',
+    staffOff: 403,
+    admin: 'ok',
+    sa: 403,
+    saOff: 403,
+  },
+  Portal: {
+    anon: 401,
+    portal: 'ok',
+    portalNoRole: 401,
+    console: 403,
+    staff: 403,
+    staffOff: 403,
+    admin: 403,
+    sa: 403,
+    saOff: 403,
+  },
+  // The console gate: console admins, and staff with self_service enabled for them (KTD12).
+  Console: {
+    anon: 401,
+    portal: 403,
+    portalNoRole: 403,
+    console: 403,
+    staff: 'ok',
+    staffOff: 403,
+    admin: 'ok',
+    sa: 403,
+    saOff: 403,
+  },
+  // Console admins only (R11): every admin route refuses staff, whatever the flag says.
+  Platform: {
+    anon: 401,
+    portal: 403,
+    portalNoRole: 403,
+    console: 403,
+    staff: 403,
+    staffOff: 403,
+    admin: 'ok',
+    sa: 403,
+    saOff: 403,
+  },
+  // Sign-in grants portal user, or console staff and then applies the console gate, so a console user the gate
+  // refuses is a 403 from the handler, after their principal and staff role are recorded (KTD15).
+  Internal: {
+    anon: 401,
+    portal: 'ok',
+    portalNoRole: 'ok',
+    console: 403,
+    staff: 'ok',
+    staffOff: 403,
+    admin: 'ok',
+    sa: 403,
+    saOff: 403,
+  },
+  Gateway: {
+    anon: 401,
+    portal: 403,
+    portalNoRole: 403,
+    console: 403,
+    staff: 403,
+    staffOff: 403,
+    admin: 403,
+    sa: 'ok',
+    saOff: 403,
+  },
+  None: {
+    anon: 'ok',
+    portal: 'ok',
+    portalNoRole: 'ok',
+    console: 'ok',
+    staff: 'ok',
+    staffOff: 'ok',
+    admin: 'ok',
+    sa: 'ok',
+    saOff: 'ok',
+  },
 };
 
 const PERSON: readonly FrontDoor[] = ['portal-bff', 'console-bff'];
@@ -60,27 +154,27 @@ export const ROUTE_MATRIX: readonly MatrixEntry[] = [
   entry('GET /api/v1/shared/hello-world', 'OptionalShared', PERSON),
   entry('GET /api/v1/shared/me', 'Shared', PERSON),
   entry('GET /api/v1/portal/profile', 'Portal', PORTAL),
-  entry('GET /api/v1/console/feature-flags', 'Console', CONSOLE),
-  entry('POST /api/v1/console/feature-flags', 'Console', CONSOLE),
-  entry('GET /api/v1/console/feature-flags/:key', 'Console', CONSOLE),
-  entry('PATCH /api/v1/console/feature-flags/:key', 'Console', CONSOLE),
-  entry('DELETE /api/v1/console/feature-flags/:key', 'Console', CONSOLE),
-  entry('GET /api/v1/console/feature-flag-history', 'Console', CONSOLE),
-  entry('PUT /api/v1/console/feature-flags/:key/overrides/:principalId', 'Console', CONSOLE),
-  entry('DELETE /api/v1/console/feature-flags/:key/overrides/:principalId', 'Console', CONSOLE),
-  entry('GET /api/v1/console/people', 'Console', CONSOLE),
-  entry('POST /api/v1/console/people/search', 'Console', CONSOLE),
-  entry('GET /api/v1/console/people/:principalId', 'Console', CONSOLE),
-  entry('GET /api/v1/console/admins', 'Console', CONSOLE),
-  entry('PUT /api/v1/console/admins/:principalId', 'Console', CONSOLE),
-  entry('DELETE /api/v1/console/admins/:principalId', 'Console', CONSOLE),
-  entry('GET /api/v1/console/role-history', 'Console', CONSOLE),
-  entry('GET /api/v1/console/service-clients', 'Console', CONSOLE),
-  entry('POST /api/v1/console/service-clients', 'Console', CONSOLE),
-  entry('GET /api/v1/console/service-clients/history', 'Console', CONSOLE),
-  entry('POST /api/v1/console/service-clients/:clientId/disable', 'Console', CONSOLE),
-  entry('POST /api/v1/console/service-clients/:clientId/enable', 'Console', CONSOLE),
-  entry('DELETE /api/v1/console/service-clients/:clientId', 'Console', CONSOLE),
+  entry('GET /api/v1/console/feature-flags', 'Platform', CONSOLE),
+  entry('POST /api/v1/console/feature-flags', 'Platform', CONSOLE),
+  entry('GET /api/v1/console/feature-flags/:key', 'Platform', CONSOLE),
+  entry('PATCH /api/v1/console/feature-flags/:key', 'Platform', CONSOLE),
+  entry('DELETE /api/v1/console/feature-flags/:key', 'Platform', CONSOLE),
+  entry('GET /api/v1/console/feature-flag-history', 'Platform', CONSOLE),
+  entry('PUT /api/v1/console/feature-flags/:key/overrides/:principalId', 'Platform', CONSOLE),
+  entry('DELETE /api/v1/console/feature-flags/:key/overrides/:principalId', 'Platform', CONSOLE),
+  entry('GET /api/v1/console/people', 'Platform', CONSOLE),
+  entry('POST /api/v1/console/people/search', 'Platform', CONSOLE),
+  entry('GET /api/v1/console/people/:principalId', 'Platform', CONSOLE),
+  entry('GET /api/v1/console/admins', 'Platform', CONSOLE),
+  entry('PUT /api/v1/console/admins/:principalId', 'Platform', CONSOLE),
+  entry('DELETE /api/v1/console/admins/:principalId', 'Platform', CONSOLE),
+  entry('GET /api/v1/console/role-history', 'Platform', CONSOLE),
+  entry('GET /api/v1/console/service-clients', 'Platform', CONSOLE),
+  entry('POST /api/v1/console/service-clients', 'Platform', CONSOLE),
+  entry('GET /api/v1/console/service-clients/history', 'Platform', CONSOLE),
+  entry('POST /api/v1/console/service-clients/:clientId/disable', 'Platform', CONSOLE),
+  entry('POST /api/v1/console/service-clients/:clientId/enable', 'Platform', CONSOLE),
+  entry('DELETE /api/v1/console/service-clients/:clientId', 'Platform', CONSOLE),
   entry('POST /internal/principals/login', 'Internal', NONE),
   entry('GET /api/v1/gateway/me', 'Gateway', GATEWAY),
   entry('GET /healthz/live', 'None', NONE),

@@ -14,12 +14,12 @@ role and recorded at each review in Jira, not in this repository.
 Every identity comes from BC Gov SSO (Keycloak, `loginproxy.gov.bc.ca`, standard realm). SDG issues no passwords and
 keeps no credential store of its own.
 
-| Caller                           | Identity provider (through BC Gov SSO) | Keycloak client                                 | How it signs in                                                          |
-| :------------------------------- | :------------------------------------- | :---------------------------------------------- | :----------------------------------------------------------------------- |
-| Resident (portal user)           | BC Services Card                       | `KEYCLOAK_CLIENT_ID` (confidential)             | portal-api's authorization-code flow with PKCE, state and nonce          |
-| Government staff (console user)  | IDIR                                   | `KEYCLOAK_CONSOLE_CLIENT_ID` (confidential)     | console-api's authorization-code flow, as above                          |
-| Console admin                    | IDIR                                   | as above, holding console admin in OpenFGA      | as above; a sign-in without console admin is refused (`/not-authorized`) |
-| Partner system (service account) | None: a Keycloak client of its own     | The partner's client, registered in the console | Client-credentials grant; calls the gateway with the token as `Bearer`   |
+| Caller                           | Identity provider (through BC Gov SSO) | Keycloak client                                 | How it signs in                                                                                    |
+| :------------------------------- | :------------------------------------- | :---------------------------------------------- | :------------------------------------------------------------------------------------------------- |
+| Resident (portal user)           | BC Services Card                       | `KEYCLOAK_CLIENT_ID` (confidential)             | portal-api's authorization-code flow with PKCE, state and nonce                                    |
+| Government staff (console user)  | IDIR                                   | `KEYCLOAK_CONSOLE_CLIENT_ID` (confidential)     | console-api's authorization-code flow, as above                                                    |
+| Console admin                    | IDIR                                   | as above, holding console admin in OpenFGA      | as above; a staff sign-in is refused (`/not-authorized`) unless `self_service` is enabled for them |
+| Partner system (service account) | None: a Keycloak client of its own     | The partner's client, registered in the console | Client-credentials grant; calls the gateway with the token as `Bearer`                             |
 
 ### Token checks
 
@@ -61,10 +61,11 @@ SDG's own roles are held in OpenFGA, which only core-api reaches ([ADR 0002](./a
 model is `apps/core-api/authz/` (tested by `model.fga.yaml`); each person is `user:<principalId>`, never an email or
 IDIR name.
 
-| Role          | Tuple               | Who holds it                                            | Granted by                                                                                                      |
-| :------------ | :------------------ | :------------------------------------------------------ | :-------------------------------------------------------------------------------------------------------------- |
-| Console admin | `console:sdg#admin` | Government staff who run the console                    | A console admin on the person's page (from Users), with a reason; an environment's first admin by `grant-admin` |
-| Portal user   | `portal:sdg#user`   | Every resident who has signed in since the role existed | core-api at the resident's first sign-in, with actor `system`                                                   |
+| Role          | Tuple               | Who holds it                                            | Granted by                                                                                                                                |
+| :------------ | :------------------ | :------------------------------------------------------ | :---------------------------------------------------------------------------------------------------------------------------------------- |
+| Console admin | `console:sdg#admin` | Government staff who run the console                    | A console admin on the person's page (from Users), with a reason; an environment's first admin by `grant-admin`                           |
+| Console staff | `console:sdg#staff` | Every IDIR user who has signed in to the console        | core-api at each console sign-in, unless already held, with actor `system`; it lets them in only while `self_service` is enabled for them |
+| Portal user   | `portal:sdg#user`   | Every resident who has signed in since the role existed | core-api at the resident's first sign-in, with actor `system`                                                                             |
 
 - **Only these grant a role.** No route grants one without a console admin caller. `grant-admin` (`dist/grant-admin.js`
   in the core-api image) runs in a core-api pod through `oc exec`, records actor kind `bootstrap` with the operator's IDIR
@@ -86,31 +87,41 @@ IDIR name.
 core-api classifies each verified caller (`apps/core-api/src/auth/caller.ts`) and authorizes by audience: every
 controller has one guard, set on the class, so no route is left unguarded by omission.
 
-| Caller kind (column below) | Who                                                                 |
-| :------------------------- | :------------------------------------------------------------------ |
-| **Anon**                   | No `Authorization` header                                           |
-| **Portal**                 | A portal-client person token                                        |
-| **Console**                | A console user without console admin in OpenFGA, refused at sign-in |
-| **Admin**                  | A console user holding console admin in OpenFGA                     |
-| **SA**                     | A service-account token whose client is registered and enabled      |
-| **SA off**                 | A service-account token whose client is unregistered or disabled    |
+| Caller kind (column below) | Who                                                                                   |
+| :------------------------- | :------------------------------------------------------------------------------------ |
+| **Anon**                   | No `Authorization` header                                                             |
+| **Portal**                 | A portal-client person token                                                          |
+| **Console**                | A console user holding no console role in OpenFGA                                     |
+| **Staff**                  | A console user holding console staff, with `self_service` enabled for them            |
+| **Staff off**              | A console user holding console staff, with `self_service` off or not enabled for them |
+| **Admin**                  | A console user holding console admin in OpenFGA                                       |
+| **SA**                     | A service-account token whose client is registered and enabled                        |
+| **SA off**                 | A service-account token whose client is unregistered or disabled                      |
 
-| Guard                 | File                                                                                 | Admits                                 |
-| :-------------------- | :----------------------------------------------------------------------------------- | :------------------------------------- |
-| `PortalGuard`         | `apps/core-api/src/auth/audience.guards.ts`                                          | Portal                                 |
-| `ConsoleGuard`        | as above                                                                             | Admin                                  |
-| `SharedGuard`         | as above                                                                             | Portal, Console, Admin                 |
-| `OptionalSharedGuard` | as above                                                                             | Anon, and whoever `SharedGuard` admits |
-| `InternalGuard`       | as above (sign-in checks console admin, or grants portal user, in the login handler) | Portal, Admin                          |
-| `GatewayGuard`        | `apps/core-api/src/registry/gateway.guard.ts`                                        | SA                                     |
+| Guard                 | File                                                                                                            | Admits                                 |
+| :-------------------- | :-------------------------------------------------------------------------------------------------------------- | :------------------------------------- |
+| `PortalGuard`         | `apps/core-api/src/auth/audience.guards.ts`                                                                     | Portal                                 |
+| `ConsoleGuard`        | as above (the console gate, `apps/core-api/src/auth/console-gate.ts`)                                           | Staff, Admin                           |
+| `PlatformGuard`       | as above                                                                                                        | Admin                                  |
+| `SharedGuard`         | as above                                                                                                        | Portal, Staff, Admin                   |
+| `OptionalSharedGuard` | as above                                                                                                        | Anon, and whoever `SharedGuard` admits |
+| `InternalGuard`       | as above (sign-in grants portal user, or console staff and then applies the console gate, in the login handler) | Portal, Staff, Admin                   |
+| `GatewayGuard`        | `apps/core-api/src/registry/gateway.guard.ts`                                                                   | SA                                     |
 
-After the audience check, a guard that needs a role looks up the caller's principal and asks OpenFGA
-(`apps/core-api/src/auth/role-access.ts`): a console token needs console admin, a portal token portal user. A token
-with no principal lacks the role. The answer sets the status:
+After the audience check, a guard that needs a role looks up the caller's principal and asks OpenFGA. A portal token
+needs portal user (`apps/core-api/src/auth/role-access.ts`). A console token goes through the console gate
+(`apps/core-api/src/auth/console-gate.ts`): console admins pass; console staff pass only while the `self_service` flag
+is enabled for them; `PlatformGuard`, on every admin route, passes console admins only. A token with no principal
+lacks every role. The answer sets the status:
 
-- **Console caller without console admin:** 403 with reason `console-admin-required`. Only this reason sends console-web
-  to `/not-authorized`. Any other 403 (for example `self-revoke` or `last-admin` on a person's page) means "not
-  authorized for this action" and is shown in place.
+- **Console caller holding no console role:** 403 with reason `console-admin-required`.
+- **Console staff while `self_service` is off:** 403 with reason `console-closed`; **on, but not enabled for them**
+  (rollout and overrides): 403 with reason `self-service-not-enabled`. Console admins never reach the flag. A flag
+  change reaches every replica within the flag cache's 30 seconds.
+- **Console staff on an admin route:** 403 with reason `platform-admin-required`, whatever the flag says.
+- These three console reasons send console-web to `/not-authorized`; `platform-admin-required`, and any other 403 (for
+  example `self-revoke` or `last-admin` on a person's page), means "not authorized for this action" and is shown in
+  place.
 - **Portal caller without portal user:** 401 when the person has no applied portal-user grant in the history (their
   session predates the role), so portal-web sends them through sign-in, which grants it; 503 otherwise, so a resident is
   sent back at most once.
@@ -125,43 +136,43 @@ core-api is reachable only from portal-api, console-api and gateway-api (its Net
 passes the route on from the edge; `/internal/*` and `/healthz/*` are never forwarded. ✅: the guard admits the caller
 and the handler answers. Any token that fails verification is 401, and Keycloak being unreachable is 503, on every row.
 Portal holds portal user and Admin console admin in OpenFGA; "Portal, no role" is a resident who signed in before portal
-user existed, and Console a console user without console admin. OpenFGA being unreachable is 503 wherever a role is
-checked.
+user existed, Console a console user holding no console role, and Staff and Staff off console staff with `self_service`
+enabled or not for them. OpenFGA being unreachable is 503 wherever a role is checked.
 
 This table is checked against the tests' matrix (`apps/core-api/test/e2e/route-matrix.ts`): keep one row per method
 and path, in the same order.
 
-| Route                                                              | Guard          | Reached through         | Anon | Portal | Portal, no role | Console | Admin | SA  | SA off |
-| :----------------------------------------------------------------- | :------------- | :---------------------- | :--: | :----: | :-------------: | :-----: | :---: | :-: | :----: |
-| `GET /api/v1/shared/flags`                                         | OptionalShared | Portal BFF, Console BFF |  ✅  |   ✅   |       401       |   403   |  ✅   | 403 |  403   |
-| `GET /api/v1/shared/hello-world`                                   | OptionalShared | Portal BFF, Console BFF |  ✅  |   ✅   |       401       |   403   |  ✅   | 403 |  403   |
-| `GET /api/v1/shared/me`                                            | Shared         | Portal BFF, Console BFF | 401  |   ✅   |       401       |   403   |  ✅   | 403 |  403   |
-| `GET /api/v1/portal/profile`                                       | Portal         | Portal BFF              | 401  |   ✅   |       401       |   403   |  403  | 403 |  403   |
-| `GET /api/v1/console/feature-flags`                                | Console        | Console BFF             | 401  |  403   |       403       |   403   |  ✅   | 403 |  403   |
-| `POST /api/v1/console/feature-flags`                               | Console        | Console BFF             | 401  |  403   |       403       |   403   |  ✅   | 403 |  403   |
-| `GET /api/v1/console/feature-flags/:key`                           | Console        | Console BFF             | 401  |  403   |       403       |   403   |  ✅   | 403 |  403   |
-| `PATCH /api/v1/console/feature-flags/:key`                         | Console        | Console BFF             | 401  |  403   |       403       |   403   |  ✅   | 403 |  403   |
-| `DELETE /api/v1/console/feature-flags/:key`                        | Console        | Console BFF             | 401  |  403   |       403       |   403   |  ✅   | 403 |  403   |
-| `GET /api/v1/console/feature-flag-history`                         | Console        | Console BFF             | 401  |  403   |       403       |   403   |  ✅   | 403 |  403   |
-| `PUT /api/v1/console/feature-flags/:key/overrides/:principalId`    | Console        | Console BFF             | 401  |  403   |       403       |   403   |  ✅   | 403 |  403   |
-| `DELETE /api/v1/console/feature-flags/:key/overrides/:principalId` | Console        | Console BFF             | 401  |  403   |       403       |   403   |  ✅   | 403 |  403   |
-| `GET /api/v1/console/people`                                       | Console        | Console BFF             | 401  |  403   |       403       |   403   |  ✅   | 403 |  403   |
-| `POST /api/v1/console/people/search`                               | Console        | Console BFF             | 401  |  403   |       403       |   403   |  ✅   | 403 |  403   |
-| `GET /api/v1/console/people/:principalId`                          | Console        | Console BFF             | 401  |  403   |       403       |   403   |  ✅   | 403 |  403   |
-| `GET /api/v1/console/admins`                                       | Console        | Console BFF             | 401  |  403   |       403       |   403   |  ✅   | 403 |  403   |
-| `PUT /api/v1/console/admins/:principalId`                          | Console        | Console BFF             | 401  |  403   |       403       |   403   |  ✅   | 403 |  403   |
-| `DELETE /api/v1/console/admins/:principalId`                       | Console        | Console BFF             | 401  |  403   |       403       |   403   |  ✅   | 403 |  403   |
-| `GET /api/v1/console/role-history`                                 | Console        | Console BFF             | 401  |  403   |       403       |   403   |  ✅   | 403 |  403   |
-| `GET /api/v1/console/service-clients`                              | Console        | Console BFF             | 401  |  403   |       403       |   403   |  ✅   | 403 |  403   |
-| `POST /api/v1/console/service-clients`                             | Console        | Console BFF             | 401  |  403   |       403       |   403   |  ✅   | 403 |  403   |
-| `GET /api/v1/console/service-clients/history`                      | Console        | Console BFF             | 401  |  403   |       403       |   403   |  ✅   | 403 |  403   |
-| `POST /api/v1/console/service-clients/:clientId/disable`           | Console        | Console BFF             | 401  |  403   |       403       |   403   |  ✅   | 403 |  403   |
-| `POST /api/v1/console/service-clients/:clientId/enable`            | Console        | Console BFF             | 401  |  403   |       403       |   403   |  ✅   | 403 |  403   |
-| `DELETE /api/v1/console/service-clients/:clientId`                 | Console        | Console BFF             | 401  |  403   |       403       |   403   |  ✅   | 403 |  403   |
-| `POST /internal/principals/login`                                  | Internal       | None                    | 401  |   ✅   |       ✅        |   403   |  ✅   | 403 |  403   |
-| `GET /api/v1/gateway/me`                                           | Gateway        | Gateway                 | 401  |  403   |       403       |   403   |  403  | ✅  |  403   |
-| `GET /healthz/live`                                                | None           | None                    |  ✅  |   ✅   |       ✅        |   ✅    |  ✅   | ✅  |   ✅   |
-| `GET /healthz/ready`                                               | None           | None                    |  ✅  |   ✅   |       ✅        |   ✅    |  ✅   | ✅  |   ✅   |
+| Route                                                              | Guard          | Reached through         | Anon | Portal | Portal, no role | Console | Staff | Staff off | Admin | SA  | SA off |
+| :----------------------------------------------------------------- | :------------- | :---------------------- | :--: | :----: | :-------------: | :-----: | :---: | :-------: | :---: | :-: | :----: |
+| `GET /api/v1/shared/flags`                                         | OptionalShared | Portal BFF, Console BFF |  ✅  |   ✅   |       401       |   403   |  ✅   |    403    |  ✅   | 403 |  403   |
+| `GET /api/v1/shared/hello-world`                                   | OptionalShared | Portal BFF, Console BFF |  ✅  |   ✅   |       401       |   403   |  ✅   |    403    |  ✅   | 403 |  403   |
+| `GET /api/v1/shared/me`                                            | Shared         | Portal BFF, Console BFF | 401  |   ✅   |       401       |   403   |  ✅   |    403    |  ✅   | 403 |  403   |
+| `GET /api/v1/portal/profile`                                       | Portal         | Portal BFF              | 401  |   ✅   |       401       |   403   |  403  |    403    |  403  | 403 |  403   |
+| `GET /api/v1/console/feature-flags`                                | Platform       | Console BFF             | 401  |  403   |       403       |   403   |  403  |    403    |  ✅   | 403 |  403   |
+| `POST /api/v1/console/feature-flags`                               | Platform       | Console BFF             | 401  |  403   |       403       |   403   |  403  |    403    |  ✅   | 403 |  403   |
+| `GET /api/v1/console/feature-flags/:key`                           | Platform       | Console BFF             | 401  |  403   |       403       |   403   |  403  |    403    |  ✅   | 403 |  403   |
+| `PATCH /api/v1/console/feature-flags/:key`                         | Platform       | Console BFF             | 401  |  403   |       403       |   403   |  403  |    403    |  ✅   | 403 |  403   |
+| `DELETE /api/v1/console/feature-flags/:key`                        | Platform       | Console BFF             | 401  |  403   |       403       |   403   |  403  |    403    |  ✅   | 403 |  403   |
+| `GET /api/v1/console/feature-flag-history`                         | Platform       | Console BFF             | 401  |  403   |       403       |   403   |  403  |    403    |  ✅   | 403 |  403   |
+| `PUT /api/v1/console/feature-flags/:key/overrides/:principalId`    | Platform       | Console BFF             | 401  |  403   |       403       |   403   |  403  |    403    |  ✅   | 403 |  403   |
+| `DELETE /api/v1/console/feature-flags/:key/overrides/:principalId` | Platform       | Console BFF             | 401  |  403   |       403       |   403   |  403  |    403    |  ✅   | 403 |  403   |
+| `GET /api/v1/console/people`                                       | Platform       | Console BFF             | 401  |  403   |       403       |   403   |  403  |    403    |  ✅   | 403 |  403   |
+| `POST /api/v1/console/people/search`                               | Platform       | Console BFF             | 401  |  403   |       403       |   403   |  403  |    403    |  ✅   | 403 |  403   |
+| `GET /api/v1/console/people/:principalId`                          | Platform       | Console BFF             | 401  |  403   |       403       |   403   |  403  |    403    |  ✅   | 403 |  403   |
+| `GET /api/v1/console/admins`                                       | Platform       | Console BFF             | 401  |  403   |       403       |   403   |  403  |    403    |  ✅   | 403 |  403   |
+| `PUT /api/v1/console/admins/:principalId`                          | Platform       | Console BFF             | 401  |  403   |       403       |   403   |  403  |    403    |  ✅   | 403 |  403   |
+| `DELETE /api/v1/console/admins/:principalId`                       | Platform       | Console BFF             | 401  |  403   |       403       |   403   |  403  |    403    |  ✅   | 403 |  403   |
+| `GET /api/v1/console/role-history`                                 | Platform       | Console BFF             | 401  |  403   |       403       |   403   |  403  |    403    |  ✅   | 403 |  403   |
+| `GET /api/v1/console/service-clients`                              | Platform       | Console BFF             | 401  |  403   |       403       |   403   |  403  |    403    |  ✅   | 403 |  403   |
+| `POST /api/v1/console/service-clients`                             | Platform       | Console BFF             | 401  |  403   |       403       |   403   |  403  |    403    |  ✅   | 403 |  403   |
+| `GET /api/v1/console/service-clients/history`                      | Platform       | Console BFF             | 401  |  403   |       403       |   403   |  403  |    403    |  ✅   | 403 |  403   |
+| `POST /api/v1/console/service-clients/:clientId/disable`           | Platform       | Console BFF             | 401  |  403   |       403       |   403   |  403  |    403    |  ✅   | 403 |  403   |
+| `POST /api/v1/console/service-clients/:clientId/enable`            | Platform       | Console BFF             | 401  |  403   |       403       |   403   |  403  |    403    |  ✅   | 403 |  403   |
+| `DELETE /api/v1/console/service-clients/:clientId`                 | Platform       | Console BFF             | 401  |  403   |       403       |   403   |  403  |    403    |  ✅   | 403 |  403   |
+| `POST /internal/principals/login`                                  | Internal       | None                    | 401  |   ✅   |       ✅        |   403   |  ✅   |    403    |  ✅   | 403 |  403   |
+| `GET /api/v1/gateway/me`                                           | Gateway        | Gateway                 | 401  |  403   |       403       |   403   |  403  |    403    |  403  | ✅  |  403   |
+| `GET /healthz/live`                                                | None           | None                    |  ✅  |   ✅   |       ✅        |   ✅    |  ✅   |    ✅     |  ✅   | ✅  |   ✅   |
+| `GET /healthz/ready`                                               | None           | None                    |  ✅  |   ✅   |       ✅        |   ✅    |  ✅   |    ✅     |  ✅   | ✅  |   ✅   |
 
 Health and `/metrics` (middleware, not a route) carry no data beyond liveness and counters and are reachable only
 inside the namespace (probes, and Alloy when observability is on). Swagger UI (`/api/docs`) exists only outside production.

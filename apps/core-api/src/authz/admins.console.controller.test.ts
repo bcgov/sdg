@@ -174,7 +174,7 @@ describe('Console admins /api/v1/console/admins (R7, R8, KTD10, KTD13)', () => {
     expect([res.status, res.body]).toEqual([403, expect.objectContaining({ reason: 'last-admin' })]);
   });
 
-  it('Should revoke another admin, whose very next console request is 403 console-admin-required (AE6)', async () => {
+  it('Should revoke another admin, whose very next console request is refused as staff while self_service is off (AE6)', async () => {
     const grace = await admin('idir-grace', 'Grace Hopper');
     const res = await revoke(grace.principalId);
     expect(res.status).toBe(200);
@@ -182,8 +182,10 @@ describe('Console admins /api/v1/console/admins (R7, R8, KTD10, KTD13)', () => {
     expect((await revoke(grace.principalId)).body).toEqual({ changed: false });
 
     const me2 = await t.http().get('/api/v1/shared/me').set('Authorization', `Bearer ${grace.token}`);
-    expect([me2.status, me2.body.reason]).toEqual([403, 'console-admin-required']);
-    expect((await list('', grace.token)).status).toBe(403);
+    // Signing in granted them console staff (R9), which the revoke leaves: the gate refuses them as staff (KTD12).
+    expect([me2.status, me2.body.reason]).toEqual([403, 'console-closed']);
+    const listed = await list('', grace.token);
+    expect([listed.status, listed.body.reason]).toEqual([403, 'platform-admin-required']);
   });
 
   it('Should answer 409 change-in-progress while another console-admin change is pending', async () => {

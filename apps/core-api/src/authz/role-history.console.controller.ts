@@ -8,7 +8,7 @@ import {
   ApiUnauthorizedResponse,
 } from '@nestjs/swagger';
 
-import { ConsoleGuard } from '../auth/audience.guards.js';
+import { PlatformGuard } from '../auth/audience.guards.js';
 import { InjectDatabase, type Database } from '../database/database.module.js';
 import { roleHistoryPageSchema, roleHistoryQuerySchema, type RoleHistoryQueryInput } from './authz.schemas.js';
 import { readRoleHistory, type RoleHistoryPage } from './role-history.query.js';
@@ -22,7 +22,7 @@ import { readRoleHistory, type RoleHistoryPage } from './role-history.query.js';
 @ApiUnauthorizedResponse({ description: 'Missing or invalid token' })
 @ApiForbiddenResponse({ description: 'Not an administrator' })
 @Controller({ path: 'console/role-history', version: '1' })
-@UseGuards(ConsoleGuard)
+@UseGuards(PlatformGuard)
 export class RoleHistoryConsoleController {
   private readonly db: Database;
 

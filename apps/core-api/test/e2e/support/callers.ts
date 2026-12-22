@@ -2,6 +2,7 @@ import { identities, principals } from '@repo/database';
 import { sql } from 'drizzle-orm';
 import type supertest from 'supertest';
 
+import { PrincipalsService } from '../../../src/principals/principals.service.js';
 import type { TestApp } from '../../../src/testing/app.js';
 import type { CallerKey, MatrixEntry } from '../route-matrix.js';
 
@@ -13,11 +14,18 @@ export const UNREGISTERED_CLIENT = 'matrix-partner-unregistered';
 /** A Bearer token per caller kind; `anon` sends no Authorization header. */
 export type CallerTokens = Readonly<Record<CallerKey, string | undefined>>;
 
-/** The matrix's callers: a token per kind, plus a second `portalNoRole` resident that only ever signs in. */
+/**
+ * The matrix's callers: a token per kind, plus a second `portalNoRole` resident and a second `console` user that only
+ * ever sign in (signing in grants them a role).
+ */
 export interface MatrixCallers {
   readonly tokens: CallerTokens;
   readonly signInNoRole: string;
+  readonly signInConsole: string;
 }
+
+/** The flag that lets staff into the console (KTD14), seeded off by the migrations. */
+const SELF_SERVICE = '/api/v1/console/feature-flags/self_service';
 
 const LOGIN_PATH = '/internal/principals/login';
 
@@ -64,23 +72,50 @@ export function requireStatus(res: supertest.Response, status: number, what: str
 
 /**
  * A resident who signed in before portal user existed (AE2): a principal with a portal sign-in marker, but no role in
- * OpenFGA and no grant in the history.
+ * OpenFGA and no grant in the history. `app: 'console'`: a console user who signed in before console staff existed.
  */
-export async function seedResidentWithoutRole(t: TestApp, subject: string): Promise<void> {
+export async function seedResidentWithoutRole(
+  t: TestApp,
+  subject: string,
+  app: 'portal' | 'console' = 'portal',
+): Promise<void> {
   const [principal] = await t.database.db
     .insert(principals)
-    .values({ displayName: 'Matrix Resident Without Role' })
+    .values({ displayName: 'Matrix Person Without Role' })
     .returning({ id: principals.id });
-  if (!principal) throw new Error('Seeding the resident without a role returned no row');
+  if (!principal) throw new Error('Seeding the person without a role returned no row');
+  const signedIn = app === 'portal' ? { portalSignedInAt: new Date() } : { consoleSignedInAt: new Date() };
   await t.database.db
     .insert(identities)
-    .values({ principalId: principal.id, issuer: t.idp.issuer, subject, portalSignedInAt: new Date() });
+    .values({ principalId: principal.id, issuer: t.idp.issuer, subject, ...signedIn });
 }
 
 /**
- * Signs the console admin and the resident in (each granted their role), signs the console user without console admin
- * in once (refused, but recorded as a principal, R6), registers the gateway clients and returns a token for every
- * caller kind.
+ * Two staff members, each signed in once (granted staff, refused while `self_service` is off), then the flag turned on
+ * at 0% with an override for `staff` only (AE2): their tokens.
+ */
+async function prepareStaff(t: TestApp, admin: string): Promise<{ staff: string; staffOff: string }> {
+  const [staff, staffOff] = await Promise.all([
+    t.idp.consoleToken([], { sub: 'matrix-staff' }),
+    t.idp.consoleToken([], { sub: 'matrix-staff-off' }),
+  ]);
+  for (const token of [staff, staffOff]) {
+    // oxlint-disable-next-line no-await-in-loop -- two sign-ins, each checked.
+    requireStatus(await send(t, 'POST', LOGIN_PATH, token), 403, 'a staff sign-in while self_service is off');
+  }
+  const principal = await t.app.get(PrincipalsService).findByIdentity(t.idp.issuer, 'matrix-staff');
+  if (principal === undefined) throw new Error('The staff sign-in recorded no principal');
+  const flag = await send(t, 'PATCH', SELF_SERVICE, admin, { enabled: true, rolloutPct: 0 });
+  requireStatus(flag, 200, 'turning self_service on at 0%');
+  const set = await send(t, 'PUT', `${SELF_SERVICE}/overrides/${principal.id}`, admin, { enabled: true });
+  requireStatus(set, 200, 'enabling self_service for the staff member');
+  return { staff, staffOff };
+}
+
+/**
+ * Signs the console admin and the resident in (each granted their role), seeds the people holding no role, signs the
+ * staff members in and turns `self_service` on for one of them, registers the gateway clients and returns a token for
+ * every caller kind.
  */
 export async function prepareCallers(t: TestApp): Promise<MatrixCallers> {
   const { token: admin } = await t.signInConsoleAdmin();
@@ -88,7 +123,9 @@ export async function prepareCallers(t: TestApp): Promise<MatrixCallers> {
   await Promise.all([
     seedResidentWithoutRole(t, 'matrix-resident-no-role'),
     seedResidentWithoutRole(t, 'matrix-resident-no-role-sign-in'),
+    seedResidentWithoutRole(t, 'matrix-console-no-role', 'console'),
   ]);
+  const { staff, staffOff } = await prepareStaff(t, admin);
   const registered = await Promise.all(
     [ENABLED_CLIENT, DISABLED_CLIENT].map((clientId) =>
       send(t, 'POST', '/api/v1/console/service-clients', admin, { clientId, displayName: clientId }),
@@ -97,31 +134,35 @@ export async function prepareCallers(t: TestApp): Promise<MatrixCallers> {
   for (const res of registered) requireStatus(res, 201, 'registering a service client');
   const disabled = await send(t, 'POST', `/api/v1/console/service-clients/${DISABLED_CLIENT}/disable`, admin);
   requireStatus(disabled, 200, 'disabling a service client');
-  const [portalNoRole, signInNoRole, staff, sa, saOff] = await Promise.all([
+  const [portalNoRole, signInNoRole, consoleNoRole, signInConsole, sa, saOff] = await Promise.all([
     t.idp.portalToken({ sub: 'matrix-resident-no-role' }),
     t.idp.portalToken({ sub: 'matrix-resident-no-role-sign-in' }),
-    t.idp.consoleToken([], { sub: 'matrix-staff' }),
+    t.idp.consoleToken([], { sub: 'matrix-console-no-role' }),
+    t.idp.consoleToken([], { sub: 'matrix-console-sign-in' }),
     t.idp.serviceAccountToken(ENABLED_CLIENT),
     t.idp.serviceAccountToken(DISABLED_CLIENT),
   ]);
-  requireStatus(await send(t, 'POST', LOGIN_PATH, staff), 403, 'the console user’s refused sign-in');
-  return { tokens: { anon: undefined, portal, portalNoRole, console: staff, admin, sa, saOff }, signInNoRole };
+  const tokens = { anon: undefined, portal, portalNoRole, console: consoleNoRole, staff, staffOff, admin, sa, saOff };
+  return { tokens, signInNoRole, signInConsole };
 }
 
 /**
- * The token `caller` sends to `entry`. Sign-in grants portal user (R11), so on the sign-in route `portalNoRole` is a
- * second resident without a role: the first keeps holding no role for every other route, in any order.
+ * The token `caller` sends to `entry`. Sign-in grants portal user (R11) and console staff (R9), so on the sign-in route
+ * `portalNoRole` and `console` are second people without a role: the first keep holding none for every other route,
+ * in any order.
  */
 export function tokenFor(callers: MatrixCallers, entry: MatrixEntry, caller: CallerKey): string | undefined {
-  return entry.guard === 'Internal' && caller === 'portalNoRole' ? callers.signInNoRole : callers.tokens[caller];
+  if (entry.guard !== 'Internal') return callers.tokens[caller];
+  if (caller === 'portalNoRole') return callers.signInNoRole;
+  return caller === 'console' ? callers.signInConsole : callers.tokens[caller];
 }
 
 /**
  * Whether a denied call writes by design: a console user refused at sign-in is still recorded, with their sign-in
- * time (R6, KTD12).
+ * time and console staff (R6, R9, KTD15).
  */
 export function refusalRecords(entry: MatrixEntry, caller: CallerKey): boolean {
-  return entry.guard === 'Internal' && caller === 'console';
+  return entry.guard === 'Internal' && (caller === 'console' || caller === 'staffOff');
 }
 
 /** Whether a refusal's body is empty or Nest's error shape and nothing else. */

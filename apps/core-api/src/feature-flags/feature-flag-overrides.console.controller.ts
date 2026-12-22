@@ -11,7 +11,7 @@ import {
 } from '@nestjs/swagger';
 import { z } from 'zod';
 
-import { ConsoleGuard } from '../auth/audience.guards.js';
+import { PlatformGuard } from '../auth/audience.guards.js';
 import type { Caller } from '../auth/caller.js';
 import { CurrentCaller } from '../auth/current-caller.decorator.js';
 import { PrincipalsService } from '../principals/principals.service.js';
@@ -33,7 +33,7 @@ const principalIdParam = { schema: z.uuid() };
 @ApiUnauthorizedResponse({ description: 'Missing or invalid token' })
 @ApiForbiddenResponse({ description: 'Not an administrator, or one who has never signed in' })
 @Controller({ path: 'console/feature-flags/:key/overrides', version: '1' })
-@UseGuards(ConsoleGuard)
+@UseGuards(PlatformGuard)
 export class FeatureFlagOverridesConsoleController {
   private readonly overrides: FeatureFlagOverridesService;
   private readonly principals: PrincipalsService;

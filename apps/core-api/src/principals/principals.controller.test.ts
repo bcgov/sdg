@@ -4,7 +4,6 @@ import { identities, principals, roleAssignmentEvents } from '@repo/database';
 import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import type { Caller } from '../auth/caller.js';
-import { CONSOLE_ADMIN_REQUIRED } from '../auth/role-access.js';
 import { UserinfoClient } from '../auth/userinfo.client.js';
 import { RoleAssignmentsService } from '../authz/role-assignments.service.js';
 import { roleTuple } from '../authz/roles.js';
@@ -37,12 +36,6 @@ describe('POST /internal/principals/login (KTD5, KTD6)', () => {
   });
 
   const grantRows = () => t.database.db.select().from(roleAssignmentEvents);
-  /** Signs the default console subject in once (refused), then grants it console admin. */
-  const makeConsoleAdmin = async () => {
-    expect((await login(await t.idp.consoleToken([]))).status).toBe(403);
-    const [identity] = await t.database.db.select().from(identities);
-    await t.grantRole('console-admin', identity!.principalId);
-  };
 
   it('Should create the principal and identity from a portal token, with the name from userinfo', async () => {
     const res = await login(await t.idp.portalToken());
@@ -105,38 +98,6 @@ describe('POST /internal/principals/login (KTD5, KTD6)', () => {
     }
   });
 
-  it('Should answer 403 to a console sign-in without console admin, even with the Keycloak admin role, and record the principal (AE1, R6)', async () => {
-    const res = await login(await t.idp.consoleToken(['admin']));
-    expect(res.status).toBe(403);
-    expect(res.body).toEqual({
-      statusCode: 403,
-      error: 'Forbidden',
-      message: 'Console admin is required',
-      reason: CONSOLE_ADMIN_REQUIRED,
-    });
-    expect(await rowCounts()).toEqual({ principals: 1, identities: 1 });
-    const [identity] = await t.database.db.select().from(identities);
-    expect(identity).toMatchObject({ subject: 'idir-1', portalSignedInAt: null });
-    expect(identity?.consoleSignedInAt).toBeInstanceOf(Date);
-  });
-
-  it('Should answer 200 to a console sign-in holding console admin in OpenFGA, with no Keycloak role', async () => {
-    await makeConsoleAdmin();
-    const res = await login(await t.idp.consoleToken([]));
-    expect(res.status).toBe(200);
-    const [identity] = await t.database.db.select().from(identities);
-    expect(identity).toMatchObject({ principalId: res.body.principalId, subject: 'idir-1' });
-  });
-
-  it('Should answer 503 to a console sign-in when OpenFGA is unavailable, and still record the principal (AE3)', async () => {
-    t.authz.available = false;
-    const res = await login(await t.idp.consoleToken([]));
-    expect(res.status).toBe(503);
-    expect(await rowCounts()).toEqual({ principals: 1, identities: 1 });
-    const [identity] = await t.database.db.select().from(identities);
-    expect(identity?.consoleSignedInAt).toBeInstanceOf(Date);
-  });
-
   it('Should grant portal user with the system actor at a first portal sign-in (R11)', async () => {
     const res = await login(await t.idp.portalToken());
     expect(res.status).toBe(200);
@@ -197,14 +158,6 @@ describe('POST /internal/principals/login (KTD5, KTD6)', () => {
     const [identity] = await t.database.db.select().from(identities);
     expect(identity?.portalSignedInAt).toBeInstanceOf(Date);
     expect(identity?.consoleSignedInAt).toBeNull();
-  });
-
-  it('Should record a console sign-in as console_signed_in_at only (R18)', async () => {
-    await makeConsoleAdmin();
-    expect((await login(await t.idp.consoleToken([]))).status).toBe(200);
-    const [identity] = await t.database.db.select().from(identities);
-    expect(identity?.consoleSignedInAt).toBeInstanceOf(Date);
-    expect(identity?.portalSignedInAt).toBeNull();
   });
 
   it('Should answer 403 to a service-account token', async () => {

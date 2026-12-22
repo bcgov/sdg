@@ -14,5 +14,7 @@ import { FlagEvaluationService } from './flag-evaluation.service.js';
   imports: [PrincipalsModule],
   controllers: [FeatureFlagsSharedController, FeatureFlagsConsoleController, FeatureFlagOverridesConsoleController],
   providers: [FlagCache, FlagEvaluationService, FeatureFlagsService, FeatureFlagOverridesService],
+  // The console gate (AuthModule) evaluates self_service with this module's evaluation and its one flag cache.
+  exports: [FlagEvaluationService],
 })
 export class FeatureFlagsModule {}

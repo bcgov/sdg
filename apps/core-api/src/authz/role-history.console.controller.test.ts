@@ -49,18 +49,21 @@ describe('GET /api/v1/console/role-history, a cursor list (R17, R18, KTD13)', ()
     expect(revoked.status).toBe(200);
 
     const all = await page('');
+    // A console sign-in grants console staff as the system before the test kit grants console admin (R9).
     expect(all.items.map((event) => [event.subject.principalId, event.actor.kind])).toEqual([
       [other.principalId, 'principal'],
       [other.principalId, 'bootstrap'],
+      [other.principalId, 'system'],
       [resident.principalId, 'system'],
       [me.principalId, 'bootstrap'],
+      [me.principalId, 'system'],
     ]);
     expect([all.older, all.newer]).toEqual([null, null]);
 
     const first = await page('?limit=2');
     expect([ids(first), first.older, first.newer]).toEqual([ids(all).slice(0, 2), ids(all)[1], null]);
     const second = await page(`?limit=2&before=${first.older}`);
-    expect([ids(second), second.older, second.newer]).toEqual([ids(all).slice(2), null, ids(all)[2]]);
+    expect([ids(second), second.older, second.newer]).toEqual([ids(all).slice(2, 4), ids(all)[3], ids(all)[2]]);
     const back = await page(`?limit=2&after=${second.newer}`);
     expect(ids(back)).toEqual(ids(first));
   });

@@ -1,0 +1,109 @@
+import { ForbiddenException, Inject, Injectable, Logger, ServiceUnavailableException } from '@nestjs/common';
+
+import { AUTHZ_CLIENT } from '../authz/authz-client.token.js';
+import type { AuthzClient, TupleKey } from '../authz/openfga.client.js';
+import { accessTuple, AUTHZ_UNAVAILABLE_MESSAGE, objectOf, userOf } from '../authz/roles.js';
+import { FlagEvaluationService } from '../feature-flags/flag-evaluation.service.js';
+import { PrincipalsService } from '../principals/principals.service.js';
+import type { Caller } from './caller.js';
+
+/** The flag that lets console staff without console admin in (R10, KTD14). */
+export const SELF_SERVICE_FLAG = 'self_service';
+
+/** No console role at all: console-web ejects to not-authorized (KTD12). */
+export const CONSOLE_ADMIN_REQUIRED = 'console-admin-required';
+
+/**
+ * The 403 reasons of the console's guards and sign-in (KTD12). The first three eject to not-authorized;
+ * `platform-admin-required` keeps a staff member on the page with an in-place refusal (R11).
+ */
+export const CONSOLE_REFUSALS = {
+  [CONSOLE_ADMIN_REQUIRED]: 'Console admin is required',
+  'self-service-not-enabled': 'The console is not enabled for this person',
+  'console-closed': 'The console is not open to staff right now',
+  'platform-admin-required': 'Platform admin is required',
+} as const;
+
+export type ConsoleRefusal = keyof typeof CONSOLE_REFUSALS;
+
+const refuse = (reason: ConsoleRefusal) =>
+  new ForbiddenException({ statusCode: 403, error: 'Forbidden', message: CONSOLE_REFUSALS[reason], reason });
+
+/** `can_enter` on `console:sdg`: staff or admin (KTD11). */
+const enterTuple = (principalId: string): TupleKey => ({
+  user: userOf(principalId),
+  relation: 'can_enter',
+  object: objectOf('console-admin'),
+});
+
+/**
+ * Who may use the console (KTD12). The gate admits console admins, and staff for whom `self_service` is enabled;
+ * `requirePlatformAdmin` admits console admins only. A caller holding no console role, or with no principal, is
+ * `console-admin-required`. OpenFGA unavailable is 503. Console admins never reach the flag.
+ */
+@Injectable()
+export class ConsoleGate {
+  private readonly logger = new Logger(ConsoleGate.name);
+  private readonly principals: PrincipalsService;
+  private readonly authz: AuthzClient;
+  private readonly flags: FlagEvaluationService;
+
+  constructor(
+    @Inject(PrincipalsService) principals: PrincipalsService,
+    @Inject(AUTHZ_CLIENT) authz: AuthzClient,
+    @Inject(FlagEvaluationService) flags: FlagEvaluationService,
+  ) {
+    this.principals = principals;
+    this.authz = authz;
+    this.flags = flags;
+  }
+
+  /** The console gate for a request's caller (`ConsoleGuard`, and the console branch of the shared guards). */
+  async admit(caller: Caller): Promise<void> {
+    await this.admitPrincipal(await this.principalIdOf(caller));
+  }
+
+  /** The console gate for a principal already looked up (sign-in has just upserted it); undefined is no principal. */
+  async admitPrincipal(principalId: string | undefined): Promise<void> {
+    if (await this.isAdmin(principalId)) return;
+    const staffId = await this.requireStaff(principalId);
+    const state = await this.flags.stateFor(SELF_SERVICE_FLAG, 'console', staffId);
+    if (state === 'off') throw refuse('console-closed');
+    if (state === 'not-enabled') throw refuse('self-service-not-enabled');
+  }
+
+  /** `PlatformGuard`: console admins only; staff are refused in place, whatever the flag says (R11). */
+  async requirePlatformAdmin(caller: Caller): Promise<void> {
+    const principalId = await this.principalIdOf(caller);
+    if (await this.isAdmin(principalId)) return;
+    await this.requireStaff(principalId);
+    throw refuse('platform-admin-required');
+  }
+
+  private async principalIdOf(caller: Caller): Promise<string | undefined> {
+    return (await this.principals.findByIdentity(caller.user.issuer, caller.user.subject))?.id;
+  }
+
+  private async isAdmin(principalId: string | undefined): Promise<boolean> {
+    if (principalId === undefined) return false;
+    return (await this.check(accessTuple('console-admin', principalId))) === 'allowed';
+  }
+
+  /** The principal id when they may enter the console (staff or admin); `console-admin-required` otherwise. */
+  private async requireStaff(principalId: string | undefined): Promise<string> {
+    if (principalId === undefined || (await this.check(enterTuple(principalId))) !== 'allowed') {
+      throw refuse(CONSOLE_ADMIN_REQUIRED);
+    }
+    return principalId;
+  }
+
+  private async check(tuple: TupleKey): Promise<'allowed' | 'denied'> {
+    const result = await this.authz.check(tuple);
+    if (result !== 'unavailable') return result;
+    this.logger.warn({
+      msg: 'Refused a console request: OpenFGA could not answer the check',
+      relation: tuple.relation,
+    });
+    throw new ServiceUnavailableException(AUTHZ_UNAVAILABLE_MESSAGE);
+  }
+}

@@ -31,7 +31,7 @@ import {
 } from '@nestjs/swagger';
 import { z } from 'zod';
 
-import { ConsoleGuard } from '../auth/audience.guards.js';
+import { PlatformGuard } from '../auth/audience.guards.js';
 import type { Caller } from '../auth/caller.js';
 import { CurrentCaller } from '../auth/current-caller.decorator.js';
 import { InjectDatabase, type Database } from '../database/database.module.js';
@@ -102,7 +102,7 @@ export function answer(result: RoleChangeResult): RoleChangeResponse {
 })
 @ApiServiceUnavailableResponse({ description: 'OpenFGA could not answer, or the change is unconfirmed' })
 @Controller({ path: 'console/admins', version: '1' })
-@UseGuards(ConsoleGuard)
+@UseGuards(PlatformGuard)
 export class AdminsConsoleController {
   private readonly roles: RoleAssignmentsService;
   private readonly principals: PrincipalsService;
@@ -170,7 +170,7 @@ export class AdminsConsoleController {
     );
   }
 
-  /** The calling admin with a snapshot of their name. ConsoleGuard has already found their principal. */
+  /** The calling admin with a snapshot of their name. PlatformGuard has already found their principal. */
   private async actorOf(caller: Caller): Promise<RoleActor> {
     const principal = await this.principals.findByIdentity(caller.user.issuer, caller.user.subject);
     if (principal === undefined) throw new ForbiddenException('Sign in before changing console admins');

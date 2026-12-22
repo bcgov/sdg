@@ -16,6 +16,16 @@ const CONSOLE_ADMIN_REQUIRED = {
   message: 'Console admin is required',
   reason: 'console-admin-required',
 };
+const PLATFORM_ADMIN_REQUIRED = {
+  ...CONSOLE_ADMIN_REQUIRED,
+  message: 'Platform admin is required',
+  reason: 'platform-admin-required',
+};
+const CONSOLE_CLOSED = {
+  ...CONSOLE_ADMIN_REQUIRED,
+  message: 'The console is not open to staff right now',
+  reason: 'console-closed',
+};
 
 describe('Role guards on OpenFGA (KTD9, R4, R5, R12)', () => {
   let t: TestApp;
@@ -34,16 +44,20 @@ describe('Role guards on OpenFGA (KTD9, R4, R5, R12)', () => {
 
   afterEach(() => vi.restoreAllMocks());
 
-  it('Should answer 403 console-admin-required to a Keycloak admin without the OpenFGA role, on console and shared routes (AE1)', async () => {
+  it('Should refuse a Keycloak admin without console admin in OpenFGA as staff, on admin and shared routes (AE1, KTD12)', async () => {
     const token = await t.idp.consoleToken(['admin'], { sub: 'idir-keycloak-admin' });
-    // Signing in records the principal; until sign-in checks OpenFGA, the Keycloak role still lets it answer 200.
-    expect([200, 403]).toContain((await send(t, 'POST', '/internal/principals/login', token)).status);
+    // Signing in records the principal and grants console staff; self_service is off, so it is refused.
+    expect((await send(t, 'POST', '/internal/principals/login', token)).status).toBe(403);
 
     const before = await snapshotCore(t);
-    for (const path of [CONSOLE_ROUTE, ME]) {
+    const expected = [
+      [CONSOLE_ROUTE, PLATFORM_ADMIN_REQUIRED],
+      [ME, CONSOLE_CLOSED],
+    ] as const;
+    for (const [path, body] of expected) {
       // oxlint-disable-next-line no-await-in-loop -- two requests, compared one by one.
       const res = await send(t, 'GET', path, token);
-      expect([path, res.status, res.body]).toEqual([path, 403, CONSOLE_ADMIN_REQUIRED]);
+      expect([path, res.status, res.body]).toEqual([path, 403, body]);
     }
     expect(await snapshotCore(t)).toEqual(before);
   });
@@ -65,8 +79,9 @@ describe('Role guards on OpenFGA (KTD9, R4, R5, R12)', () => {
       send(t, 'GET', CONSOLE_ROUTE, revoked.token),
       send(t, 'GET', ME, revoked.token),
     ]);
-    expect([consoleRes.status, consoleRes.body]).toEqual([403, CONSOLE_ADMIN_REQUIRED]);
-    expect([meRes.status, meRes.body]).toEqual([403, CONSOLE_ADMIN_REQUIRED]);
+    // They keep the console staff their sign-in granted (R9): refused as staff, in place on an admin route (KTD12).
+    expect([consoleRes.status, consoleRes.body]).toEqual([403, PLATFORM_ADMIN_REQUIRED]);
+    expect([meRes.status, meRes.body]).toEqual([403, CONSOLE_CLOSED]);
     expect((await send(t, 'GET', CONSOLE_ROUTE, other.token)).status).toBe(200);
   });
 
