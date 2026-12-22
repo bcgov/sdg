@@ -29,6 +29,13 @@ export function failureNotice(error: unknown, subject: string, retry: () => void
         description: `Nothing was changed for ${subject}. Try again in a moment.`,
         retry,
       };
+    case 'forbidden':
+      // A 403 other than console-admin-required: the caller is an admin, but not allowed this action (R9).
+      return {
+        variant: 'danger',
+        title: 'Not authorized',
+        description: `You aren't authorized to change ${subject}. Nothing was changed.`,
+      };
     case 'blocked':
       return {
         variant: 'danger',
@@ -63,6 +70,13 @@ export function loadFailureNotice(error: unknown, what: string, retry: () => voi
   const kind = apiErrorKind(error);
   if (kind === 'session-ended' || kind === 'not-authorized') return null;
   if (kind === 'blocked') return failureNotice(error, what, retry);
+  if (kind === 'forbidden') {
+    return {
+      variant: 'danger',
+      title: 'Not authorized',
+      description: `${what} couldn't be loaded: you aren't authorized to see it.`,
+    };
+  }
   return {
     variant: 'danger',
     title: kind === 'unavailable' ? 'The service is temporarily unavailable' : 'Something went wrong',
