@@ -7,9 +7,9 @@ import { ApiError } from './http';
 
 /**
  * The app-wide refusal handling, for every query and mutation: a 401 sends the administrator to the sign-in card with a
- * "session ended" message, and core-api's 403 for lacking console admin (`not-authorized`, KTD10) to the
- * not-authorized page, e.g. an admin revoked mid-session (AE6). Every other refusal, a `forbidden` 403 included, stays
- * with the screen that made the call.
+ * "session ended" message, and core-api's 403s that eject from the console (`not-authorized`, KTD10, KTD12) to the
+ * not-authorized page with core-api's reason, e.g. an admin revoked mid-session (AE6) or the console closed to staff
+ * (AE1). Every other refusal, a `forbidden` 403 included, stays with the screen that made the call.
  */
 export function useRefusalRedirects(): void {
   const queryClient = useQueryClient();
@@ -24,7 +24,7 @@ export function useRefusalRedirects(): void {
         // A screen's other calls fail the same way once the first has redirected; keep the first page as returnTo.
         if (pathname !== '/login') void router.navigate({ to: '/login', search: { session: 'ended', returnTo: href } });
       } else if (error.kind === 'not-authorized') {
-        void router.navigate({ to: '/not-authorized' });
+        void router.navigate({ to: '/not-authorized', search: error.reason ? { reason: error.reason } : {} });
       }
     };
     const stopQueries = queryClient.getQueryCache().subscribe((event) => {

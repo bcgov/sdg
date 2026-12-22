@@ -48,6 +48,37 @@ describe('a refusal for lacking console admin (AE6, KTD10)', () => {
     ).toBeInTheDocument();
   });
 
+  it('Should go to /not-authorized with the reason when a call mid-session answers 403 console-closed (AE1)', async () => {
+    const api = fakeConsoleApi();
+    const { router, queryClient } = renderAt('/');
+    await screen.findByRole('heading', { level: 1, name: 'Dashboard' });
+    api.refuseNext('GET', '/api/v1/shared/flags', () =>
+      nestError(403, 'The console is not open to staff right now', 'Forbidden', 'console-closed'),
+    );
+    await queryClient
+      .fetchQuery({ queryKey: ['closed'], queryFn: () => apiRequest('/api/v1/shared/flags'), retry: false })
+      .catch(() => {});
+    await waitFor(() => expect(router.state.location.pathname).toBe('/not-authorized'));
+    expect(router.state.location.search).toEqual({ reason: 'console-closed' });
+    expect(await screen.findByText('SDG Console isn’t open to staff right now.')).toBeInTheDocument();
+  });
+
+  it('Should stay on the page with an in-place refusal for 403 platform-admin-required (R11)', async () => {
+    const api = fakeConsoleApi();
+    const { router, queryClient } = renderAt('/');
+    await screen.findByRole('heading', { level: 1, name: 'Dashboard' });
+    const navigate = vi.spyOn(router, 'navigate');
+    api.refuseNext('GET', '/api/v1/shared/flags', () =>
+      nestError(403, 'Platform admin is required', 'Forbidden', 'platform-admin-required'),
+    );
+    const error: unknown = await queryClient
+      .fetchQuery({ queryKey: ['platform'], queryFn: () => apiRequest('/api/v1/shared/flags'), retry: false })
+      .catch((caught: unknown) => caught);
+    expect(error).toMatchObject({ kind: 'forbidden', reason: 'platform-admin-required' });
+    expect(navigate).not.toHaveBeenCalled();
+    expect(router.state.location.pathname).toBe('/');
+  });
+
   it('Should stay on the page for any other 403 (forbidden)', async () => {
     const api = fakeConsoleApi();
     const { router, queryClient } = renderAt('/');

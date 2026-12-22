@@ -2,9 +2,10 @@
  * How console-web reads a console-api answer other than success. The app acts on the kind, never on a status:
  * - `session-ended`: 401, the BFF has no session (or core-api refused its token and the BFF ended it): back to sign-in.
  * - `unavailable`: 503 (core-api or Keycloak down), 502/504 from the edge, or no answer at all: retry, stay put.
- * - `not-authorized`: core-api's 403 with reason `console-admin-required`, the caller does not hold console admin: the
- *   not-authorized page (KTD10).
- * - `forbidden`: any other 403 from core-api, e.g. `self-revoke`: not authorized for this action, shown in place.
+ * - `not-authorized`: core-api's 403 with an ejecting reason (`EJECTING_REFUSALS`): the caller may not use the console
+ *   at all, so the not-authorized page with that reason (KTD10, KTD12).
+ * - `forbidden`: any other 403 from core-api, e.g. `self-revoke` or `platform-admin-required`: not authorized for this
+ *   action, shown in place.
  * - `blocked`: a 403 from the BFF's origin guard or the edge's WAF: nothing an administrator can fix but a reload.
  * - `not-found`, `conflict`, `invalid`: 404, 409 and 400, with the server's message.
  * Any refusal keeps core-api's machine-readable `reason` (e.g. `last-admin`, `change-in-progress`) when it has one.
@@ -72,18 +73,29 @@ function reasonOf(body: unknown): string | undefined {
   return typeof body.reason === 'string' ? body.reason : undefined;
 }
 
-/** The 403 reason that means the caller does not hold console admin (KTD10). */
+/** The 403 reason that means the caller holds no console role at all (KTD10, KTD12). */
 export const CONSOLE_ADMIN_REQUIRED = 'console-admin-required';
 
 /**
- * Only core-api's Nest JSON 403 with reason `console-admin-required` means "not an administrator"; any other from
- * core-api is `forbidden`, not authorized for this action. The origin guard's 403 names itself, and a 403 without a
- * Nest body comes from something in front of console-api (the edge's WAF).
+ * core-api's 403 reasons that eject the caller from the console to the not-authorized page (KTD12): no console role,
+ * or a staff member the console isn't enabled for or isn't open to right now (R10).
+ */
+export const EJECTING_REFUSALS: ReadonlySet<string> = new Set([
+  CONSOLE_ADMIN_REQUIRED,
+  'self-service-not-enabled',
+  'console-closed',
+]);
+
+/**
+ * Only core-api's Nest JSON 403 with an ejecting reason means "may not use the console"; any other from core-api is
+ * `forbidden`, not authorized for this action. The origin guard's 403 names itself, and a 403 without a Nest body
+ * comes from something in front of console-api (the edge's WAF).
  */
 function forbiddenKind(body: unknown): ApiErrorKind {
   const isNestBody = typeof body === 'object' && body !== null && 'statusCode' in body && body.statusCode === 403;
   if (!isNestBody || messagesOf(body).includes(ORIGIN_REFUSAL_MESSAGE)) return 'blocked';
-  return reasonOf(body) === CONSOLE_ADMIN_REQUIRED ? 'not-authorized' : 'forbidden';
+  const reason = reasonOf(body);
+  return reason !== undefined && EJECTING_REFUSALS.has(reason) ? 'not-authorized' : 'forbidden';
 }
 
 async function readBody(response: Response): Promise<unknown> {

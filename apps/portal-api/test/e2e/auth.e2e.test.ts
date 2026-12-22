@@ -91,14 +91,20 @@ describe('portal-api sign-in, current user and sign-out (F1, R11, R12)', () => {
       expect((await agent.get('/api/auth/me')).status).toBe(401);
     });
 
-    it('Should redirect with authError=access_denied and keep no session when core-api refuses (403)', async () => {
-      t.coreApi.respond = json(403, { statusCode: 403, message: 'Forbidden' });
-      const agent = t.http();
-      const callback = await authorize(t, agent);
-      const res = await agent.get('/api/auth/callback').query(callback);
-      expect(res.headers['location']).toBe(`${APP_URL}/?authError=access_denied`);
-      expect(await liveSessions()).toBe(0);
-    });
+    it.each([
+      ['without a reason', { statusCode: 403, message: 'Forbidden' }],
+      ['with a reason, which portal-api ignores (KTD15)', { statusCode: 403, message: 'No', reason: 'console-closed' }],
+    ])(
+      'Should redirect with authError=access_denied and keep no session when core-api refuses (403) %s',
+      async (_case, body) => {
+        t.coreApi.respond = json(403, body);
+        const agent = t.http();
+        const callback = await authorize(t, agent);
+        const res = await agent.get('/api/auth/callback').query(callback);
+        expect(res.headers['location']).toBe(`${APP_URL}/?authError=access_denied`);
+        expect(await liveSessions()).toBe(0);
+      },
+    );
 
     it('Should redirect with authError=invalid_state without a pending authorization, never calling core-api', async () => {
       const res = await t.http().get('/api/auth/callback').query({ code: 'c', state: 'forged' });

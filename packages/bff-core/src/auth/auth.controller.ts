@@ -164,7 +164,7 @@ export class AuthController {
       this.logger.warn({ msg: 'core-api unavailable at login', error: describeError(outcome.cause) });
       return this.failLogin(req, res, 'unavailable');
     }
-    if (outcome.kind === 'refused') return this.refuseLogin(req, res, login);
+    if (outcome.kind === 'refused') return this.refuseLogin(req, res, login, outcome.reason);
 
     await sessionOp(req, 'regenerate');
     req.session.auth = { principalId: outcome.principalId, user: sessionUser(login, outcome), tokens: login.tokens };
@@ -172,13 +172,18 @@ export class AuthController {
     res.redirect(302, pending.returnTo);
   }
 
-  private async refuseLogin(req: Request, res: Response, login: CallbackResult): Promise<void> {
-    this.logger.warn({ msg: 'core-api refused the login' });
+  private async refuseLogin(
+    req: Request,
+    res: Response,
+    login: CallbackResult,
+    reason: string | undefined,
+  ): Promise<void> {
+    this.logger.warn({ msg: 'core-api refused the login', reason });
     await this.abandonLogin(req, res);
     let location = `${this.options.appUrl}/?authError=access_denied`;
     if (this.options.onLoginRefused) {
       try {
-        location = await this.options.onLoginRefused(login);
+        location = await this.options.onLoginRefused(login, reason);
       } catch (error) {
         this.logger.error({ msg: 'Login refusal hook failed', error: describeError(error) });
       }
