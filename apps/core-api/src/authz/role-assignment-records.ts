@@ -9,7 +9,7 @@ import { and, eq, inArray, sql, type SQL } from 'drizzle-orm';
 
 import type { Database } from '../database/database.module.js';
 import type { Transaction } from './role-locks.js';
-import { ROLES, type RoleName } from './roles.js';
+import { objectIdOf, ROLES, type RoleName } from './roles.js';
 
 /** What a grant or revoke records (R13): see `RoleAssignmentsService`. */
 export type RoleActor =
@@ -46,11 +46,11 @@ const pendingColumns = {
 
 /** The history rows of the role: its relation on its object. */
 export function roleRows(role: RoleName): SQL | undefined {
-  const { relation, objectType, objectId } = ROLES[role];
+  const { relation, objectType } = ROLES[role];
   return and(
     eq(roleAssignmentEvents.relation, relation),
     eq(roleAssignmentEvents.objectType, objectType),
-    eq(roleAssignmentEvents.objectId, objectId),
+    eq(roleAssignmentEvents.objectId, objectIdOf(role)),
   );
 }
 
@@ -134,7 +134,8 @@ export async function recordPending(
   action: RoleAssignmentAction,
   { role, principalId, actor, reason }: RoleChange,
 ): Promise<RoleAssignmentEvent> {
-  const { relation, objectType, objectId } = ROLES[role];
+  const { relation, objectType } = ROLES[role];
+  const objectId = objectIdOf(role);
   const [event] = await tx
     .insert(roleAssignmentEvents)
     .values({

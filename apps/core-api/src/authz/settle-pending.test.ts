@@ -3,7 +3,7 @@ import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it } from
 
 import { createTestDatabase, type TestDatabase } from '../testing/database.js';
 import { runReconcile } from './reconcile.js';
-import { roleTuple, ROLES, type RoleName } from './roles.js';
+import { objectIdOf, roleTuple, ROLES, type RoleName } from './roles.js';
 import { settleStalePending } from './settle-pending.js';
 import { FakeAuthzClient } from './testing/fake-authz.client.js';
 
@@ -18,7 +18,8 @@ describe('settling stale pending rows outside a change', () => {
   let fga: FakeAuthzClient;
 
   const pending = (role: RoleName, subject: string, action: 'grant' | 'revoke', createdAt = STALE()) => {
-    const { relation, objectType, objectId } = ROLES[role];
+    const { relation, objectType } = ROLES[role];
+    const objectId = objectIdOf(role);
     return database.db
       .insert(roleAssignmentEvents)
       .values({

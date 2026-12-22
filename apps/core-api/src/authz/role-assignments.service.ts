@@ -23,7 +23,7 @@ import {
   holdersFilter,
   objectOf,
   principalIdOf,
-  ROLE_NAMES,
+  CUTOVER_ROLE_NAMES,
   ROLES,
   roleTuple,
   type RoleName,
@@ -92,10 +92,10 @@ export class RoleAssignmentsService {
     return { status: 'ok', principalIds: read.tuples.flatMap(({ user }) => principalIdOf(user) ?? []) };
   }
 
-  /** The roles one person holds now, from OpenFGA (R18). */
+  /** The cutover roles one person holds now, from OpenFGA (R18). */
   async rolesOf(principalId: string): Promise<{ status: 'ok'; roles: RoleName[] } | { status: 'unavailable' }> {
     const reads = await Promise.all(
-      ROLE_NAMES.map(async (role) => ({ role, read: await this.client.read(holderFilter(role, principalId)) })),
+      CUTOVER_ROLE_NAMES.map(async (role) => ({ role, read: await this.client.read(holderFilter(role, principalId)) })),
     );
     const roles: RoleName[] = [];
     for (const { role, read } of reads) {

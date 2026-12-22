@@ -22,6 +22,13 @@ describe('role locks', () => {
     expect(roleLockKey('portal-user', ADA)).toBe(`core-api:role:portal:sdg#user@user:${ADA}`);
   });
 
+  it('Should lock one person’s tuple for console staff and the whole workspace for every workspace role (KTD5)', () => {
+    expect(roleLockKey('console-staff', ADA)).toBe(`core-api:role:console:sdg#staff@user:${ADA}`);
+    expect(roleLockKey('workspace-admin', ADA, 'w1')).toBe('core-api:workspace:w1');
+    expect(roleLockKey('workspace-viewer', BOB, 'w1')).toBe(roleLockKey('workspace-editor', ADA, 'w1'));
+    expect(roleLockKey('workspace-viewer', ADA, 'w2')).not.toBe(roleLockKey('workspace-viewer', ADA, 'w1'));
+  });
+
   it('Should hold a transaction-scoped advisory lock until the transaction ends', async () => {
     const advisoryLocks = sql`select count(*)::int as count from pg_locks where locktype = 'advisory'`;
     const held = await database.db.transaction(async (tx) => {

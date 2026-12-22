@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 
 import { accessTuple, roleTuple } from '../roles.js';
 import { FakeAuthzClient } from './fake-authz.client.js';
+import { modelFixture } from './model-cases.js';
 
 const ID = '0b0e6a6e-0000-4000-8000-00000000000a';
 
@@ -38,5 +39,23 @@ describe('FakeAuthzClient', () => {
 
     fga.failReads(1);
     expect(await fga.read({ object: 'portal:sdg' })).toEqual({ status: 'unavailable' });
+  });
+
+  describe('derives the model’s relations from stored tuples (KTD16)', () => {
+    const { tuples, cases } = modelFixture('fake');
+    const fga = new FakeAuthzClient();
+    for (const tuple of tuples) fga.add(tuple);
+
+    it.each(cases)('$name', async ({ user, object, expect: relations }) => {
+      const answers = Object.fromEntries(
+        await Promise.all(
+          Object.keys(relations).map(async (relation) => [
+            relation,
+            (await fga.check({ user, relation, object })) === 'allowed',
+          ]),
+        ),
+      );
+      expect(answers).toEqual(relations);
+    });
   });
 });

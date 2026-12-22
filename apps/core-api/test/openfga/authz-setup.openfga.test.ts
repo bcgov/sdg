@@ -10,7 +10,7 @@ import { listModelIds, listStoreIds, loadCommittedModel, openfgaApi, runSetup } 
 /** The committed model plus one more type: what a later release that extends the model bundles. */
 function changedModel(model: AuthzModel): AuthzModel {
   const parsed: { type_definitions: unknown[] } = JSON.parse(model.json);
-  parsed.type_definitions.push({ type: 'workspace', relations: {}, metadata: null });
+  parsed.type_definitions.push({ type: 'service', relations: {}, metadata: null });
   const json = JSON.stringify(parsed);
   return { json, hash: createHash('sha256').update(json).digest('hex') };
 }
@@ -52,6 +52,7 @@ describe('runAuthzSetup against a real OpenFGA', () => {
       'console',
       'portal',
       'user',
+      'workspace',
     ]);
   });
 

@@ -4,7 +4,7 @@ import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it } from
 import { createTestDatabase, type TestDatabase } from '../testing/database.js';
 import { OpenfgaClient } from './openfga.client.js';
 import { reconcile, runReconcile } from './reconcile.js';
-import { roleTuple, type RoleName, ROLES } from './roles.js';
+import { objectIdOf, roleTuple, type RoleName, ROLES } from './roles.js';
 import { FakeAuthzClient } from './testing/fake-authz.client.js';
 
 const ADA = '0b0e6a6e-0000-4000-8000-00000000000a';
@@ -29,7 +29,8 @@ describe('authz reconcile', () => {
 
   const history = async (...rows: Row[]) => {
     for (const { role, subject, action, status } of rows) {
-      const { relation, objectType, objectId } = ROLES[role];
+      const { relation, objectType } = ROLES[role];
+      const objectId = objectIdOf(role);
       // oxlint-disable-next-line no-await-in-loop -- inserted in order, so ids follow the list.
       await database.db.insert(roleAssignmentEvents).values({
         subjectPrincipalId: subject,

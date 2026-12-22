@@ -1,17 +1,20 @@
 import { sql } from 'drizzle-orm';
 
 import type { Database } from '../database/database.module.js';
-import { objectOf, ROLES, userOf, type RoleName } from './roles.js';
+import { objectOf, ROLES, userOf, type ObjectIdArgs, type RoleName } from './roles.js';
 
 export type Transaction = Parameters<Parameters<Database['transaction']>[0]>[0];
 
 /**
  * The advisory-lock key for a change to `role` for `principalId` (KTD8): the whole role on its object for console
- * admin (so the last-admin count can't race), the one tuple for portal user (frequent and independent).
+ * admin (so the last-admin count can't race), the one tuple for portal user and console staff (frequent and
+ * independent), and the whole workspace for its roles (`core-api:workspace:<id>`, KTD5).
  */
-export function roleLockKey(role: RoleName, principalId: string): string {
-  const base = `core-api:role:${objectOf(role)}#${ROLES[role].relation}`;
-  return ROLES[role].lockScope === 'role' ? base : `${base}@${userOf(principalId)}`;
+export function roleLockKey<R extends RoleName>(role: R, principalId: string, ...objectId: ObjectIdArgs<R>): string {
+  const { lockScope, relation } = ROLES[role];
+  if (lockScope === 'object') return `core-api:${objectOf(role, ...objectId)}`;
+  const base = `core-api:role:${objectOf(role, ...objectId)}#${relation}`;
+  return lockScope === 'role' ? base : `${base}@${userOf(principalId)}`;
 }
 
 /**

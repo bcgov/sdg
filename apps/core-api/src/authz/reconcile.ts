@@ -7,7 +7,7 @@ import { errorMessage } from '../commands/entrypoint.js';
 import type { Database } from '../database/database.module.js';
 import type { AuthzClient } from './openfga.client.js';
 import { roleRows } from './role-assignment-records.js';
-import { holdersFilter, objectOf, principalIdOf, ROLE_NAMES, ROLES, userOf, type RoleName } from './roles.js';
+import { CUTOVER_ROLE_NAMES, holdersFilter, objectOf, principalIdOf, ROLES, userOf, type RoleName } from './roles.js';
 import { settleStalePending } from './settle-pending.js';
 
 export const USAGE = `Usage:
@@ -137,9 +137,9 @@ export async function reconcileRole(db: Database, client: AuthzClient, role: Rol
   return { role, status: 'ok', settled, tuples: read.tuples.length, grants: grants.size, differences };
 }
 
-/** Every role of this release, compared concurrently. */
+/** The cutover roles (console admin, portal user), compared concurrently. */
 export function reconcile(db: Database, client: AuthzClient): Promise<RoleReport[]> {
-  return Promise.all(ROLE_NAMES.map((role) => reconcileRole(db, client, role)));
+  return Promise.all(CUTOVER_ROLE_NAMES.map((role) => reconcileRole(db, client, role)));
 }
 
 const label = (role: RoleName): string => `${role} (${ROLES[role].relation} on ${objectOf(role)})`;
