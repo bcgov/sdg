@@ -17,6 +17,8 @@
 # PGBACKREST_S3_ENDPOINT/PGBACKREST_S3_BUCKET (prod) are only checked: they are the team's to choose, so a missing one is
 # reported with the command that sets it.  So is the <release>-postgres-pgbackrest Secret in test and prod (the backups'
 # cipher passphrases and S3 keys, docs/runbooks/database-backup-restore.md), which only a person creates, from Vault.
+# So are the Vault secrets each deploy reads (portal-api, console-api and openfga, with their keys), when `vault` is
+# logged in (VAULT_ADDR, VAULT_NAMESPACE); otherwise it lists their paths (scripts/setup-environments-vault.sh).
 #
 # Uses your own `gh` (repo admin) and `oc` logins.  Without --apply it checks the
 # setup and exits non-zero if anything is missing; it confirms secrets exist but
@@ -40,7 +42,7 @@ while [ $# -gt 0 ]; do
     --reviewers) REVIEWERS="${2:-}"; shift ;;
     --repo) REPO="${2:-}"; shift ;;
     --observability) OBSERVABILITY=true ;;
-    -h|--help) sed -n '2,26p' "$0" | sed 's/^# \{0,1\}//'; exit 0 ;;
+    -h|--help) sed -n '2,30p' "$0" | sed 's/^# \{0,1\}//'; exit 0 ;;
     *) echo "Unknown option: $1" >&2; exit 1 ;;
   esac
   shift
@@ -111,6 +113,9 @@ namespace() { if [ "$1" = repo ]; then echo "${PLATE}-dev"; else echo "${PLATE}-
 # deployment_refs, prod_resign and shared_ui_signing
 # shellcheck source=scripts/setup-environments-shared-ui.sh
 . "$(dirname "$0")/setup-environments-shared-ui.sh"
+# vault_secrets
+# shellcheck source=scripts/setup-environments-vault.sh
+. "$(dirname "$0")/setup-environments-vault.sh"
 SCOPES=(repo test prod)
 ENVIRONMENTS=(test prod prod-resign)
 if [ "$OBSERVABILITY" = true ]; then SCOPES+=(tools); ENVIRONMENTS+=(tools); fi
@@ -261,4 +266,7 @@ fi
 # 4. prod-resign, then 5. the shared-ui signing keys and floors (KTD8, KTD9)
 prod_resign
 shared_ui_signing
+# 6. The Vault secrets the deploys read: checked only, never written
+echo "Vault secrets:"
+vault_secrets
 summary
