@@ -101,10 +101,11 @@ describe('the Users page', () => {
     expect(api.callsTo('GET', PEOPLE).at(-1)?.path).toContain('sort=lastSignIn&order=desc');
   });
 
-  it('Should say who hasn’t signed in when a list is empty', async () => {
+  it('Should say who hasn’t signed in when a list is empty, keeping its search box', async () => {
     fakeRolesApi();
     renderAt('/users?kind=portal');
     expect((await screen.findAllByText('No one has signed in to the portal.')).length).toBeGreaterThan(0);
+    expect(screen.getByRole('searchbox', { name: 'Search' })).toBeInTheDocument();
   });
 });
 

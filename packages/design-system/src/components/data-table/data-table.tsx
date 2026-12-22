@@ -75,6 +75,11 @@ export interface DataTableProps<TData extends RowData> {
   onSearchChange: DataTableSearchChange;
   /** Prefixes this table's URL params, for a page with more than one table (R7). */
   prefix?: string;
+  /**
+   * Keeps search and filters above an empty table, which otherwise hides them since there is nothing to narrow: for a
+   * table shown beside others of the same shape (as tabs), so each has the same controls.
+   */
+  keepToolbarWhenEmpty?: boolean;
   status: DataTableStatus;
   /** Offered after a failed load. */
   onRetry?: () => void;
@@ -199,7 +204,7 @@ export function DataTable<TData extends RowData>(props: Readonly<DataTableProps<
   useFocusWhenFooterHides(showFooter, focusFirstRow);
   return (
     <div className={styles['root']}>
-      {view !== 'empty' && (config.search || config.filters?.length) ? (
+      {(view !== 'empty' || props.keepToolbarWhenEmpty) && (config.search || config.filters?.length) ? (
         <DataTableToolbar config={config} search={state.search} filters={state.filters} {...actions} />
       ) : null}
       <DataTableGrid

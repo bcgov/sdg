@@ -98,6 +98,7 @@ function PeopleList({ kind }: Readonly<{ kind: PersonListKind }>) {
       paging={paging}
       search={search}
       onSearchChange={onSearchChange}
+      keepToolbarWhenEmpty
       status={tableStatus(list)}
       onRetry={retry}
       messages={messages}
