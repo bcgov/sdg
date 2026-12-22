@@ -130,6 +130,7 @@ echo "core-api"
 "$ENGINE" run -d --name "$PREFIX-core" --read-only "${OCP[@]}" \
   -e "DATABASE_URL=$CORE_URL" \
   -e KEYCLOAK_ISSUER_URL=https://keycloak.example.com/realms/portal -e PORTAL_CLIENT_ID=portal \
+  -e OPENFGA_API_URL=http://openfga.invalid:8080 -e OPENFGA_PRESHARED_KEY=smoke-only-key \
   "$(image core-api)" >/dev/null
 # fetch_in <container> <path> <expected status>: an HTTP request from inside the container
 fetch_in() { "$ENGINE" exec "$1" node -e \
@@ -142,6 +143,14 @@ check "/healthz/ready is 200 with its database as the core login (Keycloak not c
 check "a request without a Bearer token is 401" fetch_in "$PREFIX-core" /api/v1/shared/me 401
 check "logs are JSON lines (NODE_ENV=production, no pino-pretty)" bash -c \
   "$ENGINE logs $PREFIX-core 2>&1 | head -n 1 | node -e 'JSON.parse(require(\"fs\").readFileSync(0, \"utf8\"))'"
+# OpenFGA isn't running here: core-api starts without it, and its commands and model ship in the image.
+check "the image ships the authorization model (dist/authz/fga.mod)" \
+  "$ENGINE" exec "$PREFIX-core" test -f dist/authz/fga.mod
+for command in authz-setup grant-admin authz-reconcile; do
+  check "dist/$command.js is in the image" "$ENGINE" exec "$PREFIX-core" test -f "dist/$command.js"
+done
+check "grant-admin --help answers without settings" "$ENGINE" exec -e OPENFGA_API_URL= "$PREFIX-core" \
+  node dist/grant-admin.js --help
 
 echo "portal-api sessions migration (initContainer)"
 # migrate_sessions <app> <name> [run options]: runs `node dist/migrate.js` in the app's image once, like migrate above.
