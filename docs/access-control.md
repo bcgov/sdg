@@ -18,7 +18,7 @@ keeps no credential store of its own.
 | :------------------------------- | :------------------------------------- | :---------------------------------------------- | :------------------------------------------------------------------------------------------------- |
 | Resident (portal user)           | BC Services Card                       | `KEYCLOAK_CLIENT_ID` (confidential)             | portal-api's authorization-code flow with PKCE, state and nonce                                    |
 | Government staff (console user)  | IDIR                                   | `KEYCLOAK_CONSOLE_CLIENT_ID` (confidential)     | console-api's authorization-code flow, as above                                                    |
-| Console admin                    | IDIR                                   | as above, holding console admin in OpenFGA      | as above; a staff sign-in is refused (`/not-authorized`) unless `self_service` is enabled for them |
+| Console admin                    | IDIR                                   | as above, holding console admin                 | as above; a staff sign-in is refused (`/not-authorized`) unless `self_service` is enabled for them |
 | Partner system (service account) | None: a Keycloak client of its own     | The partner's client, registered in the console | Client-credentials grant; calls the gateway with the token as `Bearer`                             |
 
 ### Token checks
@@ -31,8 +31,8 @@ core-api verifies every token it receives (`packages/auth/src/jwt-verifier.ts`, 
 - **Audience:** the token must be classifiable. A token with a `client_id` claim, or a `service-account-` username, is a
   service account (checked first, so a service-account token from the portal client is never taken for a resident).
   Otherwise its `azp` must be the portal or the console client. Anything else is 401.
-- **Roles are not in the token.** No Keycloak client role is read; [roles](#roles-in-openfga) are held in OpenFGA and
-  checked per request after the token passes.
+- **Roles are not in the token.** No Keycloak client role is read; [roles](#roles-in-sdg-and-openfga) are held in
+  SDG's tables and checked in OpenFGA per request after the token passes.
 - A missing or malformed `Authorization` header, or a token that fails any check, is 401. Keycloak's keys being out of
   reach is 503, never an accept.
 
@@ -49,35 +49,60 @@ the BFF's own `Origin`, or it is 403 before any handler runs (`packages/bff-core
 - **Resident or staff member:** disabling the account at its identity provider or removing the client role in BC Gov
   SSO stops the next sign-in; an existing session ends at its next token refresh (within the refresh-token lifespan).
 - **Console admin:** another console admin revokes it on the person's page (opened from the console's Users page),
-  with a reason. core-api asks OpenFGA on every console call, so it takes effect on the person's next request, without
+  with a reason. core-api asks OpenFGA on every console call, so it takes effect on the person's next request once
+  OpenFGA has it (at once, or from the sync job within 5 minutes; until then the console shows it as pending), without
   waiting for the token to expire. Nobody can revoke their own admin or the last one, so the console always keeps an
   admin.
+- **Console staff:** a console admin turns `self_service` off for them (or for everyone); the next request is refused.
+- **Workspace member:** a workspace admin removes them, or they leave; the last admin can't be removed or leave.
 - **Partner system:** disabling or deleting it in the console's service-account registry. The gateway guard reads the
   registry, uncached, on every request, so the next call is refused even with an unexpired token.
 
-## Roles in OpenFGA
+## Roles in SDG and OpenFGA
 
-SDG's own roles are held in OpenFGA, which only core-api reaches ([ADR 0002](./adr/0002-openfga-authorization.md)). The
-model is `apps/core-api/authz/` (tested by `model.fga.yaml`); each person is `user:<principalId>`, never an email or
-IDIR name.
+SDG's own roles are held in SDG's tables in the `core` schema and pushed to OpenFGA, which only core-api (and its sync
+job) reaches and which answers every access check ([ADR 0002 and its amendment](./adr/0002-openfga-authorization.md)).
+`core.principal_roles` holds the global roles and `core.workspace_members` one role per person per workspace. The model
+is `apps/core-api/authz/` (tested by `model.fga.yaml`); each person is `user:<principalId>`, never an email or IDIR
+name.
 
-| Role          | Tuple               | Who holds it                                            | Granted by                                                                                                                                |
-| :------------ | :------------------ | :------------------------------------------------------ | :---------------------------------------------------------------------------------------------------------------------------------------- |
-| Console admin | `console:sdg#admin` | Government staff who run the console                    | A console admin on the person's page (from Users), with a reason; an environment's first admin by `grant-admin`                           |
-| Console staff | `console:sdg#staff` | Every IDIR user who has signed in to the console        | core-api at each console sign-in, unless already held, with actor `system`; it lets them in only while `self_service` is enabled for them |
-| Portal user   | `portal:sdg#user`   | Every resident who has signed in since the role existed | core-api at the resident's first sign-in, with actor `system`                                                                             |
+| Role             | Tuple                   | Who holds it                                            | Granted by                                                                                                                                |
+| :--------------- | :---------------------- | :------------------------------------------------------ | :---------------------------------------------------------------------------------------------------------------------------------------- |
+| Console admin    | `console:sdg#admin`     | Government staff who run the console (platform admins)  | A console admin on the person's page (from Users), with a reason; an environment's first admin by `grant-admin`                           |
+| Console staff    | `console:sdg#staff`     | Every IDIR user who has signed in to the console        | core-api at each console sign-in, unless already held, with actor `system`; it lets them in only while `self_service` is enabled for them |
+| Portal user      | `portal:sdg#user`       | Every resident who has signed in since the role existed | core-api at the resident's first sign-in, with actor `system`                                                                             |
+| Workspace admin  | `workspace:<id>#admin`  | Members who manage a workspace                          | A console admin naming the first admin when creating the workspace; then the workspace's admins on its Members page                       |
+| Workspace editor | `workspace:<id>#editor` | Members who will edit the workspace's services          | The workspace's admins on its Members page                                                                                                |
+| Workspace viewer | `workspace:<id>#viewer` | Members who can open the workspace                      | As above (the default role when adding a member)                                                                                          |
 
-- **Only these grant a role.** No route grants one without a console admin caller. `grant-admin` (`dist/grant-admin.js`
-  in the core-api image) runs in a core-api pod through `oc exec`, records actor kind `bootstrap` with the operator's IDIR
-  username and a reason, and grants only to someone who has signed in to the console at least once
-  ([cutover runbook](./runbooks/openfga-cutover.md)). Nobody is granted before they have signed in.
-- **History first.** Every grant and revoke writes a row in `core.role_assignment_events` (who, which role, actor,
-  reason, time) as `pending` before OpenFGA changes, then marks it `applied` or `failed`. When OpenFGA doesn't confirm the
-  write, the row stays `pending` (the caller gets a 503) until the next change to that role, or `authz-reconcile`,
-  settles it from what OpenFGA holds once it is 30 seconds old. A change that can't be recorded is not made. Granting a role already held, or revoking one not held, changes nothing and writes no row. The rows have
-  no foreign keys, so they outlive deleted principals. The console's Role History page and each person's page show them.
-- **Reconciliation.** `dist/authz-reconcile.js` settles stale `pending` rows from OpenFGA, then compares the tuples in
-  OpenFGA with the history and reports any difference; the [access review](./runbooks/access-review.md) runs it in TEST and PROD.
+A person holds at most one role per workspace; admin includes editor and editor includes viewer. Console admins act as
+admin of every workspace (`workspace:<id>#platform@console:sdg`, `admin from platform`) without being in its member
+list, and don't count toward its last admin. An archived workspace has an `archived` tuple: its members keep their
+roles but can't open it, and console admins can read it (`can_view_archived`). Workspace roles go only to people who
+have signed in to the console.
+
+- **Only these grant a role.** No route grants console admin without a console admin caller, or a workspace role without
+  a console admin or that workspace's admin. `grant-admin` (`dist/grant-admin.js` in the core-api image) runs in a
+  core-api pod through `oc exec`, records actor kind `bootstrap` with the operator's IDIR username and a reason, and
+  grants only to someone who has signed in to the console at least once ([cutover runbook](./runbooks/openfga-cutover.md)).
+  Nobody is granted before they have signed in. The sync job writes only what the tables already hold.
+- **Saved first, then pushed.** Every grant and revoke is decided from the tables under an advisory lock (no
+  self-revoke of console admin, no revoking the last console admin or a workspace's last admin, and the person making
+  it must hold the needed role in the tables), then saves the role row and a row in `core.role_assignment_events` (who,
+  which role, actor, reason, time) in one transaction, then pushes the person's current roles on that object to
+  OpenFGA. A history row is `applied` once OpenFGA has it, and `failed` when the push didn't land: the change is saved in
+  SDG but not yet in OpenFGA, and the console shows it as unconfirmed (access pending, or removal pending with the old
+  access kept) until the sync job pushes it. A push whose outcome is unknown stays `pending` until it is settled from
+  what OpenFGA holds once it is 30 seconds old. A change that can't be saved is not made. Granting a role already held,
+  or revoking one not held, changes nothing and writes no row. The history rows have no foreign keys, so they outlive
+  deleted principals. The console's Role History page, each person's page and a workspace's Activity show them.
+- **Sync job.** A core-api CronJob runs `dist/authz-reconcile.js --repair` every 5 minutes: it pushes pending rows
+  (removals first), then fixes drift between OpenFGA and the tables, recording what it changed with actor `system`.
+  Without `--repair` the command only compares and reports; the [access review](./runbooks/access-review.md) runs it in
+  TEST and PROD.
+- **Cutover.** Console admin and portal user were held in OpenFGA before the tables. Until an environment's
+  `dist/authz-copy.js` has copied them and recorded the role in `core.authz_cutover`, OpenFGA still decides who holds
+  them and the sync job removes none of their tuples ([table cutover](./runbooks/openfga-cutover.md#table-cutover-sdg-809)).
 - **Fail closed.** When OpenFGA can't answer, a request that needs a role is 503, and a sign-in creates no session.
 - **`consoleSignedInAt`** (on each identity) records every console sign-in, refused ones included, so a refused person
   can be found and granted. It does not mean the person is an admin.
@@ -91,22 +116,24 @@ controller has one guard, set on the class, so no route is left unguarded by omi
 | :------------------------- | :------------------------------------------------------------------------------------ |
 | **Anon**                   | No `Authorization` header                                                             |
 | **Portal**                 | A portal-client person token                                                          |
-| **Console**                | A console user holding no console role in OpenFGA                                     |
+| **Console**                | A console user holding no console role                                                |
 | **Staff**                  | A console user holding console staff, with `self_service` enabled for them            |
 | **Staff off**              | A console user holding console staff, with `self_service` off or not enabled for them |
-| **Admin**                  | A console user holding console admin in OpenFGA                                       |
+| **Admin**                  | A console user holding console admin                                                  |
 | **SA**                     | A service-account token whose client is registered and enabled                        |
 | **SA off**                 | A service-account token whose client is unregistered or disabled                      |
 
-| Guard                 | File                                                                                                            | Admits                                 |
-| :-------------------- | :-------------------------------------------------------------------------------------------------------------- | :------------------------------------- |
-| `PortalGuard`         | `apps/core-api/src/auth/audience.guards.ts`                                                                     | Portal                                 |
-| `ConsoleGuard`        | as above (the console gate, `apps/core-api/src/auth/console-gate.ts`)                                           | Staff, Admin                           |
-| `PlatformGuard`       | as above                                                                                                        | Admin                                  |
-| `SharedGuard`         | as above                                                                                                        | Portal, Staff, Admin                   |
-| `OptionalSharedGuard` | as above                                                                                                        | Anon, and whoever `SharedGuard` admits |
-| `InternalGuard`       | as above (sign-in grants portal user, or console staff and then applies the console gate, in the login handler) | Portal, Staff, Admin                   |
-| `GatewayGuard`        | `apps/core-api/src/registry/gateway.guard.ts`                                                                   | SA                                     |
+| Guard                  | File                                                                                                            | Admits                                 |
+| :--------------------- | :-------------------------------------------------------------------------------------------------------------- | :------------------------------------- |
+| `PortalGuard`          | `apps/core-api/src/auth/audience.guards.ts`                                                                     | Portal                                 |
+| `ConsoleGuard`         | as above (the console gate, `apps/core-api/src/auth/console-gate.ts`)                                           | Staff, Admin                           |
+| `PlatformGuard`        | as above                                                                                                        | Admin                                  |
+| `SharedGuard`          | as above                                                                                                        | Portal, Staff, Admin                   |
+| `OptionalSharedGuard`  | as above                                                                                                        | Anon, and whoever `SharedGuard` admits |
+| `InternalGuard`        | as above (sign-in grants portal user, or console staff and then applies the console gate, in the login handler) | Portal, Staff, Admin                   |
+| `WorkspaceViewGuard`   | `apps/core-api/src/workspaces/workspace.guard.ts` (the console gate, then `can_view` on the path's workspace)   | Ws viewer, Ws editor, Ws admin, Admin  |
+| `WorkspaceManageGuard` | as above (the console gate, then `can_manage`, and the caller's own active admin row)                           | Ws admin, Admin                        |
+| `GatewayGuard`         | `apps/core-api/src/registry/gateway.guard.ts`                                                                   | SA                                     |
 
 After the audience check, a guard that needs a role looks up the caller's principal and asks OpenFGA. A portal token
 needs portal user (`apps/core-api/src/auth/role-access.ts`). A console token goes through the console gate
@@ -268,5 +295,5 @@ The weekly ZAP full scan (`.github/workflows/scheduled.yml`) runs unauthenticate
 - **When a route is added or its guard changes:** add or change its entry in `apps/core-api/test/e2e/route-matrix.ts`
   and its row in the core-api table above, in the same PR. `route-matrix.e2e.test.ts` fails until both match the app.
 - **When a role is added or changes:** change the model and its tests in `apps/core-api/authz/`, the
-  [roles table](#roles-in-openfga) above and, for a privileged role, [`privileged-access.md`](./privileged-access.md).
+  [roles table](#roles-in-sdg-and-openfga) above and, for a privileged role, [`privileged-access.md`](./privileged-access.md).
 - **Quarterly:** the [access review](./runbooks/access-review.md) checks who holds each privileged role.

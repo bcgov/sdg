@@ -3,7 +3,7 @@
 Operator runbook for moving an environment's console admin from the Keycloak `admin` client role to OpenFGA (SDG-808,
 [ADR 0002](../adr/0002-openfga-authorization.md)). Do it once per environment, in order: a PR environment first, then
 TEST, then PROD. Each environment is cut over by the deploy that first includes OpenFGA; this runbook covers what a
-person does before and after it. Background: [access-control](../access-control.md#roles-in-openfga),
+person does before and after it. Background: [access-control](../access-control.md#roles-in-sdg-and-openfga),
 [privileged access](../privileged-access.md#sdg-console).
 
 The cutover is hard: from that deploy on, core-api ignores the Keycloak role, and nobody is copied into OpenFGA. Every
@@ -117,6 +117,111 @@ get back in. Its migrations are not undone: the `openfga` database, the history 
 deploy of OpenFGA picks them up again with the grants made so far.
 
 After step 7, the previous release admits no console admin at all. Fix forward instead.
+
+## Table cutover (SDG-809)
+
+From SDG-809, SDG's tables (`core.principal_roles`, `core.workspace_members`) hold every role and OpenFGA follows them
+([ADR 0002, amendment](../adr/0002-openfga-authorization.md#amendment-sdg-809-sdgs-tables-are-the-source-of-truth)).
+Console staff, the workspace roles and the workspaces' `platform` and `archived` tuples sync from the tables from the
+first deploy. Console admin and portal user already have holders in OpenFGA, so each environment copies them into
+`core.principal_roles` once with `authz-copy`. Until a role's copy is recorded in `core.authz_cutover`, OpenFGA still
+decides who holds it (sign-in grants, the console admin rules and the admin list read OpenFGA), and the sync job
+removes none of its tuples. Nobody gains or loses access at this cutover; stop and raise it in the ticket if the steps
+below would change who holds either role.
+
+Do it per environment, a PR environment first, then TEST, then PROD, after the [OpenFGA cutover](#steps-each-environment)
+above (an environment cut over by both at once does steps 1 to 7 above first). Open a Jira ticket per environment
+("Role tables cutover: TEST"), linked to SDG-809. Run every command in the core-api pod:
+
+```bash
+run() { oc exec -n <plate>-<env> deploy/<release>-core-api -c core-api -- \
+  node --env-file=/vault/secrets/core-api.env "$@"; }
+```
+
+1. **Deploy** the release that includes SDG-809, through GitHub Actions as usual (PR push, merge for TEST,
+   [Releases](./releases.md) for PROD). Its migration creates the tables and seeds the `self_service` flag off at 0%,
+   so only console admins reach the console. The `authz-sync` CronJob starts with it (`authzSync.enabled`, on by
+   default) and is safe before the copy: it removes nothing for the two roles not yet cut over.
+
+2. **Copy.** Run `run dist/authz-copy.js` (`--help` explains it). Per role it prints the rows it copied and either
+   `<n> holder(s) match; cutover recorded` or the differences, one tab-separated line each:
+   - `only-in-openfga` or `only-in-table`: a change was in flight (a grant or revoke saved but not yet in OpenFGA, which
+     the sync job pushes within 5 minutes). Wait a sync run and run the copy again.
+   - `not-a-principal`: OpenFGA holds the role for a user who is no principal here. It grants nobody access, but it was
+     written outside core-api: handle it as an incident ([incident response](./incident-response.md)). The copy can't
+     record the role until that tuple is gone.
+
+   Expect exit 0 and `cutover recorded` (or `cutover already recorded`) for `console-admin` and `portal-user`. The copy
+   never deletes and leaves a recorded role alone, so it is safe to run again until both are recorded. Record the
+   holder counts in the ticket, not the names.
+
+3. **Compare.** Run `run dist/authz-reconcile.js`. Expect exit 0, no table of differences, and a summary line per role
+   and one for the workspaces ending `(the tables decide); no differences`. A difference that is gone on a second run
+   was a change in flight; the columns are `kind, role, object, principal, detail` (`--help` lists the kinds). Record
+   the summary lines in the ticket.
+
+4. **Sync job.** Confirm it runs and its last run passed:
+
+   ```bash
+   oc get cronjob <release>-core-api-authz-sync -n <plate>-<env>        # SUSPEND False, LAST SCHEDULE within 5 min
+   oc get jobs -n <plate>-<env> -l app.kubernetes.io/name=core-api-authz-sync \
+     --sort-by=.metadata.creationTimestamp                                # the newest COMPLETIONS 1/1
+   oc logs -n <plate>-<env> job/<newest job> | tail -n 1                 # the JSON summary line
+   ```
+
+   The summary line is `{"level":"info","msg":"authz sync completed",...}` with `settledHistory`, `pendingFound`,
+   `pushed`, `skipped`, `refused`, `oldestPendingAgeSeconds`, `driftFound`, `driftFixed`, `removalsRefused` and
+   `openfgaUnavailable`. Add the date to the [log](#cutover-log).
+
+5. **Staff access** stays closed until the team decides to open it ([Opening the console to staff](#opening-the-console-to-staff)).
+
+### The sync job
+
+The CronJob runs `dist/authz-reconcile.js --repair` every 5 minutes, one run at a time, with no retry but the next
+schedule. Each run settles pending history rows older than 30 seconds from OpenFGA, pushes every row still
+`sync = pending` (removals first), then compares OpenFGA with the tables and fixes the drift, recording each role tuple
+it changes as a role-history row with actor `system` and each workspace tuple as a workspace event. It adds a console
+admin tuple only when that person's latest console-admin history row is a grant: a row someone inserted through the
+`core` database login without history is reported, never pushed. It exits 1 when OpenFGA or Postgres is unreachable or
+the removal threshold trips, which fails the Job.
+
+**Health check.** Part of every deploy's checks ([Releases](./releases.md#4-check-prod) step 4 for PROD) and the
+[access review](./access-review.md): the sync is unhealthy when the newest `core-api-authz-sync` Job failed, or its
+summary line's `oldestPendingAgeSeconds` is over 900 (a change saved in SDG that OpenFGA hasn't had for 15 minutes).
+Failed Jobs (the last three are kept) and that log line are its only signals this release; nothing alerts on them.
+A failed run's log names the cause: `OpenFGA unavailable` (check the openfga pods), or `held back drift removals over
+the threshold`.
+
+**More than 10 drift removals.** After a role's cutover, a run that would remove more than `--max-removals` (default 10) OpenFGA tuples with no active row behind them removes none of them, still pushes pending rows, and exits 1; its
+output lists each as `not-removed`. Saved revokes are pending rows, never drift, so this many drift removals means
+OpenFGA or the tables were changed outside core-api (an OpenFGA write with the preshared key, a database restore,
+rows deleted through the `core` login). Don't force it to make the Job pass. Find the cause in the ticket first; only
+once every `not-removed` line is a tuple that must go (for example, an OpenFGA restore brought back revoked roles) run
+the repair once by hand, capped at the number you checked:
+
+```bash
+run dist/authz-reconcile.js --repair --max-removals <the number checked>
+```
+
+`--force` removes every drift tuple whatever the count; use it only when the count is too large to cap and the whole
+list was checked. If the tables are what was lost, restore them ([backup runbook](./database-backup-restore.md))
+instead: a forced run would remove the access the lost rows held.
+
+### Opening the console to staff
+
+Every IDIR sign-in to the console is granted console staff (actor `system`). Staff who aren't console admins get in
+only while the `self_service` flag (console audience) is enabled for them; console admins never depend on it. A console
+admin changes it in the console under Platform → Settings → Feature Flags → `self_service`:
+
+- **Off** (as seeded): staff are refused with "SDG Console isn't open to staff right now".
+- **On at 0%**: only staff given a per-person override on the flag's page get in; the others are refused and asked to
+  contact a console admin. Raise the rollout percentage to let a share of staff in, or 100% for all.
+
+A change reaches every core-api replica within the flag cache's 30 seconds, including staff already signed in, who are
+sent to not-authorized on their next request. Neither message names the flag. The migration seeded the flag without a
+flag-history event (no admin existed), so its history starts at the first change. Deleting `self_service` closes the
+console to staff (a missing flag reads as off); creating it again with the same key, console audience, restores the
+gate with its new settings. Record when staff access was opened, and to whom, in the environment's ticket.
 
 ## Cutover log
 

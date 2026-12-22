@@ -1,11 +1,12 @@
 # ADR 0002: OpenFGA as the authority for SDG's roles
 
-- **Status:** Proposed
-- **Date:** 2026-12-21
+- **Status:** Proposed; amended by SDG-809 ([below](#amendment-sdg-809-sdgs-tables-are-the-source-of-truth)): SDG's
+  tables now hold the roles and OpenFGA answers the checks
+- **Date:** 2026-12-21 (amended 2026-12-22)
 - **Deciders:** SDG portal team
 - **Product team:** SDG portal
-- **Related:** SDG-808, `apps/core-api/authz/`,
-  `charts/openfga`, [cutover runbook](../runbooks/openfga-cutover.md), [access-control](../access-control.md#roles-in-openfga)
+- **Related:** SDG-808, SDG-809, `apps/core-api/authz/`,
+  `charts/openfga`, [cutover runbook](../runbooks/openfga-cutover.md), [access-control](../access-control.md#roles-in-sdg-and-openfga)
 
 ## Context
 
@@ -84,3 +85,41 @@ Keycloak `admin` role is no longer read, with no import of its holders.
   on OpenFGA.
 - Revisit if OpenFGA's availability becomes a problem for the portal, or if a cache becomes necessary for load; both
   were rejected for this release in favour of refusing when unsure.
+
+## Amendment (SDG-809): SDG's tables are the source of truth
+
+- **Date:** 2026-12-22
+- **Related:** SDG-809, [console workspaces plan](../plans/2026-12-22-1327-feat-console-workspaces-plan.md),
+  [table cutover](../runbooks/openfga-cutover.md#table-cutover-sdg-809)
+
+**Context.** Workspaces bring membership the console must list, page, search and join with other data, and roles per
+workspace (admin, editor, viewer) with rules counted per workspace (its last admin). Reading tuples back from OpenFGA
+for that, or deriving current roles from the history, would rebuild a table by hand.
+
+**Decision.** SDG's tables in the `core` schema hold every role: `core.principal_roles` (console admin, console staff,
+portal user) and `core.workspace_members` (one admin, editor or viewer role per person per workspace). OpenFGA is kept in
+line with them and still answers every access check; this reverses "OpenFGA as the authority" above. Every role moved
+in the same release, so there is one pattern. The model adds `console:sdg#staff` and a `workspace` type, whose
+`platform` and `archived` tuples follow the workspace's status, so console admins are implicit admin of every workspace
+and an archived workspace refuses its members.
+
+**How.** `RoleAssignmentsService` decides each change from the tables under its advisory lock (one per workspace for
+workspace roles), saves the row and its history row together, then pushes the person's current saved roles on that
+object to OpenFGA. A failed push leaves the change saved: its history row is `failed`, meaning "saved in SDG, not yet in
+OpenFGA" (the console shows it as unconfirmed), and the row stays pending until the sync job, a core-api CronJob running
+`authz-reconcile --repair` every 5 minutes, pushes it (removals first) and fixes any drift. A push whose outcome is
+unknown stays `pending` and is settled from OpenFGA after 30 seconds. A removal stays a revoked row, and the person keeps
+their old access, until OpenFGA confirms it. Each environment's existing console admin and portal user holders are copied
+into the table once with `authz-copy`; until a role's copy is recorded, OpenFGA still decides that role and the sync job
+removes none of its tuples, and after it a run with more than 10 drift removals makes none unless an operator forces it.
+
+**Consequences.**
+
+- **Positive:** membership is ordinary data (lists, counts, joins, one transaction with its history); a change is saved
+  even when OpenFGA is down, and the console shows it as pending; guards and their fail-closed behavior are unchanged.
+- **Negative:** two stores to keep in line, so the sync job is a new moving part, whose failed Jobs and summary log line
+  are its only signals for now; a pending removal can last up to one sync interval while OpenFGA is up; the `core`
+  database login can now change roles directly (for console admin, the sync job refuses to push a row with no grant in
+  the history).
+- **Unchanged:** the history-first rule (nothing changes in OpenFGA that isn't saved first), checks on `user:<principalId>`
+  through derived relations, and 503 when OpenFGA can't answer.

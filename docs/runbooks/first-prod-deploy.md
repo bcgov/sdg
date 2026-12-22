@@ -81,7 +81,9 @@ The console is never behind maintenance mode, so PROD's setup is finished there 
 
 1. Sign in to `https://sdg-prod-console.apps.gold.devops.gov.bc.ca` with your IDIR. Until you hold console admin you land
    on `/not-authorized`, which records your principal; grant yourself console admin with `grant-admin` as in the
-   [OpenFGA cutover runbook](./openfga-cutover.md), then sign in again.
+   [OpenFGA cutover runbook](./openfga-cutover.md), then sign in again. Then do its
+   [table cutover](./openfga-cutover.md#table-cutover-sdg-809) steps 2 to 4 (`authz-copy`, `authz-reconcile`, the sync
+   job), and leave `self_service` off until the team decides to open the console to staff.
 2. Set the feature flags for launch (Feature flags) and register the service accounts PROD needs (Service clients).
 3. Embedding sites can already load the header and footer from
    `https://sdg-prod.apps.gold.devops.gov.bc.ca/shared-ui/v1/loader.js`: `/shared-ui/*` is never behind maintenance mode.
