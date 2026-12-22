@@ -20,7 +20,7 @@ test.describe('console-web app shell', () => {
     await expect(page.getByRole('button', { name: 'Expand sidebar' })).toBeVisible();
     await expect(sidebar).toHaveAttribute('data-state', 'collapsed');
     // The rail still offers every destination, by its accessible name.
-    await expect(page.getByRole('navigation', { name: 'Main' }).getByRole('link')).toHaveCount(3);
+    await expect(page.getByRole('navigation', { name: 'Main' }).getByRole('link')).toHaveCount(4);
 
     await page.getByRole('button', { name: 'Expand sidebar' }).click();
     await expect(sidebar).toHaveAttribute('data-state', 'expanded');
@@ -35,7 +35,7 @@ test.describe('console-web app shell', () => {
     const palette = page.getByRole('dialog', { name: 'Search' });
     await expect(palette).toBeVisible();
     await expect(palette.getByRole('searchbox', { name: 'Search' })).toBeFocused();
-    await expect(palette.getByRole('menuitem')).toHaveCount(7);
+    await expect(palette.getByRole('menuitem')).toHaveCount(8);
 
     await page.keyboard.type('serv');
     await expect(palette.getByRole('menuitem')).toHaveText(['Service Accounts']);
@@ -56,7 +56,7 @@ test.describe('console-web app shell', () => {
     await page.getByRole('button', { name: 'Open navigation' }).click();
     const panel = page.getByRole('dialog', { name: 'Navigation' });
     await expect(panel).toBeVisible();
-    await panel.getByRole('navigation', { name: 'Secondary' }).getByRole('link', { name: 'Settings' }).click();
+    await panel.getByRole('navigation', { name: 'Main' }).getByRole('link', { name: 'Settings' }).click();
 
     await expect(page).toHaveURL(/\/settings$/);
     await expect(panel).toHaveCount(0);
