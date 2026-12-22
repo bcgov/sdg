@@ -147,9 +147,15 @@ run() { oc exec -n <plate>-<env> deploy/<release>-core-api -c core-api -- \
    `<n> holder(s) match; cutover recorded` or the differences, one tab-separated line each:
    - `only-in-openfga` or `only-in-table`: a change was in flight (a grant or revoke saved but not yet in OpenFGA, which
      the sync job pushes within 5 minutes). Wait a sync run and run the copy again.
-   - `not-a-principal`: OpenFGA holds the role for a user who is no principal here. It grants nobody access, but it was
-     written outside core-api: handle it as an incident ([incident response](./incident-response.md)). The copy can't
-     record the role until that tuple is gone.
+   - `not-a-principal-id`: OpenFGA holds the role for a user that isn't `user:<uuid>`. core-api never writes one, so it
+     was written outside core-api: handle it as an incident ([incident response](./incident-response.md)). The copy
+     can't record the role until that tuple is gone.
+
+   A `not-a-principal` line is not a difference: OpenFGA holds the role for a `user:<uuid>` that is no principal here
+   (for example, one written outside core-api). It grants nobody access, since core-api resolves every caller to a
+   principal, and it can't be copied. The copy records the role anyway, and from the next sync run the job removes the
+   tuple as drift, counted toward its removal limit ([More than 10 drift removals](#the-sync-job)). Record the lines'
+   count in the ticket; more than a handful means OpenFGA was written outside core-api, so raise it as an incident.
 
    Expect exit 0 and `cutover recorded` (or `cutover already recorded`) for `console-admin` and `portal-user`. The copy
    never deletes and leaves a recorded role alone, so it is safe to run again until both are recorded. Record the

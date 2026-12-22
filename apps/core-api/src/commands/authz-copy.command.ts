@@ -19,11 +19,15 @@ in core.authz_cutover only when the active rows and OpenFGA's holders are the sa
 tables decide that role, and the sync job may remove its drift. A role already recorded is left alone, so re-running
 it is safe: run it again until every role is recorded.
 
-Prints, per role, the rows copied and the outcome; when the two differ, one tab-separated line per principal
-(only-in-openfga, only-in-table or not-a-principal). A pending removal keeps its holder in OpenFGA until the sync job
-pushes it, so the role matches on a later run.
+Prints, per role, the rows copied and the outcome, after one tab-separated line per principal for each difference
+(only-in-openfga, only-in-table, or not-a-principal-id for a holder that is no user:<uuid>, which core-api never
+writes). A pending removal keeps its holder in OpenFGA until the sync job pushes it, so the role matches on a later run.
+A holder user:<uuid> with no principal here grants nobody access: it is printed as not-a-principal, can't be copied
+and doesn't keep the role from being recorded; after the cutover the sync job removes its tuple as drift (within its
+--max-removals limit).
 
-Exit codes: 0 every role recorded (now or before); 1 a role differs or OpenFGA unavailable; 2 bad arguments.
+Exit codes: 0 every role recorded (now or before), not-a-principal lines or not; 1 a role differs or OpenFGA
+unavailable; 2 bad arguments.
 
 In an OpenShift namespace, run it in a running core-api pod's core-api container:
   oc exec deploy/<release>-core-api -c core-api -- node --env-file=/vault/secrets/core-api.env dist/authz-copy.js`;
@@ -61,7 +65,6 @@ export function answerCopyArgs(
   return 2;
 }
 
-const UUID = /^[\da-f]{8}-[\da-f]{4}-[\da-f]{4}-[\da-f]{4}-[\da-f]{12}$/i;
 /** Postgres takes at most 65535 parameters per statement. */
 const BATCH = 1000;
 
@@ -77,16 +80,27 @@ async function readHolders(client: AuthzClient, role: CutoverRole): Promise<Hold
   return read.status === 'ok' ? { status: 'ok', users: read.tuples.map(({ user }) => user) } : read;
 }
 
-/** The holders that are principals here; the rest (`user:` ids with no principal, other users) can't be copied. */
-async function principalsAmong(tx: Transaction, users: string[]): Promise<{ ids: string[]; unusable: string[] }> {
-  const candidates = users.flatMap((user) => principalIdOf(user) ?? []).filter((id) => UUID.test(id));
+/**
+ * OpenFGA's holders sorted: `ids`, the principals here; `orphans`, `user:<uuid>` holders naming no principal, which
+ * grant nobody access (core-api resolves every caller to a principal) and which the sync job removes as drift after
+ * the cutover; `invalid`, any other user, which core-api never writes and the sync job can't remove.
+ */
+async function sortHolders(db: Database | Transaction, users: readonly string[]) {
+  const candidates = users.flatMap((user) => principalIdOf(user) ?? []);
   const known = new Set<string>();
   for (const batch of batches(candidates)) {
     // oxlint-disable-next-line no-await-in-loop -- batched to stay under Postgres's parameter limit.
-    const rows = await tx.select({ id: principals.id }).from(principals).where(inArray(principals.id, batch));
+    const rows = await db.select({ id: principals.id }).from(principals).where(inArray(principals.id, batch));
     for (const { id } of rows) known.add(id);
   }
-  return { ids: [...known], unusable: users.filter((user) => !known.has(principalIdOf(user) ?? '')) };
+  const orphans: string[] = [];
+  const invalid: string[] = [];
+  for (const user of users) {
+    const id = principalIdOf(user);
+    if (id === null) invalid.push(user);
+    else if (!known.has(id)) orphans.push(user);
+  }
+  return { ids: [...known], orphans, invalid };
 }
 
 /**
@@ -98,7 +112,7 @@ function copyRows(db: Database, client: AuthzClient, role: CutoverRole) {
     if (ROLES[role].lockScope === 'role') await lockRoleChange(tx, lockKeyOf({ role, principalId: '' }));
     const holders = await readHolders(client, role);
     if (holders.status !== 'ok') return 'unavailable' as const;
-    const { ids, unusable } = await principalsAmong(tx, holders.users);
+    const { ids } = await sortHolders(tx, holders.users);
     let copied = 0;
     for (const batch of batches(ids)) {
       // oxlint-disable-next-line no-await-in-loop -- batched to stay under Postgres's parameter limit.
@@ -109,11 +123,30 @@ function copyRows(db: Database, client: AuthzClient, role: CutoverRole) {
         .returning({ principalId: principalRoles.principalId });
       copied += inserted.length;
     }
-    return { copied, unusable };
+    return { copied };
   });
 }
 
-/** Copies, re-reads and compares one role; records its cutover only when both hold the same principals. */
+/** The differences between the role's active rows and OpenFGA's holders that keep its cutover unrecorded. */
+async function differencesOf(db: Database, role: CutoverRole, holders: Awaited<ReturnType<typeof sortHolders>>) {
+  const rows = await db
+    .select({ principalId: principalRoles.principalId })
+    .from(principalRoles)
+    .where(and(eq(principalRoles.role, role), eq(principalRoles.state, 'active')));
+  const table = new Set(rows.map(({ principalId }) => principalId));
+  const openfga = new Set(holders.ids);
+  const lines = [
+    ...[...openfga].filter((id) => !table.has(id)).map((id) => `only-in-openfga\t${role}\t${id}`),
+    ...[...table].filter((id) => !openfga.has(id)).map((id) => `only-in-table\t${role}\t${id}`),
+    ...holders.invalid.map((user) => `not-a-principal-id\t${role}\t${user}`),
+  ];
+  return { lines, holderCount: table.size };
+}
+
+/**
+ * Copies, re-reads and compares one role; records its cutover only when both hold the same principals. A holder
+ * naming no principal is reported and left to the sync job, never compared.
+ */
 async function copyRole(
   db: Database,
   client: AuthzClient,
@@ -131,24 +164,18 @@ async function copyRole(
     out(`${role}: OpenFGA unavailable; cutover not recorded`);
     return false;
   }
-  const rows = await db
-    .select({ principalId: principalRoles.principalId })
-    .from(principalRoles)
-    .where(and(eq(principalRoles.role, role), eq(principalRoles.state, 'active')));
-  const table = new Set(rows.map(({ principalId }) => principalId));
-  const openfga = new Set(after.users.map((user) => principalIdOf(user) ?? user));
-  const differences = [
-    ...[...openfga].filter((id) => !table.has(id)).map((id) => `only-in-openfga\t${role}\t${id}`),
-    ...[...table].filter((id) => !openfga.has(id)).map((id) => `only-in-table\t${role}\t${id}`),
-    ...copy.unusable.map((user) => `not-a-principal\t${role}\t${user}`),
-  ];
-  for (const line of differences) out(line);
-  if (differences.length > 0) {
-    out(`${role}: copied ${copy.copied} row(s); ${differences.length} difference(s), cutover not recorded`);
+  const holders = await sortHolders(db, after.users);
+  const { lines, holderCount } = await differencesOf(db, role, holders);
+  for (const user of holders.orphans) out(`not-a-principal\t${role}\t${user}`);
+  for (const line of lines) out(line);
+  const copied = `copied ${copy.copied} row(s)`;
+  if (lines.length > 0) {
+    out(`${role}: ${copied}; ${lines.length} difference(s), cutover not recorded`);
     return false;
   }
-  await db.insert(authzCutover).values({ role, holderCount: table.size }).onConflictDoNothing();
-  out(`${role}: copied ${copy.copied} row(s); ${table.size} holder(s) match; cutover recorded`);
+  await db.insert(authzCutover).values({ role, holderCount }).onConflictDoNothing();
+  const orphans = holders.orphans.length ? `; ${holders.orphans.length} not a principal, left to the sync job` : '';
+  out(`${role}: ${copied}; ${holderCount} holder(s) match${orphans}; cutover recorded`);
   return true;
 }
 

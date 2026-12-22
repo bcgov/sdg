@@ -9,7 +9,10 @@ const ROLE_LABELS: ReadonlyMap<string, string> = new Map<RoleName, string>([
   ['workspace-viewer', 'Workspace viewer'],
 ]);
 
-/** The reason the sync job (`authz-reconcile --repair`) records on the history rows it writes. */
+/**
+ * The reason the sync job (`authz-reconcile --repair`) records on the history rows it writes, and core-api gives its
+ * `sync-repaired` workspace events.
+ */
 export const SYNC_REASON = 'authz-reconcile --repair';
 
 /** The roles the system grants at sign-in, with no reason. */
@@ -35,7 +38,10 @@ export function actionLabel(event: Pick<RoleEvent, 'action' | 'status'>): string
   return event.status === 'unconfirmed' ? `${verb} (unconfirmed)` : verb;
 }
 
-/** What made a change, as far as it can be told: a history row's reason and role say sync job or sign-in. */
+/**
+ * What made a change, as far as it can be told: a history row's or workspace event's reason and role say sync job or
+ * sign-in.
+ */
 interface Change {
   readonly actor: { readonly kind: string; readonly name: string | null };
   readonly role?: string | null;

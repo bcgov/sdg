@@ -1,6 +1,7 @@
 import { authzCutover, principalRoles } from '@repo/database';
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 
+import { runReconcile } from './authz/reconcile.js';
 import { accessTuple, roleTuple } from './authz/roles.js';
 import { FakeAuthzClient } from './authz/testing/fake-authz.client.js';
 import { clearSyncTables, pid, seedPrincipals } from './authz/testing/sync-fixtures.js';
@@ -10,6 +11,9 @@ import { createTestDatabase, type TestDatabase } from './testing/database.js';
 const ADMINS = [pid(0xa), pid(0xb)];
 const RESIDENTS = Array.from({ length: 40 }, (_, index) => pid(0x100 + index));
 const LATE = pid(0xfff);
+/** `user:` ids with no principal behind them. */
+const ORPHANS = Array.from({ length: 11 }, (_, index) => pid(0xd00 + index));
+const [ADMIN_ORPHAN, RESIDENT_ORPHAN] = [pid(0xd00), pid(0xd01)];
 
 describe('authz-copy (the cutover, KTD9)', () => {
   let database: TestDatabase;
@@ -108,6 +112,65 @@ describe('authz-copy (the cutover, KTD9)', () => {
     out = [];
     expect(await run(racing)).toBe(0);
     expect(out).toContain('portal-user: copied 1 row(s); 41 holder(s) match; cutover recorded');
+  });
+
+  it('Should report a holder with no principal, record the cutover anyway and leave its tuple to the sync job', async () => {
+    fga.add(roleTuple('console-admin', ADMIN_ORPHAN));
+    fga.add(roleTuple('portal-user', RESIDENT_ORPHAN));
+
+    expect(await run()).toBe(0);
+
+    expect(
+      await database.db.select({ role: authzCutover.role, holderCount: authzCutover.holderCount }).from(authzCutover),
+    ).toEqual([
+      { role: 'console-admin', holderCount: 2 },
+      { role: 'portal-user', holderCount: 40 },
+    ]);
+    expect(out).toEqual([
+      `not-a-principal\tconsole-admin\tuser:${ADMIN_ORPHAN}`,
+      'console-admin: copied 2 row(s); 2 holder(s) match; 1 not a principal, left to the sync job; cutover recorded',
+      `not-a-principal\tportal-user\tuser:${RESIDENT_ORPHAN}`,
+      'portal-user: copied 40 row(s); 40 holder(s) match; 1 not a principal, left to the sync job; cutover recorded',
+    ]);
+    expect(err).toEqual([]);
+
+    const repair = () =>
+      runReconcile(
+        { db: database.db, client: fga, out: (line) => out.push(line), err: (line) => err.push(line) },
+        { force: false, maxRemovals: 10 },
+      );
+    expect(await repair()).toBe(0);
+    expect(fga.has(roleTuple('console-admin', ADMIN_ORPHAN))).toBe(false);
+    expect(fga.has(roleTuple('portal-user', RESIDENT_ORPHAN))).toBe(false);
+    expect(ADMINS.every((id) => fga.has(roleTuple('console-admin', id)))).toBe(true);
+    expect(RESIDENTS.every((id) => fga.has(roleTuple('portal-user', id)))).toBe(true);
+  });
+
+  it('Should leave more orphan tuples than the removal threshold for a person to check after the cutover', async () => {
+    for (const id of ORPHANS) fga.add(roleTuple('portal-user', id));
+
+    expect(await run()).toBe(0);
+    expect(out.filter((line) => line.startsWith('not-a-principal\t'))).toHaveLength(11);
+
+    const repair = runReconcile(
+      { db: database.db, client: fga, out: (line) => out.push(line), err: (line) => err.push(line) },
+      { force: false, maxRemovals: 10 },
+    );
+    expect(await repair).toBe(1);
+    expect(ORPHANS.every((id) => fga.has(roleTuple('portal-user', id)))).toBe(true);
+  });
+
+  it('Should keep the cutover unrecorded for a holder that is no user:<uuid>, which core-api never writes', async () => {
+    const stray = { ...roleTuple('portal-user', LATE), user: 'user:alice' };
+    fga.add(stray);
+
+    expect(await run()).toBe(1);
+
+    expect(await database.db.select({ role: authzCutover.role }).from(authzCutover)).toEqual([
+      { role: 'console-admin' },
+    ]);
+    expect(out).toContain('not-a-principal-id\tportal-user\tuser:alice');
+    expect(out).toContain('portal-user: copied 40 row(s); 1 difference(s), cutover not recorded');
   });
 
   it('Should answer --help with the usage (exit 0) and a bad argument with the usage on stderr (exit 2)', () => {

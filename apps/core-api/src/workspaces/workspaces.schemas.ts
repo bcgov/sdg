@@ -78,7 +78,10 @@ export type WorkspaceView = z.infer<typeof workspaceSchema>;
 export const workspacePageSchema = numberedPageSchema(workspaceSchema);
 export type WorkspacePage = z.infer<typeof workspacePageSchema>;
 
-/** One workspace event: who made it, and the value before and after (a name, a description, a tuple). */
+/**
+ * One workspace event: who made it, and the value before and after (a name, a description, a tuple). `reason` is
+ * `authz-reconcile --repair` on the sync job's `sync-repaired` events, as on its role history rows, else null.
+ */
 export const workspaceEventSchema = z.object({
   id: z.int().positive(),
   kind: z.enum(WORKSPACE_EVENT_KINDS),
@@ -89,6 +92,7 @@ export const workspaceEventSchema = z.object({
   }),
   before: z.string().nullable(),
   after: z.string().nullable(),
+  reason: z.string().nullable(),
   createdAt: z.iso.datetime(),
 });
 export type WorkspaceEventView = z.infer<typeof workspaceEventSchema>;

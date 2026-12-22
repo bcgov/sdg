@@ -5,6 +5,7 @@ import type { Member } from '../api/members';
 import type { ActivityItem, WorkspaceEvent, WorkspaceEventKind } from '../api/platform-workspaces';
 import type { RoleEvent } from '../api/role-history';
 import type { Workspace } from '../api/workspaces';
+import { SYNC_REASON } from '../components/role-history/role-labels';
 import { ADMIN, fakeConsoleApi, nestError, type FakeConsoleApi, type RecordedCall } from './fake-console-api';
 import { workspaceRead } from './fake-workspaces';
 
@@ -100,14 +101,16 @@ export class FakePlatformWorkspaces {
     return this.calls.filter((call) => call.method === method && call.path.split('?')[0] === path);
   }
 
-  /** Records a workspace event on `workspaceId`'s Activity, newest last. */
+  /** Records a workspace event on `workspaceId`'s Activity, newest last: the admin's, or a repair the sync job's. */
   record(workspaceId: string, kind: WorkspaceEventKind, before: string | null = null, after: string | null = null) {
     this.clock += 60_000;
     const items = this.activity[workspaceId] ?? [];
     const event: WorkspaceEvent = {
       id: items.length + 1,
       kind,
-      actor: { kind: 'principal', principalId: ADMIN.id, name: ADMIN.name },
+      ...(kind === 'sync-repaired'
+        ? { actor: { kind: 'system', principalId: null, name: null }, reason: SYNC_REASON }
+        : { actor: { kind: 'principal', principalId: ADMIN.id, name: ADMIN.name }, reason: null }),
       before,
       after,
       createdAt: new Date(this.clock).toISOString(),

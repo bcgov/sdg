@@ -57,5 +57,8 @@ describe('roles', () => {
     expect(roleNamed('admin', 'console', 'other')).toBeNull();
     expect(principalIdOf(`user:${ID}`)).toBe(ID);
     expect(principalIdOf('group:x')).toBeNull();
+    // core-api writes only `user:<principalId>`; anything else could never name a principal (nor be queried as one).
+    expect(principalIdOf('user:alice')).toBeNull();
+    expect(principalIdOf('user:*')).toBeNull();
   });
 });

@@ -121,9 +121,15 @@ export function userOf(principalId: string): string {
   return `user:${principalId}`;
 }
 
-/** The principal id in `user:<principalId>`, or null for anything else. */
+const UUID = /^[\da-f]{8}-[\da-f]{4}-[\da-f]{4}-[\da-f]{4}-[\da-f]{12}$/i;
+
+/**
+ * The principal id in `user:<principalId>`, or null for anything else: another type, or a `user:` id that isn't a
+ * UUID, which core-api never writes and Postgres can't compare with a principal id.
+ */
 export function principalIdOf(user: string): string | null {
-  return user.startsWith('user:') ? user.slice('user:'.length) : null;
+  const id = user.startsWith('user:') ? user.slice('user:'.length) : null;
+  return id !== null && UUID.test(id) ? id : null;
 }
 
 /** The tuple a grant writes and a revoke deletes. */

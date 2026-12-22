@@ -1,6 +1,7 @@
 import { workspaceEvents, type WorkspaceEvent, type WorkspaceEventKind } from '@repo/database';
 
 import type { Transaction } from '../authz/role-locks.js';
+import { SYNC_REASON } from '../authz/sync-history.js';
 import type { WorkspaceEventView } from './workspaces.schemas.js';
 
 /** The signed-in person making a workspace change, with a snapshot of their name. */
@@ -50,6 +51,10 @@ export function editChanges(
   return changes;
 }
 
+/**
+ * An event's API view. Only the sync job records `sync-repaired`, so its view carries the sync job's reason, as the
+ * history rows it writes do: one rule tells the sync job's changes apart in every list.
+ */
 export function toWorkspaceEventView(event: WorkspaceEvent): WorkspaceEventView {
   return {
     id: event.id,
@@ -57,6 +62,7 @@ export function toWorkspaceEventView(event: WorkspaceEvent): WorkspaceEventView 
     actor: { kind: event.actorKind, principalId: event.actorPrincipalId, name: event.actorName },
     before: event.before,
     after: event.after,
+    reason: event.kind === 'sync-repaired' ? SYNC_REASON : null,
     createdAt: event.createdAt.toISOString(),
   };
 }

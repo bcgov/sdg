@@ -1,4 +1,4 @@
-import { roleAssignmentEvents } from '@repo/database';
+import { roleAssignmentEvents, workspaceEvents } from '@repo/database';
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 
 import { createTestApp, type SignedIn, type TestApp } from '../testing/app.js';
@@ -7,7 +7,7 @@ import { createWorkspace, resetWorkspaces, signInStaff, WORKSPACES } from '../te
 interface Item {
   source: 'workspace' | 'role';
   cursor: string;
-  event: { kind?: string; action?: string; role?: string; status?: string };
+  event: { kind?: string; action?: string; role?: string; status?: string; reason?: string | null };
 }
 
 const label = ({ source, event }: Item) => (source === 'workspace' ? event.kind : `${event.action} ${event.role}`);
@@ -89,6 +89,26 @@ describe('Workspace Activity /api/v1/console/workspaces/:workspaceId/activity (R
     const back = await activity(`?limit=1&after=${all.body.items[1].cursor}`);
     expect(back.body.items.map(label)).toEqual(['grant workspace-viewer']);
     expect([back.body.older, back.body.newer]).toEqual([back.body.items[0].cursor, null]);
+  });
+
+  it('Should give a sync-repaired event the sync job as its reason, as on its history rows, and others none', async () => {
+    await t.database.db.insert(workspaceEvents).values({
+      workspaceId,
+      kind: 'sync-repaired',
+      actorKind: 'system',
+      before: null,
+      after: `workspace:${workspaceId}#platform@platform:sdg`,
+    });
+
+    const all = await activity();
+    const reasons = all.body.items
+      .filter((item: Item) => item.source === 'workspace')
+      .map((item: Item) => [item.event.kind, item.event.reason]);
+    expect(reasons).toEqual([
+      ['sync-repaired', 'authz-reconcile --repair'],
+      ['renamed', null],
+      ['created', null],
+    ]);
   });
 
   it('Should answer 400 to a malformed cursor or both cursors, and 404 for no such workspace', async () => {

@@ -57,7 +57,10 @@ export const WORKSPACE_EVENT_KINDS = [
 ] as const;
 export type WorkspaceEventKind = (typeof WORKSPACE_EVENT_KINDS)[number];
 
-/** A workspace event: the value before and after, e.g. the old and new name. */
+/**
+ * A workspace event: the value before and after, e.g. the old and new name. `reason` is the sync job's
+ * (`authz-reconcile --repair`) on a `sync-repaired` event, as on the role history rows it writes, else null.
+ */
 export interface WorkspaceEvent {
   readonly id: number;
   readonly kind: WorkspaceEventKind;
@@ -68,6 +71,7 @@ export interface WorkspaceEvent {
   };
   readonly before: string | null;
   readonly after: string | null;
+  readonly reason: string | null;
   readonly createdAt: string;
 }
 
@@ -105,6 +109,7 @@ const isWorkspaceEvent = (value: unknown): value is WorkspaceEvent =>
   isNullableString(value['actor']['name']) &&
   isNullableString(value['before']) &&
   isNullableString(value['after']) &&
+  isNullableString(value['reason']) &&
   isString(value['createdAt']);
 
 const isActivityItem = (value: unknown): value is ActivityItem =>
