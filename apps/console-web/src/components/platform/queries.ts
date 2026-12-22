@@ -1,6 +1,5 @@
 import { keepPreviousData, type QueryClient, useQuery } from '@tanstack/react-query';
 
-import { listMembers, type MemberListQuery } from '../../api/members';
 import {
   type ActivityQuery,
   fetchActivity,
@@ -9,21 +8,19 @@ import {
   type WorkspaceListQuery,
 } from '../../api/platform-workspaces';
 import { myWorkspacesQueryKey, type Workspace, workspaceQueryKey } from '../../api/workspaces';
-
-/** While a workspace's status isn't in OpenFGA yet, its list and detail refetch this often, so the badge clears. */
-export const PENDING_REFETCH_MS = 30_000;
+import { PENDING_REFETCH_MS } from '../workspace/use-members';
 
 /**
- * The platform pages' queries. Lists, Activity and members sit under `['console', 'workspaces']` beside the workspace
- * read (`workspaceQueryKey`), so one invalidation refreshes them all.
+ * The platform pages' queries. Lists and Activity sit under `['console', 'workspaces']` beside the workspace read
+ * (`workspaceQueryKey`) and the members list (`memberKeys`, shared with the workspace's Members page), so one
+ * invalidation refreshes them all. While a workspace's status isn't in OpenFGA yet, its list and detail refetch every
+ * `PENDING_REFETCH_MS`, so the badge clears.
  */
 export const platformKeys = {
   all: ['console', 'workspaces'] as const,
   list: (query: WorkspaceListQuery) => ['console', 'workspaces', 'list', query] as const,
   activity: (workspaceId: string, query: ActivityQuery) =>
     [...workspaceQueryKey(workspaceId), 'activity', query] as const,
-  members: (workspaceId: string, query: MemberListQuery) =>
-    [...workspaceQueryKey(workspaceId), 'platform-members', query] as const,
   dashboard: ['console', 'dashboard'] as const,
 };
 
@@ -45,14 +42,6 @@ export function useActivity(workspaceId: string, query: ActivityQuery) {
   return useQuery({
     queryKey: platformKeys.activity(workspaceId, query),
     queryFn: () => fetchActivity(workspaceId, query),
-    placeholderData: keepPreviousData,
-  });
-}
-
-export function useMembers(workspaceId: string, query: MemberListQuery) {
-  return useQuery({
-    queryKey: platformKeys.members(workspaceId, query),
-    queryFn: () => listMembers(workspaceId, query),
     placeholderData: keepPreviousData,
   });
 }

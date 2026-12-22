@@ -6,11 +6,13 @@ import { person } from '../../test-support/fake-feature-flags-api';
 import { fakePlatformWorkspaces, workspaceRoleEvent } from '../../test-support/fake-platform-workspaces';
 import { GRANTS, HOUSING, minePlatform, PARKS, workspaceRead } from '../../test-support/fake-workspaces';
 import { renderAt } from '../../test-support/render';
+import { PENDING_REFETCH_MS } from '../workspace/use-members';
 
 const PRIYA = person('Priya Patel', 'console-user');
 const PRIYA_ADMIN = { principalId: PRIYA.principalId, displayName: PRIYA.displayName };
 
 afterEach(() => {
+  vi.useRealTimers();
   vi.restoreAllMocks();
 });
 
@@ -80,6 +82,18 @@ describe('the platform workspace detail (R26, KTD21)', () => {
     expect(within(actions).getByText('Archived')).toBeInTheDocument();
   });
 
+  it('shows "Restore pending" in the header and the confirmation after a restore whose push failed (R4)', async () => {
+    const user = userEvent.setup();
+    const api = fakePlatformWorkspaces({ workspaces: [workspaceRead(PARKS, { status: 'archived' })] });
+    api.nextSync = 'pending';
+    renderAt(`/workspaces/${PARKS.id}`);
+    await confirm(user, 'Restore');
+    expect(await screen.findByText(new RegExp(`^Restored ${PARKS.name}\\. Restore pending:`))).toBeInTheDocument();
+    const actions = await header(PARKS.name);
+    expect(await within(actions).findByText('Restore pending')).toBeInTheDocument();
+    expect(within(actions).queryByText('Changes pending')).toBeNull();
+  });
+
   it('edits the details, and shows a taken name as a field error', async () => {
     const user = userEvent.setup();
     fakePlatformWorkspaces({ workspaces: [workspaceRead(HOUSING), workspaceRead(GRANTS)] });
@@ -125,6 +139,22 @@ describe('the platform workspace detail (R26, KTD21)', () => {
       'href',
       `/w/${HOUSING.id}/members`,
     );
+  });
+
+  it('refetches the members while one is pending, so the badge clears when the sync lands (AE6)', async () => {
+    vi.useFakeTimers({ shouldAdvanceTime: true });
+    const viewer = { principalId: GRANTS.id, displayName: 'Alex Viewer', email: null, role: 'viewer' as const };
+    const api = fakePlatformWorkspaces({
+      workspaces: [workspaceRead(HOUSING)],
+      members: { [HOUSING.id]: [{ ...viewer, pending: 'access' }] },
+    });
+    renderAt(`/workspaces/${HOUSING.id}?tab=members`);
+    const table = await screen.findByRole('grid', { name: 'Members' });
+    expect(await within(table).findByText('Access pending')).toBeInTheDocument();
+
+    api.members[HOUSING.id] = [{ ...viewer, pending: null }];
+    await vi.advanceTimersByTimeAsync(PENDING_REFETCH_MS);
+    await waitFor(() => expect(within(table).queryByText('Access pending')).toBeNull());
   });
 
   it('shows Activity newest first: a rename and a role change (R28)', async () => {

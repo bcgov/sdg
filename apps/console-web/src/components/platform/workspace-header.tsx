@@ -29,7 +29,7 @@ export function WorkspaceHeader({ workspace, actions }: Readonly<WorkspaceHeader
           <Heading level={2} id={headingId}>
             {workspace.name}
           </Heading>
-          <StatusBadges workspace={workspace} />
+          <StatusBadges workspace={workspace} change={actions.lastChange} />
         </div>
         {workspace.description && <p className={styles.description}>{workspace.description}</p>}
       </div>

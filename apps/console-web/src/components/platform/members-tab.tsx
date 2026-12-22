@@ -4,40 +4,26 @@ import {
   readTableState,
   type DataTableSearch,
   type DataTableSearchChange,
-  type TableState,
 } from '@repo/design-system/components/data-table';
 import { Text } from '@repo/design-system/components/text';
 import { useCallback, useMemo } from 'react';
 
 import { apiErrorKind } from '../../api/http';
-import type { Member, MemberListQuery } from '../../api/members';
+import type { Member } from '../../api/members';
 import { WORKSPACE_ROLE_LABELS } from '../../api/workspaces';
 import { tableStatus } from '../feature-flags/use-feature-flags';
 import { Link } from '../link';
-import { MEMBERS_CONFIG, MEMBERS_PREFIX } from './detail-search';
-import { useMembers } from './queries';
+import { PENDING_LABELS } from '../workspace/member-feedback';
+import { MEMBERS_CONFIG, memberListQuery, useMemberList } from '../workspace/use-members';
+import { MEMBERS_PREFIX } from './detail-search';
 
 import styles from './platform.module.css';
 
-const PENDING_LABELS = { access: 'Access pending', removal: 'Removal pending' } as const;
-
-/** core-api's sort column for each sortable column id. */
-const SORT_COLUMNS: Readonly<Record<string, string>> = { displayName: 'name', email: 'email', role: 'role' };
-
-function membersQuery(state: TableState): MemberListQuery {
-  return {
-    limit: state.pageSize,
-    offset: (state.page - 1) * state.pageSize,
-    q: state.search || undefined,
-    sort: state.sort ? SORT_COLUMNS[state.sort.column] : undefined,
-    order: state.sort?.direction,
-  };
-}
-
 const column = dataTableColumnHelper<Member>();
 
+/** The workspace Members page's columns (the same ids, so the same sort params), without its controls. */
 const COLUMNS = [
-  column.accessor('displayName', { header: 'Name' }),
+  column.accessor('displayName', { id: 'name', header: 'Name' }),
   column.accessor((member) => member.email ?? '', { id: 'email', header: 'Email' }),
   column.accessor((member) => WORKSPACE_ROLE_LABELS[member.role], { id: 'role', header: 'Role' }),
   column.display({
@@ -64,12 +50,13 @@ interface MembersTabProps {
 }
 
 /**
- * The workspace's members, read only: members are managed in one place, inside the workspace, which the link
- * opens. A pending grant or removal shows as text.
+ * The workspace's members, read only (KTD21): members are managed in one place, inside the workspace, which the link
+ * opens. The list is the workspace Members page's query, so it refetches while a row is pending; a pending grant or
+ * removal shows as text.
  */
 export function MembersTab({ workspaceId, search, onSearchChange }: Readonly<MembersTabProps>) {
-  const query = useMemo(() => membersQuery(readTableState(search, MEMBERS_CONFIG, MEMBERS_PREFIX).state), [search]);
-  const list = useMembers(workspaceId, query);
+  const query = useMemo(() => memberListQuery(readTableState(search, MEMBERS_CONFIG, MEMBERS_PREFIX).state), [search]);
+  const list = useMemberList(workspaceId, query);
   const { data, error, refetch } = list;
   const retry = useCallback(() => void refetch(), [refetch]);
   const paging = useMemo(

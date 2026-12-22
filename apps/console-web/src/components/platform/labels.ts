@@ -40,7 +40,7 @@ export function activityText(item: ActivityItem): string {
  */
 export function pendingLabel(
   workspace: Pick<Workspace, 'status' | 'sync'>,
-  change?: 'archive' | 'restore',
+  change?: 'archive' | 'restore' | null,
 ): string | null {
   if (workspace.sync !== 'pending') return null;
   if (workspace.status === 'archived') return 'Archive pending';

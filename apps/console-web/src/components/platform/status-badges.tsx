@@ -3,9 +3,18 @@ import { pendingLabel, STATUS_LABELS } from './labels';
 
 import styles from './platform.module.css';
 
-/** The workspace's status, and "Archive pending" or "Changes pending" beside it until OpenFGA has it. */
-export function StatusBadges({ workspace }: Readonly<{ workspace: Pick<Workspace, 'status' | 'sync'> }>) {
-  const pending = pendingLabel(workspace);
+interface StatusBadgesProps {
+  workspace: Pick<Workspace, 'status' | 'sync'>;
+  /** The status change just made on this page, if any: a pending restore then reads "Restore pending". */
+  change?: 'archive' | 'restore' | null;
+}
+
+/**
+ * The workspace's status, and beside it until OpenFGA has it a pending badge: "Archive pending", "Restore pending" or
+ * "Changes pending".
+ */
+export function StatusBadges({ workspace, change }: Readonly<StatusBadgesProps>) {
+  const pending = pendingLabel(workspace, change);
   const statusClass = workspace.status === 'active' ? styles.badgeActive : '';
   return (
     <span className={styles.statusCell}>

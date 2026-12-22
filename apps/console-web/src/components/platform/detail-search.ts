@@ -1,18 +1,13 @@
 import { tableParamKeys, type TableConfig } from '@repo/design-system/components/data-table';
 
 import { stringParams, type StringSearch } from '../feature-flags/table-search';
+import { MEMBERS_CONFIG } from '../workspace/use-members';
 
 export const DETAIL_TABS = ['overview', 'members', 'activity'] as const;
 export type DetailTab = (typeof DETAIL_TABS)[number];
 const TAB_KEY = 'tab';
 
-/** The members, read only: search by name or email, sort by name (first), email or role. Params carry `m.`. */
-export const MEMBERS_CONFIG: TableConfig = {
-  mode: 'numbered',
-  search: true,
-  sortable: { displayName: 'asc', email: 'asc', role: 'asc' },
-  defaultSort: { column: 'displayName', direction: 'asc' },
-};
+/** The members table is the workspace Members page's (`MEMBERS_CONFIG`), read only; its params carry `m.`. */
 export const MEMBERS_PREFIX = 'm';
 
 /** Activity pages through core-api's opaque cursors. Params carry `a.`. */

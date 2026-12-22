@@ -26,7 +26,10 @@ export const MEMBERS_CONFIG: TableConfig = {
 
 export const MEMBERS_SEARCH_KEYS = tableParamKeys(MEMBERS_CONFIG);
 
-/** While any row is pending, how often the list refetches, so its badge clears when the sync job lands it. */
+/**
+ * While anything shown is pending in OpenFGA (a member row, or a workspace's status on the platform pages), how often
+ * it refetches, so its badge clears when the sync job lands it.
+ */
 export const PENDING_REFETCH_MS = 30_000;
 
 export function memberListQuery(state: TableState): MemberListQuery {

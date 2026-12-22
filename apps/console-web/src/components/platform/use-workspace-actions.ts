@@ -20,7 +20,7 @@ function doneText(change: StatusChange, workspace: Workspace): string {
 }
 
 interface Outcome {
-  readonly done: (text: string) => void;
+  readonly done: (change: StatusChange, changed: Workspace) => void;
   readonly failed: (notice: Notice | null) => void;
 }
 
@@ -37,7 +37,7 @@ function useStatusChange(workspace: Workspace, { done, failed }: Outcome) {
         mutate(change, {
           onSuccess: (changed) => {
             refreshAfterChange(queryClient, changed);
-            done(doneText(change, changed));
+            done(change, changed);
           },
           onError: (error) => failed(changeFailure(error, workspace.name, attempt)),
         });
@@ -52,16 +52,20 @@ function useStatusChange(workspace: Workspace, { done, failed }: Outcome) {
 /**
  * A detail page's actions: Archive and Restore behind a confirmation, Edit details in a dialog, and the
  * confirmation or failure each leaves. Each change refreshes the lists, the dashboard and the switcher.
+ * `lastChange` is the status change last made on this page, which the confirmation and the header's pending badge
+ * both read, so a restore still awaiting OpenFGA says "Restore pending" in both.
  */
 export function useWorkspaceActions(workspace: Workspace) {
   const queryClient = useQueryClient();
   const [confirming, setConfirming] = useState<StatusChange | null>(null);
+  const [lastChange, setLastChange] = useState<StatusChange | null>(null);
   const [isEditing, setEditing] = useState(false);
   const [status, setStatus] = useState('');
   const [notice, setNotice] = useState<Notice | null>(null);
-  const done = useCallback((text: string) => {
+  const done = useCallback((change: StatusChange, changed: Workspace) => {
     setConfirming(null);
-    setStatus(text);
+    setLastChange(change);
+    setStatus(doneText(change, changed));
   }, []);
   const failed = useCallback((next: Notice | null) => {
     if (next) setConfirming(null);
@@ -84,6 +88,7 @@ export function useWorkspaceActions(workspace: Workspace) {
     notice,
     dismiss: useCallback(() => setNotice(null), []),
     confirming,
+    lastChange,
     isChanging: isPending,
     askArchive: useCallback(() => setConfirming('archive'), []),
     askRestore: useCallback(() => setConfirming('restore'), []),
