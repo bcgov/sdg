@@ -7,7 +7,7 @@ import { ROLE_NAMES } from './roles.js';
 /** The roles of this release. */
 export const roleNameSchema = z.enum(ROLE_NAMES);
 
-/** One grant or revoke (R13, R17): `role-history.query.ts`'s `RoleEventView`. */
+/** One grant or revoke (R13, R17, R22): `role-history.query.ts`'s `RoleEventView`. */
 export const roleEventSchema = z.object({
   id: z.int().positive(),
   role: roleNameSchema.nullable(),
@@ -16,6 +16,7 @@ export const roleEventSchema = z.object({
   action: z.enum(ROLE_ASSIGNMENT_ACTIONS),
   status: z.enum(['applied', 'unconfirmed']),
   subject: z.object({ principalId: z.uuid(), name: z.string().nullable() }),
+  workspace: z.object({ id: z.uuid(), name: z.string().nullable() }).nullable(),
   actor: z.object({
     kind: z.enum(ROLE_ASSIGNMENT_ACTOR_KINDS),
     principalId: z.uuid().nullable(),

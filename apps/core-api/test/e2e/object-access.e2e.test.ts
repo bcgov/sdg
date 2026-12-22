@@ -94,6 +94,7 @@ describe('Object-level authorization: residents see only their own record (SDG-7
 describe('Object-level authorization: a workspace admin acts only on their own workspace (R18, KTD13)', () => {
   let t: TestApp;
   let priya: SignedIn;
+  let alex: SignedIn;
   let housing: string;
   let parks: string;
 
@@ -101,8 +102,7 @@ describe('Object-level authorization: a workspace admin acts only on their own w
     t = await createTestApp();
     await setSelfService(t, true);
     const admin = await t.signInConsoleAdmin({ sub: 'object-access-admin' });
-    const [p, alex] = await Promise.all([signInStaff(t, 'object-access-priya'), signInStaff(t, 'object-access-alex')]);
-    priya = p;
+    [priya, alex] = await Promise.all([signInStaff(t, 'object-access-priya'), signInStaff(t, 'object-access-alex')]);
     housing = await createWorkspace(t, admin.token, 'Housing Supports', priya.principalId);
     parks = await createWorkspace(t, admin.token, 'Parks Permits', alex.principalId);
   });
@@ -133,5 +133,53 @@ describe('Object-level authorization: a workspace admin acts only on their own w
     expect([own200.status, own200.body.id]).toEqual([200, housing]);
     const parksNow = await t.database.db.query.workspaces.findFirst({ where: (w, { eq }) => eq(w.id, parks) });
     expect(parksNow?.name).toBe('Parks Permits');
+  });
+
+  it("Should refuse the admin of Housing Supports Parks Permits' members, and touch none of them from Housing", async () => {
+    const auth = `Bearer ${priya.token}`;
+    const parksMembers = `${WORKSPACES}/${parks}/members`;
+    const responses = await Promise.all([
+      send(t, 'GET', `${parksMembers}?workspaceId=${housing}`, priya.token),
+      t
+        .http()
+        .post(parksMembers)
+        .set('Authorization', auth)
+        .send({ principalId: priya.principalId, workspaceId: housing }),
+      t
+        .http()
+        .put(`${parksMembers}/${alex.principalId}`)
+        .set('Authorization', auth)
+        .set('X-Workspace-Id', housing)
+        .send({ role: 'viewer' }),
+      t.http().delete(`${parksMembers}/${alex.principalId}?workspaceId=${housing}`).set('Authorization', auth),
+      t
+        .http()
+        .post(`${parksMembers}/people`)
+        .set('Authorization', auth)
+        .send({ query: 'object-access', workspaceId: housing }),
+      t.http().post(`${parksMembers}/leave`).set('Authorization', auth).send({ workspaceId: housing }),
+    ]);
+    expect(responses.map((res) => [res.status, res.body.reason, hasNoData(res.body)])).toEqual(
+      responses.map(() => [403, 'workspace-not-member', true]),
+    );
+    // Parks' admin, named through Housing's path, is no member there: nothing in Parks changes.
+    const throughOwn = await Promise.all([
+      t
+        .http()
+        .put(`${WORKSPACES}/${housing}/members/${alex.principalId}`)
+        .set('Authorization', auth)
+        .send({ role: 'viewer' }),
+      t.http().delete(`${WORKSPACES}/${housing}/members/${alex.principalId}`).set('Authorization', auth),
+    ]);
+    expect(throughOwn.map((res) => [res.status, res.body.reason])).toEqual([
+      [404, 'not-member'],
+      [404, 'not-member'],
+    ]);
+    const parksNow = await t.database.db.query.workspaceMembers.findMany({
+      where: (m, { eq }) => eq(m.workspaceId, parks),
+    });
+    expect(parksNow).toEqual([
+      expect.objectContaining({ principalId: alex.principalId, role: 'admin', state: 'active' }),
+    ]);
   });
 });

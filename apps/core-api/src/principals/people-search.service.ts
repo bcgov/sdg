@@ -46,7 +46,10 @@ function toPersonView(row: Row, audience: FeatureFlagAudience): PersonView {
   };
 }
 
-/** Finds people for console admins to target with a flag override (R18). */
+/**
+ * Finds people for console admins to target with a flag override (R18), and console principals for a workspace admin
+ * to add (R20, KTD18).
+ */
 @Injectable()
 export class PeopleSearchService {
   private readonly db: Database;
@@ -77,5 +80,10 @@ export class PeopleSearchService {
       results: rows.slice(0, PEOPLE_SEARCH_LIMIT).map((row) => toPersonView(row, audience)),
       more: rows.length > PEOPLE_SEARCH_LIMIT,
     };
+  }
+
+  /** `search` fixed to the console: only people who signed in to the console, never residents (KTD18). */
+  searchConsole(query: string): Promise<PeopleSearchResult> {
+    return this.search({ query, audience: 'console' });
   }
 }

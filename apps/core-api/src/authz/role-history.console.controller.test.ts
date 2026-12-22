@@ -1,8 +1,7 @@
-import { roleAssignmentEvents } from '@repo/database';
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 
 import { createTestApp, type SignedIn, type TestApp } from '../testing/app.js';
-import { deletePrincipals } from '../testing/database.js';
+import { createWorkspace, resetWorkspaces, setSelfService, signInStaff, WORKSPACES } from '../testing/workspaces.js';
 
 const HISTORY = '/api/v1/console/role-history';
 
@@ -33,7 +32,8 @@ describe('GET /api/v1/console/role-history, a cursor list (R17, R18, KTD13)', ()
 
   beforeEach(async () => {
     t.idp.reset();
-    await Promise.all([deletePrincipals(t.database.db), t.database.db.delete(roleAssignmentEvents)]);
+    // Empties the principals, workspaces and role history, and OpenFGA with them.
+    await resetWorkspaces(t);
     // The test kit's grant: a bootstrap actor.
     me = await t.signInConsoleAdmin({ sub: 'idir-me' });
   });
@@ -73,6 +73,41 @@ describe('GET /api/v1/console/role-history, a cursor list (R17, R18, KTD13)', ()
     const theirs = await page(`?principalId=${resident.principalId}`);
     expect(theirs.items.map((event) => [event.subject.principalId, event.actor.kind])).toEqual([
       [resident.principalId, 'system'],
+    ]);
+  });
+
+  it('Should list workspace role changes with the workspace’s current name, and on the person’s history (R22)', async () => {
+    await setSelfService(t, true);
+    const [priya, alex] = await Promise.all([
+      signInStaff(t, 'idir-history-priya', 'Priya Sharma'),
+      signInStaff(t, 'idir-history-alex', 'Alex Chen'),
+    ]);
+    const housing = await createWorkspace(t, me.token, 'Housing Supports', priya.principalId);
+    const added = await t
+      .http()
+      .post(`${WORKSPACES}/${housing}/members`)
+      .set('Authorization', `Bearer ${priya.token}`)
+      .send({ principalId: alex.principalId, role: 'editor' });
+    expect(added.status).toBe(201);
+    await t
+      .http()
+      .patch(`${WORKSPACES}/${housing}`)
+      .set('Authorization', `Bearer ${me.token}`)
+      .send({ name: 'Housing' });
+
+    const workspace = { id: housing, name: 'Housing' };
+    const all = await get('');
+    expect(all.body.items.slice(0, 2)).toEqual([
+      expect.objectContaining({ role: 'workspace-editor', object: `workspace:${housing}`, workspace }),
+      expect.objectContaining({ role: 'workspace-admin', subject: expect.objectContaining({ name: 'Priya Sharma' }) }),
+    ]);
+    expect(all.body.items.at(-1)).toMatchObject({ role: 'console-staff', workspace: null });
+    const alexs = await get(`?principalId=${alex.principalId}`);
+    expect(
+      alexs.body.items.map(({ role, workspace: named }: { role: string; workspace: unknown }) => [role, named]),
+    ).toEqual([
+      ['workspace-editor', workspace],
+      ['console-staff', null],
     ]);
   });
 

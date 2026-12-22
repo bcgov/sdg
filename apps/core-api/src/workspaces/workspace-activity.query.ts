@@ -1,8 +1,8 @@
 import { BadRequestException } from '@nestjs/common';
-import { principals, roleAssignmentEvents, workspaceEvents } from '@repo/database';
+import { principals, roleAssignmentEvents, workspaceEvents, workspaces } from '@repo/database';
 import { eq, inArray, sql, type SQL } from 'drizzle-orm';
 
-import { toRoleEventView } from '../authz/role-history.query.js';
+import { toRoleEventView, workspaceOfEvent } from '../authz/role-history.query.js';
 import type { Database } from '../database/database.module.js';
 import { toWorkspaceEventView } from './workspace-events.js';
 import type { ActivityItem, ActivityPage, ActivityQuery } from './workspaces.schemas.js';
@@ -74,9 +74,10 @@ async function itemsOf(db: Database, keys: Key[]): Promise<ActivityItem[]> {
     roleIds.length === 0
       ? []
       : db
-          .select({ event: roleAssignmentEvents, subjectName: principals.displayName })
+          .select({ event: roleAssignmentEvents, subjectName: principals.displayName, workspaceName: workspaces.name })
           .from(roleAssignmentEvents)
           .leftJoin(principals, eq(principals.id, roleAssignmentEvents.subjectPrincipalId))
+          .leftJoin(workspaces, workspaceOfEvent)
           .where(inArray(roleAssignmentEvents.id, roleIds)),
   ]);
   const workspaceById = new Map(workspaceRows.map((row) => [row.id, row]));
@@ -88,7 +89,9 @@ async function itemsOf(db: Database, keys: Key[]): Promise<ActivityItem[]> {
       return row ? [{ source: 'workspace', cursor, event: toWorkspaceEventView(row) }] : [];
     }
     const row = roleById.get(key.id);
-    return row ? [{ source: 'role', cursor, event: toRoleEventView(row.event, row.subjectName) }] : [];
+    return row
+      ? [{ source: 'role', cursor, event: toRoleEventView(row.event, row.subjectName, row.workspaceName) }]
+      : [];
   });
 }
 

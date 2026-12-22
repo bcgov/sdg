@@ -119,6 +119,7 @@ describe('Console admins /api/v1/console/admins (R7, R8, KTD10, KTD13)', () => {
         action: 'grant',
         status: 'applied',
         subject: { principalId: ada, name: 'Ada Lovelace' },
+        workspace: null,
         actor: { kind: 'principal', principalId: me.principalId, name: 'Margaret Hamilton' },
         reason: 'Joined the team',
         createdAt: expect.any(String),

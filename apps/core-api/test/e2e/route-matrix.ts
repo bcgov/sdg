@@ -61,10 +61,7 @@ export interface MatrixEntry {
 
 type BaseCallerKey = Exclude<CallerKey, `ws${string}`>;
 
-/**
- * A guard that doesn't look at a workspace answers the workspace kinds as it answers staff, since that is what they
- * are, and `wsAdminOff` as `staffOff`.
- */
+/** A guard that doesn't look at a workspace answers the workspace kinds as staff, `wsAdminOff` as `staffOff`. */
 const outsideWorkspaces = (
   expected: Readonly<Record<BaseCallerKey, Expected>>,
 ): Readonly<Record<CallerKey, Expected>> => ({
@@ -238,6 +235,13 @@ export const ROUTE_MATRIX: readonly MatrixEntry[] = [
   entry('POST /api/v1/console/workspaces/:workspaceId/archive', 'Platform', CONSOLE),
   entry('POST /api/v1/console/workspaces/:workspaceId/restore', 'Platform', CONSOLE),
   entry('GET /api/v1/console/workspaces/:workspaceId/activity', 'Platform', CONSOLE),
+  entry('GET /api/v1/console/workspaces/:workspaceId/members', 'WorkspaceView', CONSOLE),
+  entry('POST /api/v1/console/workspaces/:workspaceId/members', 'WorkspaceManage', CONSOLE),
+  entry('POST /api/v1/console/workspaces/:workspaceId/members/people', 'WorkspaceManage', CONSOLE),
+  entry('PUT /api/v1/console/workspaces/:workspaceId/members/:principalId', 'WorkspaceManage', CONSOLE),
+  entry('DELETE /api/v1/console/workspaces/:workspaceId/members/:principalId', 'WorkspaceManage', CONSOLE),
+  // Keep last of the workspace-guarded routes: admitted, the matrix workspace's viewer, editor and admin leave it.
+  entry('POST /api/v1/console/workspaces/:workspaceId/members/leave', 'WorkspaceView', CONSOLE),
   entry('GET /api/v1/console/dashboard', 'Platform', CONSOLE),
   entry('GET /api/v1/console/me/workspaces', 'Console', CONSOLE),
   entry('GET /api/v1/console/service-clients', 'Platform', CONSOLE),
