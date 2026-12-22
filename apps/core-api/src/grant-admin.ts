@@ -1,7 +1,6 @@
 import { getDrizzleToken } from '@nestjs/drizzle';
 
 import { RoleAssignmentsService } from './authz/role-assignments.service.js';
-import { withCommandContext } from './commands/command.module.js';
 import {
   answerContextFree,
   isContextFree,
@@ -24,18 +23,22 @@ process.on('unhandledRejection', (reason) => {
 const argv = process.argv.slice(2);
 const io = { out: (line: string) => console.log(line), err: (line: string) => console.error(line) };
 
+/** Runs the grant or --list. The command module is imported only here: loading it validates the environment. */
+async function run(): Promise<number> {
+  const { withCommandContext } = await import('./commands/command.module.js');
+  return withCommandContext((context) =>
+    runGrantAdmin(argv, {
+      db: context.get<string, Database>(getDrizzleToken()),
+      roles: context.get(RoleAssignmentsService),
+      ...io,
+    }),
+  );
+}
+
 try {
   const parsed = parseGrantAdminArgs(argv);
   // --help and argument errors answer without a database or OpenFGA (or their settings).
-  process.exitCode = isContextFree(parsed)
-    ? answerContextFree(parsed, io)
-    : await withCommandContext((context) =>
-        runGrantAdmin(argv, {
-          db: context.get<string, Database>(getDrizzleToken()),
-          roles: context.get(RoleAssignmentsService),
-          ...io,
-        }),
-      );
+  process.exitCode = isContextFree(parsed) ? answerContextFree(parsed, io) : await run();
 } catch (error) {
   console.error(`${PREFIX}: ${message(error)}`);
   process.exitCode = 1;
