@@ -105,7 +105,7 @@ describe('Negative authorization variants (SDG-766)', () => {
 
   beforeAll(async () => {
     t = await createTestApp();
-    tokens = await prepareCallers(t);
+    ({ tokens } = await prepareCallers(t));
   });
 
   afterAll(() => t.close());

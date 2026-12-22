@@ -26,8 +26,7 @@ import type { RoleAccess } from './role-access.js';
 const user = claimsToAuthUser({ iss: 'https://idp.test', sub: 'someone' });
 const callers = {
   portal: { kind: 'portal-user', user, token: 't' },
-  // The Keycloak role is ignored by every guard: a console token is checked against OpenFGA either way.
-  console: { kind: 'console-user', user, token: 't', isAdmin: true },
+  console: { kind: 'console-user', user, token: 't' },
   service: { kind: 'service-account', user, token: 't', clientId: 'partner' },
 } satisfies Record<string, Caller>;
 

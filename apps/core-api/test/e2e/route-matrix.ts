@@ -7,7 +7,8 @@
 /**
  * The kinds of caller the matrix covers (columns of the docs' table, in order). `portal` holds portal user and `admin`
  * console admin in OpenFGA; `portalNoRole` is a resident who signed in before portal user existed and holds no role;
- * `console` is a console user without console admin.
+ * `console` is a console user without console admin, recorded by a refused sign-in (R6). On the sign-in route
+ * `portalNoRole` is a second such resident (`tokenFor`), since signing in grants portal user (R11).
  */
 export const CALLER_KINDS = ['anon', 'portal', 'portalNoRole', 'console', 'admin', 'sa', 'saOff'] as const;
 export type CallerKey = (typeof CALLER_KINDS)[number];
@@ -35,7 +36,8 @@ export const GUARD_EXPECTATIONS: Readonly<Record<Guard, Readonly<Record<CallerKe
   Shared: { anon: 401, portal: 'ok', portalNoRole: 401, console: 403, admin: 'ok', sa: 403, saOff: 403 },
   Portal: { anon: 401, portal: 'ok', portalNoRole: 401, console: 403, admin: 403, sa: 403, saOff: 403 },
   Console: { anon: 401, portal: 403, portalNoRole: 403, console: 403, admin: 'ok', sa: 403, saOff: 403 },
-  // Sign-in checks or grants the role itself, so a console user without console admin is a 403 from the handler.
+  // Sign-in checks console admin or grants portal user itself, so a console user without console admin is a 403 from
+  // the handler, after their principal is recorded (KTD12).
   Internal: { anon: 401, portal: 'ok', portalNoRole: 'ok', console: 403, admin: 'ok', sa: 403, saOff: 403 },
   Gateway: { anon: 401, portal: 403, portalNoRole: 403, console: 403, admin: 403, sa: 'ok', saOff: 403 },
   None: { anon: 'ok', portal: 'ok', portalNoRole: 'ok', console: 'ok', admin: 'ok', sa: 'ok', saOff: 'ok' },

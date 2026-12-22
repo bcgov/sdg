@@ -2,6 +2,7 @@ import { Controller, Get, UseGuards } from '@nestjs/common';
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 
 import { ConsoleGuard, PortalGuard } from '../../src/auth/audience.guards.js';
+import { PrincipalsService } from '../../src/principals/principals.service.js';
 import { createTestApp, type TestApp } from '../../src/testing/app.js';
 import type { TestIdp } from '../../src/testing/idp.js';
 
@@ -51,11 +52,14 @@ describe('Authentication and audiences (R8, R9)', () => {
     expect((await get('/api/v1/portal/probe', (await t.signInConsoleAdmin()).token)).status).toBe(403);
   });
 
-  it('Should answer 403 to a console-client token without the admin role on a console route', async () => {
+  it('Should refuse a console user with the Keycloak admin role but no console admin, at sign-in and on console routes (AE1)', async () => {
     // Another subject: the default console subject is granted console admin by the tests above.
-    expect((await get('/api/v1/console/probe', await t.idp.consoleToken([], { sub: 'idir-no-role' }))).status).toBe(
-      403,
-    );
+    const token = await t.idp.consoleToken(['admin'], { sub: 'idir-no-role' });
+    const signIn = await t.http().post('/internal/principals/login').set('Authorization', `Bearer ${token}`);
+    expect(signIn.status).toBe(403);
+    expect(signIn.body.reason).toBe('console-admin-required');
+    expect(await t.app.get(PrincipalsService).findByIdentity(t.idp.issuer, 'idir-no-role')).toBeDefined();
+    expect((await get('/api/v1/console/probe', token)).status).toBe(403);
   });
 
   it('Should answer 403 to a service account on person routes', async () => {

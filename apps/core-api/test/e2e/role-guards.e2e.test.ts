@@ -3,7 +3,7 @@ import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } 
 
 import { roleTuple } from '../../src/authz/roles.js';
 import { createTestApp, type TestApp } from '../../src/testing/app.js';
-import { send, snapshotCore } from './support/callers.js';
+import { seedResidentWithoutRole, send, snapshotCore } from './support/callers.js';
 
 const CONSOLE_ROUTE = '/api/v1/console/feature-flags';
 const ME = '/api/v1/shared/me';
@@ -71,9 +71,9 @@ describe('Role guards on OpenFGA (KTD9, R4, R5, R12)', () => {
   });
 
   it('Should answer 401 to a resident with no portal-user grant, and admit them once signed in (AE2)', async () => {
+    // Signed in before the release: a principal, but no role in OpenFGA and no grant in the history.
+    await seedResidentWithoutRole(t, 'resident-before-release');
     const token = await t.idp.portalToken({ sub: 'resident-before-release' });
-    await send(t, 'POST', '/internal/principals/login', token);
-    // As if they signed in before the release: a principal, but no role in OpenFGA and no grant in the history.
     expect((await send(t, 'GET', PROFILE, token)).status).toBe(401);
     expect((await send(t, 'GET', ME, token)).status).toBe(401);
 

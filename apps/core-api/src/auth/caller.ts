@@ -9,15 +9,12 @@ export interface KeycloakClients {
 }
 
 /**
- * The Keycloak client role console sign-in still reads until it checks console admin in OpenFGA. No guard reads it:
- * console and shared routes check OpenFGA (`RoleAccess`).
+ * Who a verified token belongs to. Authorization by audience happens in the guards, and roles come from OpenFGA
+ * (`RoleAccess`), never from the token's Keycloak client roles (R5).
  */
-export const ADMIN_ROLE = 'admin';
-
-/** Who a verified token belongs to. Authorization by audience happens in the guards, not here. */
 export type Caller =
   | { kind: 'portal-user'; user: AuthUser; token: string }
-  | { kind: 'console-user'; user: AuthUser; token: string; isAdmin: boolean }
+  | { kind: 'console-user'; user: AuthUser; token: string }
   | { kind: 'service-account'; user: AuthUser; token: string; clientId: string };
 
 export type CallerKind = Caller['kind'];

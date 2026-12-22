@@ -57,23 +57,23 @@ the BFF's own `Origin`, or it is 403 before any handler runs (`packages/bff-core
 core-api classifies each verified caller (`apps/core-api/src/auth/caller.ts`) and authorizes by audience: every
 controller has one guard, set on the class, so no route is left unguarded by omission.
 
-| Caller kind (column below) | Who                                                              |
-| :------------------------- | :--------------------------------------------------------------- |
-| **Anon**                   | No `Authorization` header                                        |
-| **Portal**                 | A portal-client person token                                     |
-| **Console**                | A console-client person token without the `admin` client role    |
-| **Admin**                  | A console-client person token with the `admin` client role       |
-| **SA**                     | A service-account token whose client is registered and enabled   |
-| **SA off**                 | A service-account token whose client is unregistered or disabled |
+| Caller kind (column below) | Who                                                                 |
+| :------------------------- | :------------------------------------------------------------------ |
+| **Anon**                   | No `Authorization` header                                           |
+| **Portal**                 | A portal-client person token                                        |
+| **Console**                | A console user without console admin in OpenFGA, refused at sign-in |
+| **Admin**                  | A console user holding console admin in OpenFGA                     |
+| **SA**                     | A service-account token whose client is registered and enabled      |
+| **SA off**                 | A service-account token whose client is unregistered or disabled    |
 
-| Guard                 | File                                                 | Admits                                 |
-| :-------------------- | :--------------------------------------------------- | :------------------------------------- |
-| `PortalGuard`         | `apps/core-api/src/auth/audience.guards.ts`          | Portal                                 |
-| `ConsoleGuard`        | as above                                             | Admin                                  |
-| `SharedGuard`         | as above                                             | Portal, Console, Admin                 |
-| `OptionalSharedGuard` | as above                                             | Anon, and whoever `SharedGuard` admits |
-| `InternalGuard`       | as above (the `admin` check is in the login handler) | Portal, Admin                          |
-| `GatewayGuard`        | `apps/core-api/src/registry/gateway.guard.ts`        | SA                                     |
+| Guard                 | File                                                                                 | Admits                                 |
+| :-------------------- | :----------------------------------------------------------------------------------- | :------------------------------------- |
+| `PortalGuard`         | `apps/core-api/src/auth/audience.guards.ts`                                          | Portal                                 |
+| `ConsoleGuard`        | as above                                                                             | Admin                                  |
+| `SharedGuard`         | as above                                                                             | Portal, Console, Admin                 |
+| `OptionalSharedGuard` | as above                                                                             | Anon, and whoever `SharedGuard` admits |
+| `InternalGuard`       | as above (sign-in checks console admin, or grants portal user, in the login handler) | Portal, Admin                          |
+| `GatewayGuard`        | `apps/core-api/src/registry/gateway.guard.ts`                                        | SA                                     |
 
 ## Route authorization matrix (PR.AC-4)
 
@@ -128,16 +128,16 @@ inside the namespace (probes, and Alloy when observability is on). Swagger UI (`
 portal-api and console-api forward `/api/v<N>/<audience>/…` to core-api with the session's access token, and only their
 own audiences plus `shared` (`packages/bff-core/src/forward/bff-forward.controller.ts`, `packages/server-core/src/forwarding/`).
 
-| Request                                                | portal-api (portal host)                                         | console-api (console host)                 |
-| :----------------------------------------------------- | :--------------------------------------------------------------- | :----------------------------------------- |
-| `/api/v1/portal/*`                                     | Forwarded; 401 without a session                                 | 404                                        |
-| `/api/v1/console/*`                                    | 404                                                              | Forwarded; 401 without a session           |
-| `/api/v1/shared/*`                                     | Forwarded; `flags` and `hello-world` GETs also anonymously       | Forwarded; 401 without a session           |
-| `/api/v1/gateway/*`, `/api/internal/*`, any other path | 404 (never forwarded)                                            | 404                                        |
-| `GET /api/auth/login`, `/callback`                     | Open (starts and finishes sign-in)                               | Open; a sign-in without `admin` is refused |
-| `GET /api/auth/me`                                     | 401 without a session                                            | as portal                                  |
-| `POST /api/auth/logout`, `/keep-alive`                 | 403 without the app's `Origin`; keep-alive 401 without a session | as portal                                  |
-| Any non-GET, non-HEAD request                          | 403 without the app's own `Origin`                               | as portal                                  |
+| Request                                                | portal-api (portal host)                                                    | console-api (console host)                                                      |
+| :----------------------------------------------------- | :-------------------------------------------------------------------------- | :------------------------------------------------------------------------------ |
+| `/api/v1/portal/*`                                     | Forwarded; 401 without a session                                            | 404                                                                             |
+| `/api/v1/console/*`                                    | 404                                                                         | Forwarded; 401 without a session                                                |
+| `/api/v1/shared/*`                                     | Forwarded; `flags` and `hello-world` GETs also anonymously                  | Forwarded; 401 without a session                                                |
+| `/api/v1/gateway/*`, `/api/internal/*`, any other path | 404 (never forwarded)                                                       | 404                                                                             |
+| `GET /api/auth/login`, `/callback`                     | Open (starts and finishes sign-in; 503 when portal user can't be confirmed) | Open; a sign-in without console admin is refused, 503 when OpenFGA can't answer |
+| `GET /api/auth/me`                                     | 401 without a session                                                       | as portal                                                                       |
+| `POST /api/auth/logout`, `/keep-alive`                 | 403 without the app's `Origin`; keep-alive 401 without a session            | as portal                                                                       |
+| Any non-GET, non-HEAD request                          | 403 without the app's own `Origin`                                          | as portal                                                                       |
 
 A 401 from core-api to a forwarded call ends the BFF session, since the BFF sent a token it believed valid.
 

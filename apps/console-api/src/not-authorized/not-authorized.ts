@@ -15,9 +15,10 @@ export interface NotAuthorizedOptions {
 }
 
 /**
- * core-api answers 403 at the principal upsert to a console-client token without the admin role, and bff-core
- * keeps no session. This hook then ends the user's Keycloak session over the back channel, so the next sign-in asks
- * for credentials again instead of silently reusing the refused one, and sends the browser to the not-authorized page.
+ * core-api answers 403 at sign-in to a console user without console admin in OpenFGA (after recording them), and
+ * bff-core keeps no session. This hook then ends the user's Keycloak session over the back channel, so the next
+ * sign-in asks for credentials again instead of silently reusing the refused one, and sends the browser to the
+ * not-authorized page.
  * A failed back-channel logout is logged and the browser still goes there; the page's sign-out finishes the job.
  */
 export function notAuthorizedRefusal({ appUrl, oidc }: NotAuthorizedOptions): LoginRefusal {

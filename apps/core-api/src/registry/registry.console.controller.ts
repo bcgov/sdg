@@ -45,7 +45,7 @@ import { RegistryService, type Actor } from './registry.service.js';
 const clientIdParam = { schema: clientIdSchema };
 
 /**
- * The service-account registry for administrators: console-client tokens with the admin client role. Every
+ * The service-account registry for administrators: console users holding console admin in OpenFGA. Every
  * change records the administrator's principal and display name, so they must have signed in through console-api.
  */
 @ApiTags('console')

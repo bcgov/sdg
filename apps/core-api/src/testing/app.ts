@@ -80,8 +80,7 @@ function roleHelpers(app: NestExpressApplication, idp: TestIdp, http: () => supe
   return {
     roles,
     grantRole,
-    // The Keycloak `admin` role only lets the login route admit the token until sign-in checks OpenFGA instead.
-    signInConsoleAdmin: async (claims = {}) => signInAs('console-admin', await idp.consoleToken(['admin'], claims)),
+    signInConsoleAdmin: async (claims = {}) => signInAs('console-admin', await idp.consoleToken([], claims)),
     signInResident: async (claims = {}) => signInAs('portal-user', await idp.portalToken(claims)),
   };
 }

@@ -89,15 +89,20 @@ describe('PrincipalResolver', () => {
     expect(caller).toMatchObject({ kind: 'portal-user', token: 'a.b.c', user: { subject: 'resident-1' } });
   });
 
-  it('Should read the admin role from client_roles', async () => {
+  it('Should resolve a console user the same with or without the Keycloak admin role (R5)', async () => {
     const withRole = await new PrincipalResolver(verifierReturning(consoleClaims(['admin'])), CLIENTS).resolve(
       request('Bearer t'),
     );
-    const withoutRole = await new PrincipalResolver(verifierReturning(consoleClaims(['viewer'])), CLIENTS).resolve(
+    const withoutRole = await new PrincipalResolver(verifierReturning(consoleClaims([])), CLIENTS).resolve(
       request('Bearer t'),
     );
-    expect(withRole).toMatchObject({ kind: 'console-user', isAdmin: true });
-    expect(withoutRole).toMatchObject({ kind: 'console-user', isAdmin: false });
+    for (const caller of [withRole, withoutRole]) {
+      expect(caller).toEqual({
+        kind: 'console-user',
+        user: expect.objectContaining({ subject: 'idir-1' }),
+        token: 't',
+      });
+    }
   });
 
   it('Should name a service account by its client id', async () => {
@@ -120,22 +125,6 @@ describe('PrincipalResolver', () => {
       CLIENTS,
     );
     await expect(unlabelledService.resolve(request('Bearer t'))).rejects.toBeInstanceOf(UnauthorizedException);
-  });
-
-  it('Should treat console roles as empty if console client id becomes undefined during resolution', async () => {
-    let reads = 0;
-    const dynamicClients: KeycloakClients = {
-      portal: 'sdg-portal',
-      get console() {
-        reads += 1;
-        return reads <= 2 ? 'sdg-console' : undefined;
-      },
-    };
-    const resolver = new PrincipalResolver(verifierReturning(consoleClaims(['admin'])), dynamicClients);
-    await expect(resolver.resolve(request('Bearer t'))).resolves.toMatchObject({
-      kind: 'console-user',
-      isAdmin: false,
-    });
   });
 
   it('Should verify once per request', async () => {
