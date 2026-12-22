@@ -4,7 +4,7 @@ import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it } from
 import { RoleAssignmentsService } from './authz/role-assignments.service.js';
 import { roleTuple } from './authz/roles.js';
 import { FakeAuthzClient } from './authz/testing/fake-authz.client.js';
-import { runGrantAdmin } from './commands/grant-admin.command.js';
+import { runGrantAdmin, USAGE } from './commands/grant-admin.command.js';
 import { createTestDatabase, type TestDatabase } from './testing/database.js';
 
 const ADA = '0b0e6a6e-0000-4000-8000-00000000000a';
@@ -136,5 +136,54 @@ describe('grant-admin', () => {
       `${BOB}\tshared@gov.bc.ca\tBob Builder\t2026-12-01T10:00:00.000Z\tno`,
       `${CARL}\tshared@gov.bc.ca\tCarl Clone\t2026-12-01T10:00:00.000Z\tno`,
     ]);
+  });
+
+  it('Should print the usage to stdout and exit 0 for --help, touching neither the database nor OpenFGA', async () => {
+    expect(await run('--help')).toBe(0);
+    expect(out).toEqual([USAGE]);
+    expect(err).toEqual([]);
+    expect(fga.calls).toEqual([]);
+  });
+
+  it('Should exit 2 with the problem and usage on stderr for an unknown flag', async () => {
+    expect(await run('--email', 'ada@gov.bc.ca', ...GRANT, '--force')).toBe(2);
+    expect(err.join('\n')).toContain("grant-admin: Unknown option '--force'");
+    expect(err.join('\n')).toContain('Usage:');
+    expect(out).toEqual([]);
+    expect(fga.calls).toEqual([]);
+  });
+
+  it('Should list admin as unknown and exit 1 when OpenFGA is unavailable', async () => {
+    fga.available = false;
+
+    expect(await run('--list')).toBe(1);
+    expect(out.slice(1).map((line) => line.split('\t').at(-1))).toEqual(['unknown', 'unknown', 'unknown']);
+    expect(err).toEqual(['grant-admin: OpenFGA is unavailable, so who holds admin is unknown']);
+  });
+
+  it('Should exit 1 and write nothing more when OpenFGA refuses the write, marking the row failed', async () => {
+    fga.queueWrites('refused');
+
+    expect(await run('--email', 'ada@gov.bc.ca', ...GRANT)).toBe(1);
+    expect(err.join('\n')).toContain('OpenFGA refused the write. The history row is marked failed');
+    expect(await rows()).toMatchObject([{ subjectPrincipalId: ADA, status: 'failed', actorKind: 'bootstrap' }]);
+    expect(fga.has(roleTuple('console-admin', ADA))).toBe(false);
+  });
+
+  it('Should exit 1 without writing when another console admin change stays in progress', async () => {
+    await database.db.insert(roleAssignmentEvents).values({
+      subjectPrincipalId: BOB,
+      relation: 'admin',
+      objectType: 'console',
+      objectId: 'sdg',
+      action: 'grant',
+      status: 'pending',
+      actorKind: 'system',
+    });
+
+    expect(await run('--email', 'ada@gov.bc.ca', ...GRANT)).toBe(1);
+    expect(err.join('\n')).toContain('Another console admin change is still in progress');
+    expect(await rows()).toMatchObject([{ subjectPrincipalId: BOB, status: 'pending' }]);
+    expect(fga.calls.filter(({ operation }) => operation === 'write')).toEqual([]);
   });
 });

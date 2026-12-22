@@ -101,5 +101,15 @@ describe('role assignment schema', () => {
         updatedAt: Date;
       }>();
     });
+
+    it('Should stamp updated_at with the time of each rewrite, not only the first insert', () => {
+      const updatedAt = columns.get('updated_at');
+      expect(updatedAt?.getSQLType()).toBe('timestamp with time zone');
+      expect(updatedAt).toMatchObject({ notNull: true, hasDefault: true });
+      const before = Date.now();
+      const stamped: unknown = updatedAt?.onUpdateFn?.();
+      if (!(stamped instanceof Date)) throw new Error('updated_at has no update time');
+      expect(stamped.getTime()).toBeGreaterThanOrEqual(before);
+    });
   });
 });

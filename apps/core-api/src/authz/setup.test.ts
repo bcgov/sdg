@@ -116,4 +116,23 @@ describe('runAuthzSetup', () => {
     );
     expect(refusing).toHaveBeenCalledTimes(1);
   });
+
+  it.each([
+    ['a network failure', () => Promise.reject(new TypeError('fetch failed')), 'fetch failed'],
+    ['a 429', () => Promise.resolve(Response.json({ code: 'rate_limited' }, { status: 429 })), 'answered HTTP 429'],
+  ])('Should wait out %s and then set up', async (_case, firstAnswer, logged) => {
+    const fga = fakeOpenfga();
+    const flaky = vi.fn<OpenfgaFetch>(fga.impl).mockImplementationOnce(firstAnswer);
+    const log = vi.fn<(message: string) => void>();
+
+    expect(await run(flaky, { waitMs: 10_000, log })).toBe('created');
+    expect(flaky).toHaveBeenCalledTimes(4);
+    expect(fga.calls.map(({ method, path }) => `${method} ${path}`)).toEqual([
+      'GET /stores',
+      'POST /stores',
+      'POST /stores/store-new/authorization-models',
+    ]);
+    expect(log).toHaveBeenCalledWith(expect.stringMatching(new RegExp(`^waiting for OpenFGA: .*${logged}`)));
+    expect(await storedRow()).toMatchObject([{ storeId: 'store-new', modelHash: model.hash }]);
+  });
 });
