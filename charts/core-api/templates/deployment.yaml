@@ -25,9 +25,10 @@ spec:
         {{- include "core-api.vaultAnnotations" . | nindent 8 }}
     spec:
       # Its one secret is OpenFGA's preshared key, which the Vault agent renders to /vault/secrets/core-api.env before
-      # any container starts; the agent authenticates with this service account's token.
+      # any other init container runs. The Vault role trusts this service account, but no container gets its token:
+      # only the agent mounts the projected vault-token volume (core-api.vaultAnnotations).
       serviceAccountName: {{ .Values.vault.serviceAccountName | required "vault.serviceAccountName is required" }}
-      automountServiceAccountToken: true
+      automountServiceAccountToken: false
       securityContext:
         {{- include "common.podSecurityContext" . | nindent 8 }}
       initContainers:
@@ -109,6 +110,13 @@ spec:
       volumes:
         - name: tmp
           emptyDir: {}
+        # The Vault agent's service account token (audience: the API server's default, as an automounted token has).
+        - name: vault-token
+          projected:
+            sources:
+              - serviceAccountToken:
+                  path: token
+                  expirationSeconds: 600
         {{- with include "common.postgresCaVolume" . }}
         {{- . | nindent 8 }}
         {{- end }}

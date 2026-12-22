@@ -11,10 +11,18 @@
 {{ "{{- end }}" }}
 {{- end -}}
 
+{{/*
+Pre-populate-only agent, run before the pod's own init containers (agent-init-first) because authz-setup reads the
+rendered file too. It authenticates with the projected token in the vault-token volume, which only the agent mounts
+(agent-service-account-token-volume-name), so the pod automounts none.
+*/}}
 {{- define "core-api.vaultAnnotations" -}}
 vault.hashicorp.com/agent-inject: 'true'
 vault.hashicorp.com/agent-pre-populate-only: 'true'
+vault.hashicorp.com/agent-init-first: 'true'
 vault.hashicorp.com/agent-inject-token: 'false'
+vault.hashicorp.com/agent-inject-containers: authz-setup,core-api
+vault.hashicorp.com/agent-service-account-token-volume-name: vault-token
 vault.hashicorp.com/agent-requests-cpu: {{ .Values.vault.agentResources.requests.cpu | quote }}
 vault.hashicorp.com/agent-requests-mem: {{ .Values.vault.agentResources.requests.memory | quote }}
 vault.hashicorp.com/agent-limits-cpu: {{ .Values.vault.agentResources.limits.cpu | quote }}

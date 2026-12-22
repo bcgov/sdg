@@ -31,9 +31,6 @@ tests:
             configMapRef:
               name: sdg-core-api
       - equal:
-          path: spec.template.spec.automountServiceAccountToken
-          value: true
-      - equal:
           path: spec.template.spec.serviceAccountName
           value: abc123-vault
       - equal:
@@ -58,6 +55,43 @@ tests:
       - matchRegex:
           path: spec.template.metadata.annotations["vault.hashicorp.com/agent-inject-template-core-api.env"]
           pattern: OPENFGA_PRESHARED_KEY='\{\{ index \.Data\.data "OPENFGA_PRESHARED_KEY" \}\}'
+
+  - it: runs the Vault agent before authz-setup, which reads the rendered file too
+    template: templates/deployment.yaml
+    asserts:
+      - equal:
+          path: spec.template.metadata.annotations["vault.hashicorp.com/agent-init-first"]
+          value: 'true'
+      - equal:
+          path: spec.template.metadata.annotations["vault.hashicorp.com/agent-inject-containers"]
+          value: authz-setup,core-api
+
+  - it: gives no container a service account token; only the Vault agent gets one, from a projected volume
+    template: templates/deployment.yaml
+    asserts:
+      - equal:
+          path: spec.template.spec.automountServiceAccountToken
+          value: false
+      - equal:
+          path: spec.template.metadata.annotations["vault.hashicorp.com/agent-service-account-token-volume-name"]
+          value: vault-token
+      - equal:
+          path: spec.template.metadata.annotations["vault.hashicorp.com/agent-inject-token"]
+          value: 'false'
+      - contains:
+          path: spec.template.spec.volumes
+          content:
+            name: vault-token
+            projected:
+              sources:
+                - serviceAccountToken:
+                    path: token
+                    expirationSeconds: 600
+      - notContains:
+          path: spec.template.spec.containers[0].volumeMounts
+          any: true
+          content:
+            name: vault-token
 
   - it: reads the key from vault.secretPath when set
     template: templates/deployment.yaml
@@ -183,9 +217,11 @@ tests:
             value: /etc/postgres-ca/ca.crt
       - notExists:
           path: spec.template.spec.initContainers[0].volumeMounts
-      - lengthEqual:
+      - notContains:
           path: spec.template.spec.volumes
-          count: 1
+          any: true
+          content:
+            name: postgres-ca
 
   - it: requests PR-level resources by default (KTD14)
     template: templates/deployment.yaml
