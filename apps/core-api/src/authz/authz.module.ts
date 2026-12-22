@@ -4,14 +4,15 @@ import { getDrizzleToken } from '@nestjs/drizzle';
 import type { Database } from '@repo/database';
 
 import type { Env } from '../config/env.js';
+import { AUTHZ_CLIENT } from './authz-client.token.js';
 import { OpenfgaClient, type AuthzClient, type OpenfgaFetch } from './openfga.client.js';
+import { RoleAssignmentsService } from './role-assignments.service.js';
 import { loadStoreIds, OPENFGA_STORE_IDS, type StoreIds } from './store-ids.js';
 
 /** Injection token for the fetch used to reach OpenFGA. Tests point it at a fake. */
 export const OPENFGA_FETCH: unique symbol = Symbol('OPENFGA_FETCH');
 
-/** Injection token for the `AuthzClient` (KTD5). The default test kit overrides it with an in-memory fake. */
-export const AUTHZ_CLIENT: unique symbol = Symbol('AUTHZ_CLIENT');
+export { AUTHZ_CLIENT };
 
 async function storeIdsAtStart(db: Database): Promise<StoreIds | null> {
   const ids = await loadStoreIds(db);
@@ -24,8 +25,8 @@ async function storeIdsAtStart(db: Database): Promise<StoreIds | null> {
 }
 
 /**
- * OpenFGA access: the store ids recorded by `authz-setup` (read once at start) and the tri-state client. Global, so
- * the guards and the role-assignment service can inject `AUTHZ_CLIENT`.
+ * OpenFGA access: the store ids recorded by `authz-setup` (read once at start), the tri-state client and the
+ * history-first `RoleAssignmentsService`. Global, so the guards, sign-in and the console routes can inject them.
  */
 @Global()
 @Module({
@@ -43,7 +44,8 @@ async function storeIdsAtStart(db: Database): Promise<StoreIds | null> {
           fetch: fetchImpl,
         }),
     },
+    RoleAssignmentsService,
   ],
-  exports: [AUTHZ_CLIENT],
+  exports: [AUTHZ_CLIENT, RoleAssignmentsService],
 })
 export class AuthzModule {}
