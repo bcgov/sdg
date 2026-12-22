@@ -5,15 +5,17 @@ import {
   faGauge,
   faGear,
   faKey,
+  faTableCellsLarge,
+  faUsers,
   faUserShield,
   type IconDefinition,
 } from '@repo/design-system/icons';
 
-/** A console destination: one of the signed-in pages. */
-export interface NavItem {
+/** A Platform page or one of the pages every signed-in person has. */
+export interface PageNavItem {
   readonly label: string;
   readonly to:
-    | '/'
+    | '/dashboard'
     | '/users'
     | '/settings'
     | '/settings/service-accounts'
@@ -23,22 +25,31 @@ export interface NavItem {
   readonly icon: IconDefinition;
 }
 
+/** A page inside one workspace (KTD19): its path names the workspace. */
+export interface WorkspaceNavItem {
+  readonly label: string;
+  readonly to: '/w/$workspaceId/overview' | '/w/$workspaceId/members' | '/w/$workspaceId/settings';
+  readonly params: { readonly workspaceId: string };
+  readonly icon: IconDefinition;
+}
+
+/** A console destination: one of the signed-in pages. */
+export type NavItem = PageNavItem | WorkspaceNavItem;
+
 /** A page under Settings, which the Settings page lists with its description. */
-export interface SettingsItem extends NavItem {
+export interface SettingsItem extends PageNavItem {
   readonly description: string;
 }
 
-/** The sidebar's Main navigation (R9). */
-export const MAIN_NAV: readonly NavItem[] = [
-  { label: 'Dashboard', to: '/', icon: faGauge },
+/** Platform mode's navigation (R25), for platform admins only (R11). */
+export const PLATFORM_NAV: readonly PageNavItem[] = [
+  { label: 'Dashboard', to: '/dashboard', icon: faGauge },
   { label: 'Users', to: '/users', icon: faUserShield },
+  { label: 'Settings', to: '/settings', icon: faGear },
 ];
 
-/** The sidebar's Secondary navigation, at its bottom (R10). */
-export const SECONDARY_NAV: readonly NavItem[] = [
-  { label: 'Settings', to: '/settings', icon: faGear },
-  { label: 'Get help', to: '/help', icon: faCircleQuestion },
-];
+/** The sidebar's Secondary navigation, at its bottom, in every mode. */
+export const SECONDARY_NAV: readonly PageNavItem[] = [{ label: 'Get help', to: '/help', icon: faCircleQuestion }];
 
 /** The pages under Settings: not in the sidebar, which marks Settings current on each of them. */
 export const SETTINGS_NAV: readonly SettingsItem[] = [
@@ -62,5 +73,49 @@ export const SETTINGS_NAV: readonly SettingsItem[] = [
   },
 ];
 
-/** Every destination: what the command palette searches (R14). */
-export const ALL_NAV: readonly NavItem[] = [...MAIN_NAV, ...SECONDARY_NAV, ...SETTINGS_NAV];
+/**
+ * A workspace's navigation (R27): Overview and Members for every member, and Settings only for those who can manage
+ * it. An archived workspace opened read-only has no Settings (KTD13).
+ */
+export function workspaceNav(workspaceId: string, canManage: boolean): readonly WorkspaceNavItem[] {
+  const params = { workspaceId };
+  const items: WorkspaceNavItem[] = [
+    { label: 'Overview', to: '/w/$workspaceId/overview', params, icon: faTableCellsLarge },
+    { label: 'Members', to: '/w/$workspaceId/members', params, icon: faUsers },
+  ];
+  if (canManage) items.push({ label: 'Settings', to: '/w/$workspaceId/settings', params, icon: faGear });
+  return items;
+}
+
+/**
+ * Which navigation the shell shows (KTD20): Platform for a platform admin outside `/w/`, a workspace's pages inside
+ * one, and none while `console/me/workspaces` hasn't answered or for staff outside a workspace.
+ */
+export type NavMode =
+  | { readonly mode: 'platform' }
+  | { readonly mode: 'workspace'; readonly workspaceId: string; readonly canManage: boolean }
+  | { readonly mode: 'none' };
+
+export interface ShellNav {
+  /** The Main navigation's heading: "Platform" or "Workspace"; none when there is no Main navigation. */
+  readonly mainLabel: 'Platform' | 'Workspace' | null;
+  readonly main: readonly NavItem[];
+  /** What the command palette searches: the sidebar's destinations, plus the Settings pages in Platform mode. */
+  readonly palette: readonly NavItem[];
+}
+
+export function navFor(state: NavMode): ShellNav {
+  if (state.mode === 'platform') {
+    return { mainLabel: 'Platform', main: PLATFORM_NAV, palette: [...PLATFORM_NAV, ...SECONDARY_NAV, ...SETTINGS_NAV] };
+  }
+  if (state.mode === 'workspace') {
+    const main = workspaceNav(state.workspaceId, state.canManage);
+    return { mainLabel: 'Workspace', main, palette: [...main, ...SECONDARY_NAV] };
+  }
+  return { mainLabel: null, main: [], palette: SECONDARY_NAV };
+}
+
+/** The item's path with its workspace filled in: unique among the items shown, so it keys lists and the palette. */
+export function hrefOf(item: NavItem): string {
+  return 'params' in item ? item.to.replace('$workspaceId', item.params.workspaceId) : item.to;
+}

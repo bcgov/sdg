@@ -1,0 +1,262 @@
+/* The workspace switcher (R23, R24): the sidebar's top-left trigger and its popover. Colours are BC design tokens only
+   (R30). The trigger is a bcgov Button, whose styles load later as adopted stylesheets, so its overrides carry an
+   attribute selector to outrank bcgov's two-class rules (as account-menu.module.css does). The sidebar's
+   `data-state` (expanded or the icon rail) and `data-mode` (Platform or a workspace) are plain attributes, so these
+   rules can read them. */
+
+.switcher > button[type] {
+  justify-content: flex-start;
+  gap: var(--layout-margin-small);
+  box-sizing: border-box;
+  width: 100%;
+  min-height: 3.25rem;
+  /* The 2rem tile's center sits on the nav icons' axis (sidebar.module.css). */
+  padding: var(--layout-padding-xsmall) var(--sidebar-image-inset, 0.25rem);
+  border: var(--layout-border-width-small) solid var(--surface-color-border-default);
+  color: var(--typography-color-primary);
+  text-align: start;
+}
+
+.switcher > button[type]:not([data-hovered]) {
+  background-color: var(--surface-color-background-white);
+}
+
+[data-state='collapsed'] .switcher > button[type] {
+  border-color: transparent;
+}
+
+[data-state='collapsed'] .switcher > button[type]:not([data-hovered]) {
+  background-color: transparent;
+}
+
+/* Collapsed, the text leaves the layout but stays in the trigger's accessible name; the tooltip shows the name. */
+[data-state='collapsed'] .label {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  margin: -1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+}
+
+.tile,
+.shieldTile {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  width: 2rem;
+  height: 2rem;
+  border-radius: var(--layout-border-radius-medium);
+  font: var(--typography-bold-small-body);
+}
+
+.tile {
+  background-color: var(--surface-color-primary-default);
+  color: var(--typography-color-primary-invert);
+}
+
+/* Platform's gold shield (R24): navy on gold, 7.3:1. */
+.shieldTile {
+  background-color: var(--theme-primary-gold);
+  color: var(--theme-primary-blue);
+}
+
+.triggerText {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  min-width: 0;
+}
+
+.triggerTitle,
+.rowName {
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+  font: var(--typography-bold-small-body);
+}
+
+.triggerSubtitle,
+.rowRole {
+  color: var(--typography-color-secondary);
+  font: var(--typography-regular-label);
+}
+
+.chevron {
+  flex: none;
+  color: var(--icons-color-secondary);
+}
+
+/* Platform mode's navy sidebar: invert text on the dark blue trigger. White on primary blue is 12.6:1, the secondary
+   invert 10.5:1; the hover is Blue 90 (white 8.1:1). */
+[data-mode='platform'] .switcher > button[type] {
+  border-color: var(--theme-blue-80);
+  color: var(--typography-color-primary-invert);
+}
+
+[data-mode='platform'] .switcher > button[type]:not([data-hovered]) {
+  background-color: var(--surface-color-background-dark-blue);
+}
+
+[data-mode='platform'] .switcher > button[type][data-hovered] {
+  background-color: var(--theme-blue-90);
+}
+
+[data-mode='platform'] .triggerSubtitle,
+[data-mode='platform'] .chevron {
+  color: var(--typography-color-secondary-invert);
+}
+
+.skeleton,
+.error {
+  display: flex;
+  align-items: center;
+  gap: var(--layout-margin-small);
+  min-height: 3.25rem;
+  padding: 0 var(--sidebar-image-inset, 0.25rem);
+  color: var(--typography-color-secondary);
+  font: var(--typography-regular-small-body);
+}
+
+[data-mode='platform'] .skeleton,
+[data-mode='platform'] .error {
+  color: var(--typography-color-secondary-invert);
+}
+
+.skeletonTile {
+  flex: none;
+  width: 2rem;
+  height: 2rem;
+  border-radius: var(--layout-border-radius-medium);
+  background-color: var(--surface-color-border-default);
+}
+
+.error > button[type] {
+  flex: none;
+}
+
+.icon {
+  width: 1rem;
+}
+
+/* The popover: a white surface whatever the sidebar's mode. */
+.popover {
+  box-sizing: border-box;
+  width: 19rem;
+  max-width: calc(100vw - 2 * var(--layout-margin-medium));
+  border: var(--layout-border-width-small) solid var(--surface-color-border-default);
+  border-radius: var(--layout-border-radius-large);
+  background-color: var(--surface-color-background-white);
+  box-shadow: var(--surface-shadow-medium);
+  color: var(--typography-color-primary);
+}
+
+.dialog {
+  display: flex;
+  flex-direction: column;
+  gap: var(--layout-margin-hair);
+  padding: var(--layout-padding-xsmall);
+  outline: none;
+}
+
+.platform,
+.row {
+  display: flex;
+  align-items: center;
+  gap: var(--layout-margin-small);
+  box-sizing: border-box;
+  width: 100%;
+  min-height: 2.75rem;
+  padding: var(--layout-padding-hair) var(--layout-padding-small);
+  border: 0;
+  border-radius: var(--layout-border-radius-medium);
+  background-color: transparent;
+  color: var(--typography-color-primary);
+  text-align: start;
+  cursor: pointer;
+}
+
+.platform .shieldTile,
+.row .tile {
+  width: 1.5rem;
+  height: 1.5rem;
+  font: var(--typography-bold-label);
+}
+
+.rowText {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+
+.row .rowName {
+  flex: 1;
+  font: var(--typography-regular-small-body);
+}
+
+.platform[data-hovered],
+.row[data-hovered],
+.row[data-focused] {
+  background-color: var(--surface-color-menus-hover);
+}
+
+.row[data-selected] {
+  background-color: var(--surface-color-background-light-blue);
+  box-shadow: inset 3px 0 0 var(--surface-color-primary-default);
+}
+
+.platform[data-focus-visible],
+.row[data-focus-visible] {
+  outline: var(--layout-border-width-medium) solid var(--surface-color-border-active);
+  outline-offset: calc(-1 * var(--layout-border-width-medium));
+}
+
+.divider {
+  width: 100%;
+  margin: var(--layout-margin-xsmall) 0;
+  border: 0;
+  border-block-start: var(--layout-border-width-small) solid var(--surface-color-border-default);
+}
+
+.search {
+  display: flex;
+  margin-block-end: var(--layout-margin-xsmall);
+}
+
+.input {
+  flex: 1;
+  min-width: 0;
+  min-height: 2.25rem;
+  padding: 0 var(--layout-padding-small);
+  border: var(--layout-border-width-small) solid var(--surface-color-border-medium);
+  border-radius: var(--layout-border-radius-medium);
+  background-color: var(--surface-color-forms-default);
+  color: var(--typography-color-primary);
+  font: var(--typography-regular-small-body);
+}
+
+.input::placeholder {
+  color: var(--typography-color-placeholder);
+}
+
+.input[data-focused] {
+  outline: var(--layout-border-width-medium) solid var(--surface-color-border-active);
+  outline-offset: var(--layout-margin-hair);
+}
+
+.list {
+  display: flex;
+  flex-direction: column;
+  gap: var(--layout-margin-hair);
+  max-height: 18rem;
+  overflow-y: auto;
+  outline: none;
+}
+
+.empty {
+  margin: 0;
+  padding: var(--layout-padding-small);
+  color: var(--typography-color-secondary);
+  font: var(--typography-regular-small-body);
+}

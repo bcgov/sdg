@@ -6,17 +6,32 @@ export const admin = { id: '0b6f8d0e-5c43-4a8e-9a43-2f1a3d9e7c11', name: 'Ada Lo
 
 const unauthorized = { status: 401, json: { statusCode: 401, message: 'Unauthorized' } };
 
+/** What `console/me/workspaces` answers (KTD20): by default a platform admin with no workspace yet. */
+export interface MockMyWorkspaces {
+  isPlatformAdmin: boolean;
+  workspaces: { id: string; name: string; role: string; viaPlatform: boolean; memberRole: string }[];
+}
+
+const PLATFORM_ADMIN: MockMyWorkspaces = { isPlatformAdmin: true, workspaces: [] };
+
 /**
  * Fakes console-api's /api/auth/me in the browser, so the mocked specs need no API or Keycloak, and the signed-in
- * shell's flag list (no flags on) so it never reaches for a console-api that isn't there. A spec routing
- * `/api/v1/shared/flags` itself afterwards takes precedence.
+ * shell's flag list (no flags on) and workspaces, so it never reaches for a console-api that isn't there. A spec
+ * routing `/api/v1/shared/flags` or `/api/v1/console/me/workspaces` itself afterwards takes precedence.
  */
-export async function mockSession(page: Page, signedIn: () => boolean): Promise<void> {
+export async function mockSession(
+  page: Page,
+  signedIn: () => boolean,
+  myWorkspaces: MockMyWorkspaces = PLATFORM_ADMIN,
+): Promise<void> {
   await page.route('**/api/auth/me', (route) =>
     signedIn() ? route.fulfill({ json: admin }) : route.fulfill(unauthorized),
   );
   await page.route('**/api/v1/shared/flags', (route) =>
     signedIn() ? route.fulfill({ json: {} }) : route.fulfill(unauthorized),
+  );
+  await page.route('**/api/v1/console/me/workspaces', (route) =>
+    signedIn() ? route.fulfill({ json: myWorkspaces }) : route.fulfill(unauthorized),
   );
 }
 

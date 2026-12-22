@@ -85,6 +85,24 @@ export function ExpandedSidebar({ children }: Readonly<{ children: ReactNode }>)
   return <SidebarContext value={value}>{children}</SidebarContext>;
 }
 
+/**
+ * Where the sidebar's own popovers (the workspace switcher) portal to: inside the mobile panel's dialog while the panel
+ * holds the sidebar, so the panel's focus containment and hide-outside, from bcgov's react-aria copy, count the popover
+ * as inside it (KTD7); undefined, the document body.
+ */
+const OverlayContainerContext = createContext<Element | undefined>(undefined);
+
+export function OverlayContainerProvider({
+  container,
+  children,
+}: Readonly<{ container: Element | undefined; children: ReactNode }>) {
+  return <OverlayContainerContext value={container}>{children}</OverlayContainerContext>;
+}
+
+export function useOverlayContainer(): Element | undefined {
+  return useContext(OverlayContainerContext);
+}
+
 export function useSidebar(): SidebarState {
   const state = useContext(SidebarContext);
   if (!state) throw new Error('useSidebar must be used inside SidebarProvider');

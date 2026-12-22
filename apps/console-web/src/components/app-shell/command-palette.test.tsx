@@ -4,6 +4,7 @@ import type { ReactNode } from 'react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
 import { fakeConsoleApi } from '../../test-support/fake-console-api';
+import { GRANTS, mine, workspaceRead } from '../../test-support/fake-workspaces';
 import { renderAt } from '../../test-support/render';
 import { renderMobileShell, renderShell } from '../../test-support/shell';
 
@@ -40,6 +41,20 @@ describe('the command palette (R8, R14)', () => {
       'Feature Flags',
       'Role History',
     ]);
+  });
+
+  it("inside a workspace lists only its pages and Get help for staff, and goes to the workspace's page (R11, KTD20)", async () => {
+    const user = userEvent.setup();
+    const api = fakeConsoleApi({
+      myWorkspaces: { isPlatformAdmin: false, workspaces: [mine(GRANTS, 'viewer')] },
+      workspaces: [workspaceRead(GRANTS)],
+    });
+    const { router, sidebar } = await renderShell(`/w/${GRANTS.id}/overview`, api);
+    await within(sidebar).findByRole('navigation', { name: 'Main' });
+    const dialog = await openFromSearch(user, sidebar);
+    expect(itemNames(dialog)).toEqual(['Overview', 'Members', 'Get help']);
+    await user.keyboard('memb{ArrowDown}{Enter}');
+    await waitFor(() => expect(router.state.location.pathname).toBe(`/w/${GRANTS.id}/members`));
   });
 
   it('filters as the administrator types, and says when nothing matches', async () => {
@@ -205,6 +220,7 @@ describe('the palette and the mobile panel never stack (KTD7)', () => {
       MenuItem: ({ children }: { children: ReactNode }) => <div>{children}</div>,
       useFilter: () => ({ contains: () => true }),
     }));
+    vi.doMock('./use-shell-state', () => ({ useShellState: () => ({ status: 'pending' }) }));
     const { CommandPalette } = await import('./command-palette');
     const onOpenChange = vi.fn<(isOpen: boolean) => void>();
     render(<CommandPalette isOpen={true} onOpenChange={onOpenChange} />);
@@ -213,6 +229,7 @@ describe('the palette and the mobile panel never stack (KTD7)', () => {
     expect(navigate).not.toHaveBeenCalled();
     vi.doUnmock('@tanstack/react-router');
     vi.doUnmock('react-aria-components');
+    vi.doUnmock('./use-shell-state');
     vi.resetModules();
   });
 });

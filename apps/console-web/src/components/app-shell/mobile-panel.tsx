@@ -1,11 +1,11 @@
 import { Dialog } from '@repo/design-system/components/dialog';
 import { Modal } from '@repo/design-system/components/modal';
 import { useLocation } from '@tanstack/react-router';
-import { type ReactNode, useCallback, useEffect, useRef } from 'react';
+import { type ReactNode, useCallback, useEffect, useRef, useState } from 'react';
 
 import { SHELL_OVERLAY_PROPS } from './shell-overlay';
 import { Sidebar } from './sidebar';
-import { ExpandedSidebar, useSidebar } from './sidebar-context';
+import { ExpandedSidebar, OverlayContainerProvider, useSidebar } from './sidebar-context';
 
 import styles from './mobile-panel.module.css';
 
@@ -26,12 +26,19 @@ interface PanelContentProps {
   readonly account: ReactNode;
 }
 
-/** The shared sidebar, always expanded. It unmounts only once the panel has finished closing, which `onClosed` reports. */
+/**
+ * The shared sidebar, always expanded. It unmounts only once the panel has finished closing, which `onClosed` reports.
+ * The switcher's popover portals into the panel's own container, so the panel counts it as inside (KTD7).
+ */
 function PanelContent({ onSearch, onClosed, account }: PanelContentProps) {
   useEffect(() => onClosed, [onClosed]);
+  const [container, setContainer] = useState<HTMLDivElement | null>(null);
   return (
     <ExpandedSidebar>
-      <Sidebar onSearch={onSearch} account={account} />
+      <OverlayContainerProvider container={container ?? undefined}>
+        <Sidebar onSearch={onSearch} account={account} />
+      </OverlayContainerProvider>
+      <div ref={setContainer} />
     </ExpandedSidebar>
   );
 }

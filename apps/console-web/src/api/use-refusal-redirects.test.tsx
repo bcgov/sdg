@@ -65,7 +65,7 @@ describe('a refusal for lacking console admin (AE6, KTD10)', () => {
 
   it('Should stay on the page with an in-place refusal for 403 platform-admin-required (R11)', async () => {
     const api = fakeConsoleApi();
-    const { router, queryClient } = renderAt('/');
+    const { router, queryClient } = renderAt('/dashboard');
     await screen.findByRole('heading', { level: 1, name: 'Dashboard' });
     const navigate = vi.spyOn(router, 'navigate');
     api.refuseNext('GET', '/api/v1/shared/flags', () =>
@@ -76,18 +76,18 @@ describe('a refusal for lacking console admin (AE6, KTD10)', () => {
       .catch((caught: unknown) => caught);
     expect(error).toMatchObject({ kind: 'forbidden', reason: 'platform-admin-required' });
     expect(navigate).not.toHaveBeenCalled();
-    expect(router.state.location.pathname).toBe('/');
+    expect(router.state.location.pathname).toBe('/dashboard');
   });
 
   it('Should stay on the page for any other 403 (forbidden)', async () => {
     const api = fakeConsoleApi();
-    const { router, queryClient } = renderAt('/');
+    const { router, queryClient } = renderAt('/dashboard');
     await screen.findByRole('heading', { level: 1, name: 'Dashboard' });
     api.refuseNext('GET', '/api/v1/shared/flags', () => nestError(403, 'No', 'Forbidden', 'self-revoke'));
     const error: unknown = await queryClient
       .fetchQuery({ queryKey: ['other-403'], queryFn: () => apiRequest('/api/v1/shared/flags'), retry: false })
       .catch((caught: unknown) => caught);
     expect(error).toMatchObject({ kind: 'forbidden', reason: 'self-revoke' });
-    expect(router.state.location.pathname).toBe('/');
+    expect(router.state.location.pathname).toBe('/dashboard');
   });
 });

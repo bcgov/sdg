@@ -21,25 +21,23 @@ const blocked = () => {
 const precedes = (a: Element, b: Element) => Boolean(a.compareDocumentPosition(b) & Node.DOCUMENT_POSITION_FOLLOWING);
 
 describe('the sidebar (R6, R7, R9, R10)', () => {
-  it('shows the SDG link, Search, the Main nav and the Secondary nav, in that order', async () => {
+  it('shows the workspace switcher, Search, the Main nav and the Secondary nav, in that order', async () => {
     const { sidebar } = await renderShell('/');
-    const brand = within(sidebar).getByRole('link', { name: 'SDG' });
+    const switcher = await within(sidebar).findByRole('button', { name: /^Switch workspace/ });
     const search = within(sidebar).getByRole('button', { name: 'Search' });
     const mainNav = within(sidebar).getByRole('navigation', { name: 'Main' });
     const secondaryNav = within(sidebar).getByRole('navigation', { name: 'Secondary' });
 
-    expect(brand).toHaveAttribute('href', '/');
-    expect(brand.querySelector('img')).toHaveAttribute('alt', '');
-    expect(linkNames(mainNav)).toEqual(['Dashboard', 'Users']);
+    expect(linkNames(mainNav)).toEqual(['Dashboard', 'Users', 'Settings']);
     expect(within(mainNav).getByRole('link', { name: 'Users' })).toHaveAttribute('href', '/users');
-    expect(linkNames(secondaryNav)).toEqual(['Settings', 'Get help']);
-    expect(within(secondaryNav).getByRole('link', { name: 'Settings' })).toHaveAttribute('href', '/settings');
-    expect(precedes(brand, search) && precedes(search, mainNav) && precedes(mainNav, secondaryNav)).toBe(true);
+    expect(within(mainNav).getByRole('link', { name: 'Settings' })).toHaveAttribute('href', '/settings');
+    expect(linkNames(secondaryNav)).toEqual(['Get help']);
+    expect(precedes(switcher, search) && precedes(search, mainNav) && precedes(mainNav, secondaryNav)).toBe(true);
   });
 
   it('marks the current page: on /users, Users and not Dashboard', async () => {
     const { sidebar } = await renderShell('/users');
-    expect(within(sidebar).getByRole('link', { name: 'Users' })).toHaveAttribute('aria-current', 'page');
+    expect(await within(sidebar).findByRole('link', { name: 'Users' })).toHaveAttribute('aria-current', 'page');
     expect(within(sidebar).getByRole('link', { name: 'Dashboard' })).not.toHaveAttribute('aria-current');
   });
 
@@ -47,7 +45,7 @@ describe('the sidebar (R6, R7, R9, R10)', () => {
     'marks Settings as the current page on %s, a page under it',
     async (path) => {
       const { sidebar } = await renderShell(path);
-      expect(within(sidebar).getByRole('link', { name: 'Settings' })).toHaveAttribute('aria-current', 'page');
+      expect(await within(sidebar).findByRole('link', { name: 'Settings' })).toHaveAttribute('aria-current', 'page');
       expect(within(sidebar).getByRole('link', { name: 'Dashboard' })).not.toHaveAttribute('aria-current');
       expect(within(sidebar).queryByRole('link', { name: 'Feature Flags' })).not.toBeInTheDocument();
     },
@@ -56,7 +54,7 @@ describe('the sidebar (R6, R7, R9, R10)', () => {
   it('navigates client-side: the route changes and the same shell stays mounted', async () => {
     const user = userEvent.setup();
     const { router, sidebar } = await renderShell('/');
-    await user.click(within(sidebar).getByRole('link', { name: 'Settings' }));
+    await user.click(await within(sidebar).findByRole('link', { name: 'Settings' }));
     expect(await screen.findByRole('heading', { level: 1, name: 'Settings' })).toBeInTheDocument();
     expect(router.state.location.pathname).toBe('/settings');
     expect(sidebar).toBeInTheDocument();
@@ -75,7 +73,7 @@ describe('the icon rail (R12, AE4)', () => {
   it('collapses from the toggle, keeps link names, and shows a tooltip on focus only while collapsed', async () => {
     const user = userEvent.setup();
     const { toggle, sidebar } = await renderShell('/');
-    const link = within(sidebar).getByRole('link', { name: 'Users' });
+    const link = await within(sidebar).findByRole('link', { name: 'Users' });
     expect(toggle).toHaveAccessibleName('Collapse sidebar');
     expect(toggle).toHaveAttribute('aria-expanded', 'true');
     await tabTo(user, link);
@@ -124,7 +122,7 @@ describe('the icon rail (R12, AE4)', () => {
     const user = userEvent.setup();
     const { toggle, sidebar } = await renderShell('/');
     expect(sidebar).toHaveAttribute('data-state', 'expanded');
-    expect(screen.getByRole('heading', { level: 1, name: 'Dashboard' })).toBeInTheDocument();
+    expect(await screen.findByRole('heading', { level: 1, name: 'Dashboard' })).toBeInTheDocument();
     await user.click(toggle);
     expect(sidebar).toHaveAttribute('data-state', 'collapsed');
   });

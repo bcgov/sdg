@@ -18,7 +18,7 @@ afterEach(() => {
 
 /** Renders the dashboard and waits for its own content, so the flags request has gone out. */
 async function renderDashboard(api: FakeConsoleApi) {
-  const rendered = renderAt('/');
+  const rendered = renderAt('/dashboard');
   expect(await screen.findByText('There is nothing on the dashboard yet.')).toBeInTheDocument();
   await waitFor(() => expect(api.callsTo('GET', FLAGS)).toHaveLength(1));
   return rendered;
@@ -32,7 +32,7 @@ async function expectPlainDashboard(router: ReturnType<typeof renderAt>['router'
   await settle();
   expect(screen.queryByText('Hello, world!')).toBeNull();
   expect(screen.queryByRole('alert')).toBeNull();
-  expect(router.state.location.pathname).toBe('/');
+  expect(router.state.location.pathname).toBe('/dashboard');
   expect(screen.getByRole('heading', { level: 1, name: 'Dashboard' })).toBeInTheDocument();
 }
 

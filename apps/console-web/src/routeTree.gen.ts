@@ -19,7 +19,9 @@ import { Route as ServiceClientsRouteImport } from './routes/service-clients'
 import { Route as AppIndexRouteImport } from './routes/_app/index'
 import { Route as AppSplatRouteImport } from './routes/_app/$'
 import { Route as AppAccountSettingsRouteImport } from './routes/_app/account-settings'
+import { Route as AppDashboardRouteImport } from './routes/_app/dashboard'
 import { Route as AppHelpRouteImport } from './routes/_app/help'
+import { Route as AppNoWorkspaceRouteImport } from './routes/_app/no-workspace'
 import { Route as AppUsersRouteImport } from './routes/_app/users'
 import { Route as FeatureFlagsKeyRouteImport } from './routes/feature-flags.$key'
 import { Route as AppPeoplePrincipalIdRouteImport } from './routes/_app/people.$principalId'
@@ -27,7 +29,11 @@ import { Route as AppSettingsIndexRouteImport } from './routes/_app/settings.ind
 import { Route as AppSettingsFeatureFlagsRouteImport } from './routes/_app/settings.feature-flags'
 import { Route as AppSettingsRoleHistoryRouteImport } from './routes/_app/settings.role-history'
 import { Route as AppSettingsServiceAccountsRouteImport } from './routes/_app/settings.service-accounts'
+import { Route as AppWWorkspaceIdRouteImport } from './routes/_app/w.$workspaceId'
 import { Route as AppSettingsFeatureFlagsKeyRouteImport } from './routes/_app/settings.feature-flags.$key'
+import { Route as AppWWorkspaceIdMembersRouteImport } from './routes/_app/w.$workspaceId.members'
+import { Route as AppWWorkspaceIdOverviewRouteImport } from './routes/_app/w.$workspaceId.overview'
+import { Route as AppWWorkspaceIdSettingsRouteImport } from './routes/_app/w.$workspaceId.settings'
 
 const AppRoute = AppRouteImport.update({
   id: '/_app',
@@ -78,9 +84,19 @@ const AppAccountSettingsRoute = AppAccountSettingsRouteImport.update({
   path: '/account-settings',
   getParentRoute: () => AppRoute,
 } as any)
+const AppDashboardRoute = AppDashboardRouteImport.update({
+  id: '/dashboard',
+  path: '/dashboard',
+  getParentRoute: () => AppRoute,
+} as any)
 const AppHelpRoute = AppHelpRouteImport.update({
   id: '/help',
   path: '/help',
+  getParentRoute: () => AppRoute,
+} as any)
+const AppNoWorkspaceRoute = AppNoWorkspaceRouteImport.update({
+  id: '/no-workspace',
+  path: '/no-workspace',
   getParentRoute: () => AppRoute,
 } as any)
 const AppUsersRoute = AppUsersRouteImport.update({
@@ -119,12 +135,32 @@ const AppSettingsServiceAccountsRoute =
     path: '/settings/service-accounts',
     getParentRoute: () => AppRoute,
   } as any)
+const AppWWorkspaceIdRoute = AppWWorkspaceIdRouteImport.update({
+  id: '/w/$workspaceId',
+  path: '/w/$workspaceId',
+  getParentRoute: () => AppRoute,
+} as any)
 const AppSettingsFeatureFlagsKeyRoute =
   AppSettingsFeatureFlagsKeyRouteImport.update({
     id: '/$key',
     path: '/$key',
     getParentRoute: () => AppSettingsFeatureFlagsRoute,
   } as any)
+const AppWWorkspaceIdMembersRoute = AppWWorkspaceIdMembersRouteImport.update({
+  id: '/members',
+  path: '/members',
+  getParentRoute: () => AppWWorkspaceIdRoute,
+} as any)
+const AppWWorkspaceIdOverviewRoute = AppWWorkspaceIdOverviewRouteImport.update({
+  id: '/overview',
+  path: '/overview',
+  getParentRoute: () => AppWWorkspaceIdRoute,
+} as any)
+const AppWWorkspaceIdSettingsRoute = AppWWorkspaceIdSettingsRouteImport.update({
+  id: '/settings',
+  path: '/settings',
+  getParentRoute: () => AppWWorkspaceIdRoute,
+} as any)
 
 export interface FileRoutesByFullPath {
   '/': typeof AppIndexRoute
@@ -136,15 +172,21 @@ export interface FileRoutesByFullPath {
   '/service-clients': typeof ServiceClientsRoute
   '/$': typeof AppSplatRoute
   '/account-settings': typeof AppAccountSettingsRoute
+  '/dashboard': typeof AppDashboardRoute
   '/help': typeof AppHelpRoute
+  '/no-workspace': typeof AppNoWorkspaceRoute
   '/users': typeof AppUsersRoute
   '/feature-flags/$key': typeof FeatureFlagsKeyRoute
   '/people/$principalId': typeof AppPeoplePrincipalIdRoute
   '/settings/feature-flags': typeof AppSettingsFeatureFlagsRouteWithChildren
   '/settings/role-history': typeof AppSettingsRoleHistoryRoute
   '/settings/service-accounts': typeof AppSettingsServiceAccountsRoute
+  '/w/$workspaceId': typeof AppWWorkspaceIdRouteWithChildren
   '/settings/': typeof AppSettingsIndexRoute
   '/settings/feature-flags/$key': typeof AppSettingsFeatureFlagsKeyRoute
+  '/w/$workspaceId/members': typeof AppWWorkspaceIdMembersRoute
+  '/w/$workspaceId/overview': typeof AppWWorkspaceIdOverviewRoute
+  '/w/$workspaceId/settings': typeof AppWWorkspaceIdSettingsRoute
 }
 export interface FileRoutesByTo {
   '/admins': typeof AdminsRoute
@@ -155,7 +197,9 @@ export interface FileRoutesByTo {
   '/service-clients': typeof ServiceClientsRoute
   '/$': typeof AppSplatRoute
   '/account-settings': typeof AppAccountSettingsRoute
+  '/dashboard': typeof AppDashboardRoute
   '/help': typeof AppHelpRoute
+  '/no-workspace': typeof AppNoWorkspaceRoute
   '/users': typeof AppUsersRoute
   '/feature-flags/$key': typeof FeatureFlagsKeyRoute
   '/': typeof AppIndexRoute
@@ -163,8 +207,12 @@ export interface FileRoutesByTo {
   '/settings/feature-flags': typeof AppSettingsFeatureFlagsRouteWithChildren
   '/settings/role-history': typeof AppSettingsRoleHistoryRoute
   '/settings/service-accounts': typeof AppSettingsServiceAccountsRoute
+  '/w/$workspaceId': typeof AppWWorkspaceIdRouteWithChildren
   '/settings': typeof AppSettingsIndexRoute
   '/settings/feature-flags/$key': typeof AppSettingsFeatureFlagsKeyRoute
+  '/w/$workspaceId/members': typeof AppWWorkspaceIdMembersRoute
+  '/w/$workspaceId/overview': typeof AppWWorkspaceIdOverviewRoute
+  '/w/$workspaceId/settings': typeof AppWWorkspaceIdSettingsRoute
 }
 export interface FileRoutesById {
   __root__: typeof rootRouteImport
@@ -177,7 +225,9 @@ export interface FileRoutesById {
   '/service-clients': typeof ServiceClientsRoute
   '/_app/$': typeof AppSplatRoute
   '/_app/account-settings': typeof AppAccountSettingsRoute
+  '/_app/dashboard': typeof AppDashboardRoute
   '/_app/help': typeof AppHelpRoute
+  '/_app/no-workspace': typeof AppNoWorkspaceRoute
   '/_app/users': typeof AppUsersRoute
   '/feature-flags/$key': typeof FeatureFlagsKeyRoute
   '/_app/': typeof AppIndexRoute
@@ -185,8 +235,12 @@ export interface FileRoutesById {
   '/_app/settings/feature-flags': typeof AppSettingsFeatureFlagsRouteWithChildren
   '/_app/settings/role-history': typeof AppSettingsRoleHistoryRoute
   '/_app/settings/service-accounts': typeof AppSettingsServiceAccountsRoute
+  '/_app/w/$workspaceId': typeof AppWWorkspaceIdRouteWithChildren
   '/_app/settings/': typeof AppSettingsIndexRoute
   '/_app/settings/feature-flags/$key': typeof AppSettingsFeatureFlagsKeyRoute
+  '/_app/w/$workspaceId/members': typeof AppWWorkspaceIdMembersRoute
+  '/_app/w/$workspaceId/overview': typeof AppWWorkspaceIdOverviewRoute
+  '/_app/w/$workspaceId/settings': typeof AppWWorkspaceIdSettingsRoute
 }
 export interface FileRouteTypes {
   fileRoutesByFullPath: FileRoutesByFullPath
@@ -200,15 +254,21 @@ export interface FileRouteTypes {
     | '/service-clients'
     | '/$'
     | '/account-settings'
+    | '/dashboard'
     | '/help'
+    | '/no-workspace'
     | '/users'
     | '/feature-flags/$key'
     | '/people/$principalId'
     | '/settings/feature-flags'
     | '/settings/role-history'
     | '/settings/service-accounts'
+    | '/w/$workspaceId'
     | '/settings/'
     | '/settings/feature-flags/$key'
+    | '/w/$workspaceId/members'
+    | '/w/$workspaceId/overview'
+    | '/w/$workspaceId/settings'
   fileRoutesByTo: FileRoutesByTo
   to:
     | '/admins'
@@ -219,7 +279,9 @@ export interface FileRouteTypes {
     | '/service-clients'
     | '/$'
     | '/account-settings'
+    | '/dashboard'
     | '/help'
+    | '/no-workspace'
     | '/users'
     | '/feature-flags/$key'
     | '/'
@@ -227,8 +289,12 @@ export interface FileRouteTypes {
     | '/settings/feature-flags'
     | '/settings/role-history'
     | '/settings/service-accounts'
+    | '/w/$workspaceId'
     | '/settings'
     | '/settings/feature-flags/$key'
+    | '/w/$workspaceId/members'
+    | '/w/$workspaceId/overview'
+    | '/w/$workspaceId/settings'
   id:
     | '__root__'
     | '/_app'
@@ -240,7 +306,9 @@ export interface FileRouteTypes {
     | '/service-clients'
     | '/_app/$'
     | '/_app/account-settings'
+    | '/_app/dashboard'
     | '/_app/help'
+    | '/_app/no-workspace'
     | '/_app/users'
     | '/feature-flags/$key'
     | '/_app/'
@@ -248,8 +316,12 @@ export interface FileRouteTypes {
     | '/_app/settings/feature-flags'
     | '/_app/settings/role-history'
     | '/_app/settings/service-accounts'
+    | '/_app/w/$workspaceId'
     | '/_app/settings/'
     | '/_app/settings/feature-flags/$key'
+    | '/_app/w/$workspaceId/members'
+    | '/_app/w/$workspaceId/overview'
+    | '/_app/w/$workspaceId/settings'
   fileRoutesById: FileRoutesById
 }
 export interface RootRouteChildren {
@@ -334,11 +406,25 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AppAccountSettingsRouteImport
       parentRoute: typeof AppRoute
     }
+    '/_app/dashboard': {
+      id: '/_app/dashboard'
+      path: '/dashboard'
+      fullPath: '/dashboard'
+      preLoaderRoute: typeof AppDashboardRouteImport
+      parentRoute: typeof AppRoute
+    }
     '/_app/help': {
       id: '/_app/help'
       path: '/help'
       fullPath: '/help'
       preLoaderRoute: typeof AppHelpRouteImport
+      parentRoute: typeof AppRoute
+    }
+    '/_app/no-workspace': {
+      id: '/_app/no-workspace'
+      path: '/no-workspace'
+      fullPath: '/no-workspace'
+      preLoaderRoute: typeof AppNoWorkspaceRouteImport
       parentRoute: typeof AppRoute
     }
     '/_app/users': {
@@ -390,12 +476,40 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AppSettingsServiceAccountsRouteImport
       parentRoute: typeof AppRoute
     }
+    '/_app/w/$workspaceId': {
+      id: '/_app/w/$workspaceId'
+      path: '/w/$workspaceId'
+      fullPath: '/w/$workspaceId'
+      preLoaderRoute: typeof AppWWorkspaceIdRouteImport
+      parentRoute: typeof AppRoute
+    }
     '/_app/settings/feature-flags/$key': {
       id: '/_app/settings/feature-flags/$key'
       path: '/$key'
       fullPath: '/settings/feature-flags/$key'
       preLoaderRoute: typeof AppSettingsFeatureFlagsKeyRouteImport
       parentRoute: typeof AppSettingsFeatureFlagsRoute
+    }
+    '/_app/w/$workspaceId/members': {
+      id: '/_app/w/$workspaceId/members'
+      path: '/members'
+      fullPath: '/w/$workspaceId/members'
+      preLoaderRoute: typeof AppWWorkspaceIdMembersRouteImport
+      parentRoute: typeof AppWWorkspaceIdRoute
+    }
+    '/_app/w/$workspaceId/overview': {
+      id: '/_app/w/$workspaceId/overview'
+      path: '/overview'
+      fullPath: '/w/$workspaceId/overview'
+      preLoaderRoute: typeof AppWWorkspaceIdOverviewRouteImport
+      parentRoute: typeof AppWWorkspaceIdRoute
+    }
+    '/_app/w/$workspaceId/settings': {
+      id: '/_app/w/$workspaceId/settings'
+      path: '/settings'
+      fullPath: '/w/$workspaceId/settings'
+      preLoaderRoute: typeof AppWWorkspaceIdSettingsRouteImport
+      parentRoute: typeof AppWWorkspaceIdRoute
     }
   }
 }
@@ -414,29 +528,51 @@ const AppSettingsFeatureFlagsRouteWithChildren =
     AppSettingsFeatureFlagsRouteChildren,
   )
 
+interface AppWWorkspaceIdRouteChildren {
+  AppWWorkspaceIdMembersRoute: typeof AppWWorkspaceIdMembersRoute
+  AppWWorkspaceIdOverviewRoute: typeof AppWWorkspaceIdOverviewRoute
+  AppWWorkspaceIdSettingsRoute: typeof AppWWorkspaceIdSettingsRoute
+}
+
+const AppWWorkspaceIdRouteChildren: AppWWorkspaceIdRouteChildren = {
+  AppWWorkspaceIdMembersRoute: AppWWorkspaceIdMembersRoute,
+  AppWWorkspaceIdOverviewRoute: AppWWorkspaceIdOverviewRoute,
+  AppWWorkspaceIdSettingsRoute: AppWWorkspaceIdSettingsRoute,
+}
+
+const AppWWorkspaceIdRouteWithChildren = AppWWorkspaceIdRoute._addFileChildren(
+  AppWWorkspaceIdRouteChildren,
+)
+
 interface AppRouteChildren {
   AppSplatRoute: typeof AppSplatRoute
   AppAccountSettingsRoute: typeof AppAccountSettingsRoute
+  AppDashboardRoute: typeof AppDashboardRoute
   AppHelpRoute: typeof AppHelpRoute
+  AppNoWorkspaceRoute: typeof AppNoWorkspaceRoute
   AppUsersRoute: typeof AppUsersRoute
   AppIndexRoute: typeof AppIndexRoute
   AppPeoplePrincipalIdRoute: typeof AppPeoplePrincipalIdRoute
   AppSettingsFeatureFlagsRoute: typeof AppSettingsFeatureFlagsRouteWithChildren
   AppSettingsRoleHistoryRoute: typeof AppSettingsRoleHistoryRoute
   AppSettingsServiceAccountsRoute: typeof AppSettingsServiceAccountsRoute
+  AppWWorkspaceIdRoute: typeof AppWWorkspaceIdRouteWithChildren
   AppSettingsIndexRoute: typeof AppSettingsIndexRoute
 }
 
 const AppRouteChildren: AppRouteChildren = {
   AppSplatRoute: AppSplatRoute,
   AppAccountSettingsRoute: AppAccountSettingsRoute,
+  AppDashboardRoute: AppDashboardRoute,
   AppHelpRoute: AppHelpRoute,
+  AppNoWorkspaceRoute: AppNoWorkspaceRoute,
   AppUsersRoute: AppUsersRoute,
   AppIndexRoute: AppIndexRoute,
   AppPeoplePrincipalIdRoute: AppPeoplePrincipalIdRoute,
   AppSettingsFeatureFlagsRoute: AppSettingsFeatureFlagsRouteWithChildren,
   AppSettingsRoleHistoryRoute: AppSettingsRoleHistoryRoute,
   AppSettingsServiceAccountsRoute: AppSettingsServiceAccountsRoute,
+  AppWWorkspaceIdRoute: AppWWorkspaceIdRouteWithChildren,
   AppSettingsIndexRoute: AppSettingsIndexRoute,
 }
 

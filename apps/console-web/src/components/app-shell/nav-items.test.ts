@@ -1,0 +1,52 @@
+import { describe, expect, it } from 'vitest';
+
+import { hrefOf, navFor } from './nav-items';
+
+const WORKSPACE = '7f6d3c1e-2a4b-4c8d-9e0f-1a2b3c4d5e6f';
+const labels = (items: readonly { label: string }[]) => items.map((item) => item.label);
+
+describe('the shell navigation (KTD20)', () => {
+  it('in Platform mode lists Dashboard, Users and Settings, and the palette adds Get help and the Settings pages (R25)', () => {
+    const nav = navFor({ mode: 'platform' });
+    expect(nav.mainLabel).toBe('Platform');
+    expect(labels(nav.main)).toEqual(['Dashboard', 'Users', 'Settings']);
+    expect(labels(nav.palette)).toEqual([
+      'Dashboard',
+      'Users',
+      'Settings',
+      'Get help',
+      'Service Accounts',
+      'Feature Flags',
+      'Role History',
+    ]);
+  });
+
+  it('in a workspace lists its Overview and Members, and Settings only for those who can manage it (R27)', () => {
+    const viewer = navFor({ mode: 'workspace', workspaceId: WORKSPACE, canManage: false });
+    expect(viewer.mainLabel).toBe('Workspace');
+    expect(labels(viewer.main)).toEqual(['Overview', 'Members']);
+    expect(viewer.main.map(hrefOf)).toEqual([`/w/${WORKSPACE}/overview`, `/w/${WORKSPACE}/members`]);
+    expect(labels(viewer.palette)).toEqual(['Overview', 'Members', 'Get help']);
+
+    const admin = navFor({ mode: 'workspace', workspaceId: WORKSPACE, canManage: true });
+    expect(labels(admin.main)).toEqual(['Overview', 'Members', 'Settings']);
+    expect(hrefOf(admin.main[2]!)).toBe(`/w/${WORKSPACE}/settings`);
+  });
+
+  it('never lists a Platform page outside Platform mode (R11)', () => {
+    const platformPaths = new Set(navFor({ mode: 'platform' }).main.map(hrefOf));
+    for (const nav of [
+      navFor({ mode: 'none' }),
+      navFor({ mode: 'workspace', workspaceId: WORKSPACE, canManage: true }),
+    ]) {
+      expect(nav.palette.map(hrefOf).filter((href) => platformPaths.has(href) || href.startsWith('/settings'))).toEqual(
+        [],
+      );
+    }
+    expect(navFor({ mode: 'none' })).toEqual({
+      mainLabel: null,
+      main: [],
+      palette: [expect.objectContaining({ label: 'Get help' })],
+    });
+  });
+});

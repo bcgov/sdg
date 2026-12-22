@@ -2,9 +2,11 @@ import { Button } from '@repo/design-system/components/button';
 import { faMagnifyingGlass, FontAwesomeIcon } from '@repo/design-system/icons';
 import type { ReactNode } from 'react';
 
-import { MAIN_NAV, SECONDARY_NAV } from './nav-items';
+import { SECONDARY_NAV } from './nav-items';
 import { useSidebar } from './sidebar-context';
-import { RailTooltip, SidebarLink, SidebarNav } from './sidebar-nav';
+import { RailTooltip, SidebarNav } from './sidebar-nav';
+import { useShellState } from './use-shell-state';
+import { WorkspaceSwitcher } from './workspace-switcher';
 
 import styles from './sidebar.module.css';
 
@@ -13,16 +15,6 @@ export const SIDEBAR_ID = 'app-sidebar';
 
 /** The command palette's shortcut as the platform writes it (R8). */
 const SEARCH_HINT = /Mac|iPhone|iPad/.test(navigator.userAgent) ? '⌘K' : 'Ctrl K';
-
-/** The emblem and "SDG", linking to the Dashboard (R7); collapsed, only the emblem shows. */
-function SidebarBrand() {
-  return (
-    <SidebarLink to="/" className={styles.brand}>
-      <img className={styles.emblem} src="/favicon.svg" alt="" width={32} height={32} />
-      <span className={styles.label}>SDG</span>
-    </SidebarLink>
-  );
-}
 
 function SearchButton({ onPress }: Readonly<{ onPress: (() => void) | undefined }>) {
   const { expanded } = useSidebar();
@@ -51,17 +43,22 @@ interface SidebarProps {
 }
 
 /**
- * The sidebar (R6–R10, R12): brand, Search, Main nav, then Secondary nav and the account button at the bottom.
- * Expanded or collapsed to an icon rail is `data-state`, which the CSS module styles (KTD6). Wide, it sits beside the
- * main area; narrow, the mobile panel holds it, always expanded (R13).
+ * The sidebar (R6–R10, R12, R23–R25): the workspace switcher, Search, the Main nav for the current mode, then the
+ * Secondary nav and the account button at the bottom. Expanded or collapsed to an icon rail is `data-state`, and
+ * Platform or a workspace is `data-mode` (navy in Platform, R24), both styled by the CSS modules (KTD6). The Main nav
+ * waits for `console/me/workspaces` (KTD20). Wide, it sits beside the main area; narrow, the mobile panel holds it,
+ * always expanded (R13).
  */
 export function Sidebar({ onSearch, account }: SidebarProps) {
   const { expanded } = useSidebar();
+  const shell = useShellState();
+  const nav = shell.status === 'ready' ? shell.nav : null;
+  const mode = shell.status === 'ready' ? shell.mode.mode : 'none';
   return (
-    <div id={SIDEBAR_ID} className={styles.sidebar} data-state={expanded ? 'expanded' : 'collapsed'}>
-      <SidebarBrand />
+    <div id={SIDEBAR_ID} className={styles.sidebar} data-state={expanded ? 'expanded' : 'collapsed'} data-mode={mode}>
+      <WorkspaceSwitcher />
       <SearchButton onPress={onSearch} />
-      <SidebarNav label="Main" items={MAIN_NAV} />
+      {nav?.mainLabel ? <SidebarNav label="Main" heading={nav.mainLabel} items={nav.main} /> : null}
       <div className={styles.bottom}>
         <SidebarNav label="Secondary" items={SECONDARY_NAV} />
         {account}

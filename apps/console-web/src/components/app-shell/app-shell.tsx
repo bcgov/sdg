@@ -9,6 +9,7 @@ import { SHELL_OVERLAY } from './shell-overlay';
 import { Sidebar } from './sidebar';
 import { SidebarProvider, useSidebar } from './sidebar-context';
 import { SIDEBAR_TOGGLE_ID, TopBar } from './top-bar';
+import { useShellQuerySync } from './use-shell-state';
 
 import styles from './app-shell.module.css';
 
@@ -136,6 +137,7 @@ function useSessionEndedRedirect(): void {
 
 export function AppShell() {
   useSessionEndedRedirect();
+  useShellQuerySync();
   return (
     <SidebarProvider>
       <ShellLayout />
