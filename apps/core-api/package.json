@@ -22,6 +22,7 @@
     "@nestjs/platform-express": "catalog:",
     "@nestjs/swagger": "catalog:",
     "@nestjs/terminus": "catalog:",
+    "@openfga/syntax-transformer": "catalog:",
     "@repo/auth": "workspace:*",
     "@repo/database": "workspace:*",
     "@repo/server-core": "workspace:*",

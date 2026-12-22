@@ -43,6 +43,8 @@ export async function createTestApp(options: TestAppOptions = {}): Promise<TestA
     KEYCLOAK_ISSUER_URL: idp.issuer,
     PORTAL_CLIENT_ID,
     CONSOLE_CLIENT_ID,
+    OPENFGA_API_URL: 'http://openfga.test:8080',
+    OPENFGA_PRESHARED_KEY: 'test-key',
     ...options.env,
   };
   for (const [key, value] of Object.entries(env)) vi.stubEnv(key, value);
