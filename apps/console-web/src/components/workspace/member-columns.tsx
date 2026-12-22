@@ -6,13 +6,13 @@ import { useCallback, useMemo } from 'react';
 import type { Key } from 'react-aria-components';
 
 import type { Member } from '../../api/members';
-import { WORKSPACE_ROLES, type WorkspaceRole } from '../../api/workspaces';
-import { PENDING_LABELS, ROLE_LABELS } from './member-feedback';
+import { WORKSPACE_ROLE_LABELS, WORKSPACE_ROLES, type WorkspaceRole } from '../../api/workspaces';
+import { PENDING_LABELS } from './member-feedback';
 
 /** What the columns need from the page: who may change rows, the sole admin, and the actions. */
 export interface MemberColumnsContext {
   readonly canManage: boolean;
-  /** The workspace's only active admin, whose controls are off (R21); null when it has several. */
+  /** The workspace's only active admin, whose controls are off; null when it has several. */
   readonly soleAdminId: string | null;
   /** The id of the visible text that explains why, which the disabled controls point to. */
   readonly soleAdminNoteId: string;
@@ -23,11 +23,11 @@ export interface MemberColumnsContext {
   readonly onRemove: (member: Member) => void;
 }
 
-const ROLE_ITEMS = WORKSPACE_ROLES.map((role) => ({ id: role, label: ROLE_LABELS[role] }));
+const ROLE_ITEMS = WORKSPACE_ROLES.map((role) => ({ id: role, label: WORKSPACE_ROLE_LABELS[role] }));
 
 const isRole = (key: Key | null): key is WorkspaceRole => WORKSPACE_ROLES.some((role) => role === key);
 
-/** A row's controls are off for the sole admin (R21), and while the row's removal is pending (R4). */
+/** A row's controls are off for the sole admin, and while the row's removal is pending. */
 function isLocked(member: Member, context: MemberColumnsContext): boolean {
   return member.principalId === context.soleAdminId || member.pending === 'removal';
 }
@@ -40,7 +40,7 @@ function RoleCell({ member, context }: Readonly<{ member: Member; context: Membe
     },
     [chosen, member, onChangeRole],
   );
-  if (!context.canManage) return <>{ROLE_LABELS[member.role]}</>;
+  if (!context.canManage) return <>{WORKSPACE_ROLE_LABELS[member.role]}</>;
   return (
     <Select
       aria-label={`Role for ${member.displayName}`}
@@ -97,7 +97,7 @@ function RemoveCell({ member, context }: Readonly<{ member: Member; context: Mem
 
 const column = dataTableColumnHelper<Member>();
 
-/** Name (the row header), email, role and state; admins also get the role Select and Remove (R18). */
+/** Name (the row header), email, role and state; admins also get the role Select and Remove. */
 export function memberColumns(context: MemberColumnsContext) {
   const columns = [
     column.accessor('displayName', { id: 'name', header: 'Name' }),

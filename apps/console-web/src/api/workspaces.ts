@@ -6,9 +6,15 @@ import { expectShape, isCount, isNullableString, isObject, isString, oneOf } fro
 export const WORKSPACE_ROLES = ['admin', 'editor', 'viewer'] as const;
 export type WorkspaceRole = (typeof WORKSPACE_ROLES)[number];
 
+export const WORKSPACE_ROLE_LABELS: Readonly<Record<WorkspaceRole, string>> = {
+  admin: 'Admin',
+  editor: 'Editor',
+  viewer: 'Viewer',
+};
+
 /**
- * One of the caller's active workspaces (R23): `role` is their effective role, `admin` with `viaPlatform` when a
- * console admin acts through R19 whatever they hold, and `memberRole` is the role they hold themselves.
+ * One of the caller's active workspaces: `role` is their effective role, `admin` with `viaPlatform` when a
+ * console admin acts through the platform whatever they hold, and `memberRole` is the role they hold themselves.
  */
 export interface MyWorkspace {
   readonly id: string;
@@ -18,7 +24,7 @@ export interface MyWorkspace {
   readonly memberRole: WorkspaceRole;
 }
 
-/** The shell's one query (KTD20): platform admin or not, and the caller's active workspaces, by name. */
+/** The shell's one query: platform admin or not, and the caller's active workspaces, by name. */
 export interface MyWorkspaces {
   readonly isPlatformAdmin: boolean;
   readonly workspaces: readonly MyWorkspace[];
@@ -30,8 +36,8 @@ export interface WorkspacePerson {
 }
 
 /**
- * A workspace as core-api reads it (R13, R26). `readOnly`: archived and opened by a platform admin, so Restore is the
- * only action (R15, KTD13). `sync` is `pending` until OpenFGA matches its status.
+ * A workspace as core-api reads it. `readOnly`: archived and opened by a platform admin, so Restore is the
+ * only action. `sync` is `pending` until OpenFGA matches its status.
  */
 export interface Workspace {
   readonly id: string;
@@ -50,7 +56,7 @@ export interface Workspace {
 export const MY_WORKSPACES_PATH = '/api/v1/console/me/workspaces';
 export const WORKSPACES_PATH = '/api/v1/console/workspaces';
 
-/** core-api's in-place refusals on a workspace route (R31, KTD13). */
+/** core-api's in-place refusals on a workspace route. */
 export const WORKSPACE_REFUSALS = [
   'workspace-archived',
   'workspace-not-member',
@@ -75,7 +81,7 @@ const isMyWorkspaces = (value: unknown): value is MyWorkspaces =>
 const isPerson = (value: unknown): value is WorkspacePerson =>
   isObject(value) && isString(value['principalId']) && isNullableString(value['displayName']);
 
-/** A workspace as core-api answers every workspace read and change (R13, R26). */
+/** A workspace as core-api answers every workspace read and change. */
 export const isWorkspace = (value: unknown): value is Workspace =>
   isObject(value) &&
   isString(value['id']) &&
@@ -106,7 +112,7 @@ export async function restoreWorkspace(workspaceId: string): Promise<Workspace> 
 }
 
 /**
- * A change to a workspace's name, description or both (R14, R27); a blank or null description clears it. 409
+ * A change to a workspace's name, description or both; a blank or null description clears it. 409
  * `name-taken` for a used name.
  */
 export interface WorkspaceEdit {
@@ -122,7 +128,7 @@ export const myWorkspacesQueryKey = ['console', 'me', 'workspaces'] as const;
 export const workspaceQueryKey = (workspaceId: string) => ['console', 'workspaces', workspaceId] as const;
 
 /**
- * The shell refetches this on every navigation (KTD20), so a role change shows on the next page; the previous answer
+ * The shell refetches this on every navigation, so a role change shows on the next page; the previous answer
  * stays on screen until the new one lands.
  */
 export const myWorkspacesQueryOptions = queryOptions({

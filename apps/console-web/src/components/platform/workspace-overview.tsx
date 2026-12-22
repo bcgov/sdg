@@ -4,7 +4,7 @@ import { adminNames, personName, STATUS_LABELS } from './labels';
 
 import styles from './platform.module.css';
 
-/** The workspace's facts (R13, R26): description, status, admins, member count, and who created it and when. */
+/** The workspace's facts: description, status, admins, member count, and who created it and when. */
 export function WorkspaceOverview({ workspace }: Readonly<{ workspace: Workspace }>) {
   return (
     <div className={styles.tabPanel}>

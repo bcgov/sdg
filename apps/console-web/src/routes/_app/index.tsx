@@ -6,7 +6,7 @@ import { myWorkspacesQueryOptions } from '../../api/workspaces';
 import { loadFailureNotice, NoticeAlert } from '../../components/service-clients/notice';
 import { landingFor, readLastWorkspace } from '../../landing';
 
-/** `/` resolves the landing (KTD19) once `console/me/workspaces` has answered (KTD20); it has no page of its own. */
+/** `/` resolves the landing once `console/me/workspaces` has answered; it has no page of its own. */
 export const Route = createFileRoute('/_app/')({
   component: Landing,
 });
@@ -22,7 +22,7 @@ function Landing() {
       void navigate({ to: landing.kind === 'dashboard' ? '/dashboard' : '/no-workspace', replace: true });
     }
   }, [landing, navigate]);
-  // Never the "ask to be added" page on a failure: an in-place retry (KTD20).
+  // Never the "ask to be added" page on a failure: an in-place retry.
   const notice = useMemo(
     () => (error ? loadFailureNotice(error, 'Your workspaces', () => void refetch()) : null),
     [error, refetch],

@@ -29,7 +29,7 @@ interface CommandPaletteProps {
   readonly onOpenChange: (isOpen: boolean) => void;
 }
 
-/** The palette's destinations come from the shell's mode (KTD20): Platform pages never show for staff (R11). */
+/** The palette's destinations come from the shell's mode: Platform pages never show for staff. */
 function usePaletteItems(): readonly NavItem[] {
   const shell = useShellState();
   return shell.status === 'ready' ? shell.nav.palette : SECONDARY_NAV;

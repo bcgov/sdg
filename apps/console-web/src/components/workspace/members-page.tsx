@@ -5,9 +5,9 @@ import { useCallback, useId, useMemo, useState } from 'react';
 
 import type { Member } from '../../api/members';
 import type { WorkspacePerson } from '../../api/workspaces';
+import { ConfirmDialog } from '../confirm-dialog';
 import { NoticeAlert } from '../service-clients/notice';
 import { AddMemberDialog } from './add-member-dialog';
-import { ConfirmDialog } from './confirm-dialog';
 import { LeaveDialog } from './leave-dialog';
 import type { MemberColumnsContext } from './member-columns';
 import { LAST_ADMIN_EXPLANATION, type MemberStatus } from './member-feedback';
@@ -17,7 +17,7 @@ import { type WorkspaceAccess, useWorkspaceAccess } from './use-workspace-access
 
 import styles from './workspace.module.css';
 
-/** The workspace's only active admin, whose role, removal and leaving core-api refuses (R21); null with several. */
+/** The workspace's only active admin, whose role, removal and leaving core-api refuses; null with several. */
 const soleAdminOf = (admins: readonly WorkspacePerson[]) => (admins.length === 1 ? admins[0]! : null);
 
 type Dialog = { kind: 'add' } | { kind: 'leave' } | { kind: 'remove'; member: Member } | null;
@@ -29,7 +29,7 @@ interface HeaderProps {
   readonly onOpen: (dialog: Dialog) => void;
 }
 
-/** Why the last admin's controls are off (R21, AE3), and the page's actions: Leave for members, Add for admins. */
+/** Why the last admin's controls are off, and the page's actions: Leave for members, Add for admins. */
 function MembersHeader({ access, soleAdmin, noteId, onOpen }: HeaderProps) {
   const { canManage, member, callerId } = access;
   const isSoleAdmin = soleAdmin?.principalId === callerId;
@@ -122,7 +122,7 @@ function MembersDialogs({ access, dialog, onClose, actions }: DialogsProps) {
 }
 
 /**
- * The Members page (R17–R21, R27, R32): everyone in the workspace with their role and any pending state. Admins add
+ * The Members page: everyone in the workspace with their role and any pending state. Admins add
  * members, change roles and remove; any member can leave. The last admin's controls are off, with the reason shown.
  */
 function MembersView({ access }: Readonly<{ access: WorkspaceAccess }>) {

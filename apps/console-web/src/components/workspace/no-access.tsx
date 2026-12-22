@@ -8,7 +8,7 @@ import { myWorkspacesQueryOptions, WORKSPACE_REFUSALS, type WorkspaceRefusal } f
 import { landingFor, readLastWorkspace } from '../../landing';
 import { Link } from '../link';
 
-/** Why a workspace page was refused (R31): one of core-api's workspace refusals, or no such workspace. */
+/** Why a workspace page was refused: one of core-api's workspace refusals, or no such workspace. */
 export type NoAccessReason = WorkspaceRefusal | 'not-found';
 
 const isWorkspaceRefusal = (reason: string | undefined): reason is WorkspaceRefusal =>
@@ -64,7 +64,7 @@ interface NoAccessProps {
 }
 
 /**
- * The "no access to this workspace" page (R31), shown in place of a workspace page core-api refused: it names why
+ * The "no access to this workspace" page, shown in place of a workspace page core-api refused: it names why
  * (archived, removed, or a role that no longer allows the page) and links to the caller's next workspace.
  */
 export function NoAccess({ reason, workspaceId }: NoAccessProps) {

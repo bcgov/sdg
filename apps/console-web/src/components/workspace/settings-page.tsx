@@ -3,7 +3,7 @@ import { Form } from '@repo/design-system/components/form';
 import { InlineAlert } from '@repo/design-system/components/inline-alert';
 import { TextArea } from '@repo/design-system/components/text-area';
 import { TextField } from '@repo/design-system/components/text-field';
-import { useMutation, useQueryClient } from '@tanstack/react-query';
+import { type QueryClient, useMutation, useQueryClient } from '@tanstack/react-query';
 import { type SyntheticEvent, useCallback, useState } from 'react';
 
 import { ApiError } from '../../api/http';
@@ -14,7 +14,7 @@ import { useWorkspaceAccess } from './use-workspace-access';
 
 import styles from './workspace.module.css';
 
-/** core-api's limits on a workspace's name and description (R13). */
+/** core-api's limits on a workspace's name and description. */
 export const NAME_MAX = 100;
 export const DESCRIPTION_MAX = 500;
 
@@ -23,6 +23,8 @@ interface SettingsValues {
   readonly name: string;
   readonly description: string;
 }
+
+const refreshSwitcher = (queryClient: QueryClient) => queryClient.invalidateQueries({ queryKey: myWorkspacesQueryKey });
 
 const isNameTaken = (error: unknown) => error instanceof ApiError && error.reason === 'name-taken';
 
@@ -38,8 +40,7 @@ function useSettingsForm(workspace: Workspace) {
       editWorkspace(workspace.id, { name: edit.name.trim(), description: edit.description.trim() }),
     onSuccess: async (saved) => {
       queryClient.setQueryData(workspaceQueryKey(workspace.id), saved);
-      // The switcher lists the workspace by name.
-      await queryClient.invalidateQueries({ queryKey: myWorkspacesQueryKey });
+      await refreshSwitcher(queryClient);
     },
   });
   const { mutate, reset } = save;
@@ -101,7 +102,7 @@ function SettingsForm({ workspace }: Readonly<{ workspace: Workspace }>) {
 }
 
 /**
- * A workspace's Settings (R14, R27): its admins edit the name and description. Anyone else, or an archived workspace
+ * A workspace's Settings: its admins edit the name and description. Anyone else, or an archived workspace
  * opened read-only, gets the page's refusal in place; the sidebar doesn't offer it to them.
  */
 export function SettingsPage({ workspaceId }: Readonly<{ workspaceId: string }>) {

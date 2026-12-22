@@ -15,7 +15,6 @@ import { useCreateWorkspace } from './use-create-workspace';
 
 import styles from './platform.module.css';
 
-/** The longest name and description core-api accepts (R13). */
 const NAME_MAX = 100;
 const DESCRIPTION_MAX = 500;
 
@@ -25,7 +24,7 @@ interface FirstAdminProps {
   onChoose: (person: Person | null) => void;
 }
 
-/** The first workspace admin: anyone who has signed in to the console, found by name or email (R14, KTD18). */
+/** The first workspace admin: anyone who has signed in to the console, found by name or email. */
 function FirstAdmin({ chosen, error, onChoose }: Readonly<FirstAdminProps>) {
   const clear = useCallback(() => onChoose(null), [onChoose]);
   return (
@@ -55,7 +54,7 @@ interface CreateFormProps {
   onCancel: () => void;
 }
 
-/** Name, description and first admin (R13, R14). A refused create keeps what was typed and says why by the field. */
+/** Name, description and first admin. A refused create keeps what was typed and says why by the field. */
 function CreateWorkspaceForm({ onCreated, onPendingChange, onCancel }: Readonly<CreateFormProps>) {
   const form = useCreateWorkspace(onCreated);
   const { values, errors, notice, isPending } = form;
@@ -92,7 +91,7 @@ function CreateWorkspaceForm({ onCreated, onPendingChange, onCancel }: Readonly<
   );
 }
 
-/** What the page says once a workspace is created; a pending first admin is told apart (R4). */
+/** What the page says once a workspace is created; a pending first admin is told apart. */
 interface Created {
   readonly variant: 'success' | 'warning';
   readonly text: string;
@@ -107,7 +106,7 @@ function createdText({ workspace, firstAdminAccess }: CreatedWorkspace, firstAdm
 }
 
 /**
- * The Create workspace button, its dialog, and the confirmation it leaves in a polite live region (R14, R29, F2). The
+ * The Create workspace button, its dialog, and the confirmation it leaves in a polite live region. The
  * new workspace shows in the lists, the dashboard and, for its admin, the switcher on their next page.
  */
 export function CreateWorkspaceAction() {

@@ -10,9 +10,9 @@ import {
   oneOf,
   queryString,
 } from './shapes';
-import { isWorkspace, WORKSPACE_ROLES, WORKSPACES_PATH, type Workspace, type WorkspaceRole } from './workspaces';
+import { isWorkspace, WORKSPACES_PATH, type Workspace } from './workspaces';
 
-// Platform › Workspaces and Dashboard (R26, R28, R33, KTD17): console admins only.
+// Platform › Workspaces and Dashboard: console admins only.
 
 export const DASHBOARD_PATH = '/api/v1/console/dashboard';
 
@@ -41,7 +41,7 @@ export interface NewWorkspace {
   readonly firstAdminPrincipalId: string;
 }
 
-/** A create's answer: `pending` when the first admin's access is saved but OpenFGA doesn't have it yet (R4). */
+/** A create's answer: `pending` when the first admin's access is saved but OpenFGA doesn't have it yet. */
 export interface CreatedWorkspace {
   readonly workspace: Workspace;
   readonly firstAdminAccess: 'applied' | 'pending';
@@ -57,7 +57,7 @@ export const WORKSPACE_EVENT_KINDS = [
 ] as const;
 export type WorkspaceEventKind = (typeof WORKSPACE_EVENT_KINDS)[number];
 
-/** A workspace event (R16): the value before and after, e.g. the old and new name. */
+/** A workspace event: the value before and after, e.g. the old and new name. */
 export interface WorkspaceEvent {
   readonly id: number;
   readonly kind: WorkspaceEventKind;
@@ -71,7 +71,7 @@ export interface WorkspaceEvent {
   readonly createdAt: string;
 }
 
-/** One Activity item, a workspace event or a role change, with its opaque cursor (R28). */
+/** One Activity item, a workspace event or a role change, with its opaque cursor. */
 export type ActivityItem =
   | { readonly source: 'workspace'; readonly cursor: string; readonly event: WorkspaceEvent }
   | { readonly source: 'role'; readonly cursor: string; readonly event: RoleEvent };
@@ -88,35 +88,11 @@ export interface ActivityQuery {
   readonly after?: string;
 }
 
-/** R33's counts and the latest role changes. */
+/** The dashboard's counts and the latest role changes. */
 export interface Dashboard {
   readonly workspaces: { readonly active: number; readonly archived: number };
   readonly consoleUsers: number;
   readonly recentRoleChanges: readonly RoleEvent[];
-}
-
-/** A member as the platform detail lists them, read only (KTD21); `pending` per KTD3. */
-export interface WorkspaceMember {
-  readonly principalId: string;
-  readonly displayName: string;
-  readonly email: string | null;
-  readonly role: WorkspaceRole;
-  readonly pending: 'access' | 'removal' | null;
-}
-
-export interface MemberPage {
-  readonly items: readonly WorkspaceMember[];
-  readonly total: number;
-  readonly limit: number;
-  readonly offset: number;
-}
-
-export interface MemberListQuery {
-  readonly limit: number;
-  readonly offset: number;
-  readonly q?: string;
-  readonly sort?: string;
-  readonly order?: 'asc' | 'desc';
 }
 
 const isWorkspaceEvent = (value: unknown): value is WorkspaceEvent =>
@@ -153,16 +129,7 @@ const isDashboard = (value: unknown): value is Dashboard =>
   Array.isArray(value['recentRoleChanges']) &&
   value['recentRoleChanges'].every(isRoleEvent);
 
-const isMember = (value: unknown): value is WorkspaceMember =>
-  isObject(value) &&
-  isString(value['principalId']) &&
-  isString(value['displayName']) &&
-  isNullableString(value['email']) &&
-  oneOf(WORKSPACE_ROLES, value['role']) &&
-  (value['pending'] === null || oneOf(['access', 'removal'], value['pending']));
-
 const isWorkspacePage = (value: unknown): value is WorkspacePage => isNumberedPage(value, isWorkspace);
-const isMemberPage = (value: unknown): value is MemberPage => isNumberedPage(value, isMember);
 const isCreated = (value: unknown): value is CreatedWorkspace =>
   isObject(value) && isWorkspace(value['workspace']) && oneOf(['applied', 'pending'], value['firstAdminAccess']);
 
@@ -182,11 +149,6 @@ export async function archiveWorkspace(workspaceId: string): Promise<Workspace> 
 export async function fetchActivity(workspaceId: string, { limit, before, after }: ActivityQuery) {
   const search = queryString({ limit, before, after });
   return expectShape(await apiRequest(`${workspacePath(workspaceId)}/activity?${search}`), isActivityPage);
-}
-
-export async function listMembers(workspaceId: string, { limit, offset, q, sort, order }: MemberListQuery) {
-  const search = queryString({ limit, offset, q, sort, order });
-  return expectShape(await apiRequest(`${workspacePath(workspaceId)}/members?${search}`), isMemberPage);
 }
 
 export async function fetchDashboard(): Promise<Dashboard> {

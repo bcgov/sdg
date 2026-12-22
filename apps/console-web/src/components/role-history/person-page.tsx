@@ -38,7 +38,7 @@ function Details({ person }: Readonly<{ person: PersonDetail }>) {
   );
 }
 
-/** The roles held now, or a retryable notice when OpenFGA couldn't answer (KTD13). */
+/** The roles held now, or a retryable notice when OpenFGA couldn't answer. */
 function Roles({ roles, onRetry }: Readonly<{ roles: PersonRoles; onRetry: () => void }>) {
   const unavailable = useMemo<Notice>(
     () => ({
@@ -73,7 +73,7 @@ interface PersonPageProps {
   onSearchChange: DataTableSearchChange;
 }
 
-/** A person's details, the roles they hold now, their console admin to grant or revoke, and their role history (R18). */
+/** A person's details, the roles they hold now, their console admin to grant or revoke, and their role history. */
 export function PersonPage({ principalId, search, onSearchChange }: Readonly<PersonPageProps>) {
   const { data: person, error, isPending, refetch } = usePerson(principalId);
   const retry = useCallback(() => void refetch(), [refetch]);

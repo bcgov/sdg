@@ -43,11 +43,11 @@ interface SidebarProps {
 }
 
 /**
- * The sidebar (R6–R10, R12, R23–R25): the workspace switcher, Search, the Main nav for the current mode, then the
+ * The sidebar: the workspace switcher, Search, the Main nav for the current mode, then the
  * Secondary nav and the account button at the bottom. Expanded or collapsed to an icon rail is `data-state`, and
- * Platform or a workspace is `data-mode` (navy in Platform, R24), both styled by the CSS modules (KTD6). The Main nav
- * waits for `console/me/workspaces` (KTD20). Wide, it sits beside the main area; narrow, the mobile panel holds it,
- * always expanded (R13).
+ * Platform or a workspace is `data-mode` (navy in Platform), both styled by the CSS modules. The Main nav
+ * waits for `console/me/workspaces`. Wide, it sits beside the main area; narrow, the mobile panel holds it,
+ * always expanded.
  */
 export function Sidebar({ onSearch, account }: SidebarProps) {
   const { expanded } = useSidebar();

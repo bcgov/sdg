@@ -1,7 +1,7 @@
 import { apiRequest } from './http';
 import { expectShape, isCount, isCursorPage, isNullableString, isObject, isString, oneOf, queryString } from './shapes';
 
-/** Every role core-api names today (R1, R11, R17); a role added later still reads, as its raw name. */
+/** Every role core-api names today; a role added later still reads, as its raw name. */
 export const ROLE_NAMES = [
   'console-admin',
   'console-staff',
@@ -16,7 +16,7 @@ export const ACTOR_KINDS = ['principal', 'system', 'bootstrap'] as const;
 export type ActorKind = (typeof ACTOR_KINDS)[number];
 
 /**
- * One grant or revoke (R13, R17, R22). `status` is `unconfirmed` until OpenFGA has the change (KTD2, KTD7). `role` is
+ * One grant or revoke. `status` is `unconfirmed` until OpenFGA has the change. `role` is
  * any role core-api names, null for a relation it has no role for; `workspace` is a workspace role's workspace, with
  * its current name, and null for a global role. The actor is a person, the system (sign-in or the sync job, told
  * apart by `reason`) or the bootstrap script with the operator's IDIR username.
@@ -84,7 +84,7 @@ export function isRoleEvent(value: unknown): value is RoleEvent {
 
 const isRoleHistoryPage = (value: unknown): value is RoleHistoryPage => isCursorPage(value, isRoleEvent);
 
-/** A page of every grant and revoke, or one person's, newest first, workspace roles included (R17, R18, R22). */
+/** A page of every grant and revoke, or one person's, newest first, workspace roles included. */
 export async function listRoleHistory({
   limit,
   before,

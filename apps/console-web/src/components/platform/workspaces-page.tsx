@@ -23,7 +23,7 @@ import { StatusBadges } from './status-badges';
 
 import styles from './platform.module.css';
 
-/** Search by name, filter by status, sort by name (first) or creation, newest first (R26, KTD17). */
+/** Search by name, filter by status, sort by name (first) or creation, newest first. */
 export const WORKSPACE_LIST_CONFIG: TableConfig = {
   mode: 'numbered',
   search: true,
@@ -67,7 +67,7 @@ const COLUMNS = [
 const workspaceId = (workspace: Workspace) => workspace.id;
 const NO_WORKSPACES: readonly Workspace[] = [];
 
-/** Every workspace a page at a time, with search, the status filter, sort and page in the URL (R26). */
+/** Every workspace a page at a time, with search, the status filter, sort and page in the URL. */
 function WorkspaceList() {
   const search = useSearch({ from: '/_app/workspaces' });
   const navigate = useNavigate({ from: '/workspaces' });
@@ -120,7 +120,7 @@ function WorkspaceList() {
 }
 
 /**
- * Platform › Workspaces (R26, R29): every workspace with its admins, member count and status, each row opening its
+ * Platform › Workspaces: every workspace with its admins, member count and status, each row opening its
  * detail, and Create workspace, which an empty list offers too. The app shell shows the title as the page's `h1`.
  */
 export function WorkspacesPage() {

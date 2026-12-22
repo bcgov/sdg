@@ -4,22 +4,22 @@ import { type Workspace, workspaceQueryOptions, type WorkspaceRole } from '../..
 import { useCurrentUser } from '../../auth/use-current-user';
 import { useShellState } from '../app-shell/use-shell-state';
 
-/** What the caller may do on a workspace's pages (R18, R27, KTD13). */
+/** What the caller may do on a workspace's pages. */
 export interface WorkspaceAccess {
   readonly workspace: Workspace;
   /** The caller's principal id, to find their own row. */
   readonly callerId: string;
-  /** Their effective role: `admin` for a platform admin (R19); null when they hold none, e.g. their removal is pending. */
+  /** Their effective role: `admin` for a platform admin; null when they hold none, e.g. their removal is pending. */
   readonly role: WorkspaceRole | null;
-  /** Holds an active membership of their own, so they can leave (R32). */
+  /** Holds an active membership of their own, so they can leave. */
   readonly member: boolean;
   /** Adds, changes and removes members and edits Settings: an admin, unless the workspace is archived (read-only). */
   readonly canManage: boolean;
 }
 
 /**
- * The workspace the layout already read, and the caller's role there from the shell's one query (KTD20); null until
- * both have answered. A member whose removal is pending is no longer in that list, so they read only (R4, KTD13).
+ * The workspace the layout already read, and the caller's role there from the shell's one query; null until
+ * both have answered. A member whose removal is pending is no longer in that list, so they read only.
  */
 export function useWorkspaceAccess(workspaceId: string): WorkspaceAccess | null {
   const { data: workspace } = useQuery(workspaceQueryOptions(workspaceId));

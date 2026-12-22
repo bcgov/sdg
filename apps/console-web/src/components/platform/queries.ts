@@ -1,12 +1,11 @@
 import { keepPreviousData, type QueryClient, useQuery } from '@tanstack/react-query';
 
+import { listMembers, type MemberListQuery } from '../../api/members';
 import {
   type ActivityQuery,
   fetchActivity,
   fetchDashboard,
-  listMembers,
   listWorkspaces,
-  type MemberListQuery,
   type WorkspaceListQuery,
 } from '../../api/platform-workspaces';
 import { myWorkspacesQueryKey, type Workspace, workspaceQueryKey } from '../../api/workspaces';

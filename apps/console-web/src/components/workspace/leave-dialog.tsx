@@ -6,8 +6,8 @@ import { useCallback } from 'react';
 import { leaveWorkspace } from '../../api/members';
 import { myWorkspacesQueryKey, myWorkspacesQueryOptions } from '../../api/workspaces';
 import { type Landing, landingFor, readLastWorkspace } from '../../landing';
+import { ConfirmDialog } from '../confirm-dialog';
 import { NoticeAlert } from '../service-clients/notice';
-import { ConfirmDialog } from './confirm-dialog';
 import { changeFailure } from './member-feedback';
 
 interface LeaveDialogProps {
@@ -34,7 +34,7 @@ function useGoToLanding(workspaceId: string) {
 }
 
 /**
- * "Leave workspace" (R32), after a confirmation. core-api refuses the last admin (R21), which the dialog shows in
+ * "Leave workspace", after a confirmation. core-api refuses the last admin, which the dialog shows in
  * place; the page already disables Leave for them.
  */
 export function LeaveDialog({ workspaceId, workspaceName, isOpen, onClose }: LeaveDialogProps) {

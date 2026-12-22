@@ -1,7 +1,6 @@
 import type { Member } from '../api/members';
 import type { MyWorkspaces, Workspace, WorkspaceRole } from '../api/workspaces';
 
-/** Someone who signed in to the console, whom the add dialog's search can find. */
 export interface FakePerson {
   readonly principalId: string;
   readonly displayName: string;
@@ -28,15 +27,12 @@ export function member(person: FakePerson, role: WorkspaceRole, pending: Member[
   return { ...person, role, pending };
 }
 
-/** The member routes' state: each workspace's members, the console's people, and whether OpenFGA takes changes. */
 export interface MemberState {
   myWorkspaces: MyWorkspaces;
   workspaces: Workspace[];
   members: Record<string, Member[]>;
   people: FakePerson[];
-  /** While true, a change saves but stays pending (R4, AE6, AE8). */
   syncFails: boolean;
-  /** The caller's principal id, whom `leave` removes. */
   readonly callerId: string;
 }
 
@@ -49,7 +45,6 @@ const notMember = () => refusal(404, 'Not Found', 'No such member');
 
 const field = (body: unknown, name: string): unknown =>
   typeof body === 'object' && body !== null ? Reflect.get(body, name) : undefined;
-/** A body field that is a string, else undefined. */
 const text = (body: unknown, name: string): string | undefined => {
   const value = field(body, name);
   return typeof value === 'string' ? value : undefined;
@@ -59,7 +54,6 @@ const roleOf = (body: unknown): WorkspaceRole | undefined => ROLES.find((role) =
 
 const ROLE_ORDER: Readonly<Record<WorkspaceRole, number>> = { admin: 0, editor: 1, viewer: 2 };
 
-/** core-api's list: search by name or email, sort by name, email or role, ties by principal id, a numbered page. */
 function listPage(state: MemberState, workspace: Workspace, query: URLSearchParams): Response {
   const q = (query.get('q') ?? '').toLowerCase();
   const sort = query.get('sort') ?? 'name';
@@ -75,7 +69,6 @@ function listPage(state: MemberState, workspace: Workspace, query: URLSearchPara
   return Response.json({ items, total: rows.length, limit, offset, readOnly: workspace.readOnly });
 }
 
-/** Keeps the caller's own entry in `console/me/workspaces` in step with their row: a new role, or gone once removed. */
 function syncCaller(state: MemberState, workspaceId: string, active: readonly Member[]): void {
   const own = active.find((row) => row.principalId === state.callerId);
   const workspaces = state.myWorkspaces.workspaces.flatMap((entry) => {
@@ -86,7 +79,6 @@ function syncCaller(state: MemberState, workspaceId: string, active: readonly Me
   state.myWorkspaces = { ...state.myWorkspaces, workspaces };
 }
 
-/** Keeps the workspace read's admins and member count in step with its active members, as core-api does. */
 function writeMembers(state: MemberState, workspaceId: string, rows: Member[]): void {
   state.members[workspaceId] = rows;
   const active = rows.filter((row) => row.pending !== 'removal');
@@ -162,7 +154,6 @@ function people(state: MemberState, workspaceId: string, body: unknown): Respons
   return Response.json({ results, more: false });
 }
 
-/** The changes under `…/members/:sub`: `leave` and `people` (POST), a role change (PUT) and a removal (DELETE). */
 function memberRoute(state: MemberState, method: string, workspaceId: string, sub: string, body: unknown) {
   if (sub === 'leave' && method === 'POST') return remove(state, workspaceId, state.callerId);
   if (sub === 'people' && method === 'POST') return people(state, workspaceId, body);
@@ -171,11 +162,6 @@ function memberRoute(state: MemberState, method: string, workspaceId: string, su
   return undefined;
 }
 
-/**
- * core-api's workspace member routes (U9) in memory: the list, add (viewer by default, 409 `already-member`), role
- * change and removal (409 `last-admin` for the only active admin), leave and the people search. While `syncFails`, a
- * change answers and lists pending; `settleMembers` lands them, as the sync job does.
- */
 export function membersRoute(state: MemberState, method: string, url: URL, body: unknown): Response | undefined {
   const match = MEMBERS.exec(url.pathname);
   if (!match) return undefined;
@@ -190,7 +176,6 @@ export function membersRoute(state: MemberState, method: string, url: URL, body:
   return memberRoute(state, method, workspaceId, sub, body);
 }
 
-/** The sync job landing every pending change: access pending clears, and a pending removal goes from the list. */
 export function settleMembers(state: MemberState): void {
   for (const [workspaceId, rows] of Object.entries(state.members)) {
     writeMembers(
@@ -203,7 +188,6 @@ export function settleMembers(state: MemberState): void {
 
 const WORKSPACE = /^\/api\/v1\/console\/workspaces\/([^/]+)$/;
 
-/** core-api's PATCH of a workspace's name and description (R14): 409 `name-taken` (any case) with a `name` error. */
 export function workspaceEditRoute(state: MemberState, method: string, pathname: string, body: unknown) {
   const match = WORKSPACE.exec(pathname);
   if (!match || method !== 'PATCH') return undefined;

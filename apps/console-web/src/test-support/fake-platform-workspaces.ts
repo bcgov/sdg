@@ -1,7 +1,8 @@
 import { vi } from 'vitest';
 
 import type { Person } from '../api/feature-flags';
-import type { ActivityItem, WorkspaceEvent, WorkspaceEventKind, WorkspaceMember } from '../api/platform-workspaces';
+import type { Member } from '../api/members';
+import type { ActivityItem, WorkspaceEvent, WorkspaceEventKind } from '../api/platform-workspaces';
 import type { RoleEvent } from '../api/role-history';
 import type { Workspace } from '../api/workspaces';
 import { ADMIN, fakeConsoleApi, nestError, type FakeConsoleApi, type RecordedCall } from './fake-console-api';
@@ -36,10 +37,10 @@ export function workspaceRoleEvent(id: number, subject: Person, fields: Partial<
 }
 
 interface Init {
-  /** Console users the first-admin search finds; residents are never offered (KTD18). */
+  /** Console users the first-admin search finds; residents are never offered. */
   people?: Person[];
   workspaces?: Workspace[];
-  members?: Record<string, WorkspaceMember[]>;
+  members?: Record<string, Member[]>;
   roleEvents?: RoleEvent[];
   consoleApi?: FakeConsoleApi;
 }
@@ -61,10 +62,10 @@ const nameTaken = () =>
  */
 export class FakePlatformWorkspaces {
   people: Person[];
-  members: Record<string, WorkspaceMember[]>;
+  members: Record<string, Member[]>;
   roleEvents: RoleEvent[];
   activity: Record<string, ActivityItem[]> = {};
-  /** What the next create answers for its first admin's access (R4). */
+  /** What the next create answers for its first admin's access. */
   firstAdminAccess: 'applied' | 'pending' = 'applied';
   /** The `sync` an archive or restore answers: `pending` when its push to OpenFGA failed. */
   nextSync: 'pending' | 'synced' = 'synced';

@@ -4,7 +4,7 @@ import { failureNotice, type Notice } from '../service-clients/notice';
 
 export type ChangeAction = 'grant' | 'revoke';
 
-/** What a confirmed answer says on the page: a change made, or nothing to change (R15), which is not a success. */
+/** What a confirmed answer says on the page: a change made, or nothing to change, which is not a success. */
 export interface Outcome {
   readonly variant: 'success' | 'info';
   readonly text: string;
@@ -23,7 +23,7 @@ export function changeOutcome(action: ChangeAction, name: string, result: RoleCh
 
 const notAuthorized = (description: string): Notice => ({ variant: 'danger', title: 'Not authorized', description });
 
-/** A 403 other than lacking console admin (KTD10): not authorized for this action, shown in place (R8, R9). */
+/** A 403 other than lacking console admin: not authorized for this action, shown in place. */
 function forbiddenNotice(reason: string | undefined): Notice {
   if (reason === 'self-revoke') return notAuthorized('You can’t revoke your own console admin.');
   if (reason === 'last-admin') return notAuthorized('The last console admin can’t be revoked.');
@@ -48,7 +48,7 @@ function conflictNotice(reason: string | undefined, name: string, retry: () => v
 
 /**
  * Why a grant or revoke failed, shown in its dialog, which stays open with the reason typed; null when the app has
- * already left the page (a 401, or lacking console admin). A 503 is the retryable "authorization unavailable" (R9).
+ * already left the page (a 401, or lacking console admin). A 503 is the retryable "authorization unavailable".
  */
 export function changeFailure(error: unknown, name: string, retry: () => void): Notice | null {
   const reason = error instanceof ApiError ? error.reason : undefined;

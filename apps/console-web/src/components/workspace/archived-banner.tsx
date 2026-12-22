@@ -14,7 +14,7 @@ function failureText(error: unknown): string {
 }
 
 /**
- * The banner over an archived workspace a platform admin opened read-only (R15, AE4, KTD13): Restore is the only
+ * The banner over an archived workspace a platform admin opened read-only: Restore is the only
  * action. Restoring swaps in core-api's answer, which is no longer read-only, so the pages' controls come back.
  */
 export function ArchivedBanner({ workspace }: Readonly<{ workspace: Workspace }>) {

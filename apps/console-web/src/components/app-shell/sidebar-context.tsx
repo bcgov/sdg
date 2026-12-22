@@ -88,7 +88,7 @@ export function ExpandedSidebar({ children }: Readonly<{ children: ReactNode }>)
 /**
  * Where the sidebar's own popovers (the workspace switcher) portal to: inside the mobile panel's dialog while the panel
  * holds the sidebar, so the panel's focus containment and hide-outside, from bcgov's react-aria copy, count the popover
- * as inside it (KTD7); undefined, the document body.
+ * as inside it; undefined, the document body.
  */
 const OverlayContainerContext = createContext<Element | undefined>(undefined);
 

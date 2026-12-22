@@ -1,8 +1,5 @@
-/* The workspace switcher (R23, R24): the sidebar's top-left trigger and its popover. Colours are BC design tokens only
-   (R30). The trigger is a bcgov Button, whose styles load later as adopted stylesheets, so its overrides carry an
-   attribute selector to outrank bcgov's two-class rules (as account-menu.module.css does). The sidebar's
-   `data-state` (expanded or the icon rail) and `data-mode` (Platform or a workspace) are plain attributes, so these
-   rules can read them. */
+/* The trigger is a bcgov Button, whose styles load later as adopted stylesheets, so its overrides carry an attribute
+   selector to outrank bcgov's two-class rules. */
 
 .switcher > button[type] {
   justify-content: flex-start;
@@ -29,8 +26,7 @@
   background-color: transparent;
 }
 
-/* Collapsed, the text leaves the layout but stays in the trigger's accessible name; the tooltip shows the name. */
-[data-state='collapsed'] .label {
+[data-state='collapsed'] .visuallyHiddenWhenCollapsed {
   position: absolute;
   width: 1px;
   height: 1px;
@@ -56,7 +52,6 @@
   color: var(--typography-color-primary-invert);
 }
 
-/* Platform's gold shield (R24): navy on gold, 7.3:1. */
 .shieldTile {
   background-color: var(--theme-primary-gold);
   color: var(--theme-primary-blue);
@@ -88,8 +83,6 @@
   color: var(--icons-color-secondary);
 }
 
-/* Platform mode's navy sidebar: invert text on the dark blue trigger. White on primary blue is 12.6:1, the secondary
-   invert 10.5:1; the hover is Blue 90 (white 8.1:1). */
 [data-mode='platform'] .switcher > button[type] {
   border-color: var(--theme-blue-80);
   color: var(--typography-color-primary-invert);
@@ -140,7 +133,6 @@
   width: 1rem;
 }
 
-/* The popover: a white surface whatever the sidebar's mode. */
 .popover {
   box-sizing: border-box;
   width: 19rem;

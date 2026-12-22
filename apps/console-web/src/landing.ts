@@ -1,9 +1,9 @@
 import type { MyWorkspaces } from './api/workspaces';
 
-/** Where the last workspace opened in this browser is kept (KTD19): per browser, not on the server. */
+/** Where the last workspace opened in this browser is kept: per browser, not on the server. */
 export const LAST_WORKSPACE_KEY = 'console.lastWorkspace';
 
-/** Where `/` sends a signed-in person (KTD19, R12, R29). */
+/** Where `/` sends a signed-in person. */
 export type Landing =
   | { readonly kind: 'workspace'; readonly workspaceId: string }
   | { readonly kind: 'dashboard' }
@@ -28,10 +28,10 @@ export function storeLastWorkspace(workspaceId: string): void {
 }
 
 /**
- * The landing (KTD19): the last-used workspace while it is still one of the caller's active workspaces, else
+ * The landing: the last-used workspace while it is still one of the caller's active workspaces, else
  * Platform › Dashboard for a platform admin, else their first workspace, else the "ask a workspace admin" page.
  * An archived workspace has left the list, so it falls through. `excluding` skips a workspace the caller was just
- * refused on (R31), so its "next workspace" link never points back at it.
+ * refused on, so its "next workspace" link never points back at it.
  */
 export function landingFor(mine: MyWorkspaces, lastUsed: string | null, excluding?: string): Landing {
   const open = mine.workspaces.filter((workspace) => workspace.id !== excluding);

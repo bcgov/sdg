@@ -39,7 +39,7 @@ interface ActivityTabProps {
   onSearchChange: DataTableSearchChange;
 }
 
-/** The workspace's events and its role changes together, newest first, through core-api's cursors (R28). */
+/** The workspace's events and its role changes together, newest first, through core-api's cursors. */
 export function ActivityTab({ workspaceId, search, onSearchChange }: Readonly<ActivityTabProps>) {
   const query = useMemo(() => {
     const { cursor, pageSize } = readTableState(search, ACTIVITY_CONFIG, ACTIVITY_PREFIX).state;

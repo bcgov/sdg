@@ -88,7 +88,7 @@ function WorkspaceDetail({ workspace }: Readonly<{ workspace: Workspace }>) {
 }
 
 /**
- * Platform › Workspaces › one workspace (R15, R26, R28, KTD21): read only apart from Edit details, Archive and
+ * Platform › Workspaces › one workspace: read only apart from Edit details, Archive and
  * Restore; members are managed inside the workspace. While its status isn't in OpenFGA yet, it refetches so the
  * pending badge clears.
  */

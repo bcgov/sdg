@@ -33,7 +33,7 @@ export const nestError = (statusCode: number, message: string | string[], error?
     { status: statusCode },
   );
 
-/** core-api's 403 to a caller who doesn't hold console admin (KTD10). */
+/** core-api's 403 to a caller who doesn't hold console admin. */
 export const consoleAdminRequired = () =>
   nestError(403, 'Console admin is required', 'Forbidden', 'console-admin-required');
 

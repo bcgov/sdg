@@ -39,7 +39,7 @@ const cursorOf = (id: number | null | undefined) => (id === null || id === undef
 
 interface RoleHistoryTableProps {
   caption: string;
-  /** Only this person's events (R18); every event when omitted (R17). */
+  /** Only this person's events; every event when omitted. */
   principalId?: string;
   /** The page URL's search params as plain strings, and the way to write them. */
   search: DataTableSearch;
@@ -47,7 +47,7 @@ interface RoleHistoryTableProps {
   empty: string;
 }
 
-/** Each row links to its person's page (R18). */
+/** Each row links to its person's page. */
 function usePersonHref() {
   const router = useRouter();
   return useCallback(
@@ -58,7 +58,7 @@ function usePersonHref() {
 }
 
 /**
- * Grants and revokes, newest first, in a cursor-mode DataTable whose params carry the `h.` prefix (R17, R18). A change
+ * Grants and revokes, newest first, in a cursor-mode DataTable whose params carry the `h.` prefix. A change
  * core-api hasn't confirmed in OpenFGA yet says "unconfirmed". Off a person's own page, rows link to the person.
  */
 export function RoleHistoryTable({

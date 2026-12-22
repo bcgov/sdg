@@ -8,17 +8,14 @@ const AT = '2026-11-01T17:00:00.000Z';
 const ME = '/api/v1/console/me/workspaces';
 const WORKSPACE = /^\/api\/v1\/console\/workspaces\/([^/]+)(?:\/(restore))?$/;
 
-/** One of the caller's workspaces as `console/me/workspaces` lists it, as a member holding `role`. */
 export function mine(workspace: { id: string; name: string }, role: WorkspaceRole): MyWorkspace {
   return { ...workspace, role, viaPlatform: false, memberRole: role };
 }
 
-/** The same, for a console admin: core-api answers `admin` via the platform whatever they hold (R19). */
 export function minePlatform(workspace: { id: string; name: string }, memberRole: WorkspaceRole): MyWorkspace {
   return { ...workspace, role: 'admin', viaPlatform: true, memberRole };
 }
 
-/** A workspace as `GET /console/workspaces/:id` reads it; archived ones read read-only, as a platform admin sees. */
 export function workspaceRead(workspace: { id: string; name: string }, overrides: Partial<Workspace> = {}): Workspace {
   const archived = overrides.status === 'archived';
   return {
@@ -36,7 +33,6 @@ export function workspaceRead(workspace: { id: string; name: string }, overrides
   };
 }
 
-/** The workspace routes' state in the fake console-api: the caller's list, and what each workspace read answers. */
 export interface WorkspaceState {
   myWorkspaces: MyWorkspaces;
   workspaces: Workspace[];
@@ -44,10 +40,6 @@ export interface WorkspaceState {
 
 const notFound = (message: string) => Response.json({ statusCode: 404, message, error: 'Not Found' }, { status: 404 });
 
-/**
- * core-api's `console/me/workspaces`, the workspace read and Restore. A workspace not in `workspaces` is a 404;
- * a refusal (`workspace-archived`, …) is the test's `refuseNext`.
- */
 export function workspaceRoute(state: WorkspaceState, method: string, pathname: string): Response | undefined {
   if (pathname === ME && method === 'GET') return Response.json(state.myWorkspaces);
   const match = WORKSPACE.exec(pathname);

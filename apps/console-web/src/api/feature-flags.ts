@@ -6,6 +6,7 @@ import {
   isNullableString,
   isNumberedPage,
   isObject,
+  isSearchPage,
   isString,
   oneOf,
   queryString,
@@ -183,11 +184,7 @@ function isPerson(value: unknown): value is Person {
   );
 }
 
-const isSearchResult = (value: unknown): value is PeopleSearchResult =>
-  isObject(value) &&
-  Array.isArray(value['results']) &&
-  value['results'].every(isPerson) &&
-  typeof value['more'] === 'boolean';
+const isSearchResult = (value: unknown): value is PeopleSearchResult => isSearchPage(value, isPerson);
 
 const flagPath = (key: string) => `${FEATURE_FLAGS_PATH}/${encodeURIComponent(key)}`;
 const overridePath = (key: string, principalId: string) =>

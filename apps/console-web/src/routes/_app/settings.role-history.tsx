@@ -15,7 +15,7 @@ export const Route = createFileRoute('/_app/settings/role-history')({
   component: RoleHistoryRoute,
 });
 
-/** Every grant and revoke, newest first (R17); each row opens the person's page (R18). */
+/** Every grant and revoke, newest first; each row opens the person's page. */
 function RoleHistoryRoute() {
   const search = Route.useSearch();
   const navigate = useNavigate({ from: '/settings/role-history' });

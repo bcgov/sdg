@@ -118,7 +118,6 @@
   color: var(--surface-color-primary-default);
 }
 
-/* The Main nav's section label, "Platform" or "Workspace", as in the design canvas. */
 .heading {
   margin: 0;
   padding: var(--layout-padding-xsmall) var(--sidebar-item-inset) var(--layout-padding-hair);
@@ -136,10 +135,10 @@
   margin-block-start: auto;
 }
 
-/* Platform mode (R24): the navy sidebar of the design canvas, from BC tokens (KTD22). Every colour on it is checked
-   against Primary Blue: white text 12.6:1, the secondary invert 10.5:1, white on the Blue 90 hover and current item
-   8.1:1, and gold 7.3:1. bcgov's tertiary buttons and the nav links default to dark text (1.1:1 here) and a light grey
-   hover, and the focus ring's blue is 2.2:1, below the 3:1 a focus indicator needs, so all of them are restated. */
+/* Platform mode, here and in workspace-switcher.module.css. Contrast checked on --theme-primary-blue:
+   --typography-color-primary-invert 12.6:1, --typography-color-secondary-invert 10.5:1, and --theme-primary-gold
+   7.3:1; white on the --theme-blue-90 hover and current item 8.1:1. bcgov's tertiary buttons and nav links default to
+   dark text (1.1:1 here), a light grey hover and a 2.2:1 focus ring, so all of them are restated. */
 .sidebar[data-mode='platform'] {
   border-inline-end-color: var(--theme-blue-90);
   background-color: var(--theme-primary-blue);

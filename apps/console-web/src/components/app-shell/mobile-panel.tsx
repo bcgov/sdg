@@ -28,7 +28,7 @@ interface PanelContentProps {
 
 /**
  * The shared sidebar, always expanded. It unmounts only once the panel has finished closing, which `onClosed` reports.
- * The switcher's popover portals into the panel's own container, so the panel counts it as inside (KTD7).
+ * The switcher's popover portals into the panel's own container, so the panel counts it as inside.
  */
 function PanelContent({ onSearch, onClosed, account }: PanelContentProps) {
   useEffect(() => onClosed, [onClosed]);

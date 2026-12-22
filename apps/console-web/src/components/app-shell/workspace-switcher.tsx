@@ -11,7 +11,7 @@ import styles from './workspace-switcher.module.css';
 
 type Ready = Extract<ShellState, { status: 'ready' }>;
 
-/** What the trigger shows: the current workspace and the caller's role in it, or Platform (R23, R24). */
+/** What the trigger shows: the current workspace and the caller's role in it, or Platform. */
 interface TriggerLook {
   readonly title: string;
   readonly subtitle: string | null;
@@ -26,7 +26,7 @@ function lookOf(state: Ready): TriggerLook {
   return { title: 'Choose a workspace', subtitle: null, platform: false };
 }
 
-/** The caller's workspaces, with a workspace a console admin opened without belonging to it pinned first (KTD20). */
+/** The caller's workspaces, with a workspace a console admin opened without belonging to it pinned first. */
 function rowsOf({ current, mine }: Ready): SwitcherRow[] {
   const rows = mine.workspaces.map((workspace) => ({
     id: workspace.id,
@@ -42,20 +42,20 @@ function SwitcherSkeleton() {
   return (
     <output className={styles.skeleton}>
       <span className={styles.skeletonTile} aria-hidden="true" />
-      <span className={styles.label}>Loading workspaces…</span>
+      <span className={styles.visuallyHiddenWhenCollapsed}>Loading workspaces…</span>
     </output>
   );
 }
 
-/** An in-place retry, never the "ask to be added" page and never a redirect (KTD20). */
+/** An in-place retry, never the "ask to be added" page and never a redirect. */
 function SwitcherError({ retry }: Readonly<{ retry: () => void }>) {
   return (
     <div className={styles.error} role="alert">
-      <span className={styles.label}>Your workspaces couldn't be loaded.</span>
+      <span className={styles.visuallyHiddenWhenCollapsed}>Your workspaces couldn't be loaded.</span>
       <RailTooltip label="Retry">
         <Button variant="tertiary" size="small" onPress={retry}>
           <FontAwesomeIcon icon={faRotateRight} className={styles.icon} />
-          <span className={styles.label}>Retry</span>
+          <span className={styles.visuallyHiddenWhenCollapsed}>Retry</span>
         </Button>
       </RailTooltip>
     </div>
@@ -74,11 +74,11 @@ function TriggerContent({ look }: Readonly<{ look: TriggerLook }>) {
           {initialsOf(look.title)}
         </span>
       )}
-      <span className={`${styles.triggerText} ${styles.label}`}>
+      <span className={`${styles.triggerText} ${styles.visuallyHiddenWhenCollapsed}`}>
         <span className={styles.triggerTitle}>{look.title}</span>
         {look.subtitle ? <span className={styles.triggerSubtitle}>{look.subtitle}</span> : null}
       </span>
-      <FontAwesomeIcon icon={faSort} className={`${styles.chevron} ${styles.label}`} />
+      <FontAwesomeIcon icon={faSort} className={`${styles.chevron} ${styles.visuallyHiddenWhenCollapsed}`} />
     </>
   );
 }
@@ -130,7 +130,7 @@ function ReadySwitcher({ state }: Readonly<{ state: Ready }>) {
 }
 
 /**
- * The sidebar's top-left workspace switcher (R23, R24, KTD20): a skeleton while `console/me/workspaces` loads, a retry
+ * The sidebar's top-left workspace switcher: a skeleton while `console/me/workspaces` loads, a retry
  * when it fails, and otherwise the trigger and its popover. Collapsed to the icon rail, the tile is the trigger.
  */
 export function WorkspaceSwitcher() {

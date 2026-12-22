@@ -6,16 +6,16 @@ import { useCallback, useState } from 'react';
 import type { Key } from 'react-aria-components';
 
 import { addMember, type MemberCandidate } from '../../api/members';
-import { WORKSPACE_ROLES, type WorkspaceRole } from '../../api/workspaces';
+import { WORKSPACE_ROLE_LABELS, WORKSPACE_ROLES, type WorkspaceRole } from '../../api/workspaces';
 import { FormDialog } from '../feature-flags/form-dialog';
 import { NoticeAlert } from '../service-clients/notice';
-import { changeFailure, changeStatus, type MemberStatus, ROLE_LABELS } from './member-feedback';
+import { changeFailure, changeStatus, type MemberStatus } from './member-feedback';
 import { MemberSearch } from './member-search';
 import { useRefreshAfterMemberChange } from './use-members';
 
 import styles from './workspace.module.css';
 
-const ROLE_ITEMS = WORKSPACE_ROLES.map((role) => ({ id: role, label: ROLE_LABELS[role] }));
+const ROLE_ITEMS = WORKSPACE_ROLES.map((role) => ({ id: role, label: WORKSPACE_ROLE_LABELS[role] }));
 
 interface AddMemberDialogProps {
   readonly workspaceId: string;
@@ -24,7 +24,7 @@ interface AddMemberDialogProps {
   readonly onDone: (status: MemberStatus) => void;
 }
 
-/** The person chosen, the role (viewer unless changed, R20) and the add itself. */
+/** The person chosen, the role (viewer unless changed) and the add itself. */
 function useAddMember(workspaceId: string, onDone: (status: MemberStatus) => void) {
   const refresh = useRefreshAfterMemberChange(workspaceId);
   const [person, setPerson] = useState<MemberCandidate | null>(null);
@@ -57,7 +57,7 @@ function useAddMember(workspaceId: string, onDone: (status: MemberStatus) => voi
 }
 
 /**
- * Adds a member (R20): search people who have signed in to the console, pick one, choose a role (viewer by default)
+ * Adds a member: search people who have signed in to the console, pick one, choose a role (viewer by default)
  * and add. A refusal (already a member, a change in progress) shows in the dialog, which stays open.
  */
 export function AddMemberDialog({ workspaceId, isOpen, onClose, onDone }: AddMemberDialogProps) {

@@ -48,7 +48,7 @@ function SidebarNavItem({ item }: Readonly<{ item: NavItem }>) {
 interface SidebarNavProps {
   /** The navigation landmark's name, e.g. "Main". */
   readonly label: string;
-  /** A visible section label above the items, e.g. "Platform" (R24); hidden on the icon rail. */
+  /** A visible section label above the items, e.g. "Platform"; hidden on the icon rail. */
   readonly heading?: string;
   readonly items: readonly NavItem[];
 }

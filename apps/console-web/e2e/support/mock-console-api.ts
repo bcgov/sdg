@@ -6,7 +6,6 @@ export const admin = { id: '0b6f8d0e-5c43-4a8e-9a43-2f1a3d9e7c11', name: 'Ada Lo
 
 const unauthorized = { status: 401, json: { statusCode: 401, message: 'Unauthorized' } };
 
-/** What `console/me/workspaces` answers (KTD20): by default a platform admin with no workspace yet. */
 export interface MockMyWorkspaces {
   isPlatformAdmin: boolean;
   workspaces: { id: string; name: string; role: string; viaPlatform: boolean; memberRole: string }[];
@@ -14,10 +13,8 @@ export interface MockMyWorkspaces {
 
 const PLATFORM_ADMIN: MockMyWorkspaces = { isPlatformAdmin: true, workspaces: [] };
 
-/** A platform with no workspace and no role change yet, as Platform › Dashboard and Workspaces read it. */
 const EMPTY_DASHBOARD = { workspaces: { active: 0, archived: 0 }, consoleUsers: 1, recentRoleChanges: [] };
 
-/** The workspace list (`GET /api/v1/console/workspaces`, any query), empty; other methods pass through. */
 async function emptyWorkspaceList(route: Route): Promise<void> {
   if (route.request().method() !== 'GET') return route.fallback();
   const limit = Number(new URL(route.request().url()).searchParams.get('limit') ?? 20);

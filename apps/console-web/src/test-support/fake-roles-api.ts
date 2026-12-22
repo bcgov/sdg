@@ -64,7 +64,7 @@ interface Init {
   admins?: FakeAdmin[];
   events?: RoleEvent[];
   rolesUnavailable?: boolean;
-  /** Roles a person holds besides console admin, by principal id, e.g. `console-staff` (R11). */
+  /** Roles a person holds besides console admin, by principal id, e.g. `console-staff`. */
   otherRoles?: Record<string, string[]>;
   consoleApi?: FakeConsoleApi;
 }

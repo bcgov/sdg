@@ -3,7 +3,7 @@
  * - `session-ended`: 401, the BFF has no session (or core-api refused its token and the BFF ended it): back to sign-in.
  * - `unavailable`: 503 (core-api or Keycloak down), 502/504 from the edge, or no answer at all: retry, stay put.
  * - `not-authorized`: core-api's 403 with an ejecting reason (`EJECTING_REFUSALS`): the caller may not use the console
- *   at all, so the not-authorized page with that reason (KTD10, KTD12).
+ *   at all, so the not-authorized page with that reason.
  * - `forbidden`: any other 403 from core-api, e.g. `self-revoke` or `platform-admin-required`: not authorized for this
  *   action, shown in place.
  * - `blocked`: a 403 from the BFF's origin guard or the edge's WAF: nothing an administrator can fix but a reload.
@@ -26,7 +26,7 @@ export class ApiError extends Error {
   readonly status: number | undefined;
   /** The server's own message(s), e.g. a 400's validation issues. */
   readonly reasons: readonly string[];
-  /** core-api's machine-readable `reason` (KTD10), e.g. `self-revoke`; undefined when the body has none. */
+  /** core-api's machine-readable `reason`, e.g. `self-revoke`; undefined when the body has none. */
   readonly reason: string | undefined;
 
   constructor(
@@ -67,18 +67,18 @@ function messagesOf(body: unknown): string[] {
   return [];
 }
 
-/** core-api's `reason` beside a Nest error body's message (KTD10). */
+/** core-api's `reason` beside a Nest error body's message. */
 function reasonOf(body: unknown): string | undefined {
   if (typeof body !== 'object' || body === null || !('reason' in body)) return undefined;
   return typeof body.reason === 'string' ? body.reason : undefined;
 }
 
-/** The 403 reason that means the caller holds no console role at all (KTD10, KTD12). */
+/** The 403 reason that means the caller holds no console role at all. */
 export const CONSOLE_ADMIN_REQUIRED = 'console-admin-required';
 
 /**
- * core-api's 403 reasons that eject the caller from the console to the not-authorized page (KTD12): no console role,
- * or a staff member the console isn't enabled for or isn't open to right now (R10).
+ * core-api's 403 reasons that eject the caller from the console to the not-authorized page: no console role,
+ * or a staff member the console isn't enabled for or isn't open to right now.
  */
 export const EJECTING_REFUSALS: ReadonlySet<string> = new Set([
   CONSOLE_ADMIN_REQUIRED,

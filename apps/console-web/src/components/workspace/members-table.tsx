@@ -17,7 +17,7 @@ interface MembersTableProps {
   readonly context: MemberColumnsContext;
 }
 
-/** The workspace's members a page at a time (KTD17), search, sort and page in the URL. */
+/** The workspace's members a page at a time, search, sort and page in the URL. */
 export function MembersTable({ workspaceId, context }: MembersTableProps) {
   const search = useSearch({ from: '/_app/w/$workspaceId/members' });
   const navigate = useNavigate({ from: '/w/$workspaceId/members' });

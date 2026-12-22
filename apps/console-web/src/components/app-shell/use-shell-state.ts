@@ -7,27 +7,27 @@ import {
   myWorkspacesQueryOptions,
   type MyWorkspace,
   type MyWorkspaces,
+  WORKSPACE_ROLE_LABELS,
   workspaceQueryOptions,
   type WorkspaceRole,
 } from '../../api/workspaces';
 import { navFor, type NavMode, type ShellNav } from './nav-items';
 
-/** The workspace a `/w/` page is in (R23). */
 export interface CurrentWorkspace {
   readonly id: string;
   /** From the caller's list, or the workspace read when they aren't a member; null until either has answered. */
   readonly name: string | null;
-  /** The caller's effective role there (R19: `admin` for a console admin); null when they have none. */
+  /** The caller's effective role there (`admin` for a console admin); null when they have none. */
   readonly role: WorkspaceRole | null;
   /** The role as the switcher shows it, e.g. "Admin (platform)"; null when they have none. */
   readonly roleLabel: string | null;
-  /** False when a console admin acts through R19 in a workspace they don't belong to. */
+  /** False when a console admin acts through the platform in a workspace they don't belong to. */
   readonly member: boolean;
-  /** Archived and opened read-only by a platform admin (KTD13). */
+  /** Archived and opened read-only by a platform admin. */
   readonly readOnly: boolean;
 }
 
-/** The shell's view of `console/me/workspaces` (KTD20). A refetch keeps the previous answer until the new one lands. */
+/** The shell's view of `console/me/workspaces`. A refetch keeps the previous answer until the new one lands. */
 export type ShellState =
   | { readonly status: 'pending' }
   | { readonly status: 'error'; readonly retry: () => void }
@@ -41,17 +41,15 @@ export type ShellState =
 
 const WORKSPACE_PATH = /^\/w\/([^/]+)/;
 
-/** The workspace id a path is in: anything under `/w/` is workspace mode (KTD19). */
+/** The workspace id a path is in: anything under `/w/` is workspace mode. */
 export function workspaceIdOf(pathname: string): string | null {
   const match = WORKSPACE_PATH.exec(pathname);
   return match ? decodeURIComponent(match[1]!) : null;
 }
 
-const ROLE_LABELS = { admin: 'Admin', editor: 'Editor', viewer: 'Viewer' } as const;
-
-/** "Admin (platform)" when a console admin acts through R19, even where they also hold a lower role (R23). */
+/** "Admin (platform)" when a console admin acts through the platform, even where they also hold a lower role. */
 export function roleLabelOf(workspace: Pick<MyWorkspace, 'role' | 'viaPlatform'>): string {
-  return workspace.viaPlatform ? 'Admin (platform)' : ROLE_LABELS[workspace.role];
+  return workspace.viaPlatform ? 'Admin (platform)' : WORKSPACE_ROLE_LABELS[workspace.role];
 }
 
 function currentWorkspace(
@@ -79,7 +77,6 @@ function modeOf(mine: MyWorkspaces, current: CurrentWorkspace | null): NavMode {
   return mine.isPlatformAdmin ? { mode: 'platform' } : { mode: 'none' };
 }
 
-/** Mode, switcher contents, nav items and palette entries, all from one query and the current path (KTD20). */
 export function useShellState(): ShellState {
   const pathname = useLocation({ select: (location) => location.pathname });
   const workspaceId = workspaceIdOf(pathname);
@@ -94,12 +91,12 @@ export function useShellState(): ShellState {
   return { status: 'pending' };
 }
 
-/** Pages staff may open outside a workspace; every other one is Platform's (R11), so staff go to their landing. */
+/** Pages staff may open outside a workspace; every other one is Platform's, so staff go to their landing. */
 const STAFF_PAGES = new Set(['/', '/no-workspace', '/help', '/account-settings']);
 
 /**
  * Mounted once, in the shell: refetches `console/me/workspaces` on every navigation, so a role change shows in the
- * navigation on the next page (R31, KTD20), and sends staff outside `/w/` to their landing.
+ * navigation on the next page, and sends staff outside `/w/` to their landing.
  */
 export function useShellQuerySync(): void {
   const pathname = useLocation({ select: (location) => location.pathname });

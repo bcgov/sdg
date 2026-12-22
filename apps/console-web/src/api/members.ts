@@ -1,9 +1,19 @@
 import { apiRequest } from './http';
-import { expectShape, isNullableString, isNumberedPage, isObject, isString, oneOf, queryString } from './shapes';
+import {
+  expectShape,
+  type Fields,
+  isNullableString,
+  isNumberedPage,
+  isObject,
+  isSearchPage,
+  isString,
+  oneOf,
+  queryString,
+} from './shapes';
 import { WORKSPACE_ROLES, WORKSPACES_PATH, type WorkspaceRole } from './workspaces';
 
 /**
- * A workspace member (R17, KTD3): their one role, and whether OpenFGA has it yet. `access`: saved but not yet applied,
+ * A workspace member: their one role, and whether OpenFGA has it yet. `access`: saved but not yet applied,
  * so they can't open the workspace yet. `removal`: removed (or left) but not yet applied, so they keep their old access.
  */
 export interface Member {
@@ -14,7 +24,7 @@ export interface Member {
   readonly pending: 'access' | 'removal' | null;
 }
 
-/** A page of members; `readOnly` while the workspace is archived (only a platform admin reads it then, KTD13). */
+/** A page of members; `readOnly` while the workspace is archived (only a platform admin reads it then). */
 export interface MemberPage {
   readonly items: readonly Member[];
   readonly total: number;
@@ -38,7 +48,7 @@ export interface MemberChange {
   readonly member: Member | null;
 }
 
-/** Someone who signed in to the console (KTD18); `member` when already in the workspace, so they can't be picked. */
+/** Someone who signed in to the console; `member` when already in the workspace, so they can't be picked. */
 export interface MemberCandidate {
   readonly principalId: string;
   readonly displayName: string;
@@ -51,11 +61,14 @@ export interface MemberCandidates {
   readonly more: boolean;
 }
 
-const isMember = (value: unknown): value is Member =>
+const hasPersonFields = (value: unknown): value is Fields =>
   isObject(value) &&
   isString(value['principalId']) &&
   isString(value['displayName']) &&
-  isNullableString(value['email']) &&
+  isNullableString(value['email']);
+
+const isMember = (value: unknown): value is Member =>
+  hasPersonFields(value) &&
   oneOf(WORKSPACE_ROLES, value['role']) &&
   oneOf(['access', 'removal', null], value['pending']);
 
@@ -66,17 +79,9 @@ const isMemberChange = (value: unknown): value is MemberChange =>
   isObject(value) && typeof value['changed'] === 'boolean' && (value['member'] === null || isMember(value['member']));
 
 const isCandidate = (value: unknown): value is MemberCandidate =>
-  isObject(value) &&
-  isString(value['principalId']) &&
-  isString(value['displayName']) &&
-  isNullableString(value['email']) &&
-  typeof value['member'] === 'boolean';
+  hasPersonFields(value) && typeof value['member'] === 'boolean';
 
-const isCandidates = (value: unknown): value is MemberCandidates =>
-  isObject(value) &&
-  Array.isArray(value['results']) &&
-  value['results'].every(isCandidate) &&
-  typeof value['more'] === 'boolean';
+const isCandidates = (value: unknown): value is MemberCandidates => isSearchPage(value, isCandidate);
 
 const membersPath = (workspaceId: string, rest = '') =>
   `${WORKSPACES_PATH}/${encodeURIComponent(workspaceId)}/members${rest}`;

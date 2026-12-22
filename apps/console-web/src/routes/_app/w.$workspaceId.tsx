@@ -9,10 +9,10 @@ import { NoAccess, noAccessReasonOf } from '../../components/workspace/no-access
 import { storeLastWorkspace } from '../../landing';
 
 /**
- * Every page inside a workspace (KTD19): `/w/$workspaceId/…`. The layout reads the workspace once for its pages and
+ * Every page inside a workspace: `/w/$workspaceId/…`. The layout reads the workspace once for its pages and
  * the switcher, and guards them: a workspace refusal (archived, removed, role too low) or a missing workspace shows
- * the no-access page in place (R31); an archived workspace a platform admin opened shows read-only, under the
- * Archived banner (AE4). Opening one that answers normally makes it the last-used workspace (KTD19).
+ * the no-access page in place; an archived workspace a platform admin opened shows read-only, under the
+ * Archived banner. Opening one that answers normally makes it the last-used workspace.
  */
 export const Route = createFileRoute('/_app/w/$workspaceId')({
   component: WorkspaceLayout,

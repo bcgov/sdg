@@ -10,13 +10,15 @@ interface ConfirmDialogProps {
   readonly isPending: boolean;
   readonly onConfirm: () => void;
   readonly onCancel: () => void;
+  /** A destructive dialog with a danger button (the default), or a plain confirmation. */
+  readonly destructive?: boolean;
   /** What happens, and any refusal shown in place. */
   readonly children: ReactNode;
 }
 
 /**
- * Confirms a destructive member change (remove, leave). react-aria's modal traps focus, closes on Escape unless the
- * change is in flight, and returns focus to the button that opened it.
+ * Confirms a change. react-aria's modal traps focus, closes on Escape unless the change is in flight, and returns focus
+ * to the button that opened it.
  */
 export function ConfirmDialog({
   isOpen,
@@ -25,6 +27,7 @@ export function ConfirmDialog({
   isPending,
   onConfirm,
   onCancel,
+  destructive = true,
   children,
 }: ConfirmDialogProps) {
   const onOpenChange = useCallback(
@@ -39,18 +42,18 @@ export function ConfirmDialog({
         <Button variant="secondary" isDisabled={isPending} onPress={onCancel}>
           Cancel
         </Button>
-        <Button danger isPending={isPending} onPress={onConfirm}>
+        <Button danger={destructive} isPending={isPending} onPress={onConfirm}>
           {confirmLabel}
         </Button>
       </>
     ),
-    [confirmLabel, isPending, onCancel, onConfirm],
+    [confirmLabel, destructive, isPending, onCancel, onConfirm],
   );
   return (
     <Modal isOpen={isOpen} onOpenChange={onOpenChange} isKeyboardDismissDisabled={isPending}>
       <AlertDialog
         role="alertdialog"
-        variant="destructive"
+        variant={destructive ? 'destructive' : 'confirmation'}
         aria-label={title}
         title={title}
         isCloseable={false}

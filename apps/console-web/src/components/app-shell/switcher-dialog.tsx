@@ -1,7 +1,7 @@
 import { faShieldHalved, FontAwesomeIcon } from '@repo/design-system/icons';
 import { type RefObject, useCallback, useMemo } from 'react';
 // The direct react-aria copy, as in the command palette: bcgov has no SearchField or Autocomplete, and a Menu can't
-// host a text input, so the switcher is a Popover holding a SearchField and a ListBox (KTD22).
+// host a text input, so the switcher is a Popover holding a SearchField and a ListBox.
 import {
   Autocomplete,
   Button,
@@ -19,12 +19,12 @@ import { useOverlayContainer } from './sidebar-context';
 
 import styles from './workspace-switcher.module.css';
 
-/** One row of the switcher's list (R23): a workspace and the caller's role in it. */
+/** One row of the switcher's list: a workspace and the caller's role in it. */
 export interface SwitcherRow {
   readonly id: string;
   readonly name: string;
   readonly roleLabel: string;
-  /** False for a workspace a console admin opened without belonging to it, pinned as the current row (KTD20). */
+  /** False for a workspace a console admin opened without belonging to it, pinned as the current row. */
   readonly member: boolean;
 }
 
@@ -66,7 +66,6 @@ interface WorkspaceListProps {
 /** The search field and the filtered list: the search keeps focus while the arrows move through the list. */
 function WorkspaceList({ rows, currentId, onChoose }: WorkspaceListProps) {
   const { contains } = useFilter({ sensitivity: 'base' });
-  // Choosing the current row deselects it: that only closes the switcher.
   const choose = useCallback(
     (keys: Selection) => onChoose(keys === 'all' ? null : ([...keys][0]?.toString() ?? null)),
     [onChoose],
@@ -74,7 +73,7 @@ function WorkspaceList({ rows, currentId, onChoose }: WorkspaceListProps) {
   const selectedKeys = useMemo(() => (currentId === null ? [] : [currentId]), [currentId]);
   return (
     <Autocomplete filter={contains}>
-      {/* oxlint-disable-next-line jsx-a11y/no-autofocus -- the switcher opens onto its search (R23); the popover returns focus on close. */}
+      {/* oxlint-disable-next-line jsx-a11y/no-autofocus -- the switcher opens onto its search; the popover returns focus on close. */}
       <SearchField className={styles.search} aria-label="Find a workspace" autoFocus>
         <Input className={styles.input} placeholder="Find a workspace" />
       </SearchField>
@@ -107,13 +106,13 @@ interface SwitcherDialogProps {
   readonly onOpenChange: (isOpen: boolean) => void;
   readonly rows: readonly SwitcherRow[];
   readonly currentId: string | null;
-  /** Shows the Platform entry above the list: platform admins only (R24). */
+  /** Shows the Platform entry above the list: platform admins only. */
   readonly onPlatform: (() => void) | null;
   readonly onChoose: (workspaceId: string | null) => void;
 }
 
 /**
- * The switcher's popover (R23, R24): Platform for platform admins, then the search and the caller's workspaces. It
+ * The switcher's popover: Platform for platform admins, then the search and the caller's workspaces. It
  * opens onto the search, arrows move and Enter chooses, and Escape or a press outside closes it and returns focus to
  * the trigger.
  */

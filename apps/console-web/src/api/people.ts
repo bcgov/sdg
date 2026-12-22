@@ -3,13 +3,13 @@ import { expectShape, isNullableString, isNumberedPage, isObject, isString, quer
 
 /**
  * The roles a person holds now (core-api's role names, `role-history.ts`'s `ROLE_NAMES`; one added later reads as its
- * raw name), or `unavailable` when OpenFGA couldn't answer (KTD13).
+ * raw name), or `unavailable` when OpenFGA couldn't answer.
  */
 export type PersonRoles =
   | { readonly status: 'ok'; readonly held: readonly string[] }
   | { readonly status: 'unavailable' };
 
-/** A person's details, their latest sign-in through each app (null if never) and their roles now (R18). */
+/** A person's details, their latest sign-in through each app (null if never) and their roles now. */
 export interface PersonDetail {
   readonly principalId: string;
   readonly displayName: string;

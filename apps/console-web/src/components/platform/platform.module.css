@@ -1,5 +1,3 @@
-/* Platform pages (R30): BC design tokens only, no hard-coded colours. */
-
 .page {
   display: flex;
   flex-direction: column;
@@ -7,7 +5,6 @@
   margin-block-start: var(--layout-margin-medium);
 }
 
-/* A page's or section's action at the end of its own line. */
 .endAction {
   display: flex;
   justify-content: flex-end;
@@ -19,12 +16,10 @@
   gap: var(--layout-margin-small);
 }
 
-/* A polite live region (implicit role status) holding the latest confirmed change. */
 .status {
   display: block;
 }
 
-/* The dashboard's counts, one card each, side by side where they fit. */
 .counts {
   display: grid;
   grid-template-columns: repeat(auto-fit, minmax(12rem, 1fr));
@@ -49,7 +44,6 @@
   margin: 0;
 }
 
-/* The workspace's name, status and description at the left; its actions at the right, below on a narrow screen. */
 .header {
   display: flex;
   flex-wrap: wrap;
@@ -89,7 +83,7 @@
   align-items: center;
 }
 
-/* A status or pending state as text in a pill: the words carry the meaning, never the colour alone (KTD3). */
+/* A status or pending state as text in a pill: the words carry the meaning, never the colour alone. */
 .badge {
   padding: 0 var(--layout-padding-small);
   border: var(--layout-border-width-small) solid var(--surface-color-border-medium);
@@ -117,7 +111,6 @@
   padding-block-start: var(--layout-padding-medium);
 }
 
-/* The overview's facts as term and value pairs. */
 .facts {
   display: grid;
   grid-template-columns: max-content 1fr;
@@ -148,7 +141,6 @@
   gap: var(--layout-margin-small);
 }
 
-/* The chosen first admin, with a way to choose someone else. */
 .chosen {
   display: flex;
   flex-wrap: wrap;

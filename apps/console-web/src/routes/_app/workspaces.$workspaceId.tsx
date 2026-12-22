@@ -6,13 +6,12 @@ import { WorkspaceDetailPage } from '../../components/platform/workspace-detail-
 
 export const Route = createFileRoute('/_app/workspaces/$workspaceId')({
   staticData: { title: 'Workspace' },
-  // The tab, the members' `m.` and Activity's `a.` params, as plain strings (KTD8).
+  // The tab, the members' `m.` and Activity's `a.` params, as plain strings.
   validateSearch: (search: Record<string, unknown>): StringSearch => detailParams(search),
   component: WorkspaceRoute,
 });
 
 function WorkspaceRoute() {
   const { workspaceId } = Route.useParams();
-  // A remount per workspace, so one workspace's dialogs and notices never carry over to another's.
   return <WorkspaceDetailPage key={workspaceId} workspaceId={workspaceId} />;
 }

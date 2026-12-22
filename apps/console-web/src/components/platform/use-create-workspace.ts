@@ -54,7 +54,7 @@ function useCreateRun(onCreated: (created: CreatedWorkspace, firstAdmin: Person)
   return { run, isPending };
 }
 
-/** Form state for Create workspace (R14): what was typed stays until core-api confirms the workspace. */
+/** Form state for Create workspace: what was typed stays until core-api confirms the workspace. */
 export function useCreateWorkspace(onCreated: (created: CreatedWorkspace, firstAdmin: Person) => void) {
   const [name, setName] = useState('');
   const [description, setDescription] = useState('');

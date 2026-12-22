@@ -1,7 +1,7 @@
 import { Text } from '@repo/design-system/components/text';
 import { createFileRoute } from '@tanstack/react-router';
 
-/** The landing for staff with no active workspace (R12). */
+/** The landing for staff with no active workspace. */
 export const Route = createFileRoute('/_app/no-workspace')({
   staticData: { title: "You aren't in a workspace yet" },
   component: NoWorkspacePage,

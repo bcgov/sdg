@@ -57,7 +57,7 @@ function Counts({ dashboard }: Readonly<{ dashboard: Dashboard | undefined }>) {
 }
 
 /**
- * Platform › Dashboard (R29, R33): how many workspaces are active and archived, how many people use the console, the
+ * Platform › Dashboard: how many workspaces are active and archived, how many people use the console, the
  * latest role changes, and Create workspace. A platform admin with no workspace lands here.
  */
 export function DashboardPage() {

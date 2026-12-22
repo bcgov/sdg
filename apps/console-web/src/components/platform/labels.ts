@@ -1,14 +1,10 @@
 import { apiErrorKind } from '../../api/http';
 import type { ActivityItem, WorkspaceEvent } from '../../api/platform-workspaces';
 import type { Workspace } from '../../api/workspaces';
-import { actionLabel, roleLabel, subjectLabel } from '../role-history/role-labels';
+import { actionLabel, roleLabel, subjectLabel, UNKNOWN_PERSON } from '../role-history/role-labels';
 import type { Notice } from '../service-clients/notice';
 
-export const WORKSPACE_ROLE_LABELS = { admin: 'Admin', editor: 'Editor', viewer: 'Viewer' } as const;
-
 export const STATUS_LABELS = { active: 'Active', archived: 'Archived' } as const;
-
-const UNKNOWN = 'Someone no longer known';
 
 function workspaceEventText({ kind, before, after }: WorkspaceEvent): string {
   switch (kind) {
@@ -27,7 +23,7 @@ function workspaceEventText({ kind, before, after }: WorkspaceEvent): string {
   }
 }
 
-/** What an Activity item says happened (R28), e.g. "Granted Workspace editor to Priya Patel". */
+/** What an Activity item says happened, e.g. "Granted Workspace editor to Priya Patel". */
 export function activityText(item: ActivityItem): string {
   if (item.source === 'workspace') return workspaceEventText(item.event);
   const { event } = item;
@@ -37,7 +33,7 @@ export function activityText(item: ActivityItem): string {
 }
 
 /**
- * The badge while a workspace's status isn't yet in OpenFGA (R4, KTD3), null once it is: "Archive pending" for an
+ * The badge while a workspace's status isn't yet in OpenFGA, null once it is: "Archive pending" for an
  * archived one; for an active one "Restore pending" only when the change is known to be a restore (`change`, e.g.
  * just made on this page), else "Changes pending", since a new workspace whose push failed reads the same. A text
  * badge, never colour alone.
@@ -51,7 +47,7 @@ export function pendingLabel(
   return change === 'restore' ? 'Restore pending' : 'Changes pending';
 }
 
-export const personName = (who: { displayName: string | null }) => who.displayName ?? UNKNOWN;
+export const personName = (who: { displayName: string | null }) => who.displayName ?? UNKNOWN_PERSON;
 
 /** The admins' names, or a dash when there are none. */
 export const adminNames = (workspace: Workspace) =>

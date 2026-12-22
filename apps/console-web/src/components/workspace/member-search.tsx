@@ -10,7 +10,6 @@ import { loadFailureNotice, NoticeAlert } from '../service-clients/notice';
 
 import styles from './workspace.module.css';
 
-/** R20: only someone who has signed in to the console can be added. */
 export const SIGN_IN_FIRST =
   'No one who has signed in to the console matches. A person must sign in to the console once before they can be added.';
 
@@ -68,7 +67,7 @@ interface MemberSearchProps {
 }
 
 /**
- * Finds people who have signed in to the console by name or email (R20, KTD18): existing members show as "Member" and
+ * Finds people who have signed in to the console by name or email: existing members show as "Member" and
  * can't be picked. Waits 300 ms after typing and sends nothing shorter than 2 characters.
  */
 export function MemberSearch({ workspaceId, onChoose }: MemberSearchProps) {

@@ -9,7 +9,7 @@ import { useSignOut } from '../auth/use-sign-out';
 import { AuthCard } from '../components/auth-card';
 
 interface NotAuthorizedSearch {
-  /** core-api's refusal reason (KTD15); picks the message, and an unknown one shows the no-access text. */
+  /** core-api's refusal reason; picks the message, and an unknown one shows the no-access text. */
   reason?: string;
 }
 
@@ -32,7 +32,7 @@ const NO_ACCESS: Refusal = {
   ],
 };
 
-/** R10's two staff messages. Neither names the setting that decides them. */
+/** The two staff messages. Neither names the setting that decides them. */
 const REFUSALS: ReadonlyMap<string, Refusal> = new Map<string, Refusal>([
   [
     'self-service-not-enabled',
@@ -55,7 +55,7 @@ const REFUSALS: ReadonlyMap<string, Refusal> = new Map<string, Refusal>([
 
 /**
  * Where console-api sends a refused sign-in, and where console-web goes when core-api refuses a call with an ejecting
- * reason, e.g. an admin revoked while signed in (R9, AE6) or the console closed to staff (R10, AE1). `?reason=` picks
+ * reason, e.g. an admin revoked while signed in or the console closed to staff. `?reason=` picks
  * the message: no access (no console role, or a reason this page doesn't know), contact a console admin
  * (`self-service-not-enabled`), or not open to staff right now (`console-closed`). After a refused sign-in console-api
  * has ended the Keycloak session and kept none; a revoked admin still has one. Sign out goes through console-api's

@@ -7,9 +7,9 @@ import { ApiError } from './http';
 
 /**
  * The app-wide refusal handling, for every query and mutation: a 401 sends the administrator to the sign-in card with a
- * "session ended" message, and core-api's 403s that eject from the console (`not-authorized`, KTD10, KTD12) to the
- * not-authorized page with core-api's reason, e.g. an admin revoked mid-session (AE6) or the console closed to staff
- * (AE1). Every other refusal, a `forbidden` 403 included, stays with the screen that made the call.
+ * "session ended" message, and core-api's 403s that eject from the console (`not-authorized`) to the not-authorized
+ * page with core-api's reason, e.g. an admin revoked mid-session or the console closed to staff. Every other refusal,
+ * a `forbidden` 403 included, stays with the screen that made the call.
  */
 export function useRefusalRedirects(): void {
   const queryClient = useQueryClient();

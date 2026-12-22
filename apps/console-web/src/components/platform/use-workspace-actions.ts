@@ -7,10 +7,10 @@ import type { Notice } from '../service-clients/notice';
 import { changeFailure, pendingLabel } from './labels';
 import { refreshAfterChange } from './queries';
 
-/** Archive or Restore, once confirmed (R15). */
+/** Archive or Restore, once confirmed. */
 export type StatusChange = 'archive' | 'restore';
 
-/** The confirmation for a status change, saying when OpenFGA hasn't taken it yet (R4). */
+/** The confirmation for a status change, saying when OpenFGA hasn't taken it yet. */
 function doneText(change: StatusChange, workspace: Workspace): string {
   const done = `${change === 'archive' ? 'Archived' : 'Restored'} ${workspace.name}.`;
   const pending = pendingLabel(workspace, change);
@@ -50,7 +50,7 @@ function useStatusChange(workspace: Workspace, { done, failed }: Outcome) {
 }
 
 /**
- * A detail page's actions (R15, KTD21): Archive and Restore behind a confirmation, Edit details in a dialog, and the
+ * A detail page's actions: Archive and Restore behind a confirmation, Edit details in a dialog, and the
  * confirmation or failure each leaves. Each change refreshes the lists, the dashboard and the switcher.
  */
 export function useWorkspaceActions(workspace: Workspace) {

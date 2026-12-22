@@ -53,7 +53,7 @@ function messagesFor(kind: PersonListKind, isUnavailable: boolean) {
   return {
     empty: `No one has signed in to ${app}.`,
     noMatches: `No ${list.toLowerCase()} match the search.`,
-    // A 503 from a failed check (R9): retry in place, the session stays.
+    // A 503 from a failed check: retry in place, the session stays.
     error: isUnavailable
       ? 'Authorization is temporarily unavailable. Try again in a moment.'
       : `The ${list.toLowerCase()} couldn't be loaded. Try again in a moment.`,

@@ -55,7 +55,7 @@ export function flagListPage(flags: readonly FlagSummary[], query: URLSearchPara
 }
 
 /**
- * A cursor page of `newestFirst` (KTD3): `before` reads older than an id, `after` newer; an `after` read that reaches
+ * A cursor page of `newestFirst`: `before` reads older than an id, `after` newer; an `after` read that reaches
  * the newest events answers the newest page, as with no cursor.
  */
 export function cursorPage<T extends { readonly id: number }>(newestFirst: readonly T[], query: URLSearchParams) {

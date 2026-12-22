@@ -20,7 +20,7 @@ interface EditFormProps {
   onCancel: () => void;
 }
 
-/** A taken name is the name field's error (R14); anything else is the form's. */
+/** A taken name is the name field's error; anything else is the form's. */
 function failure(error: unknown, name: string, retry: () => void): { nameError?: string; notice: Notice | null } {
   if (error instanceof ApiError && error.reason === 'name-taken') {
     return { nameError: error.reasons.join(' ') || 'That name is taken.', notice: null };
@@ -70,7 +70,7 @@ function useEditDetails(workspace: Workspace, onSaved: (workspace: Workspace) =>
   return { name, description, nameError, notice, isPending, submit, changeName, setDescription, dismiss };
 }
 
-/** The name and description (R14). A taken name is the name field's error. */
+/** The name and description. A taken name is the name field's error. */
 function EditDetailsForm({ workspace, onSaved, onPendingChange, onCancel }: Readonly<EditFormProps>) {
   const { name, description, nameError, notice, isPending, submit, changeName, setDescription, dismiss } =
     useEditDetails(workspace, onSaved);
@@ -113,7 +113,6 @@ interface EditDetailsDialogProps {
   onClose: () => void;
 }
 
-/** Edit details (R14, R26): the workspace's name and description, in a dialog. */
 export function EditDetailsDialog({ workspace, isOpen, onSaved, onClose }: Readonly<EditDetailsDialogProps>) {
   const [isPending, setPending] = useState(false);
   return (

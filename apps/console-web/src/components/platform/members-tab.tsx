@@ -10,11 +10,11 @@ import { Text } from '@repo/design-system/components/text';
 import { useCallback, useMemo } from 'react';
 
 import { apiErrorKind } from '../../api/http';
-import type { MemberListQuery, WorkspaceMember } from '../../api/platform-workspaces';
+import type { Member, MemberListQuery } from '../../api/members';
+import { WORKSPACE_ROLE_LABELS } from '../../api/workspaces';
 import { tableStatus } from '../feature-flags/use-feature-flags';
 import { Link } from '../link';
 import { MEMBERS_CONFIG, MEMBERS_PREFIX } from './detail-search';
-import { WORKSPACE_ROLE_LABELS } from './labels';
 import { useMembers } from './queries';
 
 import styles from './platform.module.css';
@@ -34,7 +34,7 @@ function membersQuery(state: TableState): MemberListQuery {
   };
 }
 
-const column = dataTableColumnHelper<WorkspaceMember>();
+const column = dataTableColumnHelper<Member>();
 
 const COLUMNS = [
   column.accessor('displayName', { header: 'Name' }),
@@ -54,8 +54,8 @@ const COLUMNS = [
   }),
 ];
 
-const memberId = (member: WorkspaceMember) => member.principalId;
-const NO_MEMBERS: readonly WorkspaceMember[] = [];
+const memberId = (member: Member) => member.principalId;
+const NO_MEMBERS: readonly Member[] = [];
 
 interface MembersTabProps {
   workspaceId: string;
@@ -64,8 +64,8 @@ interface MembersTabProps {
 }
 
 /**
- * The workspace's members, read only (KTD21): members are managed in one place, inside the workspace, which the link
- * opens. A pending grant or removal shows as text (KTD3).
+ * The workspace's members, read only: members are managed in one place, inside the workspace, which the link
+ * opens. A pending grant or removal shows as text.
  */
 export function MembersTab({ workspaceId, search, onSearchChange }: Readonly<MembersTabProps>) {
   const query = useMemo(() => membersQuery(readTableState(search, MEMBERS_CONFIG, MEMBERS_PREFIX).state), [search]);

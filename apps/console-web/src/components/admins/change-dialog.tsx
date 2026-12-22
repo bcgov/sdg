@@ -29,7 +29,7 @@ const COPY: Readonly<Record<ChangeAction, (name: string) => { title: string; bod
 };
 
 /**
- * Grants or revokes console admin with a reason (R7). core-api refuses revoking your own admin or the last one (R8)
+ * Grants or revokes console admin with a reason. core-api refuses revoking your own admin or the last one
  * and granting someone who never signed in to the console; a refusal shows in the dialog, which stays open.
  */
 export function ChangeDialog({ action, target, isOpen, onClose, onDone }: Readonly<ChangeDialogProps>) {

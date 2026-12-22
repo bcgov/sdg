@@ -15,8 +15,8 @@ interface WorkspaceHeaderProps {
 }
 
 /**
- * The workspace's name, status and description, with its actions (R15, R26, KTD21): Open workspace always (an archived
- * one opens read-only), Edit details and Archive while active, and only Restore while archived (AE4).
+ * The workspace's name, status and description, with its actions: Open workspace always (an archived
+ * one opens read-only), Edit details and Archive while active, and only Restore while archived.
  */
 export function WorkspaceHeader({ workspace, actions }: Readonly<WorkspaceHeaderProps>) {
   const headingId = useId();

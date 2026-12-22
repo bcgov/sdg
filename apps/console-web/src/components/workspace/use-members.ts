@@ -16,7 +16,7 @@ import { myWorkspacesQueryKey, workspaceQueryKey, type WorkspaceRole } from '../
 import type { Notice } from '../service-clients/notice';
 import { changeFailure, changeStatus, type MemberStatus } from './member-feedback';
 
-/** The members list: search by name or email, sort by name (first), email or role (KTD17). */
+/** The members list: search by name or email, sort by name (first), email or role. */
 export const MEMBERS_CONFIG: TableConfig = {
   mode: 'numbered',
   search: true,
@@ -26,7 +26,7 @@ export const MEMBERS_CONFIG: TableConfig = {
 
 export const MEMBERS_SEARCH_KEYS = tableParamKeys(MEMBERS_CONFIG);
 
-/** While any row is pending, how often the list refetches, so its badge clears when the sync job lands it (KTD7). */
+/** While any row is pending, how often the list refetches, so its badge clears when the sync job lands it. */
 export const PENDING_REFETCH_MS = 30_000;
 
 export function memberListQuery(state: TableState): MemberListQuery {
@@ -55,7 +55,7 @@ export function useMemberList(workspaceId: string, query: MemberListQuery) {
 
 /**
  * After any member change: the workspace read (its admins and member count, and every members list under its key) and
- * the shell's own list, so a self-demotion takes Settings away (KTD20).
+ * the shell's own list, so a self-demotion takes Settings away.
  */
 export function useRefreshAfterMemberChange(workspaceId: string) {
   const queryClient = useQueryClient();
@@ -77,8 +77,8 @@ const send = (workspaceId: string, change: Change): Promise<MemberChange> =>
     : removeMember(workspaceId, change.member.principalId);
 
 /**
- * Role changes and removals from the list (R17, R21). A role commits at once and shows as chosen until core-api answers;
- * a refusal reverts it. The page shows the latest result: done, pending (R4) or why it was refused.
+ * Role changes and removals from the list. A role commits at once and shows as chosen until core-api answers;
+ * a refusal reverts it. The page shows the latest result: done, pending or why it was refused.
  */
 export function useMemberActions(workspaceId: string) {
   const refresh = useRefreshAfterMemberChange(workspaceId);

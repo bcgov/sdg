@@ -2,7 +2,6 @@ import { tableParamKeys, type TableConfig } from '@repo/design-system/components
 
 import { stringParams, type StringSearch } from '../feature-flags/table-search';
 
-/** A workspace detail's tabs (R26); the URL's `tab` names any but the first. */
 export const DETAIL_TABS = ['overview', 'members', 'activity'] as const;
 export type DetailTab = (typeof DETAIL_TABS)[number];
 const TAB_KEY = 'tab';
@@ -16,7 +15,7 @@ export const MEMBERS_CONFIG: TableConfig = {
 };
 export const MEMBERS_PREFIX = 'm';
 
-/** Activity pages through core-api's opaque cursors (R28). Params carry `a.`. */
+/** Activity pages through core-api's opaque cursors. Params carry `a.`. */
 export const ACTIVITY_CONFIG: TableConfig = { mode: 'cursor', isCursor: (raw) => /^[\w-]{1,200}$/.test(raw) };
 export const ACTIVITY_PREFIX = 'a';
 

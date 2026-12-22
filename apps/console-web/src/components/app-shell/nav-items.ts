@@ -27,7 +27,7 @@ export interface PageNavItem {
   readonly icon: IconDefinition;
 }
 
-/** A page inside one workspace (KTD19): its path names the workspace. */
+/** A page inside one workspace: its path names the workspace. */
 export interface WorkspaceNavItem {
   readonly label: string;
   readonly to: '/w/$workspaceId/overview' | '/w/$workspaceId/members' | '/w/$workspaceId/settings';
@@ -43,7 +43,6 @@ export interface SettingsItem extends PageNavItem {
   readonly description: string;
 }
 
-/** Platform mode's navigation (R25), for platform admins only (R11). */
 export const PLATFORM_NAV: readonly PageNavItem[] = [
   { label: 'Dashboard', to: '/dashboard', icon: faGauge },
   { label: 'Users', to: '/users', icon: faUserShield },
@@ -77,8 +76,8 @@ export const SETTINGS_NAV: readonly SettingsItem[] = [
 ];
 
 /**
- * A workspace's navigation (R27): Overview and Members for every member, and Settings only for those who can manage
- * it. An archived workspace opened read-only has no Settings (KTD13).
+ * A workspace's navigation: Overview and Members for every member, and Settings only for those who can manage
+ * it. An archived workspace opened read-only has no Settings.
  */
 export function workspaceNav(workspaceId: string, canManage: boolean): readonly WorkspaceNavItem[] {
   const params = { workspaceId };
@@ -91,7 +90,7 @@ export function workspaceNav(workspaceId: string, canManage: boolean): readonly 
 }
 
 /**
- * Which navigation the shell shows (KTD20): Platform for a platform admin outside `/w/`, a workspace's pages inside
+ * Which navigation the shell shows: Platform for a platform admin outside `/w/`, a workspace's pages inside
  * one, and none while `console/me/workspaces` hasn't answered or for staff outside a workspace.
  */
 export type NavMode =

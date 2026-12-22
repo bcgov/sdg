@@ -9,7 +9,7 @@ import styles from './workspace.module.css';
 const members = (count: number) => (count === 1 ? '1 member' : `${count} members`);
 
 /**
- * A workspace's Overview (R27): its name, description and member count, and an empty state saying services are coming.
+ * A workspace's Overview: its name, description and member count, and an empty state saying services are coming.
  * The layout has already read the workspace, refusals included.
  */
 export function OverviewPage({ workspaceId }: Readonly<{ workspaceId: string }>) {

@@ -3,8 +3,6 @@ import { test } from '@repo/playwright-config';
 
 import { HOUSING, mockHousingMembers, PRIYA } from './support/mock-workspace-members';
 
-// A workspace's Overview and Members pages (R18, R20, R21, R27), with console-api answered in the browser.
-
 test.describe('a workspace’s pages', () => {
   test('shows the Overview with the member count and the services empty state (R27)', async ({ page }) => {
     await mockHousingMembers(page, 'viewer', [{ ...PRIYA, role: 'admin', pending: null }]);

@@ -3,8 +3,6 @@ import { test } from '@repo/playwright-config';
 
 import { mockSession, type MockMyWorkspaces } from './support/mock-console-api';
 
-// The workspace switcher and Platform mode (R23, R24, KTD20), with console-api answered in the browser.
-
 const GRANTS = { id: '8a7e4d2f-3b5c-4d9e-8f1a-2b3c4d5e6f7a', name: 'Small Business Grants' };
 const PARKS = { id: '9b8f5e3a-4c6d-4e0f-9a2b-3c4d5e6f7a8b', name: 'Parks Permits' };
 const AT = '2026-11-01T17:00:00.000Z';

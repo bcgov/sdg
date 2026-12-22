@@ -20,7 +20,6 @@ export const PAT = person('2d3e4f5a-6b7c-4d8e-9f0a-1b2c3d4e5f6a', 'Pat Morgan', 
 const WORKSPACE = `/api/v1/console/workspaces/${HOUSING.id}`;
 const AT = '2026-11-01T17:00:00.000Z';
 
-/** The workspace read, with its admins and member count from the members. */
 function read(members: readonly MockMember[]) {
   return {
     ...HOUSING,
