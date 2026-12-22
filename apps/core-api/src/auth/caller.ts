@@ -8,7 +8,10 @@ export interface KeycloakClients {
   console: string | undefined;
 }
 
-/** The client role a console-client token needs for console routes and to sign in to console-web. */
+/**
+ * The Keycloak client role console sign-in still reads until it checks console admin in OpenFGA. No guard reads it:
+ * console and shared routes check OpenFGA (`RoleAccess`).
+ */
 export const ADMIN_ROLE = 'admin';
 
 /** Who a verified token belongs to. Authorization by audience happens in the guards, not here. */

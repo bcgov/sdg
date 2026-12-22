@@ -30,10 +30,6 @@ describe('Authentication and audiences (R8, R9)', () => {
   let t: TestApp;
 
   const get = (path: string, token: string) => t.http().get(path).set('Authorization', `Bearer ${token}`);
-  const signIn = async (token: string) => {
-    const res = await t.http().post('/internal/principals/login').set('Authorization', `Bearer ${token}`);
-    expect(res.status).toBe(200);
-  };
 
   beforeAll(async () => {
     t = await createTestApp({ controllers: probes });
@@ -44,19 +40,22 @@ describe('Authentication and audiences (R8, R9)', () => {
   beforeEach(() => t.idp.reset());
 
   it('Should admit a portal token to portal routes and a console token with the role to console routes', async () => {
-    expect((await get('/api/v1/portal/probe', await t.idp.portalToken())).body).toEqual({ audience: 'portal' });
-    expect((await get('/api/v1/console/probe', await t.idp.consoleToken(['admin']))).body).toEqual({
+    expect((await get('/api/v1/portal/probe', (await t.signInResident()).token)).body).toEqual({ audience: 'portal' });
+    expect((await get('/api/v1/console/probe', (await t.signInConsoleAdmin()).token)).body).toEqual({
       audience: 'console',
     });
   });
 
   it('Should answer 403 to a portal token on a console route and a console token on a portal route', async () => {
     expect((await get('/api/v1/console/probe', await t.idp.portalToken())).status).toBe(403);
-    expect((await get('/api/v1/portal/probe', await t.idp.consoleToken(['admin']))).status).toBe(403);
+    expect((await get('/api/v1/portal/probe', (await t.signInConsoleAdmin()).token)).status).toBe(403);
   });
 
   it('Should answer 403 to a console-client token without the admin role on a console route', async () => {
-    expect((await get('/api/v1/console/probe', await t.idp.consoleToken([]))).status).toBe(403);
+    // Another subject: the default console subject is granted console admin by the tests above.
+    expect((await get('/api/v1/console/probe', await t.idp.consoleToken([], { sub: 'idir-no-role' }))).status).toBe(
+      403,
+    );
   });
 
   it('Should answer 403 to a service account on person routes', async () => {
@@ -74,19 +73,19 @@ describe('Authentication and audiences (R8, R9)', () => {
 
   describe('GET /api/v1/shared/me', () => {
     it('Should return the principal of a signed-in portal or console user', async () => {
-      await signIn(await t.idp.portalToken());
-      const res = await get('/api/v1/shared/me', await t.idp.portalToken());
+      const { token: portal } = await t.signInResident();
+      const res = await get('/api/v1/shared/me', portal);
       expect(res.status).toBe(200);
       expect(res.body).toEqual({ id: expect.any(String), name: 'Ada Lovelace', email: 'ada@example.com' });
 
-      await signIn(await t.idp.consoleToken(['admin']));
-      const consoleMe = await get('/api/v1/shared/me', await t.idp.consoleToken(['admin']));
+      const { token: admin } = await t.signInConsoleAdmin();
+      const consoleMe = await get('/api/v1/shared/me', admin);
       expect(consoleMe.status).toBe(200);
       expect(consoleMe.body.id).not.toBe(res.body.id);
     });
 
-    it('Should answer 404 for a person who never signed in', async () => {
-      expect((await get('/api/v1/shared/me', await t.idp.portalToken({ sub: 'stranger' }))).status).toBe(404);
+    it('Should answer 401 for a resident who never signed in, who holds no role (KTD9)', async () => {
+      expect((await get('/api/v1/shared/me', await t.idp.portalToken({ sub: 'stranger' }))).status).toBe(401);
     });
   });
 });
@@ -98,7 +97,7 @@ describe('Signing keys unreachable (R10, AE8)', () => {
   beforeAll(async () => {
     // Before the first request, so no JWKS is cached.
     t = await createTestApp({ controllers: probes, prepareIdp: (idp: TestIdp) => (idp.idp.failJwks = true) });
-    tokens = { portal: await t.idp.portalToken(), console: await t.idp.consoleToken(['admin']) };
+    tokens = { portal: await t.idp.portalToken(), console: await t.idp.consoleToken([]) };
   });
 
   afterAll(() => t.close());
@@ -120,6 +119,7 @@ describe('Signing keys unreachable (R10, AE8)', () => {
       503,
     );
     t.idp.reset();
+    await t.signInResident();
     expect((await t.http().get('/api/v1/portal/probe').set('Authorization', `Bearer ${tokens.portal}`)).status).toBe(
       200,
     );

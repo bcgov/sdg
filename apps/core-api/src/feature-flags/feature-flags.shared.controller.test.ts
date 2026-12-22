@@ -1,8 +1,9 @@
-import { ForbiddenException, Logger } from '@nestjs/common';
+import { ForbiddenException } from '@nestjs/common';
 import { featureFlagOverrides, featureFlags, identities, principals, type NewFeatureFlag } from '@repo/database';
 import { eq } from 'drizzle-orm';
 import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 
+import { roleTuple } from '../authz/roles.js';
 import { createTestApp, type TestApp } from '../testing/app.js';
 import { FlagCache } from './flag-cache.service.js';
 import { FlagEvaluationService } from './flag-evaluation.service.js';
@@ -37,7 +38,10 @@ describe('Shared flag routes /api/v1/shared/flags and /hello-world (R3–R7, R10
     clearFlagCache();
   };
 
-  /** Principals with an identity for each subject at the test IdP, as a sign-in would leave them. */
+  /**
+   * Principals with an identity for each subject at the test IdP, as a sign-in would leave them, each holding portal user
+   * and console admin in the fake OpenFGA so the shared guard admits either app's token.
+   */
   async function seed(subjects: string[]): Promise<string[]> {
     const rows = await t.database.db
       .insert(principals)
@@ -46,6 +50,10 @@ describe('Shared flag routes /api/v1/shared/flags and /hello-world (R3–R7, R10
     await t.database.db
       .insert(identities)
       .values(rows.map(({ id }, index) => ({ principalId: id, issuer: t.idp.issuer, subject: subjects[index] ?? '' })));
+    for (const { id } of rows) {
+      t.authz.add(roleTuple('portal-user', id));
+      t.authz.add(roleTuple('console-admin', id));
+    }
     return rows.map(({ id }) => id);
   }
 
@@ -178,26 +186,12 @@ describe('Shared flag routes /api/v1/shared/flags and /hello-world (R3–R7, R10
     expect((await get(FLAGS, token)).body).toEqual({ hello_world: true });
   });
 
-  it('Should evaluate a portal token with no principal as signed out and log a warning without personal data (KTD4)', async () => {
-    const warn = vi.spyOn(Logger.prototype, 'warn').mockImplementation(() => undefined);
-    await Promise.all([helloWorld(), flag('half_way', { rolloutPct: 50 }), flag('off_flag', { enabled: false })]);
-    const token = await portal('resident-never-signed-in');
-    expect((await get(FLAGS, token)).body).toEqual({ hello_world: true });
-    expect((await get(HELLO, token)).status).toBe(200);
-    expect(warn).toHaveBeenCalled();
-    const logged = JSON.stringify(warn.mock.calls);
-    expect(logged).not.toContain('resident-never-signed-in');
-    expect(logged).not.toContain(t.idp.issuer);
-  });
-
-  it('Should give a console token with no principal an empty list and a hello-world 404 (KTD4)', async () => {
-    const warn = vi.spyOn(Logger.prototype, 'warn').mockImplementation(() => undefined);
+  it('Should answer 401 to a portal token with no principal and 403 to a console token with none (KTD9)', async () => {
     await helloWorld({ audience: 'both' });
-    const token = await consoleUser('idir-never-signed-in');
-    expect((await get(FLAGS, token)).body).toEqual({});
-    expect((await get(HELLO, token)).status).toBe(404);
-    expect(warn).toHaveBeenCalled();
-    expect(JSON.stringify(warn.mock.calls)).not.toContain('idir-never-signed-in');
+    const resident = await portal('resident-never-signed-in');
+    const staff = await consoleUser('idir-never-signed-in');
+    expect([(await get(FLAGS, resident)).status, (await get(HELLO, resident)).status]).toEqual([401, 401]);
+    expect([(await get(FLAGS, staff)).status, (await get(HELLO, staff)).status]).toEqual([403, 403]);
   });
 
   it('Should answer 403 to a service-account token from both routes', async () => {

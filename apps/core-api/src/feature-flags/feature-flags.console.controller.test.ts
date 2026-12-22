@@ -58,10 +58,7 @@ describe('Console flag routes /api/v1/console/feature-flags and /feature-flag-hi
       t.database.db.delete(featureFlagEvents),
       t.database.db.delete(principals),
     ]);
-    token = await t.idp.consoleToken(['admin']);
-    const login = await auth(t.http().post('/internal/principals/login'));
-    if (login.status !== 200) throw new Error(`Console sign-in failed with HTTP ${login.status}`);
-    adminId = login.body.principalId;
+    ({ token, principalId: adminId } = await t.signInConsoleAdmin());
   });
 
   it('Should show a console create, edit and delete in the cached public flag list at once', async () => {
@@ -229,7 +226,7 @@ describe('Console flag routes /api/v1/console/feature-flags and /feature-flag-hi
 
   it('Should answer 403 to a portal token and to a console token without admin on every route (R20)', async () => {
     await create({ key: 'hello_world' });
-    const outsiders = await Promise.all([t.idp.portalToken(), t.idp.consoleToken(['viewer'])]);
+    const outsiders = await Promise.all([t.idp.portalToken(), t.idp.consoleToken(['viewer'], { sub: 'idir-viewer' })]);
     for (const outsider of outsiders) {
       const requests = [
         t.http().get(FLAGS),

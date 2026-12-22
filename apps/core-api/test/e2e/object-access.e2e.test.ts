@@ -1,7 +1,7 @@
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 
 import { createTestApp, type TestApp } from '../../src/testing/app.js';
-import { hasNoData, requireStatus, send } from './support/callers.js';
+import { hasNoData, send } from './support/callers.js';
 
 /**
  * Object-level authorization (SDG-767, BOLA/IDOR). Resident-facing routes take no object id: each answers for the
@@ -49,10 +49,7 @@ describe('Object-level authorization: residents see only their own record (SDG-7
     for (const r of [a, b]) t.idp.profiles[r.sub] = { name: r.name, email: r.email, email_verified: true };
     await Promise.all(
       [a, b].map(async (r) => {
-        r.token = await t.idp.portalToken({ sub: r.sub });
-        const login = await send(t, 'POST', '/internal/principals/login', r.token);
-        requireStatus(login, 200, `${r.name} sign-in`);
-        r.principalId = String(login.body.principalId);
+        ({ token: r.token, principalId: r.principalId } = await t.signInResident({ sub: r.sub }));
       }),
     );
     if (a.principalId === b.principalId) throw new Error('The two residents share a principal');
