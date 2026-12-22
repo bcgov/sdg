@@ -1,7 +1,14 @@
 import { createFileRoute } from '@tanstack/react-router';
 
-/** The workspace's Overview page (R27). A placeholder until its page is built (U11). */
+import { OverviewPage } from '../../components/workspace/overview-page';
+
+/** The workspace's Overview page (R27). */
 export const Route = createFileRoute('/_app/w/$workspaceId/overview')({
   staticData: { title: 'Overview' },
-  component: () => null,
+  component: WorkspaceOverview,
 });
+
+function WorkspaceOverview() {
+  const { workspaceId } = Route.useParams();
+  return <OverviewPage workspaceId={workspaceId} />;
+}

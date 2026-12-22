@@ -104,6 +104,16 @@ export async function restoreWorkspace(workspaceId: string): Promise<Workspace> 
   return expectShape(await apiRequest(`${workspacePath(workspaceId)}/restore`, { method: 'POST' }), isWorkspace);
 }
 
+/** A workspace's name and description (R14, R27); a blank description is none. 409 `name-taken` for a used name. */
+export interface WorkspaceEdit {
+  readonly name: string;
+  readonly description: string;
+}
+
+export async function editWorkspace(workspaceId: string, body: WorkspaceEdit): Promise<Workspace> {
+  return expectShape(await apiRequest(workspacePath(workspaceId), { method: 'PATCH', body }), isWorkspace);
+}
+
 export const myWorkspacesQueryKey = ['console', 'me', 'workspaces'] as const;
 export const workspaceQueryKey = (workspaceId: string) => ['console', 'workspaces', workspaceId] as const;
 

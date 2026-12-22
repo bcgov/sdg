@@ -1,7 +1,9 @@
 import { vi } from 'vitest';
 
+import type { Member } from '../api/members';
 import type { ServiceClient, ServiceClientAction, ServiceClientEvent } from '../api/service-clients';
 import type { MyWorkspaces, Workspace } from '../api/workspaces';
+import { type FakePerson, membersRoute, type MemberState, workspaceEditRoute } from './fake-members';
 import { workspaceRoute, type WorkspaceState } from './fake-workspaces';
 
 export const ADMIN = { id: '0b6f8d0e-5c43-4a8e-9a43-2f1a3d9e7c11', name: 'Ada Lovelace', email: 'ada@gov.bc.ca' };
@@ -40,21 +42,28 @@ function requestUrl(input: RequestInfo | URL): string {
   return input instanceof URL ? input.href : input.url;
 }
 
+type InitFields = 'signedIn' | 'clients' | 'events' | 'flags' | 'myWorkspaces' | 'workspaces' | 'members' | 'people';
+
 /**
  * An in-memory console-api behind a stubbed `fetch`: the session, the registry and its history behave like
  * core-api's (409 on a duplicate, 404 on a missing client, history newest first with `nextBefore`). `flags` are the
  * evaluated flags `shared/flags` lists, and `shared/hello-world` answers 404 unless `hello_world` is among them.
  * `refuseNext` makes the next matching call answer something else, e.g. a 503, without touching the registry.
  * `myWorkspaces` is what `console/me/workspaces` answers (by default a platform admin with no workspace, who lands on
- * Platform › Dashboard), and `workspaces` what each workspace read answers (fake-workspaces.ts).
+ * Platform › Dashboard), and `workspaces` what each workspace read answers (fake-workspaces.ts). `members` are each
+ * workspace's members, `people` whom the add dialog finds, and `syncFails` keeps changes pending (fake-members.ts).
  */
-export class FakeConsoleApi implements WorkspaceState {
+export class FakeConsoleApi implements WorkspaceState, MemberState {
   signedIn: boolean;
   clients: ServiceClient[];
   events: ServiceClientEvent[];
   flags: Record<string, true>;
   myWorkspaces: MyWorkspaces;
   workspaces: Workspace[];
+  members: Record<string, Member[]>;
+  people: FakePerson[];
+  syncFails = false;
+  readonly callerId = ADMIN.id;
   readonly calls: RecordedCall[] = [];
   readonly fetch = vi.fn<typeof fetch>((input, init) => this.handle(input, init));
   private readonly refusals: Refusal[] = [];
@@ -67,13 +76,17 @@ export class FakeConsoleApi implements WorkspaceState {
     flags = {},
     myWorkspaces = { isPlatformAdmin: true, workspaces: [] },
     workspaces = [],
-  }: Partial<Pick<FakeConsoleApi, 'signedIn' | 'clients' | 'events' | 'flags' | 'myWorkspaces' | 'workspaces'>> = {}) {
+    members = {},
+    people = [],
+  }: Partial<Pick<FakeConsoleApi, InitFields>> = {}) {
     this.signedIn = signedIn;
     this.clients = [...clients];
     this.events = [...events];
     this.flags = { ...flags };
     this.myWorkspaces = myWorkspaces;
     this.workspaces = [...workspaces];
+    this.members = { ...members };
+    this.people = [...people];
     vi.stubGlobal('fetch', this.fetch);
   }
 
@@ -110,7 +123,10 @@ export class FakeConsoleApi implements WorkspaceState {
     if (!this.signedIn) return nestError(401, 'Unauthorized');
     const shared = this.sharedRoute(method, url.pathname);
     if (shared) return shared;
-    const workspace = workspaceRoute(this, method, url.pathname);
+    const workspace =
+      membersRoute(this, method, url, body) ??
+      workspaceEditRoute(this, method, url.pathname, body) ??
+      workspaceRoute(this, method, url.pathname);
     if (workspace) return workspace;
     if (url.pathname === BASE && method === 'GET') return Response.json(this.clients);
     if (url.pathname === `${BASE}/history` && method === 'GET') return this.history(url.searchParams);

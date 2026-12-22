@@ -1,7 +1,14 @@
 import { createFileRoute } from '@tanstack/react-router';
 
-/** The workspace's Settings page (R27). A placeholder until its page is built (U11). */
+import { SettingsPage } from '../../components/workspace/settings-page';
+
+/** The workspace's Settings page (R14, R27), for its admins. */
 export const Route = createFileRoute('/_app/w/$workspaceId/settings')({
   staticData: { title: 'Settings' },
-  component: () => null,
+  component: WorkspaceSettings,
 });
+
+function WorkspaceSettings() {
+  const { workspaceId } = Route.useParams();
+  return <SettingsPage workspaceId={workspaceId} />;
+}
