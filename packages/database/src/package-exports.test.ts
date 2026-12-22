@@ -44,21 +44,34 @@ describe('database package', () => {
         import: './dist/testing/index.js',
       });
       expect(Object.keys(schemaEntry).toSorted()).toEqual([
+        'AUTHZ_CUTOVER_ROLES',
         'FEATURE_FLAG_AUDIENCES',
         'FEATURE_FLAG_EVENT_ACTIONS',
+        'GLOBAL_ROLES',
         'ROLE_ASSIGNMENT_ACTIONS',
         'ROLE_ASSIGNMENT_ACTOR_KINDS',
         'ROLE_ASSIGNMENT_STATUSES',
+        'ROLE_STATES',
         'SERVICE_CLIENT_ACTIONS',
+        'SYNC_STATES',
+        'WORKSPACE_EVENT_ACTOR_KINDS',
+        'WORKSPACE_EVENT_KINDS',
+        'WORKSPACE_ROLES',
+        'WORKSPACE_STATUSES',
+        'authzCutover',
         'featureFlagEvents',
         'featureFlagOverrides',
         'featureFlags',
         'identities',
         'openfgaStore',
+        'principalRoles',
         'principals',
         'roleAssignmentEvents',
         'serviceClientEvents',
         'serviceClients',
+        'workspaceEvents',
+        'workspaceMembers',
+        'workspaces',
       ]);
     });
 
@@ -139,15 +152,20 @@ describe('database package', () => {
       const db = createDatabase(DATABASE_URL, options);
       try {
         expect(Object.keys(db.query).toSorted()).toEqual([
+          'authzCutover',
           'featureFlagEvents',
           'featureFlagOverrides',
           'featureFlags',
           'identities',
           'openfgaStore',
+          'principalRoles',
           'principals',
           'roleAssignmentEvents',
           'serviceClientEvents',
           'serviceClients',
+          'workspaceEvents',
+          'workspaceMembers',
+          'workspaces',
         ]);
         // Builds SQL without connecting: the relational API knows both tables and the snake_case casing.
         expect(db.query.principals.findFirst().toSQL().sql).toMatch(
