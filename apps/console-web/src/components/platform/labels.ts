@@ -1,48 +1,14 @@
 import { apiErrorKind } from '../../api/http';
-import type { ActivityItem, PlatformRoleEvent, WorkspaceEvent } from '../../api/platform-workspaces';
+import type { ActivityItem, WorkspaceEvent } from '../../api/platform-workspaces';
 import type { Workspace } from '../../api/workspaces';
+import { actionLabel, roleLabel, subjectLabel } from '../role-history/role-labels';
 import type { Notice } from '../service-clients/notice';
-
-/** Every role core-api names (R1). A role this console doesn't know shows as its relation and object. */
-const ROLE_NAMES: Readonly<Record<string, string>> = {
-  'console-admin': 'Console admin',
-  'console-staff': 'Console staff',
-  'portal-user': 'Portal user',
-  'workspace-admin': 'Workspace admin',
-  'workspace-editor': 'Workspace editor',
-  'workspace-viewer': 'Workspace viewer',
-};
 
 export const WORKSPACE_ROLE_LABELS = { admin: 'Admin', editor: 'Editor', viewer: 'Viewer' } as const;
 
 export const STATUS_LABELS = { active: 'Active', archived: 'Archived' } as const;
 
-export function roleName(event: PlatformRoleEvent): string {
-  return (event.role && ROLE_NAMES[event.role]) ?? `${event.relation} on ${event.object}`;
-}
-
-/** The role, and for a workspace role its workspace, e.g. "Workspace admin, Housing Supports". */
-export function roleWithWorkspace(event: PlatformRoleEvent): string {
-  if (!event.workspace) return roleName(event);
-  return `${roleName(event)}, ${event.workspace.name ?? 'a deleted workspace'}`;
-}
-
-/** "Granted" or "Revoked", with "(unconfirmed)" while core-api doesn't know whether OpenFGA applied it. */
-export function actionName(event: PlatformRoleEvent): string {
-  const verb = event.action === 'grant' ? 'Granted' : 'Revoked';
-  return event.status === 'unconfirmed' ? `${verb} (unconfirmed)` : verb;
-}
-
 const UNKNOWN = 'Someone no longer known';
-
-export const subjectName = (event: PlatformRoleEvent) => event.subject.name ?? UNKNOWN;
-
-/** Who made a change: a person, the system (sign-in or the sync job) or the bootstrap script and its operator. */
-export function actorName({ actor }: { actor: { kind: string; name: string | null } }): string {
-  if (actor.kind === 'system') return 'System';
-  if (actor.kind === 'bootstrap') return actor.name ? `Bootstrap script (${actor.name})` : 'Bootstrap script';
-  return actor.name ?? UNKNOWN;
-}
 
 function workspaceEventText({ kind, before, after }: WorkspaceEvent): string {
   switch (kind) {
@@ -65,18 +31,24 @@ function workspaceEventText({ kind, before, after }: WorkspaceEvent): string {
 export function activityText(item: ActivityItem): string {
   if (item.source === 'workspace') return workspaceEventText(item.event);
   const { event } = item;
-  const [verb, ...rest] = actionName(event).split(' ');
+  const [verb, ...rest] = actionLabel(event).split(' ');
   const preposition = event.action === 'grant' ? 'to' : 'from';
-  return [verb, roleName(event), preposition, subjectName(event), ...rest].join(' ');
+  return [verb, roleLabel(event), preposition, subjectLabel(event), ...rest].join(' ');
 }
 
 /**
- * "Archive pending" or "Restore pending" while the workspace's status isn't yet in OpenFGA (R4, KTD3); null once it
- * is. A text badge, never colour alone.
+ * The badge while a workspace's status isn't yet in OpenFGA (R4, KTD3), null once it is: "Archive pending" for an
+ * archived one; for an active one "Restore pending" only when the change is known to be a restore (`change`, e.g.
+ * just made on this page), else "Changes pending", since a new workspace whose push failed reads the same. A text
+ * badge, never colour alone.
  */
-export function pendingLabel(workspace: Pick<Workspace, 'status' | 'sync'>): string | null {
+export function pendingLabel(
+  workspace: Pick<Workspace, 'status' | 'sync'>,
+  change?: 'archive' | 'restore',
+): string | null {
   if (workspace.sync !== 'pending') return null;
-  return workspace.status === 'archived' ? 'Archive pending' : 'Restore pending';
+  if (workspace.status === 'archived') return 'Archive pending';
+  return change === 'restore' ? 'Restore pending' : 'Changes pending';
 }
 
 export const personName = (who: { displayName: string | null }) => who.displayName ?? UNKNOWN;

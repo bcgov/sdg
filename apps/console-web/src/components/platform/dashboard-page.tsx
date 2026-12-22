@@ -3,19 +3,20 @@ import { DataTable, dataTableColumnHelper, type TableConfig } from '@repo/design
 import { Heading } from '@repo/design-system/components/heading';
 import { useCallback, useMemo } from 'react';
 
-import type { Dashboard, PlatformRoleEvent } from '../../api/platform-workspaces';
+import type { Dashboard } from '../../api/platform-workspaces';
+import type { RoleEvent } from '../../api/role-history';
 import { dateTime } from '../feature-flags/labels';
 import { tableStatus } from '../feature-flags/use-feature-flags';
 import { HelloWorld } from '../hello-world';
 import { Link } from '../link';
+import { actionLabel, actorLabel, roleWithWorkspace, subjectLabel } from '../role-history/role-labels';
 import { loadFailureNotice, NoticeAlert } from '../service-clients/notice';
 import { CreateWorkspaceAction } from './create-workspace-dialog';
-import { actionName, actorName, roleWithWorkspace, subjectName } from './labels';
 import { useDashboard } from './queries';
 
 import styles from './platform.module.css';
 
-const column = dataTableColumnHelper<PlatformRoleEvent>();
+const column = dataTableColumnHelper<RoleEvent>();
 
 const COLUMNS = [
   column.accessor('createdAt', {
@@ -23,10 +24,10 @@ const COLUMNS = [
     header: 'When',
     cell: (info) => <time dateTime={info.getValue()}>{dateTime.format(new Date(info.getValue()))}</time>,
   }),
-  column.accessor(subjectName, { id: 'person', header: 'Person' }),
+  column.accessor(subjectLabel, { id: 'person', header: 'Person' }),
   column.accessor(roleWithWorkspace, { id: 'role', header: 'Role' }),
-  column.accessor(actionName, { id: 'action', header: 'Action' }),
-  column.accessor(actorName, { id: 'by', header: 'By' }),
+  column.accessor(actionLabel, { id: 'action', header: 'Action' }),
+  column.accessor(actorLabel, { id: 'by', header: 'By' }),
 ];
 
 /** One fixed page: the latest changes, with the full history a link away. */
@@ -34,8 +35,8 @@ const LATEST_CONFIG: TableConfig = { mode: 'cursor' };
 const NO_PAGING = { mode: 'cursor', older: null, newer: null } as const;
 const NO_SEARCH = {};
 const ignoreSearch = () => undefined;
-const eventId = (event: PlatformRoleEvent) => String(event.id);
-const NO_EVENTS: readonly PlatformRoleEvent[] = [];
+const eventId = (event: RoleEvent) => String(event.id);
+const NO_EVENTS: readonly RoleEvent[] = [];
 const MESSAGES = { empty: 'No role has been granted or revoked yet.' };
 
 function Counts({ dashboard }: Readonly<{ dashboard: Dashboard | undefined }>) {

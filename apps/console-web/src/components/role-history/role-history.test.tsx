@@ -58,6 +58,46 @@ describe('the role history page (R17)', () => {
     expect(historyCalls(api)).toEqual(['?limit=20']);
   });
 
+  it('Should show every role core-api returns: console staff, workspace roles with their workspace, unknown roles (R22)', async () => {
+    const system = { kind: 'system' as const, principalId: null, name: null };
+    fakeRolesApi({
+      people: [GRACE],
+      events: [
+        roleEvent(1, GRACE, { role: 'console-staff', relation: 'staff', actor: system, reason: null }),
+        roleEvent(2, GRACE, {
+          role: 'workspace-editor',
+          relation: 'editor',
+          object: 'workspace:7f6d3c1e-2a4b-4c8d-9e0f-1a2b3c4d5e6f',
+          workspace: { id: '7f6d3c1e-2a4b-4c8d-9e0f-1a2b3c4d5e6f', name: 'Housing Supports' },
+          status: 'unconfirmed',
+          reason: null,
+        }),
+        roleEvent(3, GRACE, {
+          role: 'workspace-viewer',
+          relation: 'viewer',
+          object: 'workspace:7f6d3c1e-2a4b-4c8d-9e0f-1a2b3c4d5e6f',
+          workspace: { id: '7f6d3c1e-2a4b-4c8d-9e0f-1a2b3c4d5e6f', name: 'Housing Supports' },
+          actor: system,
+          reason: 'authz-reconcile --repair',
+        }),
+        roleEvent(4, GRACE, { role: 'future-role', relation: 'future', actor: system, reason: 'Something new' }),
+      ],
+    });
+    renderAt('/settings/role-history');
+    expect(await rowTexts(ALL)).toEqual([
+      ['Grace Hopper', 'future-role', 'Granted', 'System', 'Something new'],
+      [
+        'Grace Hopper',
+        'Workspace viewer, Housing Supports',
+        'Granted',
+        'System (sync job)',
+        'authz-reconcile --repair',
+      ],
+      ['Grace Hopper', 'Workspace editor, Housing Supports', 'Granted (unconfirmed)', 'Ada Lovelace', ''],
+      ['Grace Hopper', 'Console staff', 'Granted', 'System (sign-in)', ''],
+    ]);
+  });
+
   it('Should page Older and Newer through the h. params in the URL, surviving a reload', async () => {
     const events = Array.from({ length: 25 }, (_, index) => roleEvent(index + 1, GRACE, { reason: `r${index + 1}` }));
     const api = fakeRolesApi({ people: [GRACE], events });
@@ -81,6 +121,7 @@ describe('a person’s page (R18)', () => {
     const api = fakeRolesApi({
       people: [GRACE, RITA],
       admins: [adminOf(GRACE)],
+      otherRoles: { [GRACE.principalId]: ['console-staff'] },
       events: [roleEvent(1, GRACE), roleEvent(2, RITA, { role: 'portal-user' })],
     });
     renderAt(`/people/${GRACE.principalId}`);
@@ -89,7 +130,11 @@ describe('a person’s page (R18)', () => {
     expect(details).toHaveTextContent('grace.hopper@example.test');
     expect(details).toHaveTextContent('Last portal sign-inNever');
     const roles = screen.getByRole('region', { name: 'Roles' });
-    expect(within(roles).getByRole('listitem')).toHaveTextContent('Console admin');
+    expect(
+      within(roles)
+        .getAllByRole('listitem')
+        .map((item) => item.textContent),
+    ).toEqual(['Console admin', 'Console staff']);
     expect(await rowTexts('Role changes for Grace Hopper, newest first')).toEqual([
       ['Grace Hopper', 'Console admin', 'Granted', 'Ada Lovelace', 'Joined the team'],
     ]);

@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 
 import { fakeConsoleApi, nestError, serviceClient } from './fake-console-api';
+import { HOUSING, PARKS, workspaceRead } from './fake-workspaces';
 
 const BASE = '/api/v1/console/service-clients';
 
@@ -22,6 +23,20 @@ describe('FakeConsoleApi', () => {
     expect((await fetch(`${BASE}/missing`, { method: 'DELETE' })).status).toBe(404);
     expect((await fetch(`${BASE}/partner-a`, { method: 'GET' })).status).toBe(404);
     expect((await fetch(`${BASE}/partner-a/enable`, { method: 'DELETE' })).status).toBe(404);
+  });
+
+  it('Should answer the dashboard quietly, counting its workspaces, so a landing on /dashboard shows no error', async () => {
+    fakeConsoleApi({
+      workspaces: [workspaceRead(HOUSING), workspaceRead(PARKS, { status: 'archived' })],
+    });
+
+    const response = await fetch('/api/v1/console/dashboard');
+    expect(response.status).toBe(200);
+    expect(await response.json()).toEqual({
+      workspaces: { active: 1, archived: 1 },
+      consoleUsers: 1,
+      recentRoleChanges: [],
+    });
   });
 
   it('Should handle auth, refusals, shared flags, registry CRUD, and history', async () => {

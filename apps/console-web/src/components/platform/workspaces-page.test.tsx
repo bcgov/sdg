@@ -83,6 +83,14 @@ describe('Platform › Workspaces (R26)', () => {
     expect(rowOf(PARKS.name)).toHaveTextContent('Archive pending');
   });
 
+  it('says "Changes pending", not "Restore pending", for an active workspace OpenFGA does not have yet (R4)', async () => {
+    fakePlatformWorkspaces({ workspaces: [workspaceRead(HOUSING, { sync: 'pending' })] });
+    renderAt('/workspaces');
+    await grid();
+    expect(rowOf(HOUSING.name)).toHaveTextContent('Changes pending');
+    expect(rowOf(HOUSING.name)).not.toHaveTextContent('Restore pending');
+  });
+
   it('offers Create workspace on an empty list (R29)', async () => {
     fakePlatformWorkspaces();
     renderAt('/workspaces');

@@ -9,8 +9,8 @@ import type { PersonDetail, PersonRoles } from '../../api/people';
 import { ConsoleAdminPanel } from '../admins/console-admin-panel';
 import { dateTime } from '../feature-flags/labels';
 import { loadFailureNotice, type Notice, NoticeAlert } from '../service-clients/notice';
-import { ROLE_LABELS } from './role-history-format';
 import { RoleHistoryTable } from './role-history-table';
+import { roleNameLabel } from './role-labels';
 import { usePerson } from './use-role-history';
 
 import flagStyles from '../feature-flags/feature-flags.module.css';
@@ -59,7 +59,7 @@ function Roles({ roles, onRetry }: Readonly<{ roles: PersonRoles; onRetry: () =>
       {roles.status === 'ok' && roles.held.length > 0 && (
         <ul className={styles.roles}>
           {roles.held.map((role) => (
-            <li key={role}>{ROLE_LABELS[role]}</li>
+            <li key={role}>{roleNameLabel(role)}</li>
           ))}
         </ul>
       )}

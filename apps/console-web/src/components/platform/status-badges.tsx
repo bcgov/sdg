@@ -3,7 +3,7 @@ import { pendingLabel, STATUS_LABELS } from './labels';
 
 import styles from './platform.module.css';
 
-/** The workspace's status, and "Archive pending" or "Restore pending" beside it until OpenFGA has it (R4, KTD3). */
+/** The workspace's status, and "Archive pending" or "Changes pending" beside it until OpenFGA has it (R4, KTD3). */
 export function StatusBadges({ workspace }: Readonly<{ workspace: Pick<Workspace, 'status' | 'sync'> }>) {
   const pending = pendingLabel(workspace);
   const statusClass = workspace.status === 'active' ? styles.badgeActive : '';

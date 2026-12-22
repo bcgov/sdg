@@ -11,6 +11,7 @@ export const ADMIN = { id: '0b6f8d0e-5c43-4a8e-9a43-2f1a3d9e7c11', name: 'Ada Lo
 const BASE = '/api/v1/console/service-clients';
 const FLAGS = '/api/v1/shared/flags';
 const HELLO_WORLD = '/api/v1/shared/hello-world';
+const DASHBOARD = '/api/v1/console/dashboard';
 const T0 = Date.parse('2026-11-01T17:00:00.000Z');
 
 export function serviceClient(clientId: string, overrides: Partial<ServiceClient> = {}): ServiceClient {
@@ -146,10 +147,24 @@ export class FakeConsoleApi implements WorkspaceState, MemberState {
     return undefined;
   }
 
-  /** core-api's `shared` routes, which console-api forwards for a signed-in administrator. */
+  /**
+   * A quiet Platform › Dashboard, where a platform admin lands: its workspaces counted, ADMIN the only console user and
+   * no role changes. fake-platform-workspaces.ts answers it in full.
+   */
+  private dashboard(): Response {
+    const count = (status: Workspace['status']) => this.workspaces.filter((w) => w.status === status).length;
+    return Response.json({
+      workspaces: { active: count('active'), archived: count('archived') },
+      consoleUsers: 1,
+      recentRoleChanges: [],
+    });
+  }
+
+  /** core-api's `shared` routes and the dashboard, which console-api forwards for a signed-in administrator. */
   private sharedRoute(method: string, pathname: string): Response | undefined {
     if (method !== 'GET') return undefined;
     if (pathname === FLAGS) return Response.json(this.flags);
+    if (pathname === DASHBOARD) return this.dashboard();
     if (pathname !== HELLO_WORLD) return undefined;
     return this.flags['hello_world'] ? Response.json({ message: 'Hello, world!' }) : nestError(404, 'Not Found');
   }

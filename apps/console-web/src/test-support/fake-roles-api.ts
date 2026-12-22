@@ -48,6 +48,7 @@ export function roleEvent(id: number, subject: Person, fields: Partial<RoleEvent
     action: 'grant',
     status: 'applied',
     subject: { principalId: subject.principalId, name: subject.displayName },
+    workspace: null,
     actor: { kind: 'principal', principalId: ADMIN.id, name: ADMIN.name },
     reason: 'Joined the team',
     createdAt: new Date(T0 + id * 60_000).toISOString(),
@@ -63,6 +64,8 @@ interface Init {
   admins?: FakeAdmin[];
   events?: RoleEvent[];
   rolesUnavailable?: boolean;
+  /** Roles a person holds besides console admin, by principal id, e.g. `console-staff` (R11). */
+  otherRoles?: Record<string, string[]>;
   consoleApi?: FakeConsoleApi;
 }
 
@@ -86,12 +89,21 @@ export class FakeRolesApi {
   admins: FakeAdmin[];
   events: RoleEvent[];
   rolesUnavailable: boolean;
+  otherRoles: Record<string, string[]>;
   readonly consoleApi: FakeConsoleApi;
   readonly calls: RecordedCall[] = [];
   private readonly refusals: Refusal[] = [];
 
-  constructor({ people = [], admins = [], events = [], rolesUnavailable = false, consoleApi }: Init = {}) {
+  constructor({
+    people = [],
+    admins = [],
+    events = [],
+    rolesUnavailable = false,
+    otherRoles = {},
+    consoleApi,
+  }: Init = {}) {
     this.people = [SIGNED_IN, ...people];
+    this.otherRoles = otherRoles;
     this.admins = [...admins];
     this.events = [...events];
     this.rolesUnavailable = rolesUnavailable;
@@ -200,7 +212,8 @@ export class FakeRolesApi {
   private person(rawId: string): Response {
     const who = this.people.find((p) => p.principalId === decodeURIComponent(rawId));
     if (!who) return nestError(404, 'No such person', 'Not Found');
-    const held = this.admins.some((a) => a.principalId === who.principalId) ? ['console-admin'] : [];
+    const admin = this.admins.some((a) => a.principalId === who.principalId) ? ['console-admin'] : [];
+    const held = [...admin, ...(this.otherRoles[who.principalId] ?? [])];
     const at = new Date(T0).toISOString();
     return Response.json({
       principalId: who.principalId,

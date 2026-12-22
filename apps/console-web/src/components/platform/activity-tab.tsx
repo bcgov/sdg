@@ -11,8 +11,9 @@ import { apiErrorKind } from '../../api/http';
 import type { ActivityItem } from '../../api/platform-workspaces';
 import { dateTime } from '../feature-flags/labels';
 import { tableStatus } from '../feature-flags/use-feature-flags';
+import { actorLabel } from '../role-history/role-labels';
 import { ACTIVITY_CONFIG, ACTIVITY_PREFIX } from './detail-search';
-import { activityText, actorName } from './labels';
+import { activityText } from './labels';
 import { useActivity } from './queries';
 
 import styles from './platform.module.css';
@@ -26,7 +27,7 @@ const COLUMNS = [
     cell: (info) => <time dateTime={info.getValue()}>{dateTime.format(new Date(info.getValue()))}</time>,
   }),
   column.accessor(activityText, { id: 'what', header: 'What happened' }),
-  column.accessor((item) => actorName(item.event), { id: 'by', header: 'By' }),
+  column.accessor((item) => actorLabel(item.event), { id: 'by', header: 'By' }),
 ];
 
 const itemId = (item: ActivityItem) => item.cursor;

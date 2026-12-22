@@ -1,10 +1,12 @@
 import { apiRequest } from './http';
-import { ROLE_NAMES, type RoleName } from './role-history';
-import { expectShape, isNullableString, isNumberedPage, isObject, isString, oneOf, queryString } from './shapes';
+import { expectShape, isNullableString, isNumberedPage, isObject, isString, queryString } from './shapes';
 
-/** The roles a person holds now, or `unavailable` when OpenFGA couldn't answer (KTD13). */
+/**
+ * The roles a person holds now (core-api's role names, `role-history.ts`'s `ROLE_NAMES`; one added later reads as its
+ * raw name), or `unavailable` when OpenFGA couldn't answer (KTD13).
+ */
 export type PersonRoles =
-  | { readonly status: 'ok'; readonly held: readonly RoleName[] }
+  | { readonly status: 'ok'; readonly held: readonly string[] }
   | { readonly status: 'unavailable' };
 
 /** A person's details, their latest sign-in through each app (null if never) and their roles now (R18). */
@@ -24,7 +26,7 @@ function isRoles(value: unknown): value is PersonRoles {
   if (!isObject(value)) return false;
   if (value['status'] === 'unavailable') return true;
   const { held } = value;
-  return value['status'] === 'ok' && Array.isArray(held) && held.every((role) => oneOf(ROLE_NAMES, role));
+  return value['status'] === 'ok' && Array.isArray(held) && held.every(isString);
 }
 
 const isPersonDetail = (value: unknown): value is PersonDetail =>

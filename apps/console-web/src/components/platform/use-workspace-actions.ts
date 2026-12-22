@@ -13,7 +13,7 @@ export type StatusChange = 'archive' | 'restore';
 /** The confirmation for a status change, saying when OpenFGA hasn't taken it yet (R4). */
 function doneText(change: StatusChange, workspace: Workspace): string {
   const done = `${change === 'archive' ? 'Archived' : 'Restored'} ${workspace.name}.`;
-  const pending = pendingLabel(workspace);
+  const pending = pendingLabel(workspace, change);
   return pending
     ? `${done} ${pending}: members keep their current access until it is confirmed, usually within a few minutes.`
     : done;

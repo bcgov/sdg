@@ -12,15 +12,8 @@ import { apiErrorKind } from '../../api/http';
 import type { RoleEvent } from '../../api/role-history';
 import { dateTime } from '../feature-flags/labels';
 import { tableStatus } from '../feature-flags/use-feature-flags';
-import {
-  actionLabel,
-  actorLabel,
-  ROLE_HISTORY_CONFIG,
-  ROLE_HISTORY_PREFIX,
-  roleHistoryQuery,
-  roleLabel,
-  subjectLabel,
-} from './role-history-format';
+import { ROLE_HISTORY_CONFIG, ROLE_HISTORY_PREFIX, roleHistoryQuery } from './role-history-format';
+import { actionLabel, actorLabel, roleWithWorkspace, subjectLabel } from './role-labels';
 import { useRoleHistory } from './use-role-history';
 
 const column = dataTableColumnHelper<RoleEvent>();
@@ -32,7 +25,7 @@ const COLUMNS = [
     cell: (info) => <time dateTime={info.getValue()}>{dateTime.format(new Date(info.getValue()))}</time>,
   }),
   column.accessor(subjectLabel, { id: 'person', header: 'Person' }),
-  column.accessor(roleLabel, { id: 'role', header: 'Role' }),
+  column.accessor(roleWithWorkspace, { id: 'role', header: 'Role' }),
   column.accessor(actionLabel, { id: 'action', header: 'Action' }),
   column.accessor(actorLabel, { id: 'by', header: 'By' }),
   column.accessor((event) => event.reason ?? '', { id: 'reason', header: 'Reason' }),

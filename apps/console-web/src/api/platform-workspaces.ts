@@ -1,5 +1,5 @@
 import { apiRequest } from './http';
-import { ACTOR_KINDS, type ActorKind } from './role-history';
+import { isRoleEvent, type RoleEvent } from './role-history';
 import {
   expectShape,
   isCount,
@@ -10,7 +10,7 @@ import {
   oneOf,
   queryString,
 } from './shapes';
-import { WORKSPACE_ROLES, WORKSPACES_PATH, type Workspace, type WorkspaceRole } from './workspaces';
+import { isWorkspace, WORKSPACE_ROLES, WORKSPACES_PATH, type Workspace, type WorkspaceRole } from './workspaces';
 
 // Platform › Workspaces and Dashboard (R26, R28, R33, KTD17): console admins only.
 
@@ -47,29 +47,6 @@ export interface CreatedWorkspace {
   readonly firstAdminAccess: 'applied' | 'pending';
 }
 
-export interface WorkspaceEdit {
-  readonly name?: string;
-  readonly description?: string | null;
-}
-
-/**
- * A role change as the dashboard and Activity show it (R22, R28). Unlike the Role History page's `RoleEvent`, `role`
- * is any role core-api names (workspace roles and console staff included), and a workspace role carries its workspace.
- */
-export interface PlatformRoleEvent {
-  readonly id: number;
-  readonly role: string | null;
-  readonly relation: string;
-  readonly object: string;
-  readonly action: 'grant' | 'revoke';
-  readonly status: 'applied' | 'unconfirmed';
-  readonly subject: { readonly principalId: string; readonly name: string | null };
-  readonly workspace: { readonly id: string; readonly name: string | null } | null;
-  readonly actor: { readonly kind: ActorKind; readonly principalId: string | null; readonly name: string | null };
-  readonly reason: string | null;
-  readonly createdAt: string;
-}
-
 export const WORKSPACE_EVENT_KINDS = [
   'created',
   'renamed',
@@ -97,7 +74,7 @@ export interface WorkspaceEvent {
 /** One Activity item, a workspace event or a role change, with its opaque cursor (R28). */
 export type ActivityItem =
   | { readonly source: 'workspace'; readonly cursor: string; readonly event: WorkspaceEvent }
-  | { readonly source: 'role'; readonly cursor: string; readonly event: PlatformRoleEvent };
+  | { readonly source: 'role'; readonly cursor: string; readonly event: RoleEvent };
 
 export interface ActivityPage {
   readonly items: readonly ActivityItem[];
@@ -115,7 +92,7 @@ export interface ActivityQuery {
 export interface Dashboard {
   readonly workspaces: { readonly active: number; readonly archived: number };
   readonly consoleUsers: number;
-  readonly recentRoleChanges: readonly PlatformRoleEvent[];
+  readonly recentRoleChanges: readonly RoleEvent[];
 }
 
 /** A member as the platform detail lists them, read only (KTD21); `pending` per KTD3. */
@@ -141,44 +118,6 @@ export interface MemberListQuery {
   readonly sort?: string;
   readonly order?: 'asc' | 'desc';
 }
-
-const isPerson = (value: unknown) =>
-  isObject(value) && isString(value['principalId']) && isNullableString(value['displayName']);
-
-const isWorkspace = (value: unknown): value is Workspace =>
-  isObject(value) &&
-  isString(value['id']) &&
-  isString(value['name']) &&
-  isNullableString(value['description']) &&
-  oneOf(['active', 'archived'], value['status']) &&
-  oneOf(['pending', 'synced'], value['sync']) &&
-  typeof value['readOnly'] === 'boolean' &&
-  Array.isArray(value['admins']) &&
-  value['admins'].every(isPerson) &&
-  isCount(value['memberCount']) &&
-  isPerson(value['createdBy']) &&
-  isString(value['createdAt']) &&
-  isString(value['updatedAt']);
-
-const isNamed = (value: unknown, idKey: string) =>
-  isObject(value) && isString(value[idKey]) && isNullableString(value['name']);
-
-const isRoleEvent = (value: unknown): value is PlatformRoleEvent =>
-  isObject(value) &&
-  isCount(value['id']) &&
-  isNullableString(value['role']) &&
-  isString(value['relation']) &&
-  isString(value['object']) &&
-  oneOf(['grant', 'revoke'], value['action']) &&
-  oneOf(['applied', 'unconfirmed'], value['status']) &&
-  isNamed(value['subject'], 'principalId') &&
-  (value['workspace'] === null || isNamed(value['workspace'], 'id')) &&
-  isObject(value['actor']) &&
-  oneOf(ACTOR_KINDS, value['actor']['kind']) &&
-  isNullableString(value['actor']['principalId']) &&
-  isNullableString(value['actor']['name']) &&
-  isNullableString(value['reason']) &&
-  isString(value['createdAt']);
 
 const isWorkspaceEvent = (value: unknown): value is WorkspaceEvent =>
   isObject(value) &&
@@ -234,10 +173,6 @@ export async function listWorkspaces({ limit, offset, q, status, sort, order }: 
 
 export async function createWorkspace(body: NewWorkspace): Promise<CreatedWorkspace> {
   return expectShape(await apiRequest(WORKSPACES_PATH, { method: 'POST', body }), isCreated);
-}
-
-export async function editWorkspace(workspaceId: string, body: WorkspaceEdit): Promise<Workspace> {
-  return expectShape(await apiRequest(workspacePath(workspaceId), { method: 'PATCH', body }), isWorkspace);
 }
 
 export async function archiveWorkspace(workspaceId: string): Promise<Workspace> {

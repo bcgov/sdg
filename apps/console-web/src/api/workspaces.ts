@@ -75,7 +75,8 @@ const isMyWorkspaces = (value: unknown): value is MyWorkspaces =>
 const isPerson = (value: unknown): value is WorkspacePerson =>
   isObject(value) && isString(value['principalId']) && isNullableString(value['displayName']);
 
-const isWorkspace = (value: unknown): value is Workspace =>
+/** A workspace as core-api answers every workspace read and change (R13, R26). */
+export const isWorkspace = (value: unknown): value is Workspace =>
   isObject(value) &&
   isString(value['id']) &&
   isString(value['name']) &&
@@ -104,10 +105,13 @@ export async function restoreWorkspace(workspaceId: string): Promise<Workspace> 
   return expectShape(await apiRequest(`${workspacePath(workspaceId)}/restore`, { method: 'POST' }), isWorkspace);
 }
 
-/** A workspace's name and description (R14, R27); a blank description is none. 409 `name-taken` for a used name. */
+/**
+ * A change to a workspace's name, description or both (R14, R27); a blank or null description clears it. 409
+ * `name-taken` for a used name.
+ */
 export interface WorkspaceEdit {
-  readonly name: string;
-  readonly description: string;
+  readonly name?: string;
+  readonly description?: string | null;
 }
 
 export async function editWorkspace(workspaceId: string, body: WorkspaceEdit): Promise<Workspace> {

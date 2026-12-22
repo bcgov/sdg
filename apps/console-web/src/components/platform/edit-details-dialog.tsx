@@ -6,8 +6,7 @@ import { useMutation } from '@tanstack/react-query';
 import { type SyntheticEvent, useCallback, useEffect, useState } from 'react';
 
 import { ApiError, apiErrorKind } from '../../api/http';
-import { editWorkspace } from '../../api/platform-workspaces';
-import type { Workspace } from '../../api/workspaces';
+import { editWorkspace, type Workspace } from '../../api/workspaces';
 import { FormDialog } from '../feature-flags/form-dialog';
 import { type Notice, NoticeAlert } from '../service-clients/notice';
 import { changeFailure } from './labels';

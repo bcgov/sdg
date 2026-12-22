@@ -1,13 +1,8 @@
 import { vi } from 'vitest';
 
 import type { Person } from '../api/feature-flags';
-import type {
-  ActivityItem,
-  PlatformRoleEvent,
-  WorkspaceEvent,
-  WorkspaceEventKind,
-  WorkspaceMember,
-} from '../api/platform-workspaces';
+import type { ActivityItem, WorkspaceEvent, WorkspaceEventKind, WorkspaceMember } from '../api/platform-workspaces';
+import type { RoleEvent } from '../api/role-history';
 import type { Workspace } from '../api/workspaces';
 import { ADMIN, fakeConsoleApi, nestError, type FakeConsoleApi, type RecordedCall } from './fake-console-api';
 import { workspaceRead } from './fake-workspaces';
@@ -22,8 +17,8 @@ type Body = Record<string, unknown>;
 type Refusal = { method: string; path: string; respond: () => Response };
 
 /** A role change on a workspace, by ADMIN, as Activity and the dashboard list it. */
-export function workspaceRoleEvent(id: number, subject: Person, fields: Partial<PlatformRoleEvent> = {}) {
-  const event: PlatformRoleEvent = {
+export function workspaceRoleEvent(id: number, subject: Person, fields: Partial<RoleEvent> = {}) {
+  const event: RoleEvent = {
     id,
     role: 'workspace-admin',
     relation: 'admin',
@@ -45,7 +40,7 @@ interface Init {
   people?: Person[];
   workspaces?: Workspace[];
   members?: Record<string, WorkspaceMember[]>;
-  roleEvents?: PlatformRoleEvent[];
+  roleEvents?: RoleEvent[];
   consoleApi?: FakeConsoleApi;
 }
 
@@ -67,7 +62,7 @@ const nameTaken = () =>
 export class FakePlatformWorkspaces {
   people: Person[];
   members: Record<string, WorkspaceMember[]>;
-  roleEvents: PlatformRoleEvent[];
+  roleEvents: RoleEvent[];
   activity: Record<string, ActivityItem[]> = {};
   /** What the next create answers for its first admin's access (R4). */
   firstAdminAccess: 'applied' | 'pending' = 'applied';
@@ -120,7 +115,7 @@ export class FakePlatformWorkspaces {
   }
 
   /** Adds a role change to `workspaceId`'s Activity, newest last. */
-  recordRole(workspaceId: string, event: PlatformRoleEvent) {
+  recordRole(workspaceId: string, event: RoleEvent) {
     const items = this.activity[workspaceId] ?? [];
     this.activity[workspaceId] = [...items, { source: 'role', cursor: `r-${event.id}`, event }];
   }

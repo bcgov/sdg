@@ -7,13 +7,7 @@ import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { type SyntheticEvent, useCallback, useState } from 'react';
 
 import { ApiError } from '../../api/http';
-import {
-  editWorkspace,
-  myWorkspacesQueryKey,
-  type Workspace,
-  type WorkspaceEdit,
-  workspaceQueryKey,
-} from '../../api/workspaces';
+import { editWorkspace, myWorkspacesQueryKey, type Workspace, workspaceQueryKey } from '../../api/workspaces';
 import { failureNotice, NoticeAlert } from '../service-clients/notice';
 import { NoAccess } from './no-access';
 import { useWorkspaceAccess } from './use-workspace-access';
@@ -24,17 +18,23 @@ import styles from './workspace.module.css';
 export const NAME_MAX = 100;
 export const DESCRIPTION_MAX = 500;
 
+/** What the form holds: both fields as typed. */
+interface SettingsValues {
+  readonly name: string;
+  readonly description: string;
+}
+
 const isNameTaken = (error: unknown) => error instanceof ApiError && error.reason === 'name-taken';
 
 /** The edit form: what was typed stays until core-api confirms it, and through a refusal. */
 function useSettingsForm(workspace: Workspace) {
   const queryClient = useQueryClient();
-  const [values, setValues] = useState<WorkspaceEdit>({
+  const [values, setValues] = useState<SettingsValues>({
     name: workspace.name,
     description: workspace.description ?? '',
   });
   const save = useMutation({
-    mutationFn: (edit: WorkspaceEdit) =>
+    mutationFn: (edit: SettingsValues) =>
       editWorkspace(workspace.id, { name: edit.name.trim(), description: edit.description.trim() }),
     onSuccess: async (saved) => {
       queryClient.setQueryData(workspaceQueryKey(workspace.id), saved);

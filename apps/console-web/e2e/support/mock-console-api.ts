@@ -14,10 +14,21 @@ export interface MockMyWorkspaces {
 
 const PLATFORM_ADMIN: MockMyWorkspaces = { isPlatformAdmin: true, workspaces: [] };
 
+/** A platform with no workspace and no role change yet, as Platform › Dashboard and Workspaces read it. */
+const EMPTY_DASHBOARD = { workspaces: { active: 0, archived: 0 }, consoleUsers: 1, recentRoleChanges: [] };
+
+/** The workspace list (`GET /api/v1/console/workspaces`, any query), empty; other methods pass through. */
+async function emptyWorkspaceList(route: Route): Promise<void> {
+  if (route.request().method() !== 'GET') return route.fallback();
+  const limit = Number(new URL(route.request().url()).searchParams.get('limit') ?? 20);
+  return route.fulfill({ json: { items: [], total: 0, limit, offset: 0 } });
+}
+
 /**
  * Fakes console-api's /api/auth/me in the browser, so the mocked specs need no API or Keycloak, and the signed-in
- * shell's flag list (no flags on) and workspaces, so it never reaches for a console-api that isn't there. A spec
- * routing `/api/v1/shared/flags` or `/api/v1/console/me/workspaces` itself afterwards takes precedence.
+ * shell's flag list (no flags on) and workspaces, so it never reaches for a console-api that isn't there. A platform
+ * admin lands on Platform › Dashboard, so the dashboard and the workspace list answer empty too. A spec routing any
+ * of these itself afterwards takes precedence.
  */
 export async function mockSession(
   page: Page,
@@ -32,6 +43,13 @@ export async function mockSession(
   );
   await page.route('**/api/v1/console/me/workspaces', (route) =>
     signedIn() ? route.fulfill({ json: myWorkspaces }) : route.fulfill(unauthorized),
+  );
+  await page.route('**/api/v1/console/dashboard', (route) =>
+    signedIn() ? route.fulfill({ json: EMPTY_DASHBOARD }) : route.fulfill(unauthorized),
+  );
+  await page.route(
+    (url) => url.pathname === '/api/v1/console/workspaces',
+    (route) => (signedIn() ? emptyWorkspaceList(route) : route.fulfill(unauthorized)),
   );
 }
 

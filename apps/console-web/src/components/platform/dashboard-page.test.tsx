@@ -35,6 +35,12 @@ describe('Platform › Dashboard (R33)', () => {
           object: 'console:sdg',
           actor: { kind: 'system', principalId: null, name: null },
         }),
+        workspaceRoleEvent(3, PRIYA, {
+          action: 'revoke',
+          workspace: { id: GRANTS.id, name: GRANTS.name },
+          actor: { kind: 'system', principalId: null, name: null },
+          reason: 'authz-reconcile --repair',
+        }),
       ],
     });
     renderAt('/dashboard');
@@ -46,7 +52,8 @@ describe('Platform › Dashboard (R33)', () => {
     const table = await screen.findByRole('grid', { name: 'Latest role changes' });
     const rows = within(table).getAllByRole('row').slice(1);
     expect(rows.map((row) => row.textContent)).toEqual([
-      expect.stringMatching(/Sam Staff.*Console staff.*Granted.*System/),
+      expect.stringMatching(/Priya Patel.*Workspace admin, Small Business Grants.*Revoked.*System \(sync job\)/),
+      expect.stringMatching(/Sam Staff.*Console staff.*Granted.*System \(sign-in\)/),
       expect.stringMatching(/Priya Patel.*Workspace admin, Housing Supports.*Granted.*Ada Lovelace/),
     ]);
     expect(screen.getByRole('link', { name: 'All role history' })).toHaveAttribute('href', '/settings/role-history');
