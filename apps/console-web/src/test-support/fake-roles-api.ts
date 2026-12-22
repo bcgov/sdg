@@ -1,19 +1,26 @@
 import { vi } from 'vitest';
 
-import { ADMINS_PATH, type Admin } from '../api/admins';
+import { ADMINS_PATH } from '../api/admins';
 import type { Person } from '../api/feature-flags';
-import { PEOPLE_PATH } from '../api/people';
+import { PEOPLE_PATH, type PersonListItem } from '../api/people';
 import { ROLE_HISTORY_PATH, type RoleEvent } from '../api/role-history';
 import { ADMIN, fakeConsoleApi, nestError, type FakeConsoleApi, type RecordedCall } from './fake-console-api';
 import { cursorPage } from './fake-feature-flag-list';
 
 const T0 = Date.parse('2026-12-01T17:00:00.000Z');
-const PEOPLE_SEARCH = '/api/v1/console/people/search';
-const SORT_FIELDS: Readonly<Record<string, (admin: Admin) => string>> = {
-  name: (admin) => admin.displayName,
-  email: (admin) => admin.email ?? '',
-  grantedAt: (admin) => admin.grantedAt ?? '',
+const SORT_FIELDS: Readonly<Record<string, (who: Person) => string>> = {
+  name: (who) => who.displayName,
+  email: (who) => who.email ?? '\uffff',
+  lastSignIn: (who) => who.lastSignInAt,
 };
+
+/** A console admin as the fake holds them. */
+export interface FakeAdmin {
+  readonly principalId: string;
+  readonly displayName: string;
+  readonly email: string | null;
+  readonly grantedAt: string | null;
+}
 
 /** The signed-in administrator (FakeConsoleApi's ADMIN) as a console user and an admin. */
 export const SIGNED_IN: Person = {
@@ -24,7 +31,7 @@ export const SIGNED_IN: Person = {
   lastSignInAt: new Date(T0).toISOString(),
 };
 
-export const adminOf = (who: Person, grantedAt: string | null = new Date(T0).toISOString()): Admin => ({
+export const adminOf = (who: Person, grantedAt: string | null = new Date(T0).toISOString()): FakeAdmin => ({
   principalId: who.principalId,
   displayName: who.displayName,
   email: who.email,
@@ -53,7 +60,7 @@ type Body = Record<string, unknown>;
 
 interface Init {
   people?: Person[];
-  admins?: Admin[];
+  admins?: FakeAdmin[];
   events?: RoleEvent[];
   rolesUnavailable?: boolean;
   consoleApi?: FakeConsoleApi;
@@ -76,7 +83,7 @@ function hrefOf(input: RequestInfo | URL): string {
  */
 export class FakeRolesApi {
   people: Person[];
-  admins: Admin[];
+  admins: FakeAdmin[];
   events: RoleEvent[];
   rolesUnavailable: boolean;
   readonly consoleApi: FakeConsoleApi;
@@ -119,9 +126,8 @@ export class FakeRolesApi {
 
   private route(method: string, url: URL, body: Body): Response {
     const { pathname, searchParams } = url;
-    if (pathname === ADMINS_PATH && method === 'GET') return Response.json(this.adminPage(searchParams));
+    if (pathname === PEOPLE_PATH && method === 'GET') return Response.json(this.peoplePage(searchParams));
     if (pathname === ROLE_HISTORY_PATH && method === 'GET') return Response.json(this.historyPage(searchParams));
-    if (pathname === PEOPLE_SEARCH && method === 'POST') return this.search(body);
     const admin = /^\/api\/v1\/console\/admins\/([^/]+)$/.exec(pathname);
     if (admin && (method === 'PUT' || method === 'DELETE')) return this.change(method, admin[1]!, body);
     const person = /^\/api\/v1\/console\/people\/([^/]+)$/.exec(pathname);
@@ -129,18 +135,31 @@ export class FakeRolesApi {
     return nestError(404, `Cannot ${method} ${pathname}`, 'Not Found');
   }
 
-  private adminPage(query: URLSearchParams) {
+  /** People of the `kind` (console: console users, portal: residents), searched, sorted and paged as core-api does. */
+  private peoplePage(query: URLSearchParams) {
+    const isConsole = query.get('kind') !== 'portal';
     const limit = Number(query.get('limit') ?? 20);
     const q = query.get('q')?.toLowerCase();
     const value = SORT_FIELDS[query.get('sort') ?? 'name'] ?? SORT_FIELDS['name']!;
     const sign = query.get('order') === 'desc' ? -1 : 1;
-    const matching = this.admins
-      .filter((a) => !q || `${a.displayName}\n${a.email ?? ''}`.toLowerCase().includes(q))
+    const matching = this.people
+      .filter((p) => p.kind === (isConsole ? 'console-user' : 'resident'))
+      .filter((p) => !q || `${p.displayName}\n${p.email ?? ''}`.toLowerCase().includes(q))
       .toSorted((a, b) => sign * value(a).localeCompare(value(b)) || (a.principalId < b.principalId ? -1 : 1));
     const requested = Number(query.get('offset') ?? 0);
     const offset =
       requested < matching.length ? requested : Math.max(0, Math.ceil(matching.length / limit) - 1) * limit;
-    return { items: matching.slice(offset, offset + limit), total: matching.length, limit, offset };
+    const isAdmin = (who: Person) => this.admins.some((a) => a.principalId === who.principalId);
+    const items = matching.slice(offset, offset + limit).map((who) => {
+      const item: PersonListItem = {
+        principalId: who.principalId,
+        displayName: who.displayName,
+        email: who.email,
+        lastSignInAt: who.lastSignInAt,
+      };
+      return isConsole ? Object.assign(item, { consoleAdmin: isAdmin(who) }) : item;
+    });
+    return { items, total: matching.length, limit, offset };
   }
 
   private historyPage(query: URLSearchParams) {
@@ -149,14 +168,6 @@ export class FakeRolesApi {
       .filter((event) => principalId === null || event.subject.principalId === principalId)
       .toSorted((a, b) => b.id - a.id);
     return cursorPage(newestFirst, query);
-  }
-
-  private search(body: Body): Response {
-    const query = String(body['query']).trim().toLowerCase();
-    const results = this.people
-      .filter((p) => body['audience'] !== 'console' || p.kind === 'console-user')
-      .filter((p) => `${p.displayName}\n${p.email ?? ''}`.toLowerCase().includes(query));
-    return Response.json({ results, more: false });
   }
 
   private change(method: 'PUT' | 'DELETE', rawId: string, body: Body): Response {

@@ -68,6 +68,7 @@ export const ROUTE_MATRIX: readonly MatrixEntry[] = [
   entry('GET /api/v1/console/feature-flag-history', 'Console', CONSOLE),
   entry('PUT /api/v1/console/feature-flags/:key/overrides/:principalId', 'Console', CONSOLE),
   entry('DELETE /api/v1/console/feature-flags/:key/overrides/:principalId', 'Console', CONSOLE),
+  entry('GET /api/v1/console/people', 'Console', CONSOLE),
   entry('POST /api/v1/console/people/search', 'Console', CONSOLE),
   entry('GET /api/v1/console/people/:principalId', 'Console', CONSOLE),
   entry('GET /api/v1/console/admins', 'Console', CONSOLE),

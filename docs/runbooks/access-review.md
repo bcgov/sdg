@@ -26,7 +26,7 @@ an automated agent: the review reads, and may change, access in OpenShift, GitHu
 
    | System                               | How to list the holders                                                                                                                                                                       |
    | :----------------------------------- | :-------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-   | Console admin                        | console-web → Users, in each environment (or `grant-admin --list` in a core-api pod, [cutover runbook](./openfga-cutover.md))                                                                 |
+   | Console admin                        | console-web → Users → Console users (Role column), in each environment (or `grant-admin --list` in a core-api pod, [cutover runbook](./openfga-cutover.md))                                   |
    | SSO team admins and members          | BC Gov SSO request app → the team behind SDG's integrations → members                                                                                                                         |
    | Grafana roles                        | BC Gov SSO request app → the Grafana integration → Roles → `admin`, `editor`                                                                                                                  |
    | Partner service accounts             | console-web → Settings → Service Accounts, in each environment: every registered client, enabled or not                                                                                       |
@@ -61,8 +61,8 @@ an automated agent: the review reads, and may change, access in OpenShift, GitHu
      ticket.
 
 5. **Act on what doesn't pass:**
-   - Remove access that is no longer needed, in the system that grants it (console admin: revoke it on console-web's
-     Users page, with the review ticket as the reason).
+   - Remove access that is no longer needed, in the system that grants it (console admin: open the person from
+     console-web's Users page and revoke it on their page, with the review ticket as the reason).
    - Open a follow-up ticket for anything with no owner or no justification, linked to the review ticket.
    - Rotate every secret a removed person could read ([secrets runbook](./secrets-rotation.md), the
      [backup runbook](./database-backup-restore.md#rotation)), the OpenFGA key included.

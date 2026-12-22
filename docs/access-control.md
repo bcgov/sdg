@@ -48,9 +48,10 @@ the BFF's own `Origin`, or it is 403 before any handler runs (`packages/bff-core
 
 - **Resident or staff member:** disabling the account at its identity provider or removing the client role in BC Gov
   SSO stops the next sign-in; an existing session ends at its next token refresh (within the refresh-token lifespan).
-- **Console admin:** another console admin revokes it on the console's Users page, with a reason. core-api asks
-  OpenFGA on every console call, so it takes effect on the person's next request, without waiting for the token to
-  expire. Nobody can revoke their own admin or the last one, so the console always keeps an admin.
+- **Console admin:** another console admin revokes it on the person's page (opened from the console's Users page),
+  with a reason. core-api asks OpenFGA on every console call, so it takes effect on the person's next request, without
+  waiting for the token to expire. Nobody can revoke their own admin or the last one, so the console always keeps an
+  admin.
 - **Partner system:** disabling or deleting it in the console's service-account registry. The gateway guard reads the
   registry, uncached, on every request, so the next call is refused even with an unexpired token.
 
@@ -60,10 +61,10 @@ SDG's own roles are held in OpenFGA, which only core-api reaches ([ADR 0002](./a
 model is `apps/core-api/authz/` (tested by `model.fga.yaml`); each person is `user:<principalId>`, never an email or
 IDIR name.
 
-| Role          | Tuple               | Who holds it                                            | Granted by                                                                                      |
-| :------------ | :------------------ | :------------------------------------------------------ | :---------------------------------------------------------------------------------------------- |
-| Console admin | `console:sdg#admin` | Government staff who run the console                    | A console admin on the Users page, with a reason; an environment's first admin by `grant-admin` |
-| Portal user   | `portal:sdg#user`   | Every resident who has signed in since the role existed | core-api at the resident's first sign-in, with actor `system`                                   |
+| Role          | Tuple               | Who holds it                                            | Granted by                                                                                                      |
+| :------------ | :------------------ | :------------------------------------------------------ | :-------------------------------------------------------------------------------------------------------------- |
+| Console admin | `console:sdg#admin` | Government staff who run the console                    | A console admin on the person's page (from Users), with a reason; an environment's first admin by `grant-admin` |
+| Portal user   | `portal:sdg#user`   | Every resident who has signed in since the role existed | core-api at the resident's first sign-in, with actor `system`                                                   |
 
 - **Only these grant a role.** No route grants one without a console admin caller. `grant-admin` (`dist/grant-admin.js`
   in the core-api image) runs in a core-api pod through `oc exec`, records actor kind `bootstrap` with the operator's IDIR
@@ -107,7 +108,7 @@ After the audience check, a guard that needs a role looks up the caller's princi
 with no principal lacks the role. The answer sets the status:
 
 - **Console caller without console admin:** 403 with reason `console-admin-required`. Only this reason sends console-web
-  to `/not-authorized`. Any other 403 (for example `self-revoke` or `last-admin` on the Users page) means "not
+  to `/not-authorized`. Any other 403 (for example `self-revoke` or `last-admin` on a person's page) means "not
   authorized for this action" and is shown in place.
 - **Portal caller without portal user:** 401 when the person has no applied portal-user grant in the history (their
   session predates the role), so portal-web sends them through sign-in, which grants it; 503 otherwise, so a resident is
@@ -143,6 +144,7 @@ and path, in the same order.
 | `GET /api/v1/console/feature-flag-history`                         | Console        | Console BFF             | 401  |  403   |       403       |   403   |  ✅   | 403 |  403   |
 | `PUT /api/v1/console/feature-flags/:key/overrides/:principalId`    | Console        | Console BFF             | 401  |  403   |       403       |   403   |  ✅   | 403 |  403   |
 | `DELETE /api/v1/console/feature-flags/:key/overrides/:principalId` | Console        | Console BFF             | 401  |  403   |       403       |   403   |  ✅   | 403 |  403   |
+| `GET /api/v1/console/people`                                       | Console        | Console BFF             | 401  |  403   |       403       |   403   |  ✅   | 403 |  403   |
 | `POST /api/v1/console/people/search`                               | Console        | Console BFF             | 401  |  403   |       403       |   403   |  ✅   | 403 |  403   |
 | `GET /api/v1/console/people/:principalId`                          | Console        | Console BFF             | 401  |  403   |       403       |   403   |  ✅   | 403 |  403   |
 | `GET /api/v1/console/admins`                                       | Console        | Console BFF             | 401  |  403   |       403       |   403   |  ✅   | 403 |  403   |

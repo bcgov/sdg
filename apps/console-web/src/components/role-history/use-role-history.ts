@@ -1,12 +1,12 @@
 import { keepPreviousData, useQuery } from '@tanstack/react-query';
 
-import { fetchPerson } from '../../api/people';
+import { fetchPerson, type PersonListQuery } from '../../api/people';
 import { listRoleHistory, type RoleHistoryQuery } from '../../api/role-history';
 
 export const roleKeys = {
-  /** Everything a grant or revoke can change: the admin list, the history and people's roles. */
+  /** Everything a grant or revoke can change: the people list's admin column, the history and people's roles. */
   all: ['roles'] as const,
-  admins: ['roles', 'admins'] as const,
+  people: (query: PersonListQuery) => ['roles', 'people', query] as const,
   history: ['roles', 'history'] as const,
   historyPage: (query: RoleHistoryQuery) => ['roles', 'history', query] as const,
   person: (principalId: string) => ['roles', 'person', principalId] as const,

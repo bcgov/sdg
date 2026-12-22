@@ -73,9 +73,10 @@ Examples use `<plate>-<env>` for the namespace and `<release>` for the release (
    first release) the existing admins have signed in before, so they are already on the list. Sign in again: you reach
    the console.
 
-5. **Other admins.** On the console's Users page, grant console admin to each person in the ticket who still needs it,
-   with the ticket as the reason. Only people who have signed in to that console at least once can be granted: someone
-   missing from the search signs in once (and is refused) first. Grant nobody else.
+5. **Other admins.** On the console's Users page (Console users), open each person in the ticket who still needs
+   console admin and use Grant console admin on their page, with the ticket as the reason. Only people who have signed
+   in to that console at least once can be granted: someone missing from Console users signs in once (and is refused)
+   first. Grant nobody else.
 
 6. **Reconcile.** Check OpenFGA matches the history:
 

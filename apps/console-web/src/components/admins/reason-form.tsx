@@ -1,7 +1,7 @@
 import { Button } from '@repo/design-system/components/button';
 import { Form } from '@repo/design-system/components/form';
 import { TextArea } from '@repo/design-system/components/text-area';
-import { type ReactNode, type SyntheticEvent, useCallback, useState } from 'react';
+import { type SyntheticEvent, useCallback, useState } from 'react';
 
 import { type Notice, NoticeAlert } from '../service-clients/notice';
 
@@ -20,8 +20,6 @@ interface ReasonFormProps {
   onDismiss: () => void;
   onSubmit: (reason: string) => void;
   onCancel: () => void;
-  /** Extra actions beside Cancel, e.g. "Choose someone else". */
-  extraActions?: ReactNode;
 }
 
 /**
@@ -29,7 +27,7 @@ interface ReasonFormProps {
  * a change is in flight.
  */
 export function ReasonForm(props: Readonly<ReasonFormProps>) {
-  const { submitLabel, danger = false, isPending, notice, onDismiss, onSubmit, onCancel, extraActions } = props;
+  const { submitLabel, danger = false, isPending, notice, onDismiss, onSubmit, onCancel } = props;
   const [reason, setReason] = useState('');
   const [error, setError] = useState<string | undefined>();
   const change = useCallback((value: string) => {
@@ -62,7 +60,6 @@ export function ReasonForm(props: Readonly<ReasonFormProps>) {
         <Button type="submit" danger={danger} isPending={isPending}>
           {submitLabel}
         </Button>
-        {extraActions}
         <Button variant="secondary" isDisabled={isPending} onPress={onCancel}>
           Cancel
         </Button>

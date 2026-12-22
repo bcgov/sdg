@@ -6,6 +6,7 @@ import { useCallback, useMemo } from 'react';
 
 import { apiErrorKind } from '../../api/http';
 import type { PersonDetail, PersonRoles } from '../../api/people';
+import { ConsoleAdminPanel } from '../admins/console-admin-panel';
 import { dateTime } from '../feature-flags/labels';
 import { loadFailureNotice, type Notice, NoticeAlert } from '../service-clients/notice';
 import { ROLE_LABELS } from './role-history-format';
@@ -72,7 +73,7 @@ interface PersonPageProps {
   onSearchChange: DataTableSearchChange;
 }
 
-/** A person's details, the roles they hold now and their grant history (R18). */
+/** A person's details, the roles they hold now, their console admin to grant or revoke, and their role history (R18). */
 export function PersonPage({ principalId, search, onSearchChange }: Readonly<PersonPageProps>) {
   const { data: person, error, isPending, refetch } = usePerson(principalId);
   const retry = useCallback(() => void refetch(), [refetch]);
@@ -89,6 +90,7 @@ export function PersonPage({ principalId, search, onSearchChange }: Readonly<Per
     <div className={flagStyles.panels}>
       <Details person={person} />
       <Roles roles={person.roles} onRetry={retry} />
+      <ConsoleAdminPanel person={person} />
       <section className={flagStyles.panel} aria-labelledby="person-history-heading">
         <Heading level={2} id="person-history-heading">
           Role history

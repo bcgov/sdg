@@ -2,6 +2,7 @@ import { FEATURE_FLAG_AUDIENCES } from '@repo/database';
 import { z } from 'zod';
 
 import { roleNameSchema } from '../authz/authz.schemas.js';
+import { numberedPageSchema, numberedQuerySchema } from '../common/list-query.js';
 
 /** POST /internal/principals/login: the principal, and the profile the BFF keeps in its session for /api/auth/me. */
 export const loginResponseSchema = z.object({
@@ -70,3 +71,35 @@ export const personDetailSchema = z.object({
   roles: personRolesSchema,
 });
 export type PersonDetail = z.infer<typeof personDetailSchema>;
+
+/** Which people the console's Users page lists: those who signed in to the console, or to the portal. */
+export const PERSON_LIST_KINDS = ['console', 'portal'] as const;
+export type PersonListKind = (typeof PERSON_LIST_KINDS)[number];
+
+/**
+ * GET /api/v1/console/people: `kind` (console, the default, or portal), a search on name or email, sorted by name
+ * (default), email or their latest sign-in through that app, newest first. The principal id breaks ties.
+ */
+export const personListQuerySchema = numberedQuerySchema({
+  sort: { name: 'asc', email: 'asc', lastSignIn: 'desc' },
+  defaultSort: 'name',
+  filters: { kind: z.enum(PERSON_LIST_KINDS).default('console') },
+});
+export type PersonListQuery = z.output<typeof personListQuerySchema>;
+export type PersonListSortColumn = PersonListQuery['sort'];
+
+/**
+ * A person in the list: their latest sign-in through the listed app and, in the console list only, whether they hold
+ * console admin now (from OpenFGA).
+ */
+export const personListItemSchema = z.object({
+  principalId: z.uuid(),
+  displayName: z.string(),
+  email: z.string().nullable(),
+  lastSignInAt: z.iso.datetime(),
+  consoleAdmin: z.boolean().optional(),
+});
+export type PersonListItem = z.infer<typeof personListItemSchema>;
+
+export const personListPageSchema = numberedPageSchema(personListItemSchema);
+export type PersonListPage = z.infer<typeof personListPageSchema>;
