@@ -107,9 +107,10 @@ Then in the cluster:
 oc get pods -n d62e77-prod                       # all Running and Ready, no restarts climbing
 helm list -n d62e77-prod                         # sdg-prod deployed, the new revision
 oc get jobs -n d62e77-prod -l app.kubernetes.io/name=core-api-authz-sync \
-  --sort-by=.metadata.creationTimestamp          # the newest authz sync Job 1/1
+  --sort-by=.metadata.creationTimestamp          # the newest authz-sync and authz-drift Jobs 1/1
 ```
 
+Both sync CronJobs' Jobs carry that label; `sdg.gov.bc.ca/authz-sync-job` (`pending` or `drift`) tells them apart.
 Then read the newest sync Job's last log line (`oc logs -n d62e77-prod job/<name> | tail -n 1`): its
 `oldestPendingAgeSeconds` must be null or under 900 ([the sync job's health check](./openfga-cutover.md#the-sync-job)).
 

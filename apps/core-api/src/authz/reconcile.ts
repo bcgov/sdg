@@ -14,6 +14,7 @@ export const DEFAULT_MAX_REMOVALS = 10;
 export const USAGE = `Usage:
   authz-reconcile
   authz-reconcile --repair [--max-removals <n>] [--force]
+  authz-reconcile --repair --pending-only
   authz-reconcile --help
 
 Compares the roles OpenFGA holds with SDG's tables (principal_roles, workspace_members, workspaces) for every role
@@ -30,13 +31,14 @@ object, principal, detail), only when there are any, then one summary line per r
   pending              a row still waiting for OpenFGA, or a change made in the last 30 seconds
   workspace-tuple      a workspace's platform or archived tuple disagrees with its status
 
---repair is the sync job (the core-api chart's CronJob). Under each change's lock it re-reads the row and pushes it:
+--repair is the sync job (the core-api chart's two CronJobs). Under each change's lock it re-reads the row and pushes it:
 every pending row first (removals before grants), then every difference above, recording each tuple it changes in
 the role history (actor system) or as a workspace's sync-repaired event. Before a role's cutover it removes none of
 its tuples. A run with more drift removals than --max-removals (default ${DEFAULT_MAX_REMOVALS}) makes none of them unless --force,
 still pushes pending rows, and exits 1. A console admin tuple is added only when the person's latest console-admin
 history row is a grant (KTD10). It prints one tab-separated line per item (outcome first) and ends with one JSON
-summary line.
+summary line. --pending-only stops after the pending rows: it reads no role's or workspace's tuples in full and
+fixes no drift (the summary's drift fields stay 0). The chart runs it every 5 minutes and the full repair hourly.
 
 Exit codes: without --repair, 0 no differences and 1 differences or OpenFGA unavailable; with --repair, 0 the run
 completed (repaired, skipped and reported items included) and 1 OpenFGA unavailable or removals held back; 2 bad
@@ -62,9 +64,13 @@ const options = {
   repair: { type: 'boolean' },
   force: { type: 'boolean' },
   'max-removals': { type: 'string' },
+  'pending-only': { type: 'boolean' },
 } as const;
 
-/** Reads `--help`, or `--repair` with its `--max-removals` (a whole number, 0 or more) and `--force`. */
+/**
+ * Reads `--help`, or `--repair` with its `--max-removals` (a whole number, 0 or more) and `--force`, or with
+ * `--pending-only` (which fixes no drift, so takes neither).
+ */
 export function parseReconcileArgs(argv: readonly string[]): ReconcileArgs {
   let values;
   try {
@@ -74,16 +80,20 @@ export function parseReconcileArgs(argv: readonly string[]): ReconcileArgs {
   }
   if (values.help) return { mode: 'help' };
   const max = values['max-removals'];
+  const pendingOnly = values['pending-only'] ?? false;
   if (!values.repair) {
-    if (values.force || max !== undefined)
-      return { mode: 'invalid', problem: '--force and --max-removals need --repair' };
+    if (values.force || max !== undefined || pendingOnly)
+      return { mode: 'invalid', problem: '--force, --max-removals and --pending-only need --repair' };
     return { mode: 'run', repair: null };
+  }
+  if (pendingOnly && (values.force || max !== undefined)) {
+    return { mode: 'invalid', problem: '--pending-only fixes no drift: drop --force and --max-removals' };
   }
   if (max !== undefined && !/^\d+$/.test(max)) {
     return { mode: 'invalid', problem: `--max-removals must be a whole number, not '${max}'` };
   }
   const maxRemovals = max === undefined ? DEFAULT_MAX_REMOVALS : Number(max);
-  return { mode: 'run', repair: { force: values.force ?? false, maxRemovals } };
+  return { mode: 'run', repair: { force: values.force ?? false, maxRemovals, pendingOnly } };
 }
 
 /** Prints the usage, to stdout for `--help` (exit 0), to stderr after an argument error (exit 2). */

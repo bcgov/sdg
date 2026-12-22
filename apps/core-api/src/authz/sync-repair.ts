@@ -12,6 +12,8 @@ export interface RepairOptions {
   force: boolean;
   /** The most drift removals a run applies without `force`. */
   maxRemovals: number;
+  /** Settle stale history and push pending rows only: no drift scan (the 5-minute job; the hourly one scans). */
+  pendingOnly?: boolean;
 }
 
 /** What happened to one item: written or found already in OpenFGA, left for later, refused, or only reported. */
@@ -120,16 +122,18 @@ async function fixDrift(
 }
 
 /**
- * The sync job (`authz-reconcile --repair`): settle stale pending history from OpenFGA, push every pending row
+ * The sync jobs (`authz-reconcile --repair`): settle stale pending history from OpenFGA, push every pending row
  * (removals first), then compare OpenFGA with the tables and fix the drift. Before a role's cutover its drift removals
- * are reported, not made; after, more than `maxRemovals` are held back unless forced, and the run exits 1.
+ * are reported, not made; after, more than `maxRemovals` are held back unless forced, and the run exits 1. With
+ * `pendingOnly` it stops after the pending rows: the drift fields stay 0.
  */
 export async function repair(db: Database, client: AuthzClient, options: RepairOptions): Promise<RepairReport> {
   const report: RepairReport = { lines: [], summary: emptySummary(), exitCode: 0 };
   const settled = await settleStalePending(db, client);
   let completed = settled !== 'unavailable';
   if (settled !== 'unavailable') report.summary.settledHistory = settled;
-  completed = completed && (await pushPending(db, client, report)) && (await fixDrift(db, client, options, report));
+  completed = completed && (await pushPending(db, client, report));
+  if (!options.pendingOnly) completed = completed && (await fixDrift(db, client, options, report));
   report.summary.openfgaUnavailable = !completed;
   report.exitCode = completed && report.summary.removalsRefused === 0 ? 0 : 1;
   return report;

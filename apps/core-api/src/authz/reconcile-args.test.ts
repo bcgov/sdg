@@ -7,11 +7,16 @@ describe('authz-reconcile arguments', () => {
     ['no arguments', [], { mode: 'run', repair: null }],
     ['--help', ['--help'], { mode: 'help' }],
     ['-h', ['-h'], { mode: 'help' }],
-    ['--repair', ['--repair'], { mode: 'run', repair: { force: false, maxRemovals: 10 } }],
+    ['--repair', ['--repair'], { mode: 'run', repair: { force: false, maxRemovals: 10, pendingOnly: false } }],
     [
       '--repair --max-removals 3 --force',
       ['--repair', '--max-removals', '3', '--force'],
-      { mode: 'run', repair: { force: true, maxRemovals: 3 } },
+      { mode: 'run', repair: { force: true, maxRemovals: 3, pendingOnly: false } },
+    ],
+    [
+      '--repair --pending-only',
+      ['--repair', '--pending-only'],
+      { mode: 'run', repair: { force: false, maxRemovals: 10, pendingOnly: true } },
     ],
   ])('Should read %s', (_case, argv, expected) => {
     expect(parseReconcileArgs(argv)).toEqual(expected);
@@ -20,7 +25,14 @@ describe('authz-reconcile arguments', () => {
   it.each([
     ['an unknown flag', ['--fix'], "Unknown option '--fix'"],
     ['a positional argument', ['console-admin'], "Unexpected argument 'console-admin'"],
-    ['--force without --repair', ['--force'], '--force and --max-removals need --repair'],
+    ['--force without --repair', ['--force'], '--force, --max-removals and --pending-only need --repair'],
+    ['--pending-only without --repair', ['--pending-only'], '--force, --max-removals and --pending-only need --repair'],
+    ['--pending-only with --force', ['--repair', '--pending-only', '--force'], '--pending-only fixes no drift'],
+    [
+      '--pending-only with --max-removals',
+      ['--repair', '--pending-only', '--max-removals', '3'],
+      '--pending-only fixes no drift',
+    ],
     ['a --max-removals that is not a whole number', ['--repair', '--max-removals', 'ten'], 'must be a whole number'],
   ])('Should call %s invalid, naming it', (_case, argv, problem) => {
     const parsed = parseReconcileArgs(argv);

@@ -173,8 +173,8 @@ tests:
             cpu: 20m
             memory: 64Mi
 
-  # PRs keep the repair CronJob on, so the path is exercised before TEST and PROD.
-  - it: runs core-api's authz-sync CronJob on PRs
+  # PRs keep both repair CronJobs on, so the path is exercised before TEST and PROD.
+  - it: runs core-api's authz-sync and authz-drift CronJobs on PRs
     template: charts/core-api/templates/authz-sync-cronjob.yaml
     asserts:
       - isKind:
@@ -182,3 +182,8 @@ tests:
       - equal:
           path: metadata.name
           value: sdg-12-core-api-authz-sync
+        documentIndex: 0
+      - equal:
+          path: metadata.name
+          value: sdg-12-core-api-authz-drift
+        documentIndex: 1

@@ -30,10 +30,10 @@ describe('authz reconcile --repair (the sync job)', () => {
   let out: string[];
   let err: string[];
 
-  const repair = (options: { force?: boolean; maxRemovals?: number } = {}, client = fga) =>
+  const repair = (options: { force?: boolean; maxRemovals?: number; pendingOnly?: boolean } = {}, client = fga) =>
     runReconcile(
       { db: database.db, client, out: (line) => out.push(line), err: (line) => err.push(line) },
-      { force: options.force ?? false, maxRemovals: options.maxRemovals ?? 10 },
+      { force: options.force ?? false, maxRemovals: options.maxRemovals ?? 10, pendingOnly: options.pendingOnly },
     );
   const writes = () => fga.calls.filter(({ operation }) => operation === 'write').map(({ argument }) => argument);
   const summary = (): unknown => JSON.parse([...out, ...err].at(-1) ?? '{}');
@@ -138,6 +138,34 @@ describe('authz reconcile --repair (the sync job)', () => {
     expect(await repair({ force: true })).toBe(0);
     expect(RESIDENTS.slice(0, 11).some((id) => fga.has(roleTuple('portal-user', id)))).toBe(false);
     expect(summary()).toMatchObject({ level: 'info', driftFound: 11, driftFixed: 11, removalsRefused: 0 });
+  });
+
+  it('Should, after cutover, report a role tuple whose user is no principal id and remove nothing for it', async () => {
+    await recordCutover(database.db);
+    const stray = { ...roleTuple('portal-user', ADA), user: 'user:alice' };
+    fga.add(stray);
+
+    expect(await repair()).toBe(0);
+    expect(fga.has(stray)).toBe(true);
+    expect(out.join('\n')).toContain('reported\ttuple-without-row\tportal-user\tportal:sdg\tuser:alice');
+  });
+
+  it('Should, with --pending-only, push pending rows but read no role in full and leave drift for the full run', async () => {
+    await recordCutover(database.db);
+    fga.add(roleTuple('portal-user', CAL));
+    await seedRole(database.db, { principalId: BOB, role: 'console-staff', sync: 'pending' });
+
+    expect(await repair({ pendingOnly: true })).toBe(0);
+    expect(fga.has(roleTuple('console-staff', BOB))).toBe(true);
+    expect(fga.has(roleTuple('portal-user', CAL))).toBe(true);
+    const reads = fga.calls.filter(({ operation }) => operation === 'read').map(({ argument }) => argument);
+    expect(reads).toEqual([roleTuple('console-staff', BOB)]);
+    expect(summary()).toMatchObject({ level: 'info', pendingFound: 1, pushed: 1, driftFound: 0, driftFixed: 0 });
+
+    out = [];
+    expect(await repair()).toBe(0);
+    expect(fga.has(roleTuple('portal-user', CAL))).toBe(false);
+    expect(summary()).toMatchObject({ pendingFound: 0, driftFound: 1, driftFixed: 1 });
   });
 
   it('Should push 15 revoked pending rows without --force and exit 0', async () => {

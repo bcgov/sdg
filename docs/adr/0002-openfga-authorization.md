@@ -106,8 +106,9 @@ and an archived workspace refuses its members.
 **How.** `RoleAssignmentsService` decides each change from the tables under its advisory lock (one per workspace for
 workspace roles), saves the row and its history row together, then pushes the person's current saved roles on that
 object to OpenFGA. A failed push leaves the change saved: its history row is `failed`, meaning "saved in SDG, not yet in
-OpenFGA" (the console shows it as unconfirmed), and the row stays pending until the sync job, a core-api CronJob running
-`authz-reconcile --repair` every 5 minutes, pushes it (removals first) and fixes any drift. A push whose outcome is
+OpenFGA" (the console shows it as unconfirmed), and the row stays pending until the sync job pushes it (removals first):
+a core-api CronJob running `authz-reconcile --repair --pending-only` every 5 minutes. A second CronJob runs the full
+`authz-reconcile --repair` hourly, which also reads every tuple from OpenFGA and fixes any drift. A push whose outcome is
 unknown stays `pending` and is settled from OpenFGA after 30 seconds. Rows that were `failed` before this change, when
 that meant nothing changed, become `abandoned` (migration 0005): kept as history, never shown or pushed. A removal stays a revoked row, and the person keeps
 their old access, until OpenFGA confirms it. Each environment's existing console admin and portal user holders are copied

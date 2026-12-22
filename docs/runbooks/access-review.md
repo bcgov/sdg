@@ -50,7 +50,7 @@ an automated agent: the review reads, and may change, access in OpenShift, GitHu
      match a Jira ticket: an environment's cutover or a recovery from the break-glass list. Record them in the review
      ticket.
    - **Sync job.** Check its health as the [table cutover runbook](./openfga-cutover.md#the-sync-job) describes (the
-     newest `core-api-authz-sync` Job passed, and `oldestPendingAgeSeconds` is under 900), and list in the ticket every
+     newest `core-api-authz-sync` and `core-api-authz-drift` Jobs passed, and `oldestPendingAgeSeconds` is under 900), and list in the ticket every
      console-admin role-history row with actor `system` and reason `authz-reconcile --repair` since the last review:
      those are the sync job's drift fixes (a tuple it added or removed with no saved change behind it), and each needs
      a cause.
@@ -74,7 +74,7 @@ an automated agent: the review reads, and may change, access in OpenShift, GitHu
      - `row-without-tuple` for console admin with no grant in the history (the sync job reports it and doesn't push
        it): a row written through the database outside core-api; an incident, as above.
      - Anything else (`row-without-tuple`, `grant-without-tuple`, `workspace-tuple`) gets a follow-up ticket; the sync
-       job normally fixes these within 5 minutes, so one that stays means it is failing.
+       job's hourly drift run normally fixes these within the hour, so one that stays means it is failing.
 
 5. **Act on what doesn't pass:**
    - Remove access that is no longer needed, in the system that grants it (console admin: open the person from

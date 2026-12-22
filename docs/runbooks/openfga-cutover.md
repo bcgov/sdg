@@ -140,8 +140,8 @@ run() { oc exec -n <plate>-<env> deploy/<release>-core-api -c core-api -- \
 
 1. **Deploy** the release that includes SDG-809, through GitHub Actions as usual (PR push, merge for TEST,
    [Releases](./releases.md) for PROD). Its migration creates the tables and seeds the `self_service` flag off at 0%,
-   so only console admins reach the console. The `authz-sync` CronJob starts with it (`authzSync.enabled`, on by
-   default) and is safe before the copy: it removes nothing for the two roles not yet cut over.
+   so only console admins reach the console. The `authz-sync` and `authz-drift` CronJobs start with it (`authzSync.enabled`,
+   on by default) and are safe before the copy: it removes nothing for the two roles not yet cut over.
 
 2. **Copy.** Run `run dist/authz-copy.js` (`--help` explains it). Per role it prints the rows it copied and either
    `<n> holder(s) match; cutover recorded` or the differences, one tab-separated line each:
@@ -154,7 +154,7 @@ run() { oc exec -n <plate>-<env> deploy/<release>-core-api -c core-api -- \
    A `not-a-principal` line is not a difference: OpenFGA holds the role for a `user:<uuid>` that is no principal here
    (for example, one written outside core-api). It grants nobody access, since core-api resolves every caller to a
    principal, and it can't be copied. The copy records the role anyway, and from the next sync run the job removes the
-   tuple as drift, counted toward its removal limit ([More than 10 drift removals](#the-sync-job)). Record the lines'
+   tuple as drift (the hourly `authz-drift` run), counted toward its removal limit ([More than 10 drift removals](#the-sync-job)). Record the lines'
    count in the ticket; more than a handful means OpenFGA was written outside core-api, so raise it as an incident.
 
    Expect exit 0 and `cutover recorded` (or `cutover already recorded`) for `console-admin` and `portal-user`. The copy
@@ -170,10 +170,14 @@ run() { oc exec -n <plate>-<env> deploy/<release>-core-api -c core-api -- \
 
    ```bash
    oc get cronjob <release>-core-api-authz-sync -n <plate>-<env>        # SUSPEND False, LAST SCHEDULE within 5 min
+   oc get cronjob <release>-core-api-authz-drift -n <plate>-<env>       # SUSPEND False, LAST SCHEDULE within the hour
    oc get jobs -n <plate>-<env> -l app.kubernetes.io/name=core-api-authz-sync \
      --sort-by=.metadata.creationTimestamp                                # the newest COMPLETIONS 1/1
    oc logs -n <plate>-<env> job/<newest job> | tail -n 1                 # the JSON summary line
    ```
+
+   Both CronJobs' Jobs carry `app.kubernetes.io/name=core-api-authz-sync`; `sdg.gov.bc.ca/authz-sync-job` (`pending`
+   or `drift`) tells them apart. Check the newest of each.
 
    The summary line is `{"level":"info","msg":"authz sync completed",...}` with `settledHistory`, `pendingFound`,
    `pushed`, `skipped`, `refused`, `oldestPendingAgeSeconds`, `driftFound`, `driftFixed`, `removalsRefused` and
@@ -183,22 +187,27 @@ run() { oc exec -n <plate>-<env> deploy/<release>-core-api -c core-api -- \
 
 ### The sync job
 
-The CronJob runs `dist/authz-reconcile.js --repair` every 5 minutes, one run at a time, with no retry but the next
-schedule. Each run settles pending history rows older than 30 seconds from OpenFGA, pushes every row still
-`sync = pending` (removals first), then compares OpenFGA with the tables and fixes the drift, recording each role tuple
-it changes as a role-history row with actor `system` and each workspace tuple as a workspace event. It adds a console
-admin tuple only when that person's latest console-admin history row is a grant: a row someone inserted through the
-`core` database login without history is reported, never pushed. It exits 1 when OpenFGA or Postgres is unreachable or
-the removal threshold trips, which fails the Job.
+Two CronJobs run `dist/authz-reconcile.js --repair`, each one run at a time with no retry but the next schedule.
+`authz-sync` runs every 5 minutes (4-minute limit) with `--pending-only`: it settles pending history rows older than
+30 seconds from OpenFGA and pushes every row still `sync = pending` (removals first), so a failed removal keeps old
+access for at most about 5 minutes while OpenFGA is up. `authz-drift` runs hourly at :17 (50-minute limit, 1Gi) and
+does the same, then compares OpenFGA with the tables and fixes the drift. Both take each change's lock, so they can
+overlap safely. A run records each role tuple it changes as a role-history row with actor `system` and each
+workspace tuple as a workspace event. It adds a console admin tuple only when that person's latest console-admin
+history row is a grant: a row someone inserted through the `core` database login without history is reported, never
+pushed. It exits 1 when OpenFGA or Postgres is unreachable or the removal threshold trips, which fails the Job.
 
 **Health check.** Part of every deploy's checks ([Releases](./releases.md#4-check-prod) step 4 for PROD) and the
-[access review](./access-review.md): the sync is unhealthy when the newest `core-api-authz-sync` Job failed, or its
+[access review](./access-review.md): the sync is unhealthy when the newest Job of either CronJob failed, or its
 summary line's `oldestPendingAgeSeconds` is over 900 (a change saved in SDG that OpenFGA hasn't had for 15 minutes).
 Failed Jobs (the last three are kept) and that log line are its only signals this release; nothing alerts on them.
 A failed run's log names the cause: `OpenFGA unavailable` (check the openfga pods), or `held back drift removals over
 the threshold`.
 
-**More than 10 drift removals.** After a role's cutover, a run that would remove more than `--max-removals` (default 10) OpenFGA tuples with no active row behind them removes none of them, still pushes pending rows, and exits 1; its
+**Memory.** The drift run holds every portal-user tuple in memory: its 1Gi limit fits about 600k residents (883MB was
+measured at 1M). Raise `authzSync.drift.resources.limits.memory` to 1536Mi before PROD nears 500k residents.
+
+**More than 10 drift removals.** Only `authz-drift` compares, so only it can trip this. After a role's cutover, a run that would remove more than `--max-removals` (default 10) OpenFGA tuples with no active row behind them removes none of them, still pushes pending rows, and exits 1; its
 output lists each as `not-removed`. Saved revokes are pending rows, never drift, so this many drift removals means
 OpenFGA or the tables were changed outside core-api (an OpenFGA write with the preshared key, a database restore,
 rows deleted through the `core` login). Don't force it to make the Job pass. Find the cause in the ticket first; only

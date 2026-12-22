@@ -1,4 +1,5 @@
-# The repair runs as its own CronJob pod, never inside core-api, with its own labels and NetworkPolicy.
+# The repair runs as two CronJobs' pods, never inside core-api, with their own labels and one NetworkPolicy: authz-sync
+# pushes pending rows every 5 minutes, authz-drift runs the full repair hourly.
 suite: core-api authz-sync
 templates:
   - templates/authz-sync-cronjob.yaml
@@ -14,8 +15,23 @@ set:
   vault.role: abc123-nonprod
   vault.serviceAccountName: abc123-vault
 tests:
-  - it: runs dist/authz-reconcile.js --repair every 5 minutes, one run at a time, with no retry but the next schedule
+  - it: renders two CronJobs, authz-sync and authz-drift
     template: templates/authz-sync-cronjob.yaml
+    asserts:
+      - hasDocuments:
+          count: 2
+      - equal:
+          path: metadata.name
+          value: sdg-core-api-authz-sync
+        documentIndex: 0
+      - equal:
+          path: metadata.name
+          value: sdg-core-api-authz-drift
+        documentIndex: 1
+
+  - it: pushes pending rows (--repair --pending-only) every 5 minutes within 4, one run at a time, retried only by the next schedule
+    template: templates/authz-sync-cronjob.yaml
+    documentIndex: 0
     asserts:
       - isKind:
           of: CronJob
@@ -34,8 +50,15 @@ tests:
       - equal:
           path: spec.jobTemplate.spec.template.spec.restartPolicy
           value: Never
-      - isNotNullOrEmpty:
+      - equal:
           path: spec.jobTemplate.spec.activeDeadlineSeconds
+          value: 240
+      - equal:
+          path: spec.startingDeadlineSeconds
+          value: 120
+      - equal:
+          path: spec.jobTemplate.spec.template.metadata.labels["sdg.gov.bc.ca/authz-sync-job"]
+          value: pending
       - isNotNullOrEmpty:
           path: spec.successfulJobsHistoryLimit
       - isNotNullOrEmpty:
@@ -45,7 +68,7 @@ tests:
           value: ghcr.io/acme/sdg/core-api:pr-1
       - equal:
           path: spec.jobTemplate.spec.template.spec.containers[0].command
-          value: [node, --env-file=/vault/secrets/core-api.env, dist/authz-reconcile.js, --repair]
+          value: [node, --env-file=/vault/secrets/core-api.env, dist/authz-reconcile.js, --repair, --pending-only]
       - contains:
           path: spec.jobTemplate.spec.template.spec.containers[0].envFrom
           content:
@@ -60,16 +83,65 @@ tests:
                 name: sdg-postgres-pguser-core
                 key: uri
 
-  - it: takes its schedule from authzSync.schedule
+  - it: runs the full repair (--repair) hourly at :17 within 50 minutes, one run at a time, with more memory
+    template: templates/authz-sync-cronjob.yaml
+    documentIndex: 1
+    asserts:
+      - isKind:
+          of: CronJob
+      - equal:
+          path: spec.schedule
+          value: '17 * * * *'
+      - equal:
+          path: spec.concurrencyPolicy
+          value: Forbid
+      - equal:
+          path: spec.jobTemplate.spec.backoffLimit
+          value: 0
+      - equal:
+          path: spec.jobTemplate.spec.activeDeadlineSeconds
+          value: 3000
+      - equal:
+          path: spec.jobTemplate.spec.template.spec.containers[0].command
+          value: [node, --env-file=/vault/secrets/core-api.env, dist/authz-reconcile.js, --repair]
+      - equal:
+          path: spec.jobTemplate.spec.template.spec.containers[0].resources.limits.memory
+          value: 1Gi
+      - equal:
+          path: spec.jobTemplate.spec.template.metadata.labels["sdg.gov.bc.ca/authz-sync-job"]
+          value: drift
+
+  - it: takes each job's schedule, deadlines and resources from authzSync.pending and authzSync.drift
     template: templates/authz-sync-cronjob.yaml
     set:
-      authzSync.schedule: '*/10 * * * *'
+      authzSync.pending.schedule: '*/10 * * * *'
+      authzSync.pending.activeDeadlineSeconds: 500
+      authzSync.drift.schedule: '5 */2 * * *'
+      authzSync.drift.startingDeadlineSeconds: 900
+      authzSync.drift.resources.limits.memory: 1536Mi
     asserts:
       - equal:
           path: spec.schedule
           value: '*/10 * * * *'
+        documentIndex: 0
+      - equal:
+          path: spec.jobTemplate.spec.activeDeadlineSeconds
+          value: 500
+        documentIndex: 0
+      - equal:
+          path: spec.schedule
+          value: '5 */2 * * *'
+        documentIndex: 1
+      - equal:
+          path: spec.startingDeadlineSeconds
+          value: 900
+        documentIndex: 1
+      - equal:
+          path: spec.jobTemplate.spec.template.spec.containers[0].resources.limits.memory
+          value: 1536Mi
+        documentIndex: 1
 
-  - it: labels its pod core-api-authz-sync, so core-api's Service, PDB and NetworkPolicy never select it
+  - it: labels both pods core-api-authz-sync, so core-api's Service, PDB and NetworkPolicy never select them and the openfga and postgres charts admit both
     template: templates/authz-sync-cronjob.yaml
     asserts:
       - equal:
@@ -87,6 +159,7 @@ tests:
 
   - it: reads OpenFGA's preshared key from core-api's Vault path through an init-only agent, and mounts PGO's CA
     template: templates/authz-sync-cronjob.yaml
+    documentIndex: 1
     asserts:
       - equal:
           path: spec.jobTemplate.spec.template.metadata.annotations["vault.hashicorp.com/agent-pre-populate-only"]
@@ -193,7 +266,7 @@ tests:
       - hasDocuments:
           count: 0
 
-  - it: renders neither the CronJob nor its NetworkPolicy when authzSync.enabled is false
+  - it: renders neither CronJob nor their NetworkPolicy when authzSync.enabled is false
     set:
       authzSync.enabled: false
     templates:

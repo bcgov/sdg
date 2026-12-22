@@ -100,8 +100,9 @@ confirmed at sign-in they still sign in (the sync job pushes the saved grant); a
   change never happened, are `abandoned`: kept, never shown or pushed. A change that can't be saved is not made. Granting a role already held,
   or revoking one not held, changes nothing and writes no row. The history rows have no foreign keys, so they outlive
   deleted principals. The console's Role History page, each person's page and a workspace's Activity show them.
-- **Sync job.** A core-api CronJob runs `dist/authz-reconcile.js --repair` every 5 minutes: it pushes pending rows
-  (removals first), then fixes drift between OpenFGA and the tables, recording what it changed with actor `system`.
+- **Sync job.** Two core-api CronJobs run `dist/authz-reconcile.js --repair`. Every 5 minutes, with `--pending-only`,
+  it pushes pending rows (removals first). Every hour it does that and then fixes drift between OpenFGA and the tables.
+  Both record what they changed with actor `system`, and both take each change's lock, so they can overlap.
   Without `--repair` the command only compares and reports; the [access review](./runbooks/access-review.md) runs it in
   TEST and PROD.
 - **Cutover.** Console admin and portal user were held in OpenFGA before the tables. Until an environment's

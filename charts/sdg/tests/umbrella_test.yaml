@@ -401,7 +401,7 @@ tests:
                 app.kubernetes.io/name: openfga
                 app.kubernetes.io/instance: sdg-12
 
-  - it: openfga admits only the release's core-api and its authz-sync CronJob
+  - it: openfga admits only the release's core-api and its authz-sync and authz-drift CronJobs
     template: charts/openfga/templates/networkpolicy.yaml
     asserts:
       - equal:
