@@ -128,27 +128,21 @@ describe('RoleAssignmentsService', () => {
     expect(await rows()).toMatchObject([{ status: 'applied' }]);
   });
 
-  it('Should mark the row failed and answer unavailable when the write times out and a re-read shows no change', async () => {
-    fga.queueWrites('lost');
+  it.each(['grant', 'revoke'] as const)(
+    'Should leave a %s pending and answer unavailable when the write times out and a re-read shows no change yet',
+    async (action) => {
+      vi.spyOn(Logger.prototype, 'error').mockImplementation(() => undefined);
+      fga.add(roleTuple('console-admin', ADA));
+      if (action === 'revoke') fga.add(roleTuple('console-admin', BOB));
+      fga.queueWrites('lost');
 
-    const result = await service.grant({ role: 'console-admin', principalId: BOB, actor: ADA_ACTOR, reason: 'x' });
+      const result = await service[action]({ role: 'console-admin', principalId: BOB, actor: ADA_ACTOR, reason: 'x' });
 
-    expect(result).toEqual({ outcome: 'unavailable' });
-    expect(await rows()).toMatchObject([{ action: 'grant', status: 'failed', settledAt: expect.any(Date) }]);
-    expect(fga.has(roleTuple('console-admin', BOB))).toBe(false);
-  });
-
-  it('Should mark a revoke failed and keep the holder when the delete times out and a re-read still shows them', async () => {
-    fga.add(roleTuple('console-admin', ADA));
-    fga.add(roleTuple('console-admin', BOB));
-    fga.queueWrites('lost');
-
-    const result = await service.revoke({ role: 'console-admin', principalId: BOB, actor: ADA_ACTOR, reason: 'left' });
-
-    expect(result).toEqual({ outcome: 'unavailable' });
-    expect(await rows()).toMatchObject([{ action: 'revoke', status: 'failed', settledAt: expect.any(Date) }]);
-    expect(fga.has(roleTuple('console-admin', BOB))).toBe(true);
-  });
+      expect(result).toEqual({ outcome: 'unavailable' });
+      expect(await rows()).toMatchObject([{ action, status: 'pending', settledAt: null }]);
+      expect(fga.has(roleTuple('console-admin', BOB))).toBe(action === 'revoke');
+    },
+  );
 
   it('Should leave the row pending, log it and answer unavailable when the write and re-read both fail', async () => {
     const logged = vi.spyOn(Logger.prototype, 'error').mockImplementation(() => undefined);

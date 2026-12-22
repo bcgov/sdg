@@ -1,5 +1,6 @@
+import { Logger } from '@nestjs/common';
 import { identities, principals, roleAssignmentEvents } from '@repo/database';
-import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it } from 'vitest';
+import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { createTestDatabase, type TestDatabase } from '../testing/database.js';
 import { RoleAssignmentsService, type RoleActor } from './role-assignments.service.js';
@@ -45,7 +46,26 @@ describe('RoleAssignmentsService settling stale rows', () => {
   });
 
   afterEach(async () => {
+    vi.restoreAllMocks();
     await database.db.delete(roleAssignmentEvents);
+  });
+
+  it('Should record a grant whose unconfirmed write commits late as applied, not failed', async () => {
+    vi.spyOn(Logger.prototype, 'error').mockImplementation(() => undefined);
+    fga.queueWrites('lost');
+    expect(await service.grant({ role: 'portal-user', principalId: RESIDENT, actor: SYSTEM })).toEqual({
+      outcome: 'unavailable',
+    });
+    expect(await rows()).toMatchObject([{ status: 'pending' }]);
+
+    // The write the client gave up on commits after the re-read, and the row stops being fresh.
+    fga.add(roleTuple('portal-user', RESIDENT));
+    await database.db.update(roleAssignmentEvents).set({ createdAt: STALE() });
+
+    const result = await service.grant({ role: 'portal-user', principalId: RESIDENT, actor: SYSTEM });
+
+    expect(result).toEqual({ outcome: 'unchanged' });
+    expect(await rows()).toMatchObject([{ action: 'grant', status: 'applied', settledAt: expect.any(Date) }]);
   });
 
   it('Should settle a stale grant OpenFGA never took as failed, then make the grant', async () => {

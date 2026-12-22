@@ -157,12 +157,15 @@ export class RoleAssignmentsService {
     const written = await this.client.write(event.action === 'grant' ? { writes: [tuple] } : { deletes: [tuple] });
     let status: 'applied' | 'failed' | 'pending' = written === 'applied' ? 'applied' : 'failed';
     if (written === 'unknown') {
+      // A re-read showing the change confirms it, but one not showing it may only have beaten a write still in
+      // flight: that row stays pending until settleStale reads it again once it is no longer fresh.
       const read = await this.client.read(holderFilter(change.role, change.principalId));
-      status = read.status === 'ok' ? settledAs(event.action, read.tuples.length > 0) : 'pending';
+      const landed = read.status === 'ok' && settledAs(event.action, read.tuples.length > 0) === 'applied';
+      status = landed ? 'applied' : 'pending';
     }
     if (status === 'pending') {
       this.logger.error({
-        msg: 'Role change left unconfirmed: OpenFGA did not answer the write or the re-read',
+        msg: 'Role change left unconfirmed: OpenFGA did not confirm the write',
         eventId: event.id,
         subject: change.principalId,
         role: ROLES[change.role].relation,
@@ -172,7 +175,7 @@ export class RoleAssignmentsService {
       return { outcome: 'unavailable' };
     }
     const [settled] = await settle(this.db, [event.id], status);
-    if (status === 'failed') return { outcome: written === 'refused' ? 'failed' : 'unavailable' };
+    if (status === 'failed') return { outcome: 'failed' };
     return { outcome: 'changed', event: toRoleEventView(settled ?? { ...event, status }, subjectName) };
   }
 
