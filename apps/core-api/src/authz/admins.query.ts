@@ -59,8 +59,8 @@ async function selectPage(db: Database, holderIds: string[], query: AdminListQue
 }
 
 /**
- * The current console admins (KTD13) as a numbered page: the principals OpenFGA lists as holders, with their latest
- * applied grant. A past-the-end offset answers the last page (R14). A holder with no principal row is left out.
+ * The current console admins as a numbered page: the principals OpenFGA lists as holders, with their latest
+ * applied grant. A past-the-end offset answers the last page. A holder with no principal row is left out.
  */
 export async function listAdmins(db: Database, holderIds: string[], query: AdminListQuery): Promise<AdminPage> {
   const { limit } = query;

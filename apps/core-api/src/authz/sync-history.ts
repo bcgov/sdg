@@ -29,7 +29,7 @@ const objectColumns = (target: RoleTarget) => ({
 });
 
 /**
- * The `failed` rows newer than their relation's latest `applied` row (KTD2): changes saved but not yet in OpenFGA.
+ * The `failed` rows newer than their relation's latest `applied` row: changes saved but not yet in OpenFGA.
  * Older `failed` rows predate an applied change, or are from before the tables, when `failed` meant "nothing changed".
  */
 async function unsettledRows(tx: Transaction, target: RoleTarget): Promise<HistoryRow[]> {
@@ -62,7 +62,7 @@ const changed = ({ writes = [], deletes = [] }: TupleChanges): { tuple: TupleKey
 ];
 
 /**
- * Records that OpenFGA now holds the target's saved state (KTD7): each saved change not yet in OpenFGA is settled
+ * Records that OpenFGA now holds the target's saved state: each saved change not yet in OpenFGA is settled
  * `applied`, and each tuple the job changed with no such change behind it gets a `system` row of its own.
  */
 export async function recordSynced(tx: Transaction, target: PushTarget, changes: TupleChanges): Promise<void> {
@@ -102,7 +102,7 @@ export async function recordSynced(tx: Transaction, target: PushTarget, changes:
 }
 
 /**
- * Whether the sync job may add the person's console admin tuple (KTD10): only when their latest console-admin history
+ * Whether the sync job may add the person's console admin tuple: only when their latest console-admin history
  * row is an `applied` or `failed` grant, so a row written straight into the table can't grant the top role.
  */
 export async function consoleAdminGrantRecorded(tx: Transaction, principalId: string): Promise<boolean> {

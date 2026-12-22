@@ -1,5 +1,5 @@
 {{- if and .Values.authzSync.enabled .Values.networkPolicy.enabled }}
-# The authz-sync CronJob's pod (KTD8) accepts nothing. Out: cluster DNS, its Postgres cluster, the release's OpenFGA and
+# The authz-sync CronJob's pod accepts nothing. Out: cluster DNS, its Postgres cluster, the release's OpenFGA and
 # HTTPS out of the cluster (Vault, for its Vault agent). The openfga chart's policy and postgres' networkPolicy.clients
 # admit it by its name, core-api-authz-sync.
 apiVersion: networking.k8s.io/v1

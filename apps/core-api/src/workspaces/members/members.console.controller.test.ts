@@ -123,7 +123,7 @@ describe('Workspace members /api/v1/console/workspaces/:workspaceId/members (R17
     expect(t.authz.calls.filter(({ operation }) => operation === 'write')).toHaveLength(writes + 1);
     expect(t.authz.has(roleTuple('workspace-viewer', alex.principalId, housing))).toBe(false);
     expect(t.authz.has(roleTuple('workspace-editor', alex.principalId, housing))).toBe(true);
-    // The change records the old role's revoke and the new role's grant, both applied with the one push (U3).
+    // The change records the old role's revoke and the new role's grant, both applied with the one push.
     expect((await history(alex.principalId)).slice(1).map(({ action, relation }) => [action, relation])).toEqual([
       ['revoke', 'viewer'],
       ['grant', 'editor'],

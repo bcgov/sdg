@@ -29,7 +29,7 @@ import {
 type Reader = Database | Transaction;
 
 /**
- * Whether the role is read from the tables (KTD4, KTD9): always for a role that starts there, and for console admin
+ * Whether the role is read from the tables: always for a role that starts there, and for console admin
  * and portal user once `authz-copy` has recorded their cutover. Before then OpenFGA stays their source.
  */
 export async function readsTables(db: Reader, role: RoleName): Promise<boolean> {
@@ -43,7 +43,7 @@ export async function readsTables(db: Reader, role: RoleName): Promise<boolean> 
 }
 
 /**
- * A person's saved global role: `active` (held, or access pending), `revoked` (removal pending, KTD3) or `none`.
+ * A person's saved global role: `active` (held, or access pending), `revoked` (removal pending) or `none`.
  * `synced` is whether OpenFGA is known to match: the row's `sync` once the role reads the tables, OpenFGA's own
  * answer before then.
  */
@@ -63,7 +63,7 @@ export interface GlobalView {
 }
 
 /** The role's rows: every holder's for a role-scoped role, else the one person's. */
-function globalRows(db: Reader, role: GlobalRoleName, principalId?: string): Promise<PrincipalRole[]> {
+export function globalRows(db: Reader, role: GlobalRoleName, principalId?: string): Promise<PrincipalRole[]> {
   const person = principalId === undefined ? undefined : eq(principalRoles.principalId, principalId);
   return db
     .select()
@@ -83,7 +83,7 @@ function savedOf(row: PrincipalRole | undefined, inOpenfga: boolean | null): Sav
 }
 
 /**
- * The saved state a change to a global role decides from, read under its lock (KTD4): the subject's, and for a
+ * The saved state a change to a global role decides from, read under its lock: the subject's, and for a
  * role-scoped role every holder's. Before the role's cutover OpenFGA is read too (once, no retry).
  */
 export async function globalView(
@@ -111,7 +111,7 @@ export async function globalView(
   return { subject: stateOf(principalId), holders, tuples };
 }
 
-/** Whether the person holds console admin now, as the tables (or before cutover, OpenFGA) say (R4, R19). */
+/** Whether the person holds console admin now, as the tables (or before cutover, OpenFGA) say. */
 export async function holdsConsoleAdmin(
   tx: Reader,
   client: AuthzClient,
@@ -156,7 +156,7 @@ export async function saveMember(
 }
 
 /**
- * Records that OpenFGA holds the pushed state (KTD3): the row it pushed is `synced`, or deleted when it was a
+ * Records that OpenFGA holds the pushed state: the row it pushed is `synced`, or deleted when it was a
  * removal, since role history keeps the record. A row changed since to something else is left alone.
  */
 export async function confirmPushed(db: Reader, { role, principalId, objectId, held }: PushTarget): Promise<void> {
@@ -183,7 +183,7 @@ export async function confirmPushed(db: Reader, { role, principalId, objectId, h
       .where(and(row, eq(principalRoles.state, 'active')));
 }
 
-/** The principal ids holding the role now: OpenFGA's before the role's cutover, the active rows after (KTD9). */
+/** The principal ids holding the role now: OpenFGA's before the role's cutover, the active rows after. */
 export async function readHolders(
   db: Database,
   client: AuthzClient,

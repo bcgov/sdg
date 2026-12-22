@@ -15,9 +15,9 @@ import {
 export type Transaction = Parameters<Parameters<Database['transaction']>[0]>[0];
 
 /**
- * The advisory-lock key for a change to `role` for `principalId` (KTD8): the whole role on its object for console
+ * The advisory-lock key for a change to `role` for `principalId`: the whole role on its object for console
  * admin (so the last-admin count can't race), the one tuple for portal user and console staff (frequent and
- * independent), and the whole workspace for its roles (`core-api:workspace:<id>`, KTD5).
+ * independent), and the whole workspace for its roles (`core-api:workspace:<id>`).
  */
 export function roleLockKey<R extends RoleName>(role: R, principalId: string, ...[objectId]: ObjectIdArgs<R>): string {
   return lockKeyOf({ role, principalId, objectId });

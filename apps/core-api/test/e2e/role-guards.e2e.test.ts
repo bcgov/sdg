@@ -79,7 +79,7 @@ describe('Role guards on OpenFGA (KTD9, R4, R5, R12)', () => {
       send(t, 'GET', CONSOLE_ROUTE, revoked.token),
       send(t, 'GET', ME, revoked.token),
     ]);
-    // They keep the console staff their sign-in granted (R9): refused as staff, in place on an admin route (KTD12).
+    // They keep the console staff their sign-in granted: refused as staff, in place on an admin route.
     expect([consoleRes.status, consoleRes.body]).toEqual([403, PLATFORM_ADMIN_REQUIRED]);
     expect([meRes.status, meRes.body]).toEqual([403, CONSOLE_CLOSED]);
     expect((await send(t, 'GET', CONSOLE_ROUTE, other.token)).status).toBe(200);

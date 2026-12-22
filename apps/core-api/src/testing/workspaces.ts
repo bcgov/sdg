@@ -16,7 +16,7 @@ export async function setSelfService(t: TestApp, enabled: boolean, rolloutPct = 
   t.app.get(FlagCache).invalidate();
 }
 
-/** A console user who signed in once (granted console staff, R9), named `name` by userinfo. */
+/** A console user who signed in once (granted console staff), named `name` by userinfo. */
 export async function signInStaff(t: TestApp, sub: string, name = sub): Promise<SignedIn> {
   t.idp.profiles[sub] = { name, email: `${sub}@example.com` };
   const token = await t.idp.consoleToken([], { sub });

@@ -7,12 +7,12 @@ import type { StoreIds } from './store-ids.js';
 /** The fetch used to reach OpenFGA. Tests pass a fake. */
 export type OpenfgaFetch = (url: string, init: RequestInit) => Promise<Response>;
 
-/** Each request to OpenFGA gives up after this long (KTD5); with one retry a call adds about 2 s at most. */
+/** Each request to OpenFGA gives up after this long; with one retry a call adds about 2 s at most. */
 export const OPENFGA_TIMEOUT_MS = 1000;
 
 const READ_PAGE_SIZE = 100;
 
-/** OpenFGA v1.23.1 refuses a write of more than 100 tuples (KTD6). */
+/** OpenFGA v1.23.1 refuses a write of more than 100 tuples. */
 export const WRITE_CHUNK_SIZE = 100;
 
 /** A relationship tuple: `user:<principalId>` holds `relation` on `object` (e.g. `console:sdg`). */
@@ -21,6 +21,9 @@ export interface TupleKey {
   relation: string;
   object: string;
 }
+
+/** `object#relation@user`: one tuple as a string, as sets and workspace history key it. */
+export const tupleKey = ({ user, relation, object }: TupleKey): string => `${object}#${relation}@${user}`;
 
 /** A read filter: `object` is required (`type:id`, or `type:` with a `user`), the others narrow it. */
 export interface TupleFilter {
@@ -40,7 +43,7 @@ export type CheckResult = 'allowed' | 'denied' | 'unavailable';
 export type ReadResult = { status: 'ok'; tuples: TupleKey[] } | { status: 'unavailable' };
 
 /**
- * The change as requests of at most `WRITE_CHUNK_SIZE` tuples, every delete before any write (KTD6), so a run cut
+ * The change as requests of at most `WRITE_CHUNK_SIZE` tuples, every delete before any write, so a run cut
  * short removes access rather than adding it.
  */
 export function chunkChanges({ writes = [], deletes = [] }: TupleChanges): TupleChanges[] {
@@ -70,7 +73,7 @@ export interface CallOptions {
   retry?: boolean;
 }
 
-/** core-api's only way to OpenFGA (KTD5). Provided under `AUTHZ_CLIENT`; the default test kit swaps in a fake. */
+/** core-api's only way to OpenFGA. Provided under `AUTHZ_CLIENT`; the default test kit swaps in a fake. */
 export interface AuthzClient {
   check(tuple: TupleKey, options?: CallOptions): Promise<CheckResult>;
   read(filter: TupleFilter, options?: CallOptions): Promise<ReadResult>;
@@ -143,7 +146,7 @@ export class OpenfgaClient implements AuthzClient {
     if (!store) return this.noStore('write');
     const chunks = chunkChanges(changes);
     for (const [index, chunk] of chunks.entries()) {
-      // oxlint-disable-next-line no-await-in-loop -- in order: every delete lands before any write (KTD6).
+      // oxlint-disable-next-line no-await-in-loop -- in order: every delete lands before any write.
       const result = await this.writeChunk(store, chunk);
       if (result !== 'applied') return index > 0 && result === 'refused' ? 'unknown' : result;
     }

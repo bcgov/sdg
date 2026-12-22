@@ -68,5 +68,5 @@ CREATE INDEX "principal_roles_pending_idx" ON "core"."principal_roles" USING btr
 CREATE INDEX "workspace_events_workspace_id_idx" ON "core"."workspace_events" USING btree ("workspace_id","id");--> statement-breakpoint
 CREATE INDEX "workspace_members_principal_id_idx" ON "core"."workspace_members" USING btree ("principal_id");--> statement-breakpoint
 CREATE UNIQUE INDEX "workspaces_name_lower_key" ON "core"."workspaces" USING btree (lower("name"));--> statement-breakpoint
--- Hand-added (KTD14): the console's staff gate ships off. No feature_flag_events row: it requires an actor.
+-- Hand-added: the console's staff gate ships off. No feature_flag_events row: it requires an actor.
 INSERT INTO "core"."feature_flags" ("key", "description", "enabled", "rollout_pct", "audience") VALUES ('self_service', 'Lets staff who are not console admins into the console.', false, 0, 'console') ON CONFLICT ("key") DO NOTHING;

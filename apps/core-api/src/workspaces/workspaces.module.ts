@@ -9,7 +9,7 @@ import { WorkspaceManageGuard, WorkspaceViewGuard } from './workspace.guard.js';
 import { WorkspacesConsoleController } from './workspaces.console.controller.js';
 import { WorkspacesService } from './workspaces.service.js';
 
-/** Workspaces (KTD17): the platform routes, the workspace and member routes behind `WorkspaceGuard`, the shell's query. */
+/** Workspaces: the platform routes, the workspace and member routes behind `WorkspaceGuard`, the shell's query. */
 @Module({
   imports: [PrincipalsModule],
   controllers: [

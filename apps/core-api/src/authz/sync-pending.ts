@@ -18,7 +18,7 @@ export interface PendingItem {
 }
 
 /**
- * Every pending row, removals first (R4): revoked role and membership rows, then workspaces (an archive takes access
+ * Every pending row, removals first: revoked role and membership rows, then workspaces (an archive takes access
  * away), then grants. Each push re-reads its row under the lock, so this list only says what to look at.
  */
 export async function pendingItems(db: Database): Promise<PendingItem[]> {

@@ -58,7 +58,7 @@ import {
 } from './workspaces.schemas.js';
 import { WorkspacesService } from './workspaces.service.js';
 
-/** POST /api/v1/console/workspaces's answer: the workspace, and whether OpenFGA has its first admin yet (R4). */
+/** POST /api/v1/console/workspaces's answer: the workspace, and whether OpenFGA has its first admin yet. */
 const createdSchema = z.object({ workspace: workspaceSchema, firstAdminAccess: z.enum(['applied', 'pending']) });
 type Created = z.infer<typeof createdSchema>;
 
@@ -81,7 +81,7 @@ function createRefusal(grant: RoleChangeResult): HttpException {
 }
 
 /**
- * Workspaces (R13–R16, R26, R28, KTD17): console admins list, create, archive and restore them and read their
+ * Workspaces: console admins list, create, archive and restore them and read their
  * Activity; a workspace's members read it, and its admins edit its name and description.
  */
 @ApiTags('console')

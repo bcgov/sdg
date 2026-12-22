@@ -19,7 +19,7 @@ import {
 export type Decided = Decision | { kind: 'unavailable' };
 
 /**
- * Settles the stale pending history rows under the lock key from OpenFGA (KTD8), from tuples already read or one read
+ * Settles the stale pending history rows under the lock key from OpenFGA, from tuples already read or one read
  * now. When OpenFGA can't be read they stay pending: the tables decide, so they no longer block the change.
  */
 async function settleStaleRows(
@@ -40,8 +40,8 @@ async function settleStaleRows(
 }
 
 /**
- * Whether the actor holds, in the tables, the role the change needs (R4, KTD4): console admin for a global role, and
- * for a workspace role an active admin row there, console admin (R19), or their own membership to leave (R32). A
+ * Whether the actor holds, in the tables, the role the change needs: console admin for a global role, and
+ * for a workspace role an active admin row there, console admin, or their own membership to leave. A
  * removal that is pending doesn't count, even while OpenFGA still admits them. The system and bootstrap may.
  */
 async function actorMay(
@@ -101,7 +101,7 @@ async function decideGlobalRole(
 }
 
 /**
- * Decides a change under its lock from the saved roles (KTD4): unchanged, then the last-admin rule, then the actor's
+ * Decides a change under its lock from the saved roles: unchanged, then the last-admin rule, then the actor's
  * own role. Stale pending history under the key is settled first. Before cutover, console admin and portal user
  * also read OpenFGA, and `unavailable` means it couldn't be read.
  */

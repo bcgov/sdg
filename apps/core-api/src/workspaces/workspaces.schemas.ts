@@ -10,7 +10,6 @@ import { z } from 'zod';
 import { roleEventSchema } from '../authz/authz.schemas.js';
 import { LIST_DEFAULT_LIMIT, LIST_MAX_LIMIT, numberedPageSchema, numberedQuerySchema } from '../common/list-query.js';
 
-/** The longest workspace name and description accepted (R13). */
 export const WORKSPACE_NAME_MAX = 100;
 export const WORKSPACE_DESCRIPTION_MAX = 500;
 
@@ -26,7 +25,7 @@ const descriptionSchema = z
 /** The `:workspaceId` path parameter. */
 export const workspaceIdParam = { schema: z.uuid() };
 
-/** POST /api/v1/console/workspaces (R13, R14): the name, an optional description and the first workspace admin. */
+/** POST /api/v1/console/workspaces: the name, an optional description and the first workspace admin. */
 export const createWorkspaceBodySchema = z.object({
   name: nameSchema,
   description: descriptionSchema.optional(),
@@ -34,7 +33,7 @@ export const createWorkspaceBodySchema = z.object({
 });
 export type CreateWorkspaceBody = z.output<typeof createWorkspaceBodySchema>;
 
-/** PATCH /api/v1/console/workspaces/:workspaceId (R14, R27): the name, the description, or both. */
+/** PATCH /api/v1/console/workspaces/:workspaceId: the name, the description, or both. */
 export const editWorkspaceBodySchema = z
   .object({ name: nameSchema.optional(), description: descriptionSchema.optional() })
   .refine(({ name, description }) => name !== undefined || description !== undefined, {
@@ -43,7 +42,7 @@ export const editWorkspaceBodySchema = z
 export type EditWorkspaceBody = z.output<typeof editWorkspaceBodySchema>;
 
 /**
- * GET /api/v1/console/workspaces (R26): search by name, filter by status, sort by name (default) or creation, newest
+ * GET /api/v1/console/workspaces: search by name, filter by status, sort by name (default) or creation, newest
  * first. The workspace id breaks ties.
  */
 export const workspaceListQuerySchema = numberedQuerySchema({
@@ -56,9 +55,9 @@ export type WorkspaceListQuery = z.output<typeof workspaceListQuerySchema>;
 const personSchema = z.object({ principalId: z.uuid(), displayName: z.string().nullable() });
 
 /**
- * A workspace as the platform pages and the workspace overview show it (R13, R26). `sync` is `pending` while OpenFGA
- * doesn't yet match its status (an archive or restore not yet pushed). `readOnly`: archived, so only Restore applies
- * (R15). `admins` and `memberCount` count active memberships.
+ * A workspace as the platform pages and the workspace overview show it. `sync` is `pending` while OpenFGA
+ * doesn't yet match its status (an archive or restore not yet pushed). `readOnly`: archived, so only Restore applies.
+ * `admins` and `memberCount` count active memberships.
  */
 export const workspaceSchema = z.object({
   id: z.uuid(),
@@ -78,7 +77,7 @@ export type WorkspaceView = z.infer<typeof workspaceSchema>;
 export const workspacePageSchema = numberedPageSchema(workspaceSchema);
 export type WorkspacePage = z.infer<typeof workspacePageSchema>;
 
-/** One workspace event (R16): who made it, and the value before and after (a name, a description, a tuple). */
+/** One workspace event: who made it, and the value before and after (a name, a description, a tuple). */
 export const workspaceEventSchema = z.object({
   id: z.int().positive(),
   kind: z.enum(WORKSPACE_EVENT_KINDS),
@@ -97,7 +96,7 @@ export type WorkspaceEventView = z.infer<typeof workspaceEventSchema>;
 const activityCursorSchema = z.string().regex(/^[\w-]+$/);
 
 /**
- * GET /api/v1/console/workspaces/:workspaceId/activity (R28): a cursor list over two histories, so its cursors are
+ * GET /api/v1/console/workspaces/:workspaceId/activity: a cursor list over two histories, so its cursors are
  * opaque strings rather than ids. `before` reads older items, `after` newer; both together are refused.
  */
 export const activityQuerySchema = z
@@ -112,7 +111,7 @@ export const activityQuerySchema = z
   });
 export type ActivityQuery = z.output<typeof activityQuerySchema>;
 
-/** One Activity item: a workspace event or a role change on the workspace, with its cursor (R28). */
+/** One Activity item: a workspace event or a role change on the workspace, with its cursor. */
 export const activityItemSchema = z.discriminatedUnion('source', [
   z.object({ source: z.literal('workspace'), cursor: z.string(), event: workspaceEventSchema }),
   z.object({ source: z.literal('role'), cursor: z.string(), event: roleEventSchema }),
@@ -127,8 +126,8 @@ export const activityPageSchema = z.object({
 export type ActivityPage = z.infer<typeof activityPageSchema>;
 
 /**
- * GET /api/v1/console/me/workspaces (R23, KTD20): the caller's active workspaces with their effective role (`admin`
- * with `viaPlatform` when a console admin acts through R19, whatever role they also hold) and their own `memberRole`.
+ * GET /api/v1/console/me/workspaces: the caller's active workspaces with their effective role (`admin`
+ * with `viaPlatform` when a console admin acts through the platform, whatever role they also hold) and their own `memberRole`.
  */
 export const myWorkspacesSchema = z.object({
   isPlatformAdmin: z.boolean(),
@@ -144,7 +143,7 @@ export const myWorkspacesSchema = z.object({
 });
 export type MyWorkspaces = z.infer<typeof myWorkspacesSchema>;
 
-/** GET /api/v1/console/dashboard (R33): workspace and console user counts, and the latest role changes. */
+/** GET /api/v1/console/dashboard: workspace and console user counts, and the latest role changes. */
 export const dashboardSchema = z.object({
   workspaces: z.object({ active: z.int().nonnegative(), archived: z.int().nonnegative() }),
   consoleUsers: z.int().nonnegative(),

@@ -3,7 +3,7 @@ import { workspaceEvents, type WorkspaceEvent, type WorkspaceEventKind } from '@
 import type { Transaction } from '../authz/role-locks.js';
 import type { WorkspaceEventView } from './workspaces.schemas.js';
 
-/** The signed-in person making a workspace change, with a snapshot of their name (R16). */
+/** The signed-in person making a workspace change, with a snapshot of their name. */
 export interface WorkspaceActor {
   principalId: string;
   name: string;
@@ -16,7 +16,7 @@ export interface WorkspaceChange {
   after: string | null;
 }
 
-/** Records the changes a person made to a workspace, in order, in the transaction that made them (R16). */
+/** Records the changes a person made to a workspace, in order, in the transaction that made them. */
 export async function recordWorkspaceEvents(
   tx: Transaction,
   workspaceId: string,

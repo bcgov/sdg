@@ -1,5 +1,5 @@
 {{- if .Values.authzSync.enabled }}
-# The repair (KTD7): pushes pending role and workspace changes to OpenFGA, then fixes drift between OpenFGA and the
+# The repair: pushes pending role and workspace changes to OpenFGA, then fixes drift between OpenFGA and the
 # tables (dist/authz-reconcile.js --repair). Its own pod, not core-api's, so its labels (core-api.authzSyncLabels)
 # keep core-api's Service, PDB and NetworkPolicy off it. One run at a time; a failed run is retried by the next schedule.
 apiVersion: batch/v1

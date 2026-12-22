@@ -8,7 +8,7 @@ import { toWorkspaceEventView } from './workspace-events.js';
 import type { ActivityItem, ActivityPage, ActivityQuery } from './workspaces.schemas.js';
 
 /**
- * A workspace's Activity (R28): its own events merged with the role changes on `workspace:<id>`, newest first, as one
+ * A workspace's Activity: its own events merged with the role changes on `workspace:<id>`, newest first, as one
  * cursor list. The two histories have their own ids, so items are ordered by time, then source (a role change after
  * a workspace event of the same instant, as when a workspace and its first admin are created together), then id, and
  * a cursor is that triple, opaque to clients.

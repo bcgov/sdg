@@ -15,10 +15,10 @@ import { PrincipalsService } from '../principals/principals.service.js';
 import type { Caller } from './caller.js';
 
 /**
- * The portal user check a guard requires of a portal caller (KTD9): looks up the caller's principal and asks OpenFGA
+ * The portal user check a guard requires of a portal caller: looks up the caller's principal and asks OpenFGA
  * for `can_access` on `portal:sdg`. Unavailable is 503. Denied (or no principal) is 401 when the person has no applied
  * grant in the history (sign in again, which grants it), otherwise 503, so a resident is sent through sign-in at most
- * once (R12). Console callers go through `ConsoleGate` instead (KTD12).
+ * once. Console callers go through `ConsoleGate` instead.
  */
 @Injectable()
 export class RoleAccess {

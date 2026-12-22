@@ -26,7 +26,7 @@ interface Row {
   sync: SyncState;
 }
 
-/** Which change OpenFGA hasn't taken yet: a revoked row exists only until it confirms the removal (KTD3). */
+/** Which change OpenFGA hasn't taken yet: a revoked row exists only until it confirms the removal. */
 function pendingOf({ state, sync }: Row): MemberView['pending'] {
   if (state === 'revoked') return 'removal';
   return sync === 'pending' ? 'access' : null;
@@ -39,7 +39,7 @@ function toView(row: Row): MemberView {
 
 /**
  * The workspace's rows: its members, and those whose removal OpenFGA hasn't confirmed. Console admins acting through
- * R19 have no row, so they never appear.
+ * the platform have no row, so they never appear.
  */
 const ofWorkspace = (workspaceId: string, q: string | undefined): SQL | undefined =>
   and(
@@ -69,7 +69,6 @@ async function selectPage(db: Reader, workspaceId: string, query: MemberListQuer
   return { items: rows.map(toView), total: rows[0]?.total ?? 0 };
 }
 
-/** The workspace's members as a numbered page (R26, R27); a past-the-end offset answers the last page. */
 export async function listMembers(
   db: Reader,
   workspaceId: string,

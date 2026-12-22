@@ -95,9 +95,9 @@ function lostGrants({ role, rows, held, history }: RoleState): Finding[] {
 }
 
 /**
- * Compares one global role's tuples with its rows (KTD7). After its cutover (or for a role that starts in the tables)
+ * Compares one global role's tuples with its rows. After its cutover (or for a role that starts in the tables)
  * a tuple with no active row is drift to remove; before, OpenFGA still decides, so such a tuple is compared with the
- * role history as before the tables and only reported (KTD9).
+ * role history as before the tables and only reported.
  */
 export async function scanRole(
   db: Database,

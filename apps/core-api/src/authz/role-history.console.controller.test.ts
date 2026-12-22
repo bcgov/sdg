@@ -49,7 +49,6 @@ describe('GET /api/v1/console/role-history, a cursor list (R17, R18, KTD13)', ()
     expect(revoked.status).toBe(200);
 
     const all = await page('');
-    // A console sign-in grants console staff as the system before the test kit grants console admin (R9).
     expect(all.items.map((event) => [event.subject.principalId, event.actor.kind])).toEqual([
       [other.principalId, 'principal'],
       [other.principalId, 'bootstrap'],

@@ -1,4 +1,4 @@
-import type { AuthzClient, TupleChanges, TupleFilter, TupleKey } from './openfga.client.js';
+import { tupleKey, type AuthzClient, type TupleChanges, type TupleFilter, type TupleKey } from './openfga.client.js';
 import {
   isWorkspaceRole,
   targetObject,
@@ -10,9 +10,9 @@ import {
 } from './roles.js';
 
 /**
- * What a push makes OpenFGA hold (KTD2): the target's saved role on its object (`held`, null when none), as the
+ * What a push makes OpenFGA hold: the target's saved role on its object (`held`, null when none), as the
  * roles that share it. For a global role that is the role alone; for a workspace role, all three workspace roles,
- * since a member holds one at most (R17).
+ * since a member holds one at most.
  */
 export interface PushTarget extends RoleTarget {
   held: RoleName | null;
@@ -42,12 +42,10 @@ export function readBackFilter(target: RoleTarget): TupleFilter {
   return targetTuple(target);
 }
 
-const keyOf = ({ user, relation, object }: TupleKey): string => `${object}#${relation}@${user}`;
-
 /** Whether OpenFGA's tuples show the change: every write present and every delete gone. */
 export function landed(tuples: readonly TupleKey[], { writes = [], deletes = [] }: TupleChanges): boolean {
-  const held = new Set(tuples.map(keyOf));
-  return writes.every((tuple) => held.has(keyOf(tuple))) && deletes.every((tuple) => !held.has(keyOf(tuple)));
+  const held = new Set(tuples.map(tupleKey));
+  return writes.every((tuple) => held.has(tupleKey(tuple))) && deletes.every((tuple) => !held.has(tupleKey(tuple)));
 }
 
 /**

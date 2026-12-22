@@ -15,7 +15,7 @@ const ADA_ACTOR: RoleActor = { kind: 'principal', principalId: ADA, name: 'Ada A
 const SYSTEM: RoleActor = { kind: 'system' };
 const STALE = () => new Date(Date.now() - 60_000);
 
-// Stale pending rows (older than 30 s) are settled from what OpenFGA holds before a new change decides (KTD8).
+// Stale pending rows (older than 30 s) are settled from what OpenFGA holds before a new change decides.
 describe('RoleAssignmentsService settling stale rows', () => {
   let database: TestDatabase;
   let fga: FakeAuthzClient;

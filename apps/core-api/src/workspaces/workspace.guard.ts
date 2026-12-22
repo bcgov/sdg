@@ -23,7 +23,7 @@ import { workspaceObject } from '../authz/sync-workspace.js';
 import { InjectDatabase, type Database } from '../database/database.module.js';
 
 /**
- * The 403 reasons of a refused workspace request (R31, KTD13), all shown in place by console-web: the workspace is
+ * The 403 reasons of a refused workspace request, all shown in place by console-web: the workspace is
  * archived, the caller isn't a member of it, or their role there doesn't allow the action.
  */
 export const WORKSPACE_REFUSALS = {
@@ -39,14 +39,14 @@ const refuse = (reason: WorkspaceRefusal) =>
 
 const workspaceIdSchema = z.uuid();
 
-/** What the route needs on the `:workspaceId` object: to view it, or to manage it (KTD17). */
+/** What the route needs on the `:workspaceId` object: to view it, or to manage it. */
 export type WorkspaceAccess = 'view' | 'manage';
 
 /**
- * Workspace routes (KTD12, KTD13): the console gate first (so `self_service` applies), then OpenFGA on exactly the
+ * Workspace routes: the console gate first (so `self_service` applies), then OpenFGA on exactly the
  * workspace in the path: `can_view` (or, for a console admin, `can_view_archived`, read-only) or `can_manage`. A
  * `manage` route also needs the caller's own membership to be an active admin row, unless they are a console admin,
- * so an admin whose removal is pending keeps read access only (R4). A refusal reads the tables once for its reason.
+ * so an admin whose removal is pending keeps read access only. A refusal reads the tables once for its reason.
  */
 export abstract class WorkspaceGuard implements CanActivate {
   private readonly logger = new Logger(WorkspaceGuard.name);
@@ -97,7 +97,7 @@ export abstract class WorkspaceGuard implements CanActivate {
     throw new ServiceUnavailableException(AUTHZ_UNAVAILABLE_MESSAGE);
   }
 
-  /** Why OpenFGA refused (R31): no such workspace (404), archived, not a member, or a role that doesn't allow it. */
+  /** Why OpenFGA refused: no such workspace (404), archived, not a member, or a role that doesn't allow it. */
   private async refusal(admitted: AdmittedCaller, workspaceId: string): Promise<Error> {
     const [[workspace], own] = await Promise.all([
       this.db.select({ status: workspaces.status }).from(workspaces).where(eq(workspaces.id, workspaceId)),

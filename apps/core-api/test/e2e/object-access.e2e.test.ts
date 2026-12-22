@@ -8,7 +8,7 @@ import { hasNoData, send } from './support/callers.js';
  * Object-level authorization (SDG-767, BOLA/IDOR). Resident-facing routes take no object id: each answers for the
  * principal of the caller's own token. Resident B's id, sent every way a client could, must not get B's record for A.
  * Workspace routes take the workspace's id: an admin of one workspace, sending it every way a client could, can neither
- * read nor change another (R18, KTD13). Every other route that takes an id is a console-admin route, where an admin
+ * read nor change another. Every other route that takes an id is a console-admin route, where an admin
  * manages every object by design.
  */
 

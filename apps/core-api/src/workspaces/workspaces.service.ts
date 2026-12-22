@@ -20,7 +20,7 @@ import type {
 
 const NAME_TAKEN = 'A workspace with this name already exists';
 
-/** 409 with a `name` field error: the name is taken, ignoring case (R13, R14). */
+/** 409 with a `name` field error: the name is taken, ignoring case. */
 const nameTaken = () =>
   new ConflictException({
     statusCode: 409,
@@ -62,9 +62,9 @@ async function namedWrite<T>(write: () => Promise<T>): Promise<T> {
 }
 
 /**
- * Workspaces (R13–R16, KTD17): create with a first admin, list, read, edit, archive and restore. Every change records a
+ * Workspaces: create with a first admin, list, read, edit, archive and restore. Every change records a
  * workspace event in its own transaction. A status change saves the row `sync = pending` and then pushes its
- * `platform` and `archived` tuples, as a role change does (KTD7); a failed push leaves it pending for the sync job.
+ * `platform` and `archived` tuples, as a role change does; a failed push leaves it pending for the sync job.
  */
 @Injectable()
 export class WorkspacesService {
@@ -91,7 +91,7 @@ export class WorkspacesService {
   }
 
   /**
-   * Creates the workspace, its `created` event and its first admin's grant in one transaction (R14, F2), then pushes
+   * Creates the workspace, its `created` event and its first admin's grant in one transaction, then pushes
    * the admin's tuple and the workspace's `platform` tuple. The first admin must have signed in to the console.
    */
   async create(body: CreateWorkspaceBody, actor: WorkspaceActor): Promise<CreateResult> {
@@ -117,7 +117,7 @@ export class WorkspacesService {
     return { outcome: 'created', workspace: await this.required(workspaceId), grant };
   }
 
-  /** Renames the workspace or changes its description, recording an event for each value that changed (R16). */
+  /** Renames the workspace or changes its description, recording an event for each value that changed. */
   async edit(workspaceId: string, body: EditWorkspaceBody, actor: WorkspaceActor): Promise<WorkspaceView> {
     await namedWrite(() =>
       this.db.transaction(async (tx) => {
@@ -139,7 +139,7 @@ export class WorkspacesService {
   }
 
   /**
-   * Archives or restores the workspace (R15): saves its status `sync = pending` with its event, then pushes the
+   * Archives or restores the workspace: saves its status `sync = pending` with its event, then pushes the
    * `archived` tuple. Asking for the status it already has records nothing, but still pushes a pending one.
    */
   async setStatus(workspaceId: string, status: WorkspaceStatus, actor: WorkspaceActor): Promise<WorkspaceView> {

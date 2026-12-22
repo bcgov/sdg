@@ -48,11 +48,11 @@ authzSetup:
     limits:
       memory: 256Mi
 
-# The repair CronJob (KTD7): dist/authz-reconcile.js --repair in the core-api image pushes pending role changes to
+# The repair CronJob: dist/authz-reconcile.js --repair in the core-api image pushes pending role changes to
 # OpenFGA and fixes drift. On in every environment, PRs included, so the path is exercised.
 authzSync:
   enabled: true
-  # UTC cron. Every 5 minutes bounds how long a pending removal waits while OpenFGA is up (R4).
+  # UTC cron. Every 5 minutes bounds how long a pending removal waits while OpenFGA is up.
   schedule: '*/5 * * * *'
   # A run still going after this is killed; the next schedule retries.
   activeDeadlineSeconds: 240
@@ -72,7 +72,7 @@ logLevel: info
 # The release's OpenFGA (charts/openfga), core-api's only authority on roles.
 openfgaApiUrl: 'http://{{ .Release.Name }}-openfga:8080'
 
-# OpenFGA's preshared key (KTD6), OPENFGA_PRESHARED_KEY in the Vault KV v2 secret the openfga chart reads too.
+# OpenFGA's preshared key, OPENFGA_PRESHARED_KEY in the Vault KV v2 secret the openfga chart reads too.
 vault:
   # Required, e.g. abc123-nonprod
   role: ''

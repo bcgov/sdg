@@ -1,19 +1,20 @@
-import { principalRoles, workspaceMembers, type GlobalRole } from '@repo/database';
+import { workspaceMembers } from '@repo/database';
 import { and, eq } from 'drizzle-orm';
 
 import type { Database } from '../database/database.module.js';
-import type { AuthzClient, TupleChanges, TupleKey } from './openfga.client.js';
+import { tupleKey, type AuthzClient, type TupleChanges, type TupleKey } from './openfga.client.js';
 import { pendingRows } from './role-assignment-records.js';
 import { lockKeyOf, lockRoleChange, type Transaction } from './role-locks.js';
 import { currentTuples, readBackFilter, type PushTarget } from './role-push.js';
-import { confirmPushed, readsTables } from './role-store.js';
+import { confirmPushed, globalRows, readsTables } from './role-store.js';
 import { isWorkspaceRole, ROLES, targetObjectId, workspaceRoleOf, type RoleName, type RoleTarget } from './roles.js';
 import { consoleAdminGrantRecorded, recordSynced } from './sync-history.js';
 
 /**
  * `pushed`: OpenFGA now holds the saved state, `changes` written. `matched`: it already did. `skipped`: a change under
- * the lock key is in flight (fresh pending history). `refused`: a console admin tuple KTD10 doesn't allow.
- * `not-cut-over`: no row for a role OpenFGA still decides (KTD9), so nothing to push. `unavailable`: OpenFGA didn't
+ * the lock key is in flight (fresh pending history). `refused`: a console admin tuple with no
+ * recorded grant behind it.
+ * `not-cut-over`: no row for a role OpenFGA still decides, so nothing to push. `unavailable`: OpenFGA didn't
  * answer, or didn't confirm the write; the row stays pending.
  */
 export type SyncResult =
@@ -43,22 +44,16 @@ async function savedHeld(tx: Transaction, target: RoleTarget): Promise<RoleName 
     if (!row) return 'absent';
     return row.state === 'active' ? workspaceRoleOf(row.role) : null;
   }
-  const role: GlobalRole = target.role;
-  const [row] = await tx
-    .select()
-    .from(principalRoles)
-    .where(and(eq(principalRoles.principalId, target.principalId), eq(principalRoles.role, role)));
+  const [row] = await globalRows(tx, target.role, target.principalId);
   if (!row) return 'absent';
   return row.state === 'active' ? target.role : null;
 }
 
-const keyOf = ({ user, relation, object }: TupleKey): string => `${object}#${relation}@${user}`;
-
 /** The part of `desired` OpenFGA doesn't hold yet: writes it lacks, deletes it has. */
 export function missingChanges(held: readonly TupleKey[], { writes = [], deletes = [] }: TupleChanges): TupleChanges {
-  const present = new Set(held.map(keyOf));
-  const toWrite = writes.filter((tuple) => !present.has(keyOf(tuple)));
-  const toDelete = deletes.filter((tuple) => present.has(keyOf(tuple)));
+  const present = new Set(held.map(tupleKey));
+  const toWrite = writes.filter((tuple) => !present.has(tupleKey(tuple)));
+  const toDelete = deletes.filter((tuple) => present.has(tupleKey(tuple)));
   return { ...(toWrite.length ? { writes: toWrite } : {}), ...(toDelete.length ? { deletes: toDelete } : {}) };
 }
 
@@ -67,7 +62,6 @@ const isEmpty = ({ writes = [], deletes = [] }: TupleChanges): boolean => writes
 const grantsConsoleAdmin = ({ writes = [] }: TupleChanges): boolean =>
   writes.some(({ relation, object }) => relation === ROLES['console-admin'].relation && object === 'console:sdg');
 
-/** Reads, decides and writes one target under its lock; see `syncRole`. */
 async function syncLocked(
   tx: Transaction,
   client: AuthzClient,
@@ -94,7 +88,7 @@ async function syncLocked(
 }
 
 /**
- * Brings OpenFGA in line with one person's saved role on one object (KTD7): under the lock a change takes, re-reads
+ * Brings OpenFGA in line with one person's saved role on one object: under the lock a change takes, re-reads
  * the row, so a change committed since the run listed it wins, and writes only what OpenFGA lacks of that state.
  * Records it in role history and marks the row synced (deleting a confirmed revoked row).
  */

@@ -63,7 +63,7 @@ const refusal = (statusCode: 403 | 409, reason: string, message: string): HttpEx
     ? new ForbiddenException({ statusCode, error: 'Forbidden', message, reason })
     : new ConflictException({ statusCode, error: 'Conflict', message, reason });
 
-/** The outcomes that saved the change: in OpenFGA (`changed`), or not yet, for the sync job to push (R4, KTD2). */
+/** The outcomes that saved the change: in OpenFGA (`changed`), or not yet, for the sync job to push. */
 const SAVED: ReadonlySet<string> = new Set(['changed', 'pending', 'failed']);
 
 /** The exception a change that saved nothing answers with. */
@@ -82,7 +82,7 @@ function refusalOf(result: MemberChangeResult['result']): HttpException {
   return new ServiceUnavailableException(AUTHZ_UNAVAILABLE_MESSAGE);
 }
 
-/** A change as this API answers it: saved (the member says whether OpenFGA has it yet, R4), a no-op, or refused. */
+/** A change as this API answers it: saved (the member says whether OpenFGA has it yet), a no-op, or refused. */
 function answer({ result, member }: MemberChangeResult): MemberChange {
   if (result.outcome === 'unchanged') return { changed: false, member: member ?? null };
   if (SAVED.has(result.outcome)) return { changed: true, member: member ?? null };
@@ -90,9 +90,9 @@ function answer({ result, member }: MemberChangeResult): MemberChange {
 }
 
 /**
- * A workspace's members (R17–R21, R32, KTD17, KTD18): its members and console admins list them; its active admins and
+ * A workspace's members: its members and console admins list them; its active admins and
  * console admins add, change and remove them and search for people to add; any member leaves. A console admin acting
- * through R19 is never listed.
+ * through the platform is never listed.
  */
 @ApiTags('console')
 @ApiBearerAuth()

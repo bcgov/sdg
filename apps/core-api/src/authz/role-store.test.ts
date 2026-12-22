@@ -10,7 +10,7 @@ const ADA = '0b0e6a6e-0000-4000-8000-00000000002a';
 const BOB = '0b0e6a6e-0000-4000-8000-00000000002b';
 const CAL = '0b0e6a6e-0000-4000-8000-00000000002c';
 
-// The cutover read switch (KTD9): console admin and portal user read OpenFGA until their copy is recorded.
+// The cutover read switch: console admin and portal user read OpenFGA until their copy is recorded.
 describe('role store', () => {
   let database: TestDatabase;
   let fga: FakeAuthzClient;

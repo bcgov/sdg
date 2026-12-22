@@ -1,4 +1,3 @@
-# R3: core-api and its authz-sync CronJob (KTD8) are the only callers; SDG-777: outbound traffic is denied except what OpenFGA and its init containers call.
 suite: openfga networkpolicy
 templates:
   - templates/networkpolicy.yaml

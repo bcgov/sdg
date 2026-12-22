@@ -29,9 +29,9 @@ const alreadyMember = () =>
   });
 
 /**
- * A workspace's members (R17–R21, R32, KTD17): every change goes through `RoleAssignmentsService` under the
- * workspace's lock (KTD5), which applies the last-admin rule (R21) and the actor's own role (R4); a change OpenFGA
- * hasn't taken yet is saved and listed as pending (KTD3).
+ * A workspace's members: every change goes through `RoleAssignmentsService` under the
+ * workspace's lock, which applies the last-admin rule and the actor's own role; a change OpenFGA
+ * hasn't taken yet is saved and listed as pending.
  */
 @Injectable()
 export class MembersService {
@@ -53,14 +53,14 @@ export class MembersService {
     return listMembers(this.db, workspaceId, query);
   }
 
-  /** Adds a person who isn't an active member (R20); 409 `already-member` otherwise, checked under the lock. */
+  /** Adds a person who isn't an active member; 409 `already-member` otherwise, checked under the lock. */
   add(workspaceId: string, principalId: string, role: WorkspaceRole, actor: RoleActor): Promise<MemberChangeResult> {
     return this.grantIf(workspaceId, principalId, role, actor, (current) => {
       if (current?.state === 'active') throw alreadyMember();
     });
   }
 
-  /** Changes an active member's role as one change (R17); 404 `not-member` when they aren't one. */
+  /** Changes an active member's role as one change; 404 `not-member` when they aren't one. */
   changeRole(
     workspaceId: string,
     principalId: string,
@@ -72,7 +72,7 @@ export class MembersService {
     });
   }
 
-  /** Removes the member's role (R18), or the caller's own when they leave (R32); 404 `not-member` when there is none. */
+  /** Removes the member's role, or the caller's own when they leave; 404 `not-member` when there is none. */
   async remove(workspaceId: string, principalId: string, actor: RoleActor): Promise<MemberChangeResult> {
     const current = await this.row(this.db, workspaceId, principalId);
     if (!current) throw notMember();
@@ -85,7 +85,7 @@ export class MembersService {
     return { result, member: await readMember(this.db, workspaceId, principalId) };
   }
 
-  /** Console principals matching the query (KTD18), each marked when already an active member. */
+  /** Console principals matching the query, each marked when already an active member. */
   async searchPeople(workspaceId: string, query: string): Promise<MemberPeopleResult> {
     const { results, more } = await this.people.searchConsole(query);
     const ids = results.map(({ principalId }) => principalId);

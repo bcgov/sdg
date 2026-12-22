@@ -1,4 +1,4 @@
-{{/* Vault KV v2 path holding OPENFGA_PRESHARED_KEY (KTD6): vault.secretPath, default <role>/openfga (the openfga chart's). */}}
+{{/* Vault KV v2 path holding OPENFGA_PRESHARED_KEY: vault.secretPath, default <role>/openfga (the openfga chart's). */}}
 {{- define "core-api.vaultSecretPath" -}}
 {{- $role := .Values.vault.role | required "vault.role is required" -}}
 {{- .Values.vault.secretPath | default (printf "%s/openfga" $role) -}}
@@ -41,7 +41,7 @@ vault.hashicorp.com/agent-inject-template-core-api.env: |
 {{- end -}}
 
 {{/*
-The authz-sync CronJob's labels (KTD8): its own app.kubernetes.io/name, core-api-authz-sync, so core-api's Service,
+The authz-sync CronJob's labels: its own app.kubernetes.io/name, core-api-authz-sync, so core-api's Service,
 PodDisruptionBudget and NetworkPolicy, which select common.selectorLabels, never select its pod.
 */}}
 {{- define "core-api.authzSyncSelectorLabels" -}}

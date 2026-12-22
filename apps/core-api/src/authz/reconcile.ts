@@ -8,7 +8,7 @@ import type { Finding, Scan, ScopeSummary } from './sync-findings.js';
 import { repair, type RepairOptions, type RepairReport } from './sync-repair.js';
 import { scanAll } from './sync-scan.js';
 
-/** The most drift removals a repair applies without `--force` (KTD9). */
+/** The most drift removals a repair applies without `--force`. */
 export const DEFAULT_MAX_REMOVALS = 10;
 
 export const USAGE = `Usage:

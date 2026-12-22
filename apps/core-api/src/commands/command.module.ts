@@ -7,7 +7,7 @@ import { validateAuthzSetupEnv } from '../config/env.js';
 import { DatabaseModule } from '../database/database.module.js';
 
 /**
- * The slim application context core-api's one-off commands run in (KTD14): validated config, the `core` database and
+ * The slim application context core-api's one-off commands run in: validated config, the `core` database and
  * the global `AuthzModule` (`AUTHZ_CLIENT`, `RoleAssignmentsService`), with no HTTP server, guards or Keycloak. It
  * needs only `DATABASE_URL` and `OPENFGA_*` (the `authz-setup` env), so a command runs with core-api's full
  * environment in the pod or with just those keys locally.

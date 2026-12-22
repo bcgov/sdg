@@ -9,6 +9,7 @@ import { ROUTE_ARGS_METADATA } from '@nestjs/common/constants.js';
 import { AuthError, claimsToAuthUser, type AuthUser, type JwtVerifier } from '@repo/auth';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
+import type { AdmittedRequest } from './admitted-caller.decorator.js';
 import {
   ConsoleGuard,
   InternalGuard,
@@ -56,12 +57,14 @@ function roleAccess(required: string[] = []): RoleAccess {
   return access as RoleAccess;
 }
 
+const admittedConsoleCaller = { principalId: 'principal-1', platformAdmin: false };
+
 /** A console gate that admits every caller and records which check each guard asked for. */
 function consoleGate(required: string[] = []): ConsoleGate {
-  const gate: Pick<ConsoleGate, 'admit' | 'requirePlatformAdmin'> = {
-    admit: () => {
+  const gate: Pick<ConsoleGate, 'admitted' | 'requirePlatformAdmin'> = {
+    admitted: () => {
       required.push('console gate');
-      return Promise.resolve();
+      return Promise.resolve(admittedConsoleCaller);
     },
     requirePlatformAdmin: () => {
       required.push('platform admin');
@@ -121,6 +124,12 @@ describe('Audience guards (R9, KTD9, KTD12)', () => {
     const request: CallerRequest = { headers: {} };
     await new PortalGuard(resolverFor(callers.portal), roleAccess(), consoleGate()).canActivate(context(request));
     expect(request.caller).toBe(callers.portal);
+  });
+
+  it('Should leave the caller the console gate admitted on the request for the handler', async () => {
+    const request: AdmittedRequest = { headers: {} };
+    await new ConsoleGuard(resolverFor(callers.console), roleAccess(), consoleGate()).canActivate(context(request));
+    expect(request.admitted).toBe(admittedConsoleCaller);
   });
 });
 

@@ -1,7 +1,7 @@
 import type { RoleActor } from '../authz/role-assignments.service.js';
 
 /**
- * The default test kit's OpenFGA (KTD15): the in-memory `FakeAuthzClient`, provided under `AUTHZ_CLIENT` by
+ * The default test kit's OpenFGA: the in-memory `FakeAuthzClient`, provided under `AUTHZ_CLIENT` by
  * `createTestApp` and exposed as `t.authz`. Grant and withhold roles through `t.roles` (the real
  * `RoleAssignmentsService`, so history rows are written as in production); switch OpenFGA off with
  * `t.authz.available = false`.

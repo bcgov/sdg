@@ -32,15 +32,15 @@ import type { GlobalRoleName } from '../authz/roles.js';
 import { loginResponseSchema, type LoginResponse } from './principals.schemas.js';
 import { PrincipalsService } from './principals.service.js';
 
-/** How long sign-in waits before asking once more when its role grant is in progress (KTD12, KTD15). */
+/** How long sign-in waits before asking once more when its role grant is in progress. */
 export const GRANT_IN_PROGRESS_RETRY_MS = 500;
 
 const UNAVAILABLE_MESSAGE = 'Sign-in is temporarily unavailable';
 
 /**
  * The BFFs' sign-in step: after the code exchange, the BFF sends the fresh access token and core-api creates or
- * refreshes the caller's principal, then grants the app's role: portal user (KTD12), or console staff followed by the
- * console gate (KTD15). Upserting first records a refused console user (R6). Outside /api, so no forwarder reaches it.
+ * refreshes the caller's principal, then grants the app's role: portal user, or console staff followed by the
+ * console gate. Upserting first records a refused console user. Outside /api, so no forwarder reaches it.
  */
 @ApiTags('internal')
 @ApiBearerAuth()
@@ -93,8 +93,8 @@ export class PrincipalsController {
   }
 
   /**
-   * Grants the app's sign-in role as the system (R11, R9); asks once more after a short wait when it is in progress
-   * (KTD12, KTD15). Anything but held is 503.
+   * Grants the app's sign-in role as the system; asks once more after a short wait when it is in progress.
+   * Anything but held is 503.
    */
   private async grantAtSignIn(role: GlobalRoleName, principalId: string): Promise<void> {
     const change: RoleChange = { role, principalId, actor: { kind: 'system' } };

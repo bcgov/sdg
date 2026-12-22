@@ -30,7 +30,7 @@ describe('Console admins /api/v1/console/admins (R7, R8, KTD10, KTD13)', () => {
   };
   const admin = (sub: string, name: string, email: string | null = null) =>
     t.signInConsoleAdmin(profile(sub, name, email));
-  /** A console user who signed in once and was refused (R6): a console principal without admin. */
+  /** A console user who signed in once and was refused: a console principal without admin. */
   const consoleUser = async (sub: string, name: string, email: string): Promise<string> => {
     const token = await t.idp.consoleToken([], profile(sub, name, email));
     const res = await t.http().post('/internal/principals/login').set('Authorization', `Bearer ${token}`);
@@ -169,7 +169,7 @@ describe('Console admins /api/v1/console/admins (R7, R8, KTD10, KTD13)', () => {
 
   it('Should answer a last-admin refusal with 403 last-admin (R8)', async () => {
     const grace = await admin('idir-grace', 'Grace Hopper');
-    // The caller is always an admin, so the service only refuses the last admin in a race (AE8, its own tests).
+    // The caller is always an admin, so the service only refuses the last admin in a race (its own tests).
     vi.spyOn(t.roles, 'revoke').mockResolvedValueOnce({ outcome: 'refused', reason: 'last-admin' });
     const res = await revoke(grace.principalId);
     expect([res.status, res.body]).toEqual([403, expect.objectContaining({ reason: 'last-admin' })]);
@@ -183,7 +183,7 @@ describe('Console admins /api/v1/console/admins (R7, R8, KTD10, KTD13)', () => {
     expect((await revoke(grace.principalId)).body).toEqual({ changed: false });
 
     const me2 = await t.http().get('/api/v1/shared/me').set('Authorization', `Bearer ${grace.token}`);
-    // Signing in granted them console staff (R9), which the revoke leaves: the gate refuses them as staff (KTD12).
+    // Signing in granted them console staff, which the revoke leaves: the gate refuses them as staff.
     expect([me2.status, me2.body.reason]).toEqual([403, 'console-closed']);
     const listed = await list('', grace.token);
     expect([listed.status, listed.body.reason]).toEqual([403, 'platform-admin-required']);

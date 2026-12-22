@@ -6,10 +6,6 @@ import { answerCopyArgs, parseCopyArgs, runAuthzCopy } from './commands/authz-co
 import { consoleIo, errorMessage, exitOnUnhandledRejection } from './commands/entrypoint.js';
 import type { Database } from './database/database.module.js';
 
-// The cutover copy (KTD9, R6): `node dist/authz-copy.js --help`. Copies OpenFGA's console admin and portal user
-// holders into principal_roles and records each role's cutover once they match. Runs in the slim command context and
-// prints no settings or secrets. Exit codes are runAuthzCopy's and answerCopyArgs's.
-
 const PREFIX = 'core-api authz-copy';
 exitOnUnhandledRejection(PREFIX);
 

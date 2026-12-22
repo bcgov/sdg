@@ -10,7 +10,7 @@ import { syncWorkspace } from './sync-workspace.js';
 export interface RepairOptions {
   /** Apply drift removals even past `maxRemovals`. */
   force: boolean;
-  /** The most drift removals a run applies without `force` (KTD9). */
+  /** The most drift removals a run applies without `force`. */
   maxRemovals: number;
 }
 
@@ -26,7 +26,6 @@ export interface RepairLine {
   detail: string;
 }
 
-/** The run's structured summary (KTD7): one log line. */
 export interface RepairSummary {
   settledHistory: number;
   pendingFound: number;
@@ -43,11 +42,10 @@ export interface RepairSummary {
 export interface RepairReport {
   lines: RepairLine[];
   summary: RepairSummary;
-  /** 0: the run completed; 1: OpenFGA unavailable or the removal threshold tripped (KTD9). */
+  /** 0: the run completed; 1: OpenFGA unavailable or the removal threshold tripped. */
   exitCode: 0 | 1;
 }
 
-/** Pushes one fix under its lock, as an outcome. */
 async function apply(db: Database, client: AuthzClient, fix: Fix, policy: SyncPolicy): Promise<RepairOutcome> {
   const result =
     fix.kind === 'workspace'
@@ -122,9 +120,9 @@ async function fixDrift(
 }
 
 /**
- * The sync job (KTD7, `authz-reconcile --repair`): settle stale pending history from OpenFGA, push every pending row
+ * The sync job (`authz-reconcile --repair`): settle stale pending history from OpenFGA, push every pending row
  * (removals first), then compare OpenFGA with the tables and fix the drift. Before a role's cutover its drift removals
- * are reported, not made (KTD9); after, more than `maxRemovals` are held back unless forced, and the run exits 1.
+ * are reported, not made; after, more than `maxRemovals` are held back unless forced, and the run exits 1.
  */
 export async function repair(db: Database, client: AuthzClient, options: RepairOptions): Promise<RepairReport> {
   const report: RepairReport = { lines: [], summary: emptySummary(), exitCode: 0 };

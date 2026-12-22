@@ -12,7 +12,7 @@ const BOB = '0b0e6a6e-0000-4000-8000-00000000001b';
 const ADA_ACTOR: RoleActor = { kind: 'principal', principalId: ADA, name: 'Ada Admin' };
 const BOB_ACTOR: RoleActor = { kind: 'principal', principalId: BOB, name: 'Bob Admin' };
 
-// The console admin rules (R8) hold the same whether OpenFGA (before cutover) or the tables (after) say who is admin.
+// The console admin rules hold the same whether OpenFGA (before cutover) or the tables (after) say who is admin.
 describe.each([
   ['before cutover', false],
   ['after cutover', true],

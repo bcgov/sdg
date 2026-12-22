@@ -46,7 +46,7 @@ import {
 /**
  * People for administrators: the console's or the portal's users a page at a time (the console's Users page), search,
  * to choose whom a flag override targets (the query travels in a POST body so names and emails stay out of request
- * logs, KTD9), and one person's details and roles (R18), where console admin is granted and revoked.
+ * logs), and one person's details and roles, where console admin is granted and revoked.
  */
 @ApiTags('console')
 @ApiBearerAuth()

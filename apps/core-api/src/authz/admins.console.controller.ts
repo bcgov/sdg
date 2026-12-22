@@ -52,7 +52,7 @@ import { AUTHZ_UNAVAILABLE_MESSAGE } from './roles.js';
 
 const principalIdParam = { schema: z.uuid() };
 
-/** A refusal in Nest's error shape plus the machine-readable `reason` console-web reads (KTD10). */
+/** A refusal in Nest's error shape plus the machine-readable `reason` console-web reads. */
 function refusal(statusCode: 403 | 409 | 500, reason: string, message: string): HttpException {
   if (statusCode === 403) return new ForbiddenException({ statusCode, error: 'Forbidden', message, reason });
   if (statusCode === 409) return new ConflictException({ statusCode, error: 'Conflict', message, reason });
@@ -61,7 +61,7 @@ function refusal(statusCode: 403 | 409 | 500, reason: string, message: string): 
 
 type Unchanging = Exclude<RoleChangeResult, { outcome: 'changed' } | { outcome: 'unchanged' }>;
 
-/** The exception a grant or revoke that changed nothing and wasn't a no-op answers with (KTD10). */
+/** The exception a grant or revoke that changed nothing and wasn't a no-op answers with. */
 function refusalOf(result: Unchanging): HttpException {
   switch (result.outcome) {
     case 'refused':
@@ -82,7 +82,7 @@ function refusalOf(result: Unchanging): HttpException {
   }
 }
 
-/** A grant or revoke's result as this API answers it (KTD10). */
+/** A grant or revoke's result as this API answers it. */
 export function answer(result: RoleChangeResult): RoleChangeResponse {
   if (result.outcome === 'changed') return { changed: true, event: result.event };
   if (result.outcome === 'unchanged') return { changed: false };
@@ -90,7 +90,7 @@ export function answer(result: RoleChangeResult): RoleChangeResponse {
 }
 
 /**
- * Console admin management (R7, R8, KTD10, KTD13): list the admins, grant and revoke with a reason. Each change records
+ * Console admin management: list the admins, grant and revoke with a reason. Each change records
  * the calling admin's principal and a snapshot of their name.
  */
 @ApiTags('console')

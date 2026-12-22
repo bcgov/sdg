@@ -14,8 +14,8 @@ import { roleHistoryPageSchema, roleHistoryQuerySchema, type RoleHistoryQueryInp
 import { readRoleHistory, type RoleHistoryPage } from './role-history.query.js';
 
 /**
- * Every grant and revoke of a role, newest first, as a cursor list (R17), optionally for one person (R18). Includes
- * the system's sign-in grants, the bootstrap command's and workspace role changes with the workspace's name (R22);
+ * Every grant and revoke of a role, newest first, as a cursor list, optionally for one person. Includes
+ * the system's sign-in grants, the bootstrap command's and workspace role changes with the workspace's name;
  * changes saved but not yet in OpenFGA show as `unconfirmed`.
  */
 @ApiTags('console')

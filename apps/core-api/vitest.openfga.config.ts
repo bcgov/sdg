@@ -1,6 +1,6 @@
 import { configDefaults, defineConfig } from 'vitest/config';
 
-// core-api's suite against a real OpenFGA and Postgres (KTD15): `pnpm --filter core-api test:openfga`, which starts
+// core-api's suite against a real OpenFGA and Postgres: `pnpm --filter core-api test:openfga`, which starts
 // throwaway services through test/openfga/with-services.sh. Not matched by the root `apps/*/vitest.config.ts` projects
 // glob, and test/openfga/ is excluded from vitest.config.ts, so `pnpm test` and `pnpm test:all` never need OpenFGA.
 export default defineConfig({

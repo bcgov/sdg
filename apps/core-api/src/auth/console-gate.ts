@@ -7,15 +7,15 @@ import { FlagEvaluationService } from '../feature-flags/flag-evaluation.service.
 import { PrincipalsService } from '../principals/principals.service.js';
 import type { Caller } from './caller.js';
 
-/** The flag that lets console staff without console admin in (R10, KTD14). */
+/** The flag that lets console staff without console admin in. */
 export const SELF_SERVICE_FLAG = 'self_service';
 
-/** No console role at all: console-web ejects to not-authorized (KTD12). */
+/** No console role at all: console-web ejects to not-authorized. */
 export const CONSOLE_ADMIN_REQUIRED = 'console-admin-required';
 
 /**
- * The 403 reasons of the console's guards and sign-in (KTD12). The first three eject to not-authorized;
- * `platform-admin-required` keeps a staff member on the page with an in-place refusal (R11).
+ * The 403 reasons of the console's guards and sign-in. The first three eject to not-authorized;
+ * `platform-admin-required` keeps a staff member on the page with an in-place refusal.
  */
 export const CONSOLE_REFUSALS = {
   [CONSOLE_ADMIN_REQUIRED]: 'Console admin is required',
@@ -35,7 +35,7 @@ export interface AdmittedCaller {
   platformAdmin: boolean;
 }
 
-/** `can_enter` on `console:sdg`: staff or admin (KTD11). */
+/** `can_enter` on `console:sdg`: staff or admin. */
 const enterTuple = (principalId: string): TupleKey => ({
   user: userOf(principalId),
   relation: 'can_enter',
@@ -43,7 +43,7 @@ const enterTuple = (principalId: string): TupleKey => ({
 });
 
 /**
- * Who may use the console (KTD12). The gate admits console admins, and staff for whom `self_service` is enabled;
+ * Who may use the console. The gate admits console admins, and staff for whom `self_service` is enabled;
  * `requirePlatformAdmin` admits console admins only. A caller holding no console role, or with no principal, is
  * `console-admin-required`. OpenFGA unavailable is 503. Console admins never reach the flag.
  */
@@ -64,12 +64,10 @@ export class ConsoleGate {
     this.flags = flags;
   }
 
-  /** The console gate for a request's caller (`ConsoleGuard`, and the console branch of the shared guards). */
-  async admit(caller: Caller): Promise<void> {
-    await this.admitted(caller);
-  }
-
-  /** `admit`, answering who the admitted caller is and whether they are a console admin (`WorkspaceGuard`, KTD13). */
+  /**
+   * The console gate for a request's caller (`ConsoleGuard`, the console branch of the shared guards and
+   * `WorkspaceGuard`), answering who the admitted caller is and whether they are a console admin.
+   */
   async admitted(caller: Caller): Promise<AdmittedCaller> {
     const principalId = await this.principalIdOf(caller);
     const platformAdmin = await this.admitPrincipal(principalId);
@@ -90,7 +88,7 @@ export class ConsoleGate {
     return false;
   }
 
-  /** `PlatformGuard`: console admins only; staff are refused in place, whatever the flag says (R11). */
+  /** `PlatformGuard`: console admins only; staff are refused in place, whatever the flag says. */
   async requirePlatformAdmin(caller: Caller): Promise<void> {
     const principalId = await this.principalIdOf(caller);
     if (await this.isAdmin(principalId)) return;

@@ -34,7 +34,7 @@ async function staleTargets(db: Database): Promise<RoleTarget[]> {
 }
 
 /**
- * Settles one lock key's stale pending rows from what OpenFGA holds, under the same lock and read a change takes (KTD8),
+ * Settles one lock key's stale pending rows from what OpenFGA holds, under the same lock and read a change takes,
  * so a row the write's re-read couldn't confirm doesn't stay pending until the next change to that key. Rows still in
  * their fresh window are left alone. Resolves to the rows settled, or `unavailable` when OpenFGA didn't answer.
  */

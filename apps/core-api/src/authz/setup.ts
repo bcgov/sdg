@@ -7,7 +7,7 @@ import { z } from 'zod';
 import type { AuthzModel } from './model.js';
 import type { OpenfgaFetch } from './openfga.client.js';
 
-/** How long setup waits for OpenFGA to answer before giving up (about 2 minutes, KTD3). */
+/** How long setup waits for OpenFGA to answer before giving up (about 2 minutes). */
 const SETUP_WAIT_MS = 120_000;
 const SETUP_POLL_MS = 2000;
 const SETUP_REQUEST_TIMEOUT_MS = 10_000;
@@ -46,7 +46,7 @@ const createStoreBody = z.object({ id: z.string().min(1) });
 const writeModelBody = z.object({ authorization_model_id: z.string().min(1) });
 
 /**
- * Leaves exactly one store holding the current model (KTD3). Runs under a transaction-scoped advisory lock, so
+ * Leaves exactly one store holding the current model. Runs under a transaction-scoped advisory lock, so
  * concurrent runs (several pods starting at once) take turns and the later ones find the row the first wrote. Reuses
  * the recorded store, and when the recorded hash matches the model, returns without contacting OpenFGA.
  */

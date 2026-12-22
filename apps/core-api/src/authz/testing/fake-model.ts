@@ -14,20 +14,18 @@ const fromPlatform =
   (_user, object, holds) =>
     related(object, 'platform').some((platform) => holds(relation, platform));
 
-/** `staff or admin` on the same object. */
 const either =
   (...relations: string[]): Rule =>
   (_user, object, holds) =>
     relations.some((relation) => holds(relation, object));
 
-/** `viewer but not archived`. */
 const butNotArchived =
   (relation: string): Rule =>
   (_user, object, holds) =>
     holds(relation, object) && !holds('archived', object);
 
 /**
- * The derived relations of `apps/core-api/authz/*.fga`, per type (KTD11, KTD16). A relation not listed here holds only
+ * The derived relations of `apps/core-api/authz/*.fga`, per type. A relation not listed here holds only
  * through a direct tuple. Keep in step with the model: the shared case table in `model-cases.ts` runs against both.
  */
 function derivedRules(related: RelatedLookup): Record<string, Record<string, Rule>> {

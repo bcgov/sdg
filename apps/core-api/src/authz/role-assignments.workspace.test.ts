@@ -29,7 +29,7 @@ const change = (role: WorkspaceRoleName, principalId: string, actor: string): Ro
   actor: as(actor),
 });
 
-// Workspace roles: the tables decide, OpenFGA follows (KTD2–KTD5, R4, R17, R21).
+// Workspace roles: the tables decide, OpenFGA follows.
 describe('RoleAssignmentsService workspace roles', () => {
   let database: TestDatabase;
   let fga: FakeAuthzClient;

@@ -36,7 +36,7 @@ describe('GET /api/v1/console/people (the Users page)', () => {
   const names = async (query: string) => (await itemsOf(query)).map((item) => item.displayName);
   const reads = () => t.authz.calls.filter((call) => call.operation === 'read').length;
 
-  /** A principal with one identity carrying the given sign-in markers (KTD5). */
+  /** A principal with one identity carrying the given sign-in markers. */
   const seed = async ({ name, email = null, portalAt, consoleAt }: Seed): Promise<string> => {
     seq += 1;
     const subject = `people-list-${seq}`;

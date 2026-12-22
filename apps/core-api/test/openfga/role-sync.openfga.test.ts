@@ -9,7 +9,6 @@ import { roleTuple } from '../../src/authz/roles.js';
 import { createMigratedDatabase, type MigratedDatabase } from './support/database.js';
 import { setUpAuthzClient } from './support/openfga.js';
 
-// Workspace roles saved in the tables and pushed to a real OpenFGA, from two pods with real advisory locks (KTD2–KTD6).
 describe('workspace role changes against a real OpenFGA', () => {
   let database: MigratedDatabase;
   let client: OpenfgaClient;

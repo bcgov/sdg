@@ -2,16 +2,16 @@ import { workspaceEvents, workspaces, type SyncState, type Workspace } from '@re
 import { eq, sql } from 'drizzle-orm';
 
 import type { Database } from '../database/database.module.js';
-import type { AuthzClient, TupleChanges, TupleKey } from './openfga.client.js';
+import { tupleKey, type AuthzClient, type TupleChanges, type TupleKey } from './openfga.client.js';
 import { FRESH_PENDING_MS } from './role-assignment-records.js';
 import { lockKeyOf, lockRoleChange } from './role-locks.js';
-import { GLOBAL_OBJECT_ID } from './roles.js';
+import { GLOBAL_OBJECT_ID, objectString } from './roles.js';
 import { missingChanges } from './sync-target.js';
 
-/** The relations a workspace's own tuples use (KTD11): its platform link and the archived marker. */
+/** The relations a workspace's own tuples use: its platform link and the archived marker. */
 export const WORKSPACE_TUPLE_RELATIONS = ['platform', 'archived'] as const;
 
-export const workspaceObject = (workspaceId: string): string => `workspace:${workspaceId}`;
+export const workspaceObject = (workspaceId: string): string => objectString('workspace', workspaceId);
 
 /** `workspace:<id>#platform@console:sdg`: platform admins administer every workspace. */
 export const platformTuple = (workspaceId: string): TupleKey => ({
@@ -20,7 +20,7 @@ export const platformTuple = (workspaceId: string): TupleKey => ({
   object: workspaceObject(workspaceId),
 });
 
-/** `workspace:<id>#archived@user:*`: present only while the workspace is archived (R15). */
+/** `workspace:<id>#archived@user:*`: present only while the workspace is archived. */
 export const archivedTuple = (workspaceId: string): TupleKey => ({
   user: 'user:*',
   relation: 'archived',
@@ -34,7 +34,6 @@ export function workspaceTuples({ id, status }: Pick<Workspace, 'id' | 'status'>
     : { writes: [platformTuple(id)], deletes: [archivedTuple(id)] };
 }
 
-/** Whether a tuple is one of a workspace's own (not a member's role). */
 export const isWorkspaceTuple = ({ relation }: TupleKey): boolean =>
   (WORKSPACE_TUPLE_RELATIONS as readonly string[]).includes(relation);
 
@@ -42,14 +41,12 @@ export type WorkspaceSyncResult =
   | { status: 'pushed'; changes: TupleChanges }
   | { status: 'matched' | 'skipped' | 'gone' | 'unavailable' };
 
-/** The workspace's lock (`core-api:workspace:<id>`, KTD5): every membership change and status change takes it. */
+/** The workspace's lock (`core-api:workspace:<id>`): every membership change and status change takes it. */
 export const workspaceLockKey = (workspaceId: string): string =>
   lockKeyOf({ role: 'workspace-admin', principalId: '', objectId: workspaceId });
 
-const described = (tuple: TupleKey): string => `${tuple.object}#${tuple.relation}@${tuple.user}`;
-
 /**
- * Brings a workspace's `platform` and `archived` tuples in line with `workspaces.status` (KTD7), under the workspace's
+ * Brings a workspace's `platform` and `archived` tuples in line with `workspaces.status`, under the workspace's
  * lock, re-reading the row there. Skips a workspace changed within the fresh window. Records each tuple it changed as
  * a `sync-repaired` workspace event and marks the workspace synced.
  */
@@ -74,8 +71,8 @@ export function syncWorkspace(db: Database, client: AuthzClient, workspaceId: st
       return { status: 'unavailable' };
     }
     const events = [
-      ...deletes.map((tuple) => ({ before: described(tuple), after: null })),
-      ...writes.map((tuple) => ({ before: null, after: described(tuple) })),
+      ...deletes.map((tuple) => ({ before: tupleKey(tuple), after: null })),
+      ...writes.map((tuple) => ({ before: null, after: tupleKey(tuple) })),
     ];
     if (events.length > 0) {
       await tx.insert(workspaceEvents).values(
@@ -98,7 +95,7 @@ export function syncWorkspace(db: Database, client: AuthzClient, workspaceId: st
 /**
  * Pushes a workspace's `platform` and `archived` tuples after a change saved it `sync = pending` (create, archive,
  * restore): under its lock, re-reads the row and writes the tuples its status calls for, then marks it synced. When
- * OpenFGA doesn't confirm the write the row stays pending for the sync job (KTD7). Answers the row's sync state.
+ * OpenFGA doesn't confirm the write the row stays pending for the sync job. Answers the row's sync state.
  */
 export function pushWorkspace(db: Database, client: AuthzClient, workspaceId: string): Promise<SyncState> {
   return db.transaction(async (tx): Promise<SyncState> => {

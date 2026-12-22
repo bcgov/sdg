@@ -5,7 +5,7 @@ import { clampOffset, containsPattern } from '../common/list-query.js';
 import type { Database } from '../database/database.module.js';
 import type { PersonListItem, PersonListPage, PersonListQuery, PersonListSortColumn } from './principals.schemas.js';
 
-/** The sign-in marker (KTD5) that puts a person in each list. */
+/** The sign-in marker that puts a person in each list. */
 const SIGNED_IN_AT = { console: identities.consoleSignedInAt, portal: identities.portalSignedInAt } as const;
 
 /** Identities that signed in through the listed app, of people matching the search on name or email. */
@@ -71,9 +71,9 @@ async function countMatching(db: Database, query: PersonListQuery): Promise<numb
 }
 
 /**
- * The people who signed in to the console, or to the portal, as a numbered page (KTD5): a person who signed in to
+ * The people who signed in to the console, or to the portal, as a numbered page: a person who signed in to
  * both is in both lists. The caller adds the console list's `consoleAdmin`. A past-the-end offset answers the last
- * page (R14).
+ * page.
  */
 export async function listPeople(db: Database, query: PersonListQuery): Promise<PersonListPage> {
   const { limit } = query;

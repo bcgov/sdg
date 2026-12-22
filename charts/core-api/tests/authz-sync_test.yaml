@@ -1,4 +1,4 @@
-# KTD7, KTD8: the repair runs as its own CronJob pod, never inside core-api, with its own labels and NetworkPolicy.
+# The repair runs as its own CronJob pod, never inside core-api, with its own labels and NetworkPolicy.
 suite: core-api authz-sync
 templates:
   - templates/authz-sync-cronjob.yaml

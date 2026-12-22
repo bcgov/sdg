@@ -143,7 +143,7 @@ describe('Route authorization matrix (SDG-761, ISRA PR.AC-4)', () => {
     },
   );
 
-  // Except a refused console sign-in, which records the person by design (R6); its own tests cover what it writes.
+  // Except a refused console sign-in, which records the person by design; its own tests cover what it writes.
   it('Should leave the database unchanged after every denied write', async () => {
     const before = await snapshotCore(t);
     const body = { clientId: 'matrix-denied', displayName: 'Denied', key: 'matrix-denied', enabled: true };

@@ -67,12 +67,10 @@ export const workspaceEvents: WorkspaceEventsTable = coreSchema.table(
       'workspace_events_actor_kind_check',
       sql`${table.actorKind} in (${sql.raw(quotedList(WORKSPACE_EVENT_ACTOR_KINDS))})`,
     ),
-    // A principal actor names themselves by id; the system has none.
     check(
       'workspace_events_actor_principal_check',
       sql`(${table.actorKind} = 'principal') = (${table.actorPrincipalId} is not null)`,
     ),
-    // One workspace's activity, newest first by id (cursor lists).
     index('workspace_events_workspace_id_idx').on(table.workspaceId, table.id),
   ],
 );

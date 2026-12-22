@@ -9,7 +9,7 @@ import { scanWorkspaces } from './sync-scan-workspaces.js';
 export const GLOBAL_ROLE_NAMES = ROLE_NAMES.filter((role: RoleName): role is GlobalRoleName => !isWorkspaceRole(role));
 
 /**
- * Compares OpenFGA with the tables for every role and workspace (KTD7, KTD9), reading OpenFGA in pages of 100. Never
+ * Compares OpenFGA with the tables for every role and workspace, reading OpenFGA in pages of 100. Never
  * writes. `unavailable` when OpenFGA couldn't be read for any of them, since a partial comparison could mislead.
  */
 export async function scanAll(db: Database, client: AuthzClient): Promise<Scan | 'unavailable'> {

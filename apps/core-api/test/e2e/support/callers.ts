@@ -25,12 +25,12 @@ export interface MatrixCallers {
   readonly signInConsole: string;
 }
 
-/** The flag that lets staff into the console (KTD14), seeded off by the migrations. */
+/** The flag that lets staff into the console, seeded off by the migrations. */
 const SELF_SERVICE = '/api/v1/console/feature-flags/self_service';
 
 const LOGIN_PATH = '/internal/principals/login';
 
-/** Only Nest's error shape, plus a refusal's machine-readable `reason` (KTD10): a refusal carries no data. */
+/** Only Nest's error shape, plus a refusal's machine-readable `reason`: a refusal carries no data. */
 const ERROR_KEYS = new Set(['statusCode', 'message', 'error', 'reason']);
 
 export function send(
@@ -72,7 +72,7 @@ export function requireStatus(res: supertest.Response, status: number, what: str
 }
 
 /**
- * A resident who signed in before portal user existed (AE2): a principal with a portal sign-in marker, but no role in
+ * A resident who signed in before portal user existed: a principal with a portal sign-in marker, but no role in
  * OpenFGA and no grant in the history. `app: 'console'`: a console user who signed in before console staff existed.
  */
 export async function seedResidentWithoutRole(
@@ -117,7 +117,7 @@ export type StaffMembers = (kind: StaffKind) => StaffMember;
 
 /**
  * The staff members, each signed in once (granted staff, refused while `self_service` is off), then the flag turned on
- * at 0% with an override for everyone but `staffOff` and `wsAdminOff` (AE2): their tokens and principals.
+ * at 0% with an override for everyone but `staffOff` and `wsAdminOff`: their tokens and principals.
  */
 async function prepareStaff(t: TestApp, admin: string): Promise<StaffMembers> {
   const staff = await Promise.all(
@@ -200,7 +200,7 @@ export async function prepareCallers(t: TestApp): Promise<MatrixCallers> {
 }
 
 /**
- * The token `caller` sends to `entry`. Sign-in grants portal user (R11) and console staff (R9), so on the sign-in route
+ * The token `caller` sends to `entry`. Sign-in grants portal user and console staff, so on the sign-in route
  * `portalNoRole` and `console` are second people without a role: the first keep holding none for every other route,
  * in any order.
  */
@@ -212,7 +212,7 @@ export function tokenFor(callers: MatrixCallers, entry: MatrixEntry, caller: Cal
 
 /**
  * Whether a denied call writes by design: a console user refused at sign-in is still recorded, with their sign-in
- * time and console staff (R6, R9, KTD15). (`staffOff` and `wsAdminOff` were already; a second sign-in records the time.)
+ * time and console staff. (`staffOff` and `wsAdminOff` were already; a second sign-in records the time.)
  */
 export function refusalRecords(entry: MatrixEntry, caller: CallerKey): boolean {
   return entry.guard === 'Internal' && (caller === 'console' || SELF_SERVICE_OFF.some((kind) => kind === caller));

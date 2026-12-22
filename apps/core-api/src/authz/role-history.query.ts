@@ -13,8 +13,8 @@ import { appliedGrants } from './role-assignment-records.js';
 import { roleNamed, type RoleName } from './roles.js';
 
 /**
- * One grant or revoke (R13, R17, R22). `status` is `unconfirmed` until OpenFGA has the change: while it is being pushed
- * (`pending`) and once it is saved but the push failed (`failed`, KTD2), for the sync job to apply. `actor.name` is
+ * One grant or revoke. `status` is `unconfirmed` until OpenFGA has the change: while it is being pushed
+ * (`pending`) and once it is saved but the push failed (`failed`), for the sync job to apply. `actor.name` is
  * the snapshot taken at the change (the operator's username for `bootstrap`, null for `system`); `subject.name` is the
  * person's current name, null once the principal is gone. `workspace` is the workspace of a workspace role, with its
  * current name, and null for a global role.
@@ -99,7 +99,7 @@ async function exists(db: Database, where: SQL | undefined): Promise<boolean> {
 }
 
 /**
- * Every grant and revoke newest first, workspace roles included, optionally for one person (R17, R18, R22), as
+ * Every grant and revoke newest first, workspace roles included, optionally for one person, as
  * `flag-history.query.ts` reads flags.
  * An `after` read that reaches the newest events answers the newest page, as with no cursor.
  */
@@ -125,7 +125,7 @@ export async function readRoleHistory(
 }
 
 /**
- * Whether the history holds an `applied` grant of the role to the person: KTD9 tells a portal session that predates
+ * Whether the history holds an `applied` grant of the role to the person: it tells a portal session that predates
  * the release (401, sign in again) from one whose role is missing for another reason (503).
  */
 export async function hasAppliedGrant(db: Database, principalId: string, role: RoleName): Promise<boolean> {

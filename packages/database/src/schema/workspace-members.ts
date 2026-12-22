@@ -51,7 +51,6 @@ export const workspaceMembers: WorkspaceMembersTable = coreSchema.table(
     check('workspace_members_role_check', sql`${table.role} in (${sql.raw(quotedList(WORKSPACE_ROLES))})`),
     check('workspace_members_state_check', sql`${table.state} in (${sql.raw(quotedList(ROLE_STATES))})`),
     check('workspace_members_sync_check', sql`${table.sync} in (${sql.raw(quotedList(SYNC_STATES))})`),
-    // A person's workspaces (the switcher).
     index('workspace_members_principal_id_idx').on(table.principalId),
   ],
 );

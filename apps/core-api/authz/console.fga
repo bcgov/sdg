@@ -3,12 +3,12 @@ module console
 # The console, a single object: console:sdg.
 type console
   relations
-    # Granted at each IDIR sign-in to the console, with a history row for each change (R9).
+    # Granted at each IDIR sign-in to the console, with a history row for each change.
     define staff: [user]
     # Granted and revoked by core-api, with a history row for each change.
     define admin: [user]
     # What core-api's platform guards check. A later suspension subtracts here
     # (define can_access: admin but not suspended), so the guards don't change.
     define can_access: admin
-    # Who may enter the console at all. core-api then applies the self_service flag to staff (KTD11, KTD12).
+    # Who may enter the console at all. core-api then applies the self_service flag to staff.
     define can_enter: staff or admin

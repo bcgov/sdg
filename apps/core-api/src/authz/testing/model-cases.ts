@@ -1,7 +1,7 @@
 import type { TupleKey } from '../openfga.client.js';
 
 /**
- * The model's derived relations as one case table (KTD16), run against the fake client
+ * The model's derived relations as one case table, run against the fake client
  * (`fake-authz.client.test.ts`) and a real OpenFGA (`test/openfga/workspace-model.openfga.test.ts`), so the two can't
  * drift silently. `model.fga.yaml` checks the same rules with `fga model test`.
  */
@@ -53,7 +53,7 @@ export function modelFixture(suffix: string): ModelFixture {
   const tuples: TupleKey[] = [
     tuple(user(ids.platformAdmin), 'admin', 'console:sdg'),
     tuple(user(ids.staff), 'staff', 'console:sdg'),
-    // Creating a workspace writes its platform link; archiving writes archived for every user (R15).
+    // Creating a workspace writes its platform link; archiving writes archived for every user.
     ...[ids.open, ids.other, ids.archived].map((ws) => tuple('console:sdg', 'platform', ws)),
     tuple(user(ids.admin), 'admin', ids.open),
     tuple(user(ids.editor), 'editor', ids.open),

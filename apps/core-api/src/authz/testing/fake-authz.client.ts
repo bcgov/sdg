@@ -1,12 +1,13 @@
-import type {
-  AuthzClient,
-  CallOptions,
-  CheckResult,
-  ReadResult,
-  TupleChanges,
-  TupleFilter,
-  TupleKey,
-  WriteResult,
+import {
+  tupleKey,
+  type AuthzClient,
+  type CallOptions,
+  type CheckResult,
+  type ReadResult,
+  type TupleChanges,
+  type TupleFilter,
+  type TupleKey,
+  type WriteResult,
 } from '../openfga.client.js';
 import { modelCheck } from './fake-model.js';
 
@@ -22,8 +23,6 @@ export interface FakeAuthzCall {
   options?: CallOptions;
 }
 
-const keyOf = ({ user, relation, object }: TupleKey): string => `${object}#${relation}@${user}`;
-
 function matches(tuple: TupleKey, { object, relation, user }: TupleFilter): boolean {
   const objectMatches = object.endsWith(':') ? tuple.object.startsWith(object) : tuple.object === object;
   return (
@@ -32,7 +31,7 @@ function matches(tuple: TupleKey, { object, relation, user }: TupleFilter): bool
 }
 
 /**
- * An in-memory `AuthzClient` for tests (KTD15, KTD16): holds tuples, evaluates the model's derived relations from them
+ * An in-memory `AuthzClient` for tests: holds tuples, evaluates the model's derived relations from them
  * (`fake-model.ts`), and can be made unavailable or given scripted write and read failures. Records every call.
  */
 export class FakeAuthzClient implements AuthzClient {
@@ -50,11 +49,11 @@ export class FakeAuthzClient implements AuthzClient {
 
   /** Seeds a tuple without a call being recorded. */
   add(tuple: TupleKey): void {
-    this.tuples.set(keyOf(tuple), tuple);
+    this.tuples.set(tupleKey(tuple), tuple);
   }
 
   has(tuple: TupleKey): boolean {
-    return this.tuples.has(keyOf(tuple));
+    return this.tuples.has(tupleKey(tuple));
   }
 
   /** The next writes answer as given, in order. */
@@ -89,7 +88,7 @@ export class FakeAuthzClient implements AuthzClient {
     if (behaviour === 'refused') return Promise.resolve('refused');
     if (behaviour === 'lost') return Promise.resolve('unknown');
     for (const tuple of changes.writes ?? []) this.add(tuple);
-    for (const tuple of changes.deletes ?? []) this.tuples.delete(keyOf(tuple));
+    for (const tuple of changes.deletes ?? []) this.tuples.delete(tupleKey(tuple));
     return Promise.resolve(behaviour === 'landed' ? 'unknown' : 'applied');
   }
 }

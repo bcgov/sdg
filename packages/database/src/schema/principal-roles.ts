@@ -50,9 +50,7 @@ export const principalRoles: PrincipalRolesTable = coreSchema.table(
     check('principal_roles_role_check', sql`${table.role} in (${sql.raw(quotedList(GLOBAL_ROLES))})`),
     check('principal_roles_state_check', sql`${table.state} in (${sql.raw(quotedList(ROLE_STATES))})`),
     check('principal_roles_sync_check', sql`${table.sync} in (${sql.raw(quotedList(SYNC_STATES))})`),
-    // Who holds a role (admin lists, last-admin counts, drift comparison) without scanning every resident.
     index('principal_roles_role_idx').on(table.role, table.principalId),
-    // The rows the sync job still has to push.
     index('principal_roles_pending_idx')
       .on(table.principalId)
       .where(sql`${table.sync} = 'pending'`),

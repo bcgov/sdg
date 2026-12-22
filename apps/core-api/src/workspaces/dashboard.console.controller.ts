@@ -8,11 +8,11 @@ import { readRoleHistory } from '../authz/role-history.query.js';
 import { InjectDatabase, type Database } from '../database/database.module.js';
 import { dashboardSchema, type Dashboard } from './workspaces.schemas.js';
 
-/** How many of the latest role changes the dashboard shows (R33). */
+/** How many of the latest role changes the dashboard shows. */
 export const DASHBOARD_ROLE_CHANGES = 10;
 
 /**
- * Platform › Dashboard (R33): how many workspaces are active and archived, how many people have signed in to the
+ * Platform › Dashboard: how many workspaces are active and archived, how many people have signed in to the
  * console, and the latest role changes from the role history.
  */
 @ApiTags('console')

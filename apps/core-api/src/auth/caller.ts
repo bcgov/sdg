@@ -10,7 +10,7 @@ export interface KeycloakClients {
 
 /**
  * Who a verified token belongs to. Authorization by audience happens in the guards, and roles come from OpenFGA
- * (`RoleAccess`), never from the token's Keycloak client roles (R5).
+ * (`RoleAccess`), never from the token's Keycloak client roles.
  */
 export type Caller =
   | { kind: 'portal-user'; user: AuthUser; token: string }

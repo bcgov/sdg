@@ -58,7 +58,7 @@ export class FlagEvaluationService {
 
   /**
    * One flag for one principal of `app`: `off` when it is switched off, missing or not for the app; otherwise
-   * `enabled` or `not-enabled` by override, then rollout (`isEnabled`). The console gate reads `self_service` (KTD12).
+   * `enabled` or `not-enabled` by override, then rollout (`isEnabled`). The console gate reads `self_service`.
    */
   async stateFor(key: string, app: FlagApp, principalId: string): Promise<FlagState> {
     const flags = await this.flagsFor(app);

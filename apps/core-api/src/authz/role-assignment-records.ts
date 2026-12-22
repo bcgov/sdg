@@ -12,7 +12,7 @@ import type { TupleKey } from './openfga.client.js';
 import type { Transaction } from './role-locks.js';
 import { ROLES, targetObjectId, userOf, type ObjectIdArgs, type RoleName, type RoleTarget } from './roles.js';
 
-/** What a grant or revoke records (R13): see `RoleAssignmentsService`. */
+/** What a grant or revoke records: see `RoleAssignmentsService`. */
 export type RoleActor =
   | { kind: 'principal'; principalId: string; name: string }
   | { kind: 'system' }
@@ -21,13 +21,13 @@ export type RoleActor =
 /** A grant or revoke of `role` for `principalId`, on the workspace `objectId` for a workspace role. */
 export interface RoleChange extends RoleTarget {
   actor: RoleActor;
-  /** Required by the console and the bootstrap (R7, R10); the system's sign-in grant has none. */
+  /** Required by the console and the bootstrap; the system's sign-in grant has none. */
   reason?: string;
   /** Logged with a change left unconfirmed. */
   requestId?: string;
 }
 
-/** A pending row younger than this is a change in flight; an older one is settled from OpenFGA (KTD8). */
+/** A pending row younger than this is a change in flight; an older one is settled from OpenFGA. */
 export const FRESH_PENDING_MS = 30_000;
 
 export interface PendingRow {
@@ -106,7 +106,6 @@ function actorNameOf(actor: RoleActor): string | null {
   return null;
 }
 
-/** The pending history rows under the target's lock key (KTD8, KTD5). */
 export function pendingRows(tx: Transaction, target: RoleTarget): Promise<PendingRow[]> {
   return tx
     .select(pendingColumns)
@@ -115,8 +114,8 @@ export function pendingRows(tx: Transaction, target: RoleTarget): Promise<Pendin
 }
 
 /**
- * Settles stale pending rows from the tuples OpenFGA holds under their lock key now (KTD8): `applied` when OpenFGA
- * shows what the row asked for, else `failed`, which since KTD2 means "saved, not yet in OpenFGA".
+ * Settles stale pending rows from the tuples OpenFGA holds under their lock key now: `applied` when OpenFGA
+ * shows what the row asked for, else `failed`, which means "saved, not yet in OpenFGA".
  */
 export async function settleStale(tx: Transaction, stale: PendingRow[], tuples: readonly TupleKey[]): Promise<void> {
   const held = new Set(tuples.map(({ user, relation }) => `${relation}@${user}`));

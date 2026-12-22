@@ -56,7 +56,7 @@ describe('readRoleHistory', () => {
       subject: { principalId: ADA, name: 'Ada Admin' },
     });
     expect(page.items[1]).toMatchObject({ action: 'revoke', status: 'unconfirmed' });
-    // `failed` means saved but not yet in OpenFGA (KTD2), so it shows, as unconfirmed (R22).
+    // `failed` means saved but not yet in OpenFGA, so it shows, as unconfirmed.
     expect(page.items[2]).toMatchObject({ action: 'grant', status: 'unconfirmed' });
     expect(page.items[3]).toMatchObject({
       role: 'portal-user',

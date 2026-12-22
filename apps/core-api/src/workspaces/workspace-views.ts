@@ -40,7 +40,7 @@ async function namesOf(db: Reader, ids: string[]): Promise<Map<string, string>> 
   return new Map(rows.map(({ id, name }) => [id, name]));
 }
 
-/** The rows as the API answers them (R26): with their admins, member count and creator. */
+/** The rows as the API answers them: with their admins, member count and creator. */
 export async function toViews(db: Reader, rows: Workspace[]): Promise<WorkspaceView[]> {
   const [members, creators] = await Promise.all([
     activeMembers(
@@ -49,8 +49,9 @@ export async function toViews(db: Reader, rows: Workspace[]): Promise<WorkspaceV
     ),
     namesOf(db, [...new Set(rows.map((row) => row.createdByPrincipalId))]),
   ]);
+  const byWorkspace = Map.groupBy(members, ({ workspaceId }) => workspaceId);
   return rows.map((row) => {
-    const own = members.filter(({ workspaceId }) => workspaceId === row.id);
+    const own = byWorkspace.get(row.id) ?? [];
     return {
       id: row.id,
       name: row.name,
@@ -98,7 +99,6 @@ async function selectPage(db: Database, query: WorkspaceListQuery, offset: numbe
   return { rows: rows.map(({ workspace }) => workspace), total: rows[0]?.total ?? 0 };
 }
 
-/** Every workspace as a numbered page (R26); a past-the-end offset answers the last page. */
 export async function listWorkspaces(db: Database, query: WorkspaceListQuery): Promise<WorkspacePage> {
   const { limit } = query;
   let offset = query.offset;

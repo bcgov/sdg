@@ -1,7 +1,7 @@
 import { isWorkspaceRole, type RoleName, type RoleTarget } from './roles.js';
 
 /**
- * What a comparison of OpenFGA with the tables found (KTD7, KTD9):
+ * What a comparison of OpenFGA with the tables found:
  *   tuple-without-row    OpenFGA holds a role tuple with no active row behind it: a drift removal
  *   row-without-tuple    an active, synced row whose tuple OpenFGA lacks
  *   tuple-without-grant  before the role's cutover: a tuple with no row whose latest applied history row isn't a grant

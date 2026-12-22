@@ -19,12 +19,12 @@ import { CUTOVER_ROLE_NAMES, ROLES, targetObject, type GlobalRoleName, type Role
 export type { RoleRefusal } from './role-decision.js';
 
 /**
- * `changed`: saved and in OpenFGA, with its history event. `unchanged`: already as asked, no row (R15).
- * `in-progress`: another change under the same lock key is still being pushed (KTD8). `refused`: a rule refused it,
- * nothing saved. `not-found`: no such principal. `pending`: saved, OpenFGA not yet (KTD2, R4): the event is `failed`
+ * `changed`: saved and in OpenFGA, with its history event. `unchanged`: already as asked, no row.
+ * `in-progress`: another change under the same lock key is still being pushed. `refused`: a rule refused it,
+ * nothing saved. `not-found`: no such principal. `pending`: saved, OpenFGA not yet: the event is `failed`
  * when the push didn't reach OpenFGA, or still `pending` when its outcome is unknown; the sync job pushes the saved
  * state. `failed`: saved, but OpenFGA refused the push (4xx). `unavailable`: nothing saved, because OpenFGA couldn't
- * be read for a role it still holds (before cutover, KTD9).
+ * be read for a role it still holds (before cutover).
  */
 export type RoleChangeResult =
   | { outcome: 'changed'; event: RoleEventView }
@@ -36,7 +36,7 @@ export type RoleChangeResult =
   | { outcome: 'failed' }
   | { outcome: 'unavailable' };
 
-/** How long a change waits for an in-flight one to settle before answering `in-progress` (KTD8). */
+/** How long a change waits for an in-flight one to settle before answering `in-progress`. */
 export const IN_FLIGHT_WAIT_MS = 2000;
 const IN_FLIGHT_POLL_MS = 100;
 
@@ -63,7 +63,7 @@ const resultOf = (decided: Exclude<Decided, { kind: 'proceed' }>): RoleChangeRes
 };
 
 /**
- * Grants and revokes roles with the tables deciding and OpenFGA following (KTD2–KTD5): under the advisory lock, read
+ * Grants and revokes roles with the tables deciding and OpenFGA following: under the advisory lock, read
  * the saved roles, apply the rules, save the row and its `pending` history together; then, outside the transaction,
  * push the person's current roles on the object to OpenFGA and settle both. Nothing reaches OpenFGA unsaved.
  */
@@ -82,7 +82,7 @@ export class RoleAssignmentsService {
     return this.change('grant', change);
   }
 
-  /** Revoking your own console admin is refused before anything is read (R8). */
+  /** Revoking your own console admin is refused before anything is read. */
   revoke(change: RoleChange): Promise<RoleChangeResult> {
     const { actor, role, principalId } = change;
     if (ROLES[role].keepsHolder && actor.kind === 'principal' && actor.principalId === principalId) {
@@ -91,12 +91,12 @@ export class RoleAssignmentsService {
     return this.change('revoke', change);
   }
 
-  /** The principal ids holding the role now: OpenFGA's before its cutover, the tables' after (KTD9). */
+  /** The principal ids holding the role now: OpenFGA's before its cutover, the tables' after. */
   holders(role: GlobalRoleName): Promise<{ status: 'ok'; principalIds: string[] } | { status: 'unavailable' }> {
     return readHolders(this.db, this.client, role);
   }
 
-  /** The cutover roles one person holds now, each from the same source as `holders` (R18, KTD9). */
+  /** The cutover roles one person holds now, each from the same source as `holders`. */
   async rolesOf(principalId: string): Promise<{ status: 'ok'; roles: RoleName[] } | { status: 'unavailable' }> {
     const held = await Promise.all(
       CUTOVER_ROLE_NAMES.map(async (role) => ({ role, held: await readHeld(this.db, this.client, role, principalId) })),
@@ -105,12 +105,12 @@ export class RoleAssignmentsService {
     return { status: 'ok', roles: held.filter((entry) => entry.held === true).map((entry) => entry.role) };
   }
 
-  /** Whether the person was ever granted the role and OpenFGA confirmed it (KTD9). */
+  /** Whether the person was ever granted the role and OpenFGA confirmed it. */
   hasAppliedGrant(principalId: string, role: RoleName): Promise<boolean> {
     return hasAppliedGrant(this.db, principalId, role);
   }
 
-  /** Step 1, and once more after an in-flight change settles; `in-progress` if it doesn't within the wait (KTD8). */
+  /** Step 1, and once more after an in-flight change settles; `in-progress` if it doesn't within the wait. */
   private async change(action: RoleAssignmentAction, change: RoleChange): Promise<RoleChangeResult> {
     let prepared = await this.prepare(action, change);
     if (prepared.kind === 'in-flight' && (await this.waitForSettle(prepared.eventId))) {
@@ -123,7 +123,7 @@ export class RoleAssignmentsService {
 
   /**
    * Runs `setup`, then a grant of the change it names, in one transaction, then pushes the grant as `grant` does (a
-   * workspace and its first admin, R14). When the grant would save nothing (refused, not found, in progress), `setup`
+   * workspace and its first admin). When the grant would save nothing (refused, not found, in progress), `setup`
    * is rolled back with it and only the result is answered.
    */
   async grantWith<T>(
@@ -187,8 +187,6 @@ export class RoleAssignmentsService {
     if (!main) throw new Error('A recorded role change has no history row');
     const pushed = await pushCurrent(this.client, push);
     if (pushed === 'unconfirmed') {
-      // A write that may still land keeps its history pending, so the next change under this key waits for it to
-      // settle (in-progress, or settled from OpenFGA once stale) rather than racing it.
       this.logger.error({
         msg: 'Role change left unconfirmed: OpenFGA did not confirm the write',
         eventId: main.id,

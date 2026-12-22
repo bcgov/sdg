@@ -13,7 +13,7 @@ import { setUpAuthzClient } from './support/openfga.js';
 
 const ids = (count: number): string[] => Array.from({ length: count }, () => randomUUID());
 
-// The cutover copy and the sync job against a real OpenFGA and Postgres (KTD7, KTD9, AE7).
+// The cutover copy and the sync job against a real OpenFGA and Postgres.
 describe('authz-copy and authz-reconcile --repair against a real OpenFGA', () => {
   let database: MigratedDatabase;
   let client: OpenfgaClient;

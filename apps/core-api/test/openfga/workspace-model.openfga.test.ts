@@ -7,7 +7,7 @@ import { modelFixture } from '../../src/authz/testing/model-cases.js';
 import { createMigratedDatabase, type MigratedDatabase } from './support/database.js';
 import { setUpAuthzClient } from './support/openfga.js';
 
-// The same case table the fake client runs (KTD16), so the fake and the real model answer alike.
+// The same case table the fake client runs, so the fake and the real model answer alike.
 describe('the console and workspace model against a real OpenFGA', () => {
   const { tuples, cases } = modelFixture(randomUUID());
   let database: MigratedDatabase;

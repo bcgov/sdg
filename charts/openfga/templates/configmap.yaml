@@ -10,9 +10,9 @@ data:
   OPENFGA_DATASTORE_ENGINE: postgres
   OPENFGA_DATASTORE_MAX_OPEN_CONNS: {{ .Values.datastore.maxOpenConns | quote }}
   OPENFGA_DATASTORE_MAX_IDLE_CONNS: {{ .Values.datastore.maxIdleConns | quote }}
-  # Every API call needs a key from /etc/openfga/config.yaml (R3).
+  # Every API call needs a key from /etc/openfga/config.yaml.
   OPENFGA_AUTHN_METHOD: preshared
-  # Off explicitly (KTD1): the playground would serve a UI, and the caches would make checks eventually consistent.
+  # Off explicitly: the playground would serve a UI, and the caches would make checks eventually consistent.
   OPENFGA_PLAYGROUND_ENABLED: 'false'
   OPENFGA_CHECK_QUERY_CACHE_ENABLED: 'false'
   OPENFGA_CHECK_ITERATOR_CACHE_ENABLED: 'false'

@@ -8,11 +8,11 @@
  * The kinds of caller the matrix covers (columns of the docs' table, in order). `portal` holds portal user and `admin`
  * console admin in OpenFGA; `portalNoRole` is a resident who signed in before portal user existed and holds no role;
  * `console` is a console token holding no console role; `staff` holds console staff with `self_service` enabled for
- * them, `staffOff` console staff with it not enabled for them (R10). Signing in grants a role (portal user, R11;
- * console staff, R9), so on the sign-in route `portalNoRole` and `console` are second such callers (`tokenFor`).
+ * them, `staffOff` console staff with it not enabled for them. Signing in grants a role (portal user;
+ * console staff), so on the sign-in route `portalNoRole` and `console` are second such callers (`tokenFor`).
  * The workspace kinds are staff with `self_service` enabled, on the matrix's workspace (`MATRIX_WORKSPACE_ID`): `wsNone`
  * holds no role in it, `wsViewer`, `wsEditor` and `wsAdmin` hold that role, `wsOtherAdmin` is admin of another
- * workspace only, and `wsAdminOff` is its admin with `self_service` not enabled for them (R18, AE1).
+ * workspace only, and `wsAdminOff` is its admin with `self_service` not enabled for them.
  */
 export const CALLER_KINDS = [
   'anon',
@@ -74,7 +74,7 @@ const outsideWorkspaces = (
   wsAdminOff: expected.staffOff,
 });
 
-/** The console gate, then the workspace check (KTD13): only console admins and the workspace's own members pass. */
+/** The console gate, then the workspace check: only console admins and the workspace's own members pass. */
 const workspaceExpectations = (viewers: Expected): Readonly<Record<CallerKey, Expected>> => ({
   anon: 401,
   portal: 403,
@@ -98,7 +98,7 @@ const workspaceExpectations = (viewers: Expected): Readonly<Record<CallerKey, Ex
  * `workspaces/workspace.guard.ts`, `registry/gateway.guard.ts`).
  */
 export const GUARD_EXPECTATIONS: Readonly<Record<Guard, Readonly<Record<CallerKey, Expected>>>> = {
-  // A person token on a shared route needs its own app's role (KTD9): portal user, or the console gate (KTD12).
+  // A person token on a shared route needs its own app's role: portal user, or the console gate.
   OptionalShared: outsideWorkspaces({
     anon: 'ok',
     portal: 'ok',
@@ -132,7 +132,7 @@ export const GUARD_EXPECTATIONS: Readonly<Record<Guard, Readonly<Record<CallerKe
     sa: 403,
     saOff: 403,
   }),
-  // The console gate: console admins, and staff with self_service enabled for them (KTD12).
+  // The console gate: console admins, and staff with self_service enabled for them.
   Console: outsideWorkspaces({
     anon: 401,
     portal: 403,
@@ -144,7 +144,7 @@ export const GUARD_EXPECTATIONS: Readonly<Record<Guard, Readonly<Record<CallerKe
     sa: 403,
     saOff: 403,
   }),
-  // Console admins only (R11): every admin route refuses staff, whatever the flag says.
+  // Console admins only: every admin route refuses staff, whatever the flag says.
   Platform: outsideWorkspaces({
     anon: 401,
     portal: 403,
@@ -157,7 +157,7 @@ export const GUARD_EXPECTATIONS: Readonly<Record<Guard, Readonly<Record<CallerKe
     saOff: 403,
   }),
   // Sign-in grants portal user, or console staff and then applies the console gate, so a console user the gate
-  // refuses is a 403 from the handler, after their principal and staff role are recorded (KTD15).
+  // refuses is a 403 from the handler, after their principal and staff role are recorded.
   // Members of the workspace in the path (`can_view`), or its active admins (`can_manage`); console admins always.
   WorkspaceView: workspaceExpectations('ok'),
   WorkspaceManage: workspaceExpectations(403),
