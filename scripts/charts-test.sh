@@ -10,7 +10,7 @@
 set -euo pipefail
 
 cd "$(dirname "$0")/../charts"
-LEAF_CHARTS=(portal-web portal-api console-web console-api gateway-api core-api shared-ui edge postgres)
+LEAF_CHARTS=(portal-web portal-api console-web console-api gateway-api core-api openfga shared-ui edge postgres)
 
 KUBERNETES_VERSION="${KUBERNETES_VERSION:-1.31.0}"
 
@@ -36,10 +36,12 @@ lint_values() {
     --set "${prefix}vault.secretPath=example-nonprod/portal-api" \
     --set "${prefix}vault.serviceAccountName=example-vault"
 }
-# The umbrella: portal-api's and console-api's values plus core-api's Keycloak settings.
+# The umbrella: portal-api's and console-api's values plus core-api's Keycloak settings and openfga's Vault role.
 umbrella_values() {
   echo "$(lint_values "portal-api.")" "$(lint_values "console-api.")" \
     --set "console-api.keycloak.clientId=console" \
+    --set "openfga.vault.role=example-nonprod" --set "openfga.vault.serviceAccountName=example-vault" \
+    --set "core-api.vault.role=example-nonprod" --set "core-api.vault.serviceAccountName=example-vault" \
     --set "console-api.vault.secretPath=example-nonprod/console-api" \
     --set "core-api.keycloak.issuerUrl=https://keycloak.example.com/realms/portal" \
     --set "core-api.keycloak.portalClientId=portal" \
@@ -69,7 +71,7 @@ helm unittest --strict "${LEAF_CHARTS[@]}" sdg observability
 
 # helm-unittest can't select a disabled subchart's templates, so the umbrella condition is checked here. Only resource
 # labels count (metadata.labels, indented 4): the edge's egress still names the upstream's pods, which then match none.
-for chart in portal-web shared-ui; do
+for chart in portal-web shared-ui openfga; do
   # shellcheck disable=SC2046
   if helm template sdg sdg $(umbrella_values) --set "${chart}.enabled=false" | grep -q "^    app.kubernetes.io/name: ${chart}$"; then
     echo "FAIL: sdg with ${chart}.enabled=false still renders ${chart} resources" >&2
@@ -130,7 +132,8 @@ for env in pr test prod; do
   s3_bucket="$([ "$env" = prod ] && echo sdg-backups || true)"
   deploy_env=(TARGET="$target" ENVIRONMENT="$environment" TAG=0123abc REPOSITORY=example/sdg OC_NAMESPACE="$namespace"
     OC_SERVER=https://api.gold.devops.gov.bc.ca:6443 KEYCLOAK_ISSUER_URL=https://keycloak.example.com/realms/portal
-    KEYCLOAK_CLIENT_ID=portal KEYCLOAK_CONSOLE_CLIENT_ID=console VAULT_SECRET_PATH='' OBSERVABILITY=true
+    KEYCLOAK_CLIENT_ID=portal KEYCLOAK_CONSOLE_CLIENT_ID=console VAULT_SECRET_PATH='' OPENFGA_VAULT_SECRET_PATH=''
+    OBSERVABILITY=true
     LOADERS_LOCK="$LOADERS_LOCK" CONSOLE_ALLOWED_RANGES="$ranges"
     PGBACKREST_S3_ENDPOINT="$s3_endpoint" PGBACKREST_S3_BUCKET="$s3_bucket")
   outputs="$(env "${deploy_env[@]}" ../scripts/deploy-values.sh outputs)"
@@ -154,6 +157,11 @@ for env in pr test prod; do
   expect_rendered "$env" "$manifests" "agent-inject-secret-console-api.env: \"?example-(non)?prod/console-api\"?$" "reads console-api's secrets from <role>/console-api"
   expect_rendered "$env" "$manifests" "value: \"?http://${release}-console-api:3000\"?$" "sends the console host's /api to console-api"
   expect_rendered "$env" "$manifests" "image: ghcr.io/example/sdg/gateway-api:0123abc" "deploys gateway-api"
+  expect_rendered "$env" "$manifests" "image: docker.io/openfga/openfga:v[0-9.]+@sha256:[0-9a-f]{64}$" "deploys OpenFGA pinned by digest"
+  expect_rendered "$env" "$manifests" "agent-inject-secret-openfga: \"?example-(non)?prod/openfga\"?$" "reads OpenFGA's key from <role>/openfga"
+  expect_rendered "$env" "$manifests" "agent-inject-secret-core-api.env: \"?example-(non)?prod/openfga\"?$" "gives core-api the same OpenFGA key"
+  expect_rendered "$env" "$manifests" "OPENFGA_API_URL: \"http://${release}-openfga:8080\"$" "points core-api at the release's OpenFGA"
+  expect_rendered "$env" "$manifests" "name: ${release}-postgres-pguser-openfga" "connects OpenFGA as the openfga login"
   if [ "$env" = prod ]; then
     expect_rendered "$env" "$manifests" 'value: "?198\.51\.100\.0/24 2001:db8::/32"?$' "limits the console host to CONSOLE_ALLOWED_RANGES"
   elif grep -q CONSOLE_ALLOWED_RANGES <<< "$manifests"; then
@@ -206,6 +214,8 @@ for env in pr test prod; do
     expect_rendered "$env" "$manifests" 'repo2-cipher-type: aes-256-cbc' "encrypts the S3 repo"
     expect_rendered "$env" "$manifests" "repo2-path: \"?/${release}-postgres\"?$" "keeps its S3 repo under /<release>-postgres"
     expect_rendered "$env" "$(grep -A2 'name: db$' <<< "$manifests")" 'replicas: 2' "runs a Patroni standby"
+    expect_rendered "$env" "$(grep -A12 "name: ${release}-openfga$" <<< "$manifests")" '^  replicas: 2$' "runs two OpenFGA replicas"
+    expect_rendered "$env" "$(grep -B2 "name: ${release}-openfga$" <<< "$manifests")" '^kind: PodDisruptionBudget$' "keeps OpenFGA up through disruptions"
   elif grep -q 'repo2' <<< "$manifests"; then
     echo "FAIL: $env renders an S3 repo without PGBACKREST_S3_*" >&2; exit 1
   else echo "PASS: $env has no S3 repo without PGBACKREST_S3_*"; fi

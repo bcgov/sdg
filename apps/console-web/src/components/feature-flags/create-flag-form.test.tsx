@@ -31,7 +31,7 @@ function createWrapper(queryClient: QueryClient) {
 describe('create a feature flag in a dialog (R15, KTD12, KTD13)', () => {
   it('opens a dialog that starts off, for the portal, at 0%', async () => {
     fakeFeatureFlagsApi();
-    renderAt('/feature-flags');
+    renderAt('/settings/feature-flags');
     const { form } = await openCreate();
     expect(form.getByRole('textbox', { name: /Rollout percentage/ })).toHaveValue('0');
     expect(form.getByRole('radio', { name: 'Portal' })).toBeChecked();
@@ -40,7 +40,7 @@ describe('create a feature flag in a dialog (R15, KTD12, KTD13)', () => {
 
   it('creates the flag with the rollout sent as 0, closes the dialog, adds the row and says so', async () => {
     const api = fakeFeatureFlagsApi();
-    renderAt('/feature-flags');
+    renderAt('/settings/feature-flags');
     const { form } = await openCreate();
     await userEvent.type(form.getByRole('textbox', { name: /Key/ }), 'new_search');
     await userEvent.type(form.getByRole('textbox', { name: /Description/ }), '  The new search page ');
@@ -58,7 +58,7 @@ describe('create a feature flag in a dialog (R15, KTD12, KTD13)', () => {
 
   it('rejects a key like Hello before calling console-api', async () => {
     const api = fakeFeatureFlagsApi();
-    renderAt('/feature-flags');
+    renderAt('/settings/feature-flags');
     const { form } = await openCreate();
     const key = form.getByRole('textbox', { name: /Key/ });
     await userEvent.type(key, 'Hello');
@@ -71,7 +71,7 @@ describe('create a feature flag in a dialog (R15, KTD12, KTD13)', () => {
 
   it("shows the server's 409 for a duplicate key next to the field and keeps the dialog and input", async () => {
     const api = fakeFeatureFlagsApi({ flags: [flag('hello_world')] });
-    renderAt('/feature-flags');
+    renderAt('/settings/feature-flags');
     await screen.findByRole('rowheader', { name: 'hello_world' });
     const { form } = await openCreate();
     const key = form.getByRole('textbox', { name: /Key/ });
@@ -86,7 +86,7 @@ describe('create a feature flag in a dialog (R15, KTD12, KTD13)', () => {
 
   it('closes on Cancel and on Escape without creating, returning focus to the button', async () => {
     const api = fakeFeatureFlagsApi();
-    renderAt('/feature-flags');
+    renderAt('/settings/feature-flags');
     const first = await openCreate();
     await userEvent.click(first.form.getByRole('button', { name: 'Cancel' }));
     await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
@@ -101,7 +101,7 @@ describe('create a feature flag in a dialog (R15, KTD12, KTD13)', () => {
   it('shows a form notice with retry for 503 and creates when retried (line 36)', async () => {
     const api = fakeFeatureFlagsApi();
     api.refuseNext('POST', LIST, () => nestError(503, 'Service Unavailable'));
-    renderAt('/feature-flags');
+    renderAt('/settings/feature-flags');
     const { form } = await openCreate();
     await userEvent.type(form.getByRole('textbox', { name: /Key/ }), 'new_search');
     await userEvent.click(form.getByRole('button', { name: 'Create feature flag' }));
@@ -116,7 +116,7 @@ describe('create a feature flag in a dialog (R15, KTD12, KTD13)', () => {
   it('places prefixed 400 reasons on fields and unprefixed ones in the form notice (lines 37-45)', async () => {
     const api = fakeFeatureFlagsApi();
     api.refuseNext('POST', LIST, () => nestError(400, ['description: Too long', 'Something else went wrong']));
-    renderAt('/feature-flags');
+    renderAt('/settings/feature-flags');
     const { form } = await openCreate();
     await userEvent.type(form.getByRole('textbox', { name: /Key/ }), 'new_search');
     await userEvent.click(form.getByRole('button', { name: 'Create feature flag' }));

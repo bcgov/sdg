@@ -4,8 +4,13 @@
  * and `docs/access-control.md`'s core-api table against it. A new route fails those tests until it has an entry.
  */
 
-/** The kinds of caller the matrix covers (columns of the docs' table, in order). */
-export const CALLER_KINDS = ['anon', 'portal', 'console', 'admin', 'sa', 'saOff'] as const;
+/**
+ * The kinds of caller the matrix covers (columns of the docs' table, in order). `portal` holds portal user and `admin`
+ * console admin in OpenFGA; `portalNoRole` is a resident who signed in before portal user existed and holds no role;
+ * `console` is a console user without console admin, recorded by a refused sign-in (R6). On the sign-in route
+ * `portalNoRole` is a second such resident (`tokenFor`), since signing in grants portal user (R11).
+ */
+export const CALLER_KINDS = ['anon', 'portal', 'portalNoRole', 'console', 'admin', 'sa', 'saOff'] as const;
 export type CallerKey = (typeof CALLER_KINDS)[number];
 
 /** `ok`: the guard admits the caller (the handler then answers); 401 or 403: refused before the handler. */
@@ -26,14 +31,16 @@ export interface MatrixEntry {
 
 /** What each guard answers each caller kind (`apps/core-api/src/auth/audience.guards.ts`, `registry/gateway.guard.ts`). */
 export const GUARD_EXPECTATIONS: Readonly<Record<Guard, Readonly<Record<CallerKey, Expected>>>> = {
-  OptionalShared: { anon: 'ok', portal: 'ok', console: 'ok', admin: 'ok', sa: 403, saOff: 403 },
-  Shared: { anon: 401, portal: 'ok', console: 'ok', admin: 'ok', sa: 403, saOff: 403 },
-  Portal: { anon: 401, portal: 'ok', console: 403, admin: 403, sa: 403, saOff: 403 },
-  Console: { anon: 401, portal: 403, console: 403, admin: 'ok', sa: 403, saOff: 403 },
-  // The admin role is checked by the login handler, so a console user without it is a 403 from there.
-  Internal: { anon: 401, portal: 'ok', console: 403, admin: 'ok', sa: 403, saOff: 403 },
-  Gateway: { anon: 401, portal: 403, console: 403, admin: 403, sa: 'ok', saOff: 403 },
-  None: { anon: 'ok', portal: 'ok', console: 'ok', admin: 'ok', sa: 'ok', saOff: 'ok' },
+  // A person token on a shared route needs its own app's role (KTD9): portal user, or console admin.
+  OptionalShared: { anon: 'ok', portal: 'ok', portalNoRole: 401, console: 403, admin: 'ok', sa: 403, saOff: 403 },
+  Shared: { anon: 401, portal: 'ok', portalNoRole: 401, console: 403, admin: 'ok', sa: 403, saOff: 403 },
+  Portal: { anon: 401, portal: 'ok', portalNoRole: 401, console: 403, admin: 403, sa: 403, saOff: 403 },
+  Console: { anon: 401, portal: 403, portalNoRole: 403, console: 403, admin: 'ok', sa: 403, saOff: 403 },
+  // Sign-in checks console admin or grants portal user itself, so a console user without console admin is a 403 from
+  // the handler, after their principal is recorded (KTD12).
+  Internal: { anon: 401, portal: 'ok', portalNoRole: 'ok', console: 403, admin: 'ok', sa: 403, saOff: 403 },
+  Gateway: { anon: 401, portal: 403, portalNoRole: 403, console: 403, admin: 403, sa: 'ok', saOff: 403 },
+  None: { anon: 'ok', portal: 'ok', portalNoRole: 'ok', console: 'ok', admin: 'ok', sa: 'ok', saOff: 'ok' },
 };
 
 const PERSON: readonly FrontDoor[] = ['portal-bff', 'console-bff'];
@@ -61,7 +68,13 @@ export const ROUTE_MATRIX: readonly MatrixEntry[] = [
   entry('GET /api/v1/console/feature-flag-history', 'Console', CONSOLE),
   entry('PUT /api/v1/console/feature-flags/:key/overrides/:principalId', 'Console', CONSOLE),
   entry('DELETE /api/v1/console/feature-flags/:key/overrides/:principalId', 'Console', CONSOLE),
+  entry('GET /api/v1/console/people', 'Console', CONSOLE),
   entry('POST /api/v1/console/people/search', 'Console', CONSOLE),
+  entry('GET /api/v1/console/people/:principalId', 'Console', CONSOLE),
+  entry('GET /api/v1/console/admins', 'Console', CONSOLE),
+  entry('PUT /api/v1/console/admins/:principalId', 'Console', CONSOLE),
+  entry('DELETE /api/v1/console/admins/:principalId', 'Console', CONSOLE),
+  entry('GET /api/v1/console/role-history', 'Console', CONSOLE),
   entry('GET /api/v1/console/service-clients', 'Console', CONSOLE),
   entry('POST /api/v1/console/service-clients', 'Console', CONSOLE),
   entry('GET /api/v1/console/service-clients/history', 'Console', CONSOLE),

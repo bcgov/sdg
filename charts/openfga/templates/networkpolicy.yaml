@@ -1,0 +1,32 @@
+{{- if .Values.networkPolicy.enabled }}
+# Only the release's core-api calls OpenFGA (R3), on 8080; the observability stack's Alloy may scrape 2112 when
+# configured. Outbound: cluster DNS, its Postgres cluster, and HTTPS out of the cluster for the Vault Agent init
+# container. OpenFGA exports traces over OTLP gRPC only, which Alloy here doesn't receive, so no collector rule.
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: {{ include "common.fullname" . }}
+  labels:
+    {{- include "common.labels" (dict "context" .) | nindent 4 }}
+spec:
+  podSelector:
+    matchLabels:
+      {{- include "common.selectorLabels" . | nindent 6 }}
+  policyTypes: [Ingress, Egress]
+  ingress:
+    - from:
+        - podSelector:
+            matchLabels:
+              {{- include "common.peerSelectorLabels" (dict "name" "core-api" "context" $) | nindent 14 }}
+      ports:
+        - port: 8080
+          protocol: TCP
+    {{- with include "common.scraperIngressRule" (dict "context" . "port" 2112) }}
+    # The observability stack's Alloy scrapes /metrics.
+    {{- . | nindent 4 }}
+    {{- end }}
+  egress:
+    {{- include "common.dnsEgressRule" . | nindent 4 }}
+    {{- include "common.postgresEgressRule" . | nindent 4 }}
+    {{- include "common.externalEgressRule" . | nindent 4 }}
+{{- end }}

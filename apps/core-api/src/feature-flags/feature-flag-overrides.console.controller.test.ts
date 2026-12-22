@@ -64,10 +64,7 @@ describe('Console override routes /api/v1/console/feature-flags/:key/overrides/:
       t.database.db.delete(featureFlagEvents),
       t.database.db.delete(principals),
     ]);
-    token = await t.idp.consoleToken(['admin']);
-    const login = await auth(t.http().post('/internal/principals/login'));
-    if (login.status !== 200) throw new Error(`Console sign-in failed with HTTP ${login.status}`);
-    adminId = login.body.principalId;
+    ({ token, principalId: adminId } = await t.signInConsoleAdmin());
   });
 
   it('Should set an override and record override_set with its target, then a flip as {from, to} (R18, R19)', async () => {
@@ -183,7 +180,7 @@ describe('Console override routes /api/v1/console/feature-flags/:key/overrides/:
   it('Should answer 403 to a portal token and to a console token without admin (R20)', async () => {
     await flag('portal');
     const x = await person('Xena', 'portal');
-    const outsiders = await Promise.all([t.idp.portalToken(), t.idp.consoleToken(['viewer'])]);
+    const outsiders = await Promise.all([t.idp.portalToken(), t.idp.consoleToken(['viewer'], { sub: 'idir-viewer' })]);
     const statuses = await Promise.all(
       outsiders.flatMap((outsider) => [put(x, true, undefined, outsider), auth(t.http().delete(path(x)), outsider)]),
     );

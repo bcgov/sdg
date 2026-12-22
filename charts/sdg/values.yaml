@@ -57,7 +57,8 @@ console-api:
   keycloak:
     # Required: the same realm as portal-api
     issuerUrl: ''
-    # Required: the console (IDIR) client, with the admin client role; core-api's consoleClientId below names it too
+    # Required: the console (IDIR) client; core-api's consoleClientId below names it too. Console admin is held in
+    # OpenFGA, not in a client role (docs/runbooks/openfga-cutover.md)
     clientId: ''
   vault:
     enabled: true
@@ -81,6 +82,25 @@ core-api:
     portalClientId: ''
     # Required: console-api's client id (console-api.keycloak.clientId above); empty, no console-client token is accepted
     consoleClientId: ''
+  vault:
+    # Required: OpenFGA's role, e.g. abc123-nonprod
+    role: ''
+    # KV v2 holding OPENFGA_PRESHARED_KEY, the same secret openfga reads. Empty: <role>/openfga.
+    secretPath: ''
+    # Required, e.g. abc123-vault
+    serviceAccountName: ''
+
+# The authorization service core-api asks about roles (charts/openfga); only core-api reaches it. Its data is the
+# openfga database of postgres below.
+openfga:
+  enabled: true
+  vault:
+    # Required, e.g. abc123-nonprod
+    role: ''
+    # KV v2 holding OPENFGA_PRESHARED_KEY, the same secret core-api reads. Empty: <role>/openfga.
+    secretPath: ''
+    # Required, e.g. abc123-vault
+    serviceAccountName: ''
 
 # The header script for every site (packages/shared-ui), at /shared-ui/ on the portal host.
 shared-ui:

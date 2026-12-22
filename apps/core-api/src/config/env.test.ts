@@ -1,17 +1,22 @@
 import { EnvValidationError } from '@repo/server-core';
 import { describe, expect, it } from 'vitest';
 
-import { validateEnv } from './env.js';
+import { validateAuthzSetupEnv, validateEnv } from './env.js';
 
 const valid = {
   DATABASE_URL: 'postgres://core:core@localhost:5432/portal',
   KEYCLOAK_ISSUER_URL: 'https://keycloak.example.com/realms/standard/',
   PORTAL_CLIENT_ID: 'sdg-portal-1234',
+  OPENFGA_API_URL: 'http://openfga:8080/',
+  OPENFGA_PRESHARED_KEY: 'fga-key-secret',
 };
 
-function errorOf(raw: Record<string, unknown>): EnvValidationError {
+function errorOf(
+  raw: Record<string, unknown>,
+  validate: (raw: Record<string, unknown>) => unknown = validateEnv,
+): EnvValidationError {
   try {
-    validateEnv(raw);
+    validate(raw);
   } catch (error) {
     if (error instanceof EnvValidationError) return error;
     throw error;
@@ -44,5 +49,32 @@ describe('core-api env', () => {
       'KEYCLOAK_ISSUER_URL',
     ]);
     expect(errorOf({ ...valid, DATABASE_URL: 'mysql://core:hunter2@db/portal' }).message).not.toContain('hunter2');
+  });
+
+  it('Should require the OpenFGA URL and a non-blank preshared key, and never echo the key', () => {
+    expect(validateEnv(valid).OPENFGA_API_URL).toBe('http://openfga:8080');
+    expect(errorOf({ ...valid, OPENFGA_API_URL: undefined }).keys).toEqual(['OPENFGA_API_URL']);
+    expect(errorOf({ ...valid, OPENFGA_API_URL: 'grpc://openfga:8081' }).keys).toEqual(['OPENFGA_API_URL']);
+    expect(errorOf({ ...valid, OPENFGA_PRESHARED_KEY: undefined }).keys).toEqual(['OPENFGA_PRESHARED_KEY']);
+    expect(errorOf({ ...valid, OPENFGA_PRESHARED_KEY: '  ' }).keys).toEqual(['OPENFGA_PRESHARED_KEY']);
+    expect(errorOf({ ...valid, OPENFGA_API_URL: 'ftp://x' }).message).not.toContain('fga-key-secret');
+  });
+});
+
+describe('authz-setup env', () => {
+  const setupEnv = {
+    DATABASE_URL: valid.DATABASE_URL,
+    OPENFGA_API_URL: valid.OPENFGA_API_URL,
+    OPENFGA_PRESHARED_KEY: valid.OPENFGA_PRESHARED_KEY,
+  };
+
+  it('Should accept the three keys compose passes, without Keycloak settings', () => {
+    expect(validateAuthzSetupEnv(setupEnv)).toEqual({ ...setupEnv, OPENFGA_API_URL: 'http://openfga:8080' });
+  });
+
+  it('Should require each of the three keys', () => {
+    for (const key of Object.keys(setupEnv)) {
+      expect(errorOf({ ...setupEnv, [key]: undefined }, validateAuthzSetupEnv).keys).toEqual([key]);
+    }
   });
 });

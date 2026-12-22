@@ -28,15 +28,15 @@ function useRowHref(search: Readonly<Record<string, unknown>>) {
   const carried = useMemo(() => listParams(search), [search]);
   return useCallback(
     (flag: FlagSummary) =>
-      router.buildLocation({ to: '/feature-flags/$key', params: { key: flag.key }, search: carried }).href,
+      router.buildLocation({ to: '/settings/feature-flags/$key', params: { key: flag.key }, search: carried }).href,
     [router, carried],
   );
 }
 
 /** The flags a page at a time from core-api, with search, filters, sort and page in the URL (R7, R15–R17). */
 function FlagList() {
-  const search = useSearch({ from: '/_app/feature-flags' });
-  const navigate = useNavigate({ from: '/feature-flags' });
+  const search = useSearch({ from: '/_app/settings/feature-flags' });
+  const navigate = useNavigate({ from: '/settings/feature-flags' });
   const query = useMemo(() => flagListQuery(readTableState(search, FLAG_LIST_CONFIG).state), [search]);
   const list = useFlagList(query);
   const { data, refetch } = list;

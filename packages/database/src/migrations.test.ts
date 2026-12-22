@@ -92,7 +92,9 @@ describe('database migrations', () => {
         { table_schema: 'core', table_name: 'feature_flag_overrides' },
         { table_schema: 'core', table_name: 'feature_flags' },
         { table_schema: 'core', table_name: 'identities' },
+        { table_schema: 'core', table_name: 'openfga_store' },
         { table_schema: 'core', table_name: 'principals' },
+        { table_schema: 'core', table_name: 'role_assignment_events' },
         { table_schema: 'core', table_name: 'service_client_events' },
         { table_schema: 'core', table_name: 'service_clients' },
       ]);
@@ -104,6 +106,7 @@ describe('database migrations', () => {
         '0000_baseline',
         '0001_service_registry',
         '0002_feature_flags',
+        '0003_role_assignments',
       ]);
       expect(await appliedCount()).toBe(readJournal().entries.length);
     });

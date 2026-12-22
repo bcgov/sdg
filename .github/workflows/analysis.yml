@@ -104,6 +104,75 @@ jobs:
           echo "${RUNNER_TEMP}/bin" >> "$GITHUB_PATH"
       - run: scripts/charts-test.sh
 
+  # The OpenFGA model's tests (fga model test), then core-api's suite against a real OpenFGA and Postgres (KTD15):
+  # client, store/model setup and its advisory lock. `pnpm test:all` uses a fake and never needs either.
+  authz:
+    name: Authorization
+    if: (! github.event.pull_request.draft)
+    permissions:
+      contents: read
+    runs-on: ubuntu-26.04
+    timeout-minutes: 15
+    env:
+      # Keep in step with compose.yaml, charts/openfga and apps/core-api/test/openfga/with-services.sh.
+      OPENFGA_IMAGE: docker.io/openfga/openfga:v1.23.1@sha256:f13741663ffebe9ad606fe9f6ed8b38120f55555cf91cdc6e7f322f642517f54
+      OPENFGA_CLI_IMAGE: docker.io/openfga/cli:v0.9.0@sha256:7a7f9fb0a27a788a0fa7907eb5fc751c3134ca0776245578308e011606b61091
+    services:
+      # Advisory locks need real connections (the default suites use PGlite). Throwaway, CI-only credentials.
+      postgres:
+        image: docker.io/library/postgres:17@sha256:1b1eb5b6a5814539681da4115da7c68dba070af277f94e0a771b05d3b2ff4b3a
+        env:
+          POSTGRES_PASSWORD: postgres
+        ports:
+          - 127.0.0.1:5432:5432
+        options: >-
+          --health-cmd "pg_isready -h 127.0.0.1 -U postgres"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - name: Model tests
+        run: docker run --rm -v "${GITHUB_WORKSPACE}/apps/core-api/authz:/authz:ro" -w /authz "$OPENFGA_CLI_IMAGE" model test --tests model.fga.yaml
+      # A service container can't be given `run`, so OpenFGA starts here (memory datastore, a per-run preshared key,
+      # playground and check caches off as in compose and the chart) while dependencies install.
+      - name: Start OpenFGA
+        run: |
+          key=$(openssl rand -hex 16)
+          echo "::add-mask::${key}"
+          echo "OPENFGA_TEST_KEY=${key}" >> "$GITHUB_ENV"
+          docker run -d --name openfga -p 127.0.0.1:8080:8080 \
+            -e OPENFGA_AUTHN_METHOD=preshared \
+            -e OPENFGA_AUTHN_PRESHARED_KEYS="${key}" \
+            -e OPENFGA_PLAYGROUND_ENABLED=false \
+            -e OPENFGA_CHECK_QUERY_CACHE_ENABLED=false \
+            -e OPENFGA_CHECK_ITERATOR_CACHE_ENABLED=false \
+            "$OPENFGA_IMAGE" run
+      - uses: actions/setup-node@v7
+        with:
+          node-version-file: .node-version
+      # core-api's tests import its workspace dependencies from their dist/
+      - name: Install dependencies
+        run: |
+          npm install -g "pnpm@$(node -p "require('./package.json').devEngines.packageManager.version")"
+          pnpm install --frozen-lockfile
+          pnpm turbo run build --filter='core-api^...'
+      - name: Wait for OpenFGA
+        run: |
+          for _ in {1..30}; do
+            if curl -fsS http://127.0.0.1:8080/healthz; then exit 0; fi
+            sleep 2
+          done
+          docker logs openfga
+          exit 1
+      - name: Real-OpenFGA suite
+        env:
+          OPENFGA_TEST_URL: http://127.0.0.1:8080
+          OPENFGA_TEST_DATABASE_URL: postgres://postgres:postgres@127.0.0.1:5432/postgres
+        run: pnpm --filter core-api test:openfga
+
   # k6 load scripts: options per profile and input validation via `k6 inspect`, no traffic (DEVELOPER.md, Load tests)
   load-scripts:
     name: Load Scripts
@@ -212,7 +281,7 @@ jobs:
   # ==========================================================================
   results:
     name: Analysis Results
-    needs: [tests, charts, load-scripts, workflows, trivy]
+    needs: [tests, authz, charts, load-scripts, workflows, trivy]
     if: always() && (! github.event.pull_request.draft)
     runs-on: ubuntu-slim
     timeout-minutes: 1

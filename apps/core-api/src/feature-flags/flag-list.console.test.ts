@@ -40,7 +40,7 @@ describe('Console flag list GET /api/v1/console/feature-flags (R12, R14–R17)',
   beforeEach(async () => {
     t.idp.reset();
     await Promise.all([t.database.db.delete(featureFlags), t.database.db.delete(principals)]);
-    token = await t.idp.consoleToken(['admin']);
+    ({ token } = await t.signInConsoleAdmin());
   });
 
   it('Should answer the first 20 flags by key with the total, and the remaining 5 at offset=20 (R12, R17)', async () => {
@@ -178,7 +178,7 @@ describe('Console flag list GET /api/v1/console/feature-flags (R12, R14–R17)',
   });
 
   it('Should answer 403 to a console token without admin (R20)', async () => {
-    expect((await list('', await t.idp.consoleToken(['viewer']))).status).toBe(403);
+    expect((await list('', await t.idp.consoleToken(['viewer'], { sub: 'idir-viewer' }))).status).toBe(403);
   });
 
   it('Should describe the numbered page in the OpenAPI document (KTD2)', async () => {

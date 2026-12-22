@@ -60,7 +60,7 @@ describe('POST /api/v1/console/people/search (R18, R20, KTD9)', () => {
   beforeEach(async () => {
     t.idp.reset();
     await t.database.db.delete(principals);
-    token = await t.idp.consoleToken(['admin']);
+    ({ token } = await t.signInConsoleAdmin());
   });
 
   it('Should find a person by partial name and by partial email, case-insensitively', async () => {
@@ -155,7 +155,10 @@ describe('POST /api/v1/console/people/search (R18, R20, KTD9)', () => {
 
   it('Should answer 403 to a console user without the admin role and to a portal user (R20)', async () => {
     await seed({ name: 'Ada Lovelace', portalAt: new Date() });
-    expect((await search({ query: 'ada', audience: 'portal' }, await t.idp.consoleToken(['viewer']))).status).toBe(403);
+    expect(
+      (await search({ query: 'ada', audience: 'portal' }, await t.idp.consoleToken(['viewer'], { sub: 'idir-viewer' })))
+        .status,
+    ).toBe(403);
     expect((await search({ query: 'ada', audience: 'portal' }, await t.idp.portalToken())).status).toBe(403);
   });
 });

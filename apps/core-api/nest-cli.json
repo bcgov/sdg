@@ -5,6 +5,7 @@
   "compilerOptions": {
     "builder": "tsc",
     "tsConfigPath": "tsconfig.build.json",
-    "deleteOutDir": true
+    "deleteOutDir": true,
+    "assets": [{ "include": "../authz/*.{mod,fga}", "outDir": "dist/authz" }]
   }
 }

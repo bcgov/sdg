@@ -36,7 +36,7 @@ async function adminName(page: Page): Promise<string> {
 test('creates a console flag, overrides it for a person found by search, then deletes it', async ({ page }) => {
   const key = `e2e_${Date.now()}`;
   const name = await adminName(page);
-  await page.goto('/feature-flags');
+  await page.goto('/settings/feature-flags');
   await expect(page.getByRole('banner').getByRole('heading', { level: 1, name: 'Feature flags' })).toBeVisible();
 
   await page.getByRole('button', { name: 'Create feature flag' }).click();
@@ -52,12 +52,12 @@ test('creates a console flag, overrides it for a person found by search, then de
   // The list pages through the server: search for the new key, then open its row.
   const flags = page.getByRole('grid', { name: 'Feature flags' });
   await page.getByRole('searchbox', { name: 'Search' }).fill(key);
-  await expect(page).toHaveURL(new RegExp(`/feature-flags\\?q=${key}$`));
+  await expect(page).toHaveURL(new RegExp(`/settings/feature-flags\\?q=${key}$`));
   await flags
     .getByRole('row')
     .filter({ has: page.getByRole('rowheader', { name: key, exact: true }) })
     .click();
-  await expect(page).toHaveURL(new RegExp(`/feature-flags/${key}\\?q=${key}$`));
+  await expect(page).toHaveURL(new RegExp(`/settings/feature-flags/${key}\\?q=${key}$`));
   await page.getByRole('tab', { name: /^Overrides/ }).click();
   await search(page, name.slice(0, Math.max(2, Math.min(name.length, 5))));
   await overrideDialog(page)
@@ -92,12 +92,12 @@ test('creates a console flag, overrides it for a person found by search, then de
     .getByRole('button', { name: 'Delete' })
     .click();
   // Back to the search it was opened from, which now finds nothing.
-  await expect(page).toHaveURL(new RegExp(`/feature-flags\\?q=${key}&deleted=${key}$`));
+  await expect(page).toHaveURL(new RegExp(`/settings/feature-flags\\?q=${key}&deleted=${key}$`));
   await expect(updates(page)).toHaveText(`Deleted ${key}.`);
   await expect(flags.getByRole('rowheader', { name: key, exact: true })).toHaveCount(0);
 
   // History outlives the flag (AE7): newest first, the delete, the override and the create.
-  await page.goto(`/feature-flags/${key}`);
+  await page.goto(`/settings/feature-flags/${key}`);
   await expect(page.getByRole('main')).toContainText('This flag was deleted.');
   const history = page
     .getByRole('grid', { name: `Changes to ${key}, newest first` })

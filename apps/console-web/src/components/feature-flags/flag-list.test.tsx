@@ -43,13 +43,13 @@ describe('the feature flag list on the DataTable (R15–R18)', () => {
         }),
       ],
     });
-    renderAt('/feature-flags');
+    renderAt('/settings/feature-flags');
     const rows = await bodyRows();
     expect(rows.map((row) => row.textContent)).toEqual([
       'hello_worldPortalOn50%1 on, 1 off',
       'new_searchConsoleOff0%1 on, 0 off',
     ]);
-    expect(rows[0]).toHaveAttribute('data-href', '/feature-flags/hello_world');
+    expect(rows[0]).toHaveAttribute('data-href', '/settings/feature-flags/hello_world');
     // Two flags fit on one page: no count, rows per page or pager.
     expect(screen.queryByRole('navigation', { name: 'Pagination' })).toBeNull();
     expect(listCalls(api)).toEqual(['?limit=20&offset=0&sort=key&order=asc']);
@@ -58,14 +58,14 @@ describe('the feature flag list on the DataTable (R15–R18)', () => {
 
   it('Should show the first page of matches with q=check and no page, and Back returns to page 3 (AE1)', async () => {
     const api = fakeFeatureFlagsApi({ flags: [...numbered('flag', 60), ...numbered('check', 3)] });
-    const { router } = renderAt('/feature-flags?page=3');
+    const { router } = renderAt('/settings/feature-flags?page=3');
     expect((await keys())[0]).toBe('flag_38');
     await userEvent.type(searchBox(), 'check');
 
     await waitFor(() => expect(router.state.location.search).toEqual({ q: 'check' }));
     await waitFor(async () => expect(await keys()).toEqual(['check_01', 'check_02', 'check_03']));
     expect(listCalls(api).at(-1)).toBe('?limit=20&offset=0&q=check&sort=key&order=asc');
-    expect(router.state.location.href).toBe('/feature-flags?q=check');
+    expect(router.state.location.href).toBe('/settings/feature-flags?q=check');
 
     router.history.back();
     await waitFor(() => expect(router.state.location.search).toEqual({ page: '3' }));
@@ -74,7 +74,7 @@ describe('the feature flag list on the DataTable (R15–R18)', () => {
 
     // The URL shows the same view in another tab.
     cleanup();
-    renderAt('/feature-flags?q=check');
+    renderAt('/settings/feature-flags?q=check');
     expect(await keys()).toEqual(['check_01', 'check_02', 'check_03']);
   }, 15000);
 
@@ -86,7 +86,7 @@ describe('the feature flag list on the DataTable (R15–R18)', () => {
         flag('both_one', { audience: 'both' }),
       ],
     });
-    const { router } = renderAt('/feature-flags');
+    const { router } = renderAt('/settings/feature-flags');
     expect(await keys()).toHaveLength(3);
     await userEvent.click(screen.getByRole('button', { name: /Audience/ }));
     await userEvent.click(screen.getByRole('option', { name: 'Portal' }));
@@ -104,7 +104,7 @@ describe('the feature flag list on the DataTable (R15–R18)', () => {
         flag('charlie', { overrides: [forcedOn('Cy')] }),
       ],
     });
-    renderAt('/feature-flags');
+    renderAt('/settings/feature-flags');
     expect(await keys()).toEqual(['alpha', 'bravo', 'charlie']);
     const header = screen.getByRole('columnheader', { name: /Overrides/ });
     await userEvent.click(header);
@@ -116,7 +116,7 @@ describe('the feature flag list on the DataTable (R15–R18)', () => {
 
   it('Should say no flags match a search, and clearing it restores the unfiltered first page (AE4)', async () => {
     const api = fakeFeatureFlagsApi({ flags: numbered('flag', 25) });
-    const { router } = renderAt('/feature-flags?q=nothing&page=2');
+    const { router } = renderAt('/settings/feature-flags?q=nothing&page=2');
     expect(await inGrid('No feature flags match the search or filters.')).toBeInTheDocument();
     await userEvent.click(screen.getByRole('button', { name: 'Clear search' }));
 
@@ -127,35 +127,35 @@ describe('the feature flag list on the DataTable (R15–R18)', () => {
 
   it('Should open a flag with Enter on its row, carrying the list params (AE6, R18)', async () => {
     fakeFeatureFlagsApi({ flags: numbered('flag', 25) });
-    const { router } = renderAt('/feature-flags?enabled=false&page=2');
+    const { router } = renderAt('/settings/feature-flags?enabled=false&page=2');
     const [first] = await bodyRows();
-    expect(first).toHaveAttribute('data-href', '/feature-flags/flag_21?enabled=false&page=2');
+    expect(first).toHaveAttribute('data-href', '/settings/feature-flags/flag_21?enabled=false&page=2');
     first!.focus();
     await userEvent.keyboard('{Enter}');
 
     expect(await screen.findByRole('heading', { level: 2, name: 'flag_21' })).toBeInTheDocument();
-    expect(router.state.location.pathname).toBe('/feature-flags/flag_21');
+    expect(router.state.location.pathname).toBe('/settings/feature-flags/flag_21');
     expect(router.state.location.search).toEqual({ enabled: 'false', page: '2' });
   });
 
   it('Should keep ?page=3&enabled=false&q=2024 as plain strings through the router (KTD8)', async () => {
     const api = fakeFeatureFlagsApi({ flags: numbered('flag_2024', 50) });
-    const { router } = renderAt('/feature-flags?page=3&enabled=false&q=2024');
+    const { router } = renderAt('/settings/feature-flags?page=3&enabled=false&q=2024');
     expect(await keys()).toHaveLength(10);
     expect(router.state.location.search).toEqual({ page: '3', enabled: 'false', q: '2024' });
-    expect(router.state.location.href).toBe('/feature-flags?page=3&enabled=false&q=2024');
+    expect(router.state.location.href).toBe('/settings/feature-flags?page=3&enabled=false&q=2024');
     expect(listCalls(api)).toEqual(['?limit=20&offset=40&q=2024&enabled=false&sort=key&order=asc']);
   });
 
   it('Should return to page 2 of the enabled=false view with the confirmation after a delete (R18, KTD10)', async () => {
     const api = fakeFeatureFlagsApi({ flags: numbered('flag', 25) });
-    const { router } = renderAt('/feature-flags?enabled=false&page=2');
+    const { router } = renderAt('/settings/feature-flags?enabled=false&page=2');
     await userEvent.click((await bodyRows())[0]!);
     await userEvent.click(await screen.findByRole('button', { name: 'Delete flag_21' }));
     const dialog = await screen.findByRole('alertdialog', { name: 'Delete flag_21?' });
     await userEvent.click(within(dialog).getByRole('button', { name: 'Delete' }));
 
-    await waitFor(() => expect(router.state.location.pathname).toBe('/feature-flags'));
+    await waitFor(() => expect(router.state.location.pathname).toBe('/settings/feature-flags'));
     expect(router.state.location.search).toEqual({ enabled: 'false', page: '2', deleted: 'flag_21' });
     expect(screen.getByRole('status', { name: 'Feature flag updates' })).toHaveTextContent('Deleted flag_21.');
     expect(screen.queryByRole('rowheader', { name: 'flag_21' })).toBeNull();
@@ -165,12 +165,12 @@ describe('the feature flag list on the DataTable (R15–R18)', () => {
 
   it('Should replace ?pageSize=7 with the default, and a clamped page with the page the server used (R14)', async () => {
     fakeFeatureFlagsApi({ flags: numbered('flag', 25) });
-    const first = renderAt('/feature-flags?pageSize=7');
+    const first = renderAt('/settings/feature-flags?pageSize=7');
     await waitFor(() => expect(first.router.state.location.search).toEqual({}));
     expect(first.router.history.length).toBe(1);
 
     cleanup();
-    const second = renderAt('/feature-flags?page=9');
+    const second = renderAt('/settings/feature-flags?page=9');
     await waitFor(() => expect(second.router.state.location.search).toEqual({ page: '2' }));
     expect(second.router.history.length).toBe(1);
     expect(await keys()).toHaveLength(5);
@@ -180,7 +180,7 @@ describe('the feature flag list on the DataTable (R15–R18)', () => {
   it('Should show the blocked wording with no retry when the edge refuses a search with a bare 403 (KTD12)', async () => {
     const api = fakeFeatureFlagsApi({ flags: numbered('flag', 3) });
     api.refuseNext('GET', LIST, () => new Response('Forbidden', { status: 403 }));
-    renderAt("/feature-flags?q=o'brien");
+    renderAt("/settings/feature-flags?q=o'brien");
     expect(await inGrid(/The search was blocked/)).toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'Clear search' })).toBeInTheDocument();
     expect(screen.queryByRole('button', { name: 'Try again' })).toBeNull();
@@ -190,7 +190,7 @@ describe('the feature flag list on the DataTable (R15–R18)', () => {
   it('Should offer a retry when the list cannot be loaded (503)', async () => {
     const api = fakeFeatureFlagsApi({ flags: [flag('hello_world')] });
     api.refuseNext('GET', LIST, () => new Response(null, { status: 503 }));
-    renderAt('/feature-flags');
+    renderAt('/settings/feature-flags');
     expect(await inGrid("The feature flags couldn't be loaded. Try again in a moment.")).toBeInTheDocument();
     await userEvent.click(screen.getByRole('button', { name: 'Try again' }));
     expect(await keys()).toEqual(['hello_world']);
@@ -198,13 +198,13 @@ describe('the feature flag list on the DataTable (R15–R18)', () => {
 
   it('Should say none exist yet in a fresh environment', async () => {
     fakeFeatureFlagsApi();
-    renderAt('/feature-flags');
+    renderAt('/settings/feature-flags');
     expect(await inGrid('No feature flags exist yet.')).toBeInTheDocument();
   });
 
   it('Should refresh the current page after creating a flag from the dialog, which starts at 0%', async () => {
     const api = fakeFeatureFlagsApi({ flags: numbered('flag', 25) });
-    renderAt('/feature-flags?page=2');
+    renderAt('/settings/feature-flags?page=2');
     expect(await keys()).toHaveLength(5);
     await userEvent.click(screen.getByRole('button', { name: 'Create feature flag' }));
     const dialog = within(await screen.findByRole('dialog', { name: 'Create a feature flag' }));

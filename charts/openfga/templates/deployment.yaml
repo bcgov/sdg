@@ -1,0 +1,134 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: {{ include "common.fullname" . }}
+  labels:
+    {{- include "common.labels" (dict "context" . "component" "authz") | nindent 4 }}
+spec:
+  replicas: {{ .Values.replicaCount }}
+  {{- with .Values.strategy }}
+  strategy:
+    {{- toYaml . | nindent 4 }}
+  {{- end }}
+  selector:
+    matchLabels:
+      {{- include "common.selectorLabels" . | nindent 6 }}
+  template:
+    metadata:
+      labels:
+        {{- include "common.labels" (dict "context" . "component" "authz") | nindent 8 }}
+      annotations:
+        checksum/config: {{ include (print $.Template.BasePath "/configmap.yaml") . | sha256sum }}
+        {{- with include "common.scrapeAnnotations" (dict "context" . "port" 2112) }}
+        {{- . | nindent 8 }}
+        {{- end }}
+        {{- include "openfga.vaultAnnotations" . | nindent 8 }}
+    spec:
+      # The Vault role trusts this service account. No container gets its token: only the Vault agent mounts the
+      # projected vault-token volume (openfga.vaultAnnotations).
+      serviceAccountName: {{ .Values.vault.serviceAccountName | required "vault.serviceAccountName is required" }}
+      automountServiceAccountToken: false
+      securityContext:
+        {{- include "common.podSecurityContext" . | nindent 8 }}
+      initContainers:
+        # OpenFGA's tables are unqualified: the openfga login's default search_path ("$user", public) puts them in the
+        # openfga schema, which PGO doesn't create and this step does (KTD2). A non-zero exit keeps OpenFGA from starting.
+        - name: schema
+          image: {{ include "common.image" (dict "image" .Values.schema.image "context" $) }}
+          imagePullPolicy: {{ .Values.schema.image.pullPolicy }}
+          command:
+            - node
+            - -e
+            - >-
+              const { Client } = require('pg');
+              const client = new Client({ connectionString: process.env.DATABASE_URL });
+              client.connect()
+              .then(() => client.query('CREATE SCHEMA IF NOT EXISTS openfga'))
+              .then(() => client.end())
+              .catch((error) => { console.error('Creating the openfga schema failed:', error.message); process.exit(1); });
+          env:
+            {{- include "common.databaseUrlEnv" . | nindent 12 }}
+          securityContext:
+            {{- include "common.containerSecurityContext" . | nindent 12 }}
+          resources:
+            {{- toYaml .Values.schema.resources | nindent 12 }}
+          volumeMounts:
+            {{- include "common.postgresCaMount" . | nindent 12 }}
+        # Applies OpenFGA's own migrations to the openfga schema; idempotent, so every rollout may run it.
+        - name: migrate
+          image: {{ include "openfga.image" . }}
+          imagePullPolicy: {{ .Values.image.pullPolicy }}
+          args: [migrate]
+          envFrom:
+            - configMapRef:
+                name: {{ include "common.fullname" . }}
+          env:
+            {{- include "openfga.datastoreEnv" . | nindent 12 }}
+          securityContext:
+            {{- include "common.containerSecurityContext" . | nindent 12 }}
+          resources:
+            {{- toYaml .Values.migrator.resources | nindent 12 }}
+          volumeMounts:
+            {{- include "common.postgresCaMount" . | nindent 12 }}
+      containers:
+        # Reads /etc/openfga/config.yaml (the preshared keys, rendered by the Vault agent) and OPENFGA_* env.
+        - name: openfga
+          image: {{ include "openfga.image" . }}
+          imagePullPolicy: {{ .Values.image.pullPolicy }}
+          args: [run]
+          envFrom:
+            - configMapRef:
+                name: {{ include "common.fullname" . }}
+          env:
+            {{- include "openfga.datastoreEnv" . | nindent 12 }}
+          ports:
+            - name: http
+              containerPort: 8080
+              protocol: TCP
+            - name: metrics
+              containerPort: 2112
+              protocol: TCP
+          # /healthz needs no key and answers only once the datastore is ready.
+          startupProbe:
+            httpGet:
+              path: /healthz
+              port: http
+            periodSeconds: 5
+            failureThreshold: 24
+          # The process only: a Postgres outage takes it out of the Service (readiness), not restarts it.
+          livenessProbe:
+            tcpSocket:
+              port: http
+            periodSeconds: 20
+          readinessProbe:
+            httpGet:
+              path: /healthz
+              port: http
+            periodSeconds: 10
+          securityContext:
+            {{- include "common.containerSecurityContext" . | nindent 12 }}
+          resources:
+            {{- toYaml .Values.resources | nindent 12 }}
+          volumeMounts:
+            {{- include "common.postgresCaMount" . | nindent 12 }}
+      volumes:
+        {{- include "common.postgresCaVolume" . | nindent 8 }}
+        # The Vault agent's service account token (audience: the API server's default, as an automounted token has).
+        - name: vault-token
+          projected:
+            sources:
+              - serviceAccountToken:
+                  path: token
+                  expirationSeconds: 600
+      {{- with .Values.nodeSelector }}
+      nodeSelector:
+        {{- toYaml . | nindent 8 }}
+      {{- end }}
+      {{- with .Values.tolerations }}
+      tolerations:
+        {{- toYaml . | nindent 8 }}
+      {{- end }}
+      {{- with .Values.affinity }}
+      affinity:
+        {{- toYaml . | nindent 8 }}
+      {{- end }}

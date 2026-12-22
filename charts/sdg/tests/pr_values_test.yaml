@@ -21,6 +21,10 @@ set:
   console-api.vault.role: abc123-nonprod
   console-api.vault.secretPath: abc123-nonprod/console-api
   console-api.vault.serviceAccountName: abc123-vault
+  openfga.vault.role: abc123-nonprod
+  openfga.vault.serviceAccountName: abc123-vault
+  core-api.vault.role: abc123-nonprod
+  core-api.vault.serviceAccountName: abc123-vault
 tests:
   - it: runs Postgres without pgBackRest on a 256Mi volume
     template: charts/postgres/templates/postgrescluster.yaml
@@ -156,3 +160,15 @@ tests:
           path: spec.strategy
           value:
             type: Recreate
+
+  - it: runs openfga at its PR-level default requests and recreates it on rollout
+    template: charts/openfga/templates/deployment.yaml
+    asserts:
+      - equal:
+          path: spec.strategy.type
+          value: Recreate
+      - equal:
+          path: spec.template.spec.containers[0].resources.requests
+          value:
+            cpu: 20m
+            memory: 64Mi

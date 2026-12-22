@@ -37,8 +37,8 @@ const cursorOf = (id: number | null | undefined) => (id === null || id === undef
  * on the flag's page (R19, R20, KTD10).
  */
 export function HistoryTable({ flagKey, hideCaption = false }: Readonly<{ flagKey: string; hideCaption?: boolean }>) {
-  const search = useSearch({ from: '/_app/feature-flags/$key' });
-  const navigate = useNavigate({ from: '/feature-flags/$key' });
+  const search = useSearch({ from: '/_app/settings/feature-flags/$key' });
+  const navigate = useNavigate({ from: '/settings/feature-flags/$key' });
   const query = useMemo(
     () => historyQuery(flagKey, readTableState(search, HISTORY_CONFIG, HISTORY_PREFIX).state),
     [flagKey, search],

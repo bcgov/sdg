@@ -49,5 +49,6 @@ Teams work in parallel, so two pull requests can pick the same number. If anothe
 | ADR                                            | Title                                                                       | Status   | Product team |
 | ---------------------------------------------- | --------------------------------------------------------------------------- | -------- | ------------ |
 | [0001](0001-self-hosted-lgtm-observability.md) | Self-hosted Grafana LGTM stack, with Prometheus, for the portal's telemetry | Proposed | SDG portal   |
+| [0002](0002-openfga-authorization.md)          | OpenFGA as the authority for SDG's roles                                    | Proposed | SDG portal   |
 
 Add a row for each new ADR. Keep the table sorted by number.

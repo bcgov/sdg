@@ -12,7 +12,7 @@ describe('shortcuts while a design-system dialog or menu is open', () => {
   it('does not open the palette or toggle the sidebar over the Remove dialog', async () => {
     const user = userEvent.setup();
     const { sidebar } = await renderShell(
-      '/service-clients',
+      '/settings/service-accounts',
       fakeConsoleApi({ clients: [serviceClient('billing-1')] }),
     );
     await user.click(await screen.findByRole('button', { name: 'Remove billing-1' }));

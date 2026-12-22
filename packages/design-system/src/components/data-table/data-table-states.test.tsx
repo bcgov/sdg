@@ -75,6 +75,13 @@ describe('DataTable states (R11)', () => {
     expect(pager()).toBeNull();
   });
 
+  it('Should keep the toolbar above an empty table when keepToolbarWhenEmpty is set, with no pager', () => {
+    renderTable({ rows: [], paging: { mode: 'numbered', total: 0 }, keepToolbarWhenEmpty: true });
+    expect(within(grid()).getByText(messages.empty)).toBeDefined();
+    expect(screen.getByRole('searchbox', { name: 'Search' })).toBeDefined();
+    expect(pager()).toBeNull();
+  });
+
   it('Should show the no-matches message with the search and filters to undo it (AE4)', async () => {
     const { onSearchChange } = renderTable({
       rows: [],

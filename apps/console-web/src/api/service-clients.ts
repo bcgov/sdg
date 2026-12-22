@@ -1,4 +1,5 @@
-import { ApiError, apiRequest } from './http';
+import { apiRequest } from './http';
+import { expectShape, isObject, isString } from './shapes';
 
 export interface ServiceClient {
   readonly clientId: string;
@@ -36,11 +37,6 @@ export interface NewServiceClient {
 export const SERVICE_CLIENTS_PATH = '/api/v1/console/service-clients';
 export const HISTORY_PAGE_SIZE = 20;
 
-type Fields = Record<string, unknown>;
-
-const isObject = (value: unknown): value is Fields => typeof value === 'object' && value !== null;
-const isString = (value: unknown): value is string => typeof value === 'string';
-
 function isServiceClient(value: unknown): value is ServiceClient {
   return (
     isObject(value) &&
@@ -69,12 +65,6 @@ function isHistoryPage(value: unknown): value is HistoryPage {
   if (!isObject(value) || !Array.isArray(value['events'])) return false;
   const { events, nextBefore } = value;
   return events.every(isEvent) && (nextBefore === null || typeof nextBefore === 'number');
-}
-
-/** The body, if it has the expected shape; otherwise the answer is treated as unexpected. */
-function expectShape<T>(body: unknown, guard: (value: unknown) => value is T): T {
-  if (!guard(body)) throw new ApiError('unexpected', undefined, ['console-api returned an unexpected body']);
-  return body;
 }
 
 const isServiceClientList = (value: unknown): value is ServiceClient[] =>

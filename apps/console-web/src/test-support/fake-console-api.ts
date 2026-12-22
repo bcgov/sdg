@@ -22,8 +22,15 @@ export interface RecordedCall {
 
 type Refusal = { method: string; path: string | RegExp; respond: () => Response | Promise<Response> };
 
-export const nestError = (statusCode: number, message: string | string[], error?: string) =>
-  Response.json({ statusCode, message, ...(error ? { error } : {}) }, { status: statusCode });
+export const nestError = (statusCode: number, message: string | string[], error?: string, reason?: string) =>
+  Response.json(
+    { statusCode, message, ...(error ? { error } : {}), ...(reason ? { reason } : {}) },
+    { status: statusCode },
+  );
+
+/** core-api's 403 to a caller who doesn't hold console admin (KTD10). */
+export const consoleAdminRequired = () =>
+  nestError(403, 'Console admin is required', 'Forbidden', 'console-admin-required');
 
 /** The URL a `fetch` call was made with. */
 function requestUrl(input: RequestInfo | URL): string {

@@ -15,10 +15,10 @@ async function expectUpdate(page: Page, text: string) {
 
 test('adds, disables, re-enables and removes a service account, and records each change', async ({ page }) => {
   const clientId = `e2e-${Date.now()}`;
-  await page.goto('/service-clients');
+  await page.goto('/settings/service-accounts');
   await expect(page.getByRole('banner').getByRole('heading', { level: 1, name: 'Service accounts' })).toBeVisible();
   await expect(
-    page.getByRole('navigation', { name: 'Main' }).getByRole('link', { name: 'Service Accounts' }),
+    page.getByRole('navigation', { name: 'Secondary' }).getByRole('link', { name: 'Settings' }),
   ).toHaveAttribute('aria-current', 'page');
 
   await page.getByRole('textbox', { name: /Client ID/ }).fill(clientId);

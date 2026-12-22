@@ -39,7 +39,7 @@ import {
 import { FeatureFlagsService } from './feature-flags.service.js';
 
 /**
- * Flag management and history for administrators: console-client tokens with the admin client role (R20). Every
+ * Flag management and history for administrators: console users holding console admin in OpenFGA (R20). Every
  * change records the administrator's principal and display name, so they must have signed in through console-api.
  */
 @ApiTags('console')

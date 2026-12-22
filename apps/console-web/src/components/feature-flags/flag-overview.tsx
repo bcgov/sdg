@@ -27,10 +27,10 @@ const RECENT_CHANGES = 3;
 
 /** A link to another of the flag's tabs, keeping the page where it is. */
 function TabLink({ flagKey, tab, children }: Readonly<{ flagKey: string; tab: FlagTab; children: ReactNode }>) {
-  const search = useSearch({ from: '/_app/feature-flags/$key' });
+  const search = useSearch({ from: '/_app/settings/feature-flags/$key' });
   const params = useMemo(() => ({ key: flagKey }), [flagKey]);
   return (
-    <Link to="/feature-flags/$key" params={params} search={withTab(search, tab)} resetScroll={false}>
+    <Link to="/settings/feature-flags/$key" params={params} search={withTab(search, tab)} resetScroll={false}>
       {children}
     </Link>
   );

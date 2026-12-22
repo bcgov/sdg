@@ -7,7 +7,6 @@ import {
   UnauthorizedException,
 } from '@nestjs/common';
 import {
-  clientRoles,
   type AuthError,
   isAuthError,
   isServiceAccount,
@@ -18,7 +17,7 @@ import {
 import { JWT_VERIFIER } from '@repo/auth/nestjs';
 import { describeError } from '@repo/server-core';
 
-import { ADMIN_ROLE, type Caller, type CallerKind, type CallerRequest, type KeycloakClients } from './caller.js';
+import { type Caller, type CallerKind, type CallerRequest, type KeycloakClients } from './caller.js';
 
 /** Injection token for the `KeycloakClients` core-api accepts person tokens from. */
 export const KEYCLOAK_CLIENTS: unique symbol = Symbol('KEYCLOAK_CLIENTS');
@@ -55,11 +54,8 @@ function toCaller(user: AuthUser, token: string, clients: KeycloakClients): Call
   const kind = callerKind(user.claims, clients);
   switch (kind) {
     case 'portal-user':
+    case 'console-user':
       return { kind, user, token };
-    case 'console-user': {
-      const roles = clients.console === undefined ? [] : clientRoles(user.claims, clients.console);
-      return { kind, user, token, isAdmin: roles.includes(ADMIN_ROLE) };
-    }
     case 'service-account': {
       const clientId = stringClaim(user.claims, 'azp') ?? stringClaim(user.claims, 'client_id');
       return clientId === undefined ? undefined : { kind, user, token, clientId };

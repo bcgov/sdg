@@ -11,14 +11,14 @@ afterEach(() => {
 });
 
 describe('signed-out visitors are sent to the sign-in card (R1, KTD4)', () => {
-  it('sends /service-clients to /login with returnTo=/service-clients (AE1)', async () => {
+  it('sends /settings/service-accounts to /login with returnTo=/settings/service-accounts (AE1)', async () => {
     const api = fakeConsoleApi({ signedIn: false });
-    const { router } = renderAt('/service-clients');
+    const { router } = renderAt('/settings/service-accounts');
     await waitFor(() => expect(router.state.location.pathname).toBe('/login'));
-    expect(router.state.location.search).toEqual({ returnTo: '/service-clients' });
+    expect(router.state.location.search).toEqual({ returnTo: '/settings/service-accounts' });
     expect(await screen.findByRole('link', { name: 'Sign in' })).toHaveAttribute(
       'href',
-      '/api/auth/login?returnTo=%2Fservice-clients',
+      '/api/auth/login?returnTo=%2Fsettings%2Fservice-accounts',
     );
     expect(api.calls.filter((call) => call.path.startsWith('/api/v1/'))).toEqual([]);
   });
@@ -52,8 +52,10 @@ describe('signed-out visitors are sent to the sign-in card (R1, KTD4)', () => {
 describe('signed-in pages (R9, R10, R15, KTD5)', () => {
   it.each([
     ['/', 'Dashboard'],
-    ['/service-clients', 'Service accounts'],
-    ['/feature-flags', 'Feature flags'],
+    ['/settings/service-accounts', 'Service accounts'],
+    ['/settings/feature-flags', 'Feature flags'],
+    ['/settings/role-history', 'Role history'],
+    ['/users', 'Users'],
     ['/settings', 'Settings'],
     ['/help', 'Get help'],
   ])('renders %s titled %s, with the title as the only h1', async (path, title) => {
@@ -69,7 +71,7 @@ describe('signed-in pages (R9, R10, R15, KTD5)', () => {
     renderAt('/settings');
     const main = await screen.findByRole('main');
     expect(main).toHaveAttribute('id', 'main-content');
-    expect(within(main).getByText(/no settings/i)).toBeInTheDocument();
+    expect(within(main).getByRole('link', { name: 'Feature Flags' })).toBeInTheDocument();
     expect(screen.getByRole('link', { name: 'Skip to main content' })).toHaveAttribute('href', '#main-content');
   });
 

@@ -29,11 +29,8 @@ describe('Console registry routes /api/v1/console/service-clients (R16, R17, F3)
       t.database.db.delete(serviceClients),
       t.database.db.delete(serviceClientEvents),
     ]);
-    token = await t.idp.consoleToken(['admin']);
-    // The administrator signs in through console-api first, which creates their principal.
-    const login = await t.http().post('/internal/principals/login').set('Authorization', `Bearer ${token}`);
-    if (login.status !== 200) throw new Error(`Console sign-in failed with HTTP ${login.status}`);
-    consolePrincipalId = login.body.principalId;
+    // The administrator signs in through console-api first, which creates their principal, and holds console admin.
+    ({ token, principalId: consolePrincipalId } = await t.signInConsoleAdmin());
   });
 
   it('Should add a client with 201 and record who added it (F3)', async () => {
@@ -135,7 +132,10 @@ describe('Console registry routes /api/v1/console/service-clients (R16, R17, F3)
 
   it('Should answer 403 to a portal user and to a console-client user without the admin role', async () => {
     expect((await auth(t.http().get(BASE), await t.idp.portalToken())).status).toBe(403);
-    expect((await add({ clientId: 'x', displayName: 'X' }, await t.idp.consoleToken(['viewer']))).status).toBe(403);
+    expect(
+      (await add({ clientId: 'x', displayName: 'X' }, await t.idp.consoleToken(['viewer'], { sub: 'idir-viewer' })))
+        .status,
+    ).toBe(403);
     expect((await auth(t.http().get(BASE), await t.idp.serviceAccountToken())).status).toBe(403);
     expect(await t.database.db.$count(serviceClients)).toBe(0);
   });

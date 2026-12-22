@@ -21,7 +21,7 @@ const tableRows = () => screen.queryAllByRole('row', { name: /display|Reports/ }
 describe('add a service account (R16)', () => {
   it('adds the client once core-api registers it and clears the form', async () => {
     const api = fakeConsoleApi();
-    renderAt('/service-clients');
+    renderAt('/settings/service-accounts');
     const { id, name } = await fillAndSubmit('reports-1234', 'Reports team');
     expect(await screen.findByRole('row', { name: /^reports-1234 Reports team Enabled/ })).toBeInTheDocument();
     expect(screen.getByRole('status', { name: 'Registry updates' })).toHaveTextContent('Added reports-1234.');
@@ -34,7 +34,7 @@ describe('add a service account (R16)', () => {
 
   it('shows an inline error for a 409, adds no row and keeps the input', async () => {
     const api = fakeConsoleApi({ clients: [serviceClient('billing-1')] });
-    renderAt('/service-clients');
+    renderAt('/settings/service-accounts');
     await screen.findByRole('row', { name: /^billing-1 / });
     const { id, name } = await fillAndSubmit('billing-1', 'Billing again');
 
@@ -51,7 +51,7 @@ describe('add a service account (R16)', () => {
   it("shows the server's 400 reason next to its field and keeps the input", async () => {
     const api = fakeConsoleApi();
     api.refuseNext('POST', LIST, () => nestError(400, ['clientId: Must be a Keycloak client id'], 'Bad Request'));
-    renderAt('/service-clients');
+    renderAt('/settings/service-accounts');
     const { id } = await fillAndSubmit('bad/id', 'Bad');
     expect(await screen.findByText('Must be a Keycloak client id')).toBeInTheDocument();
     expect(id).toHaveAttribute('aria-invalid', 'true');
@@ -64,7 +64,7 @@ describe('add a service account (R16)', () => {
     const api = fakeConsoleApi();
     const reason = 'The portal and console clients cannot be registered as service accounts';
     api.refuseNext('POST', LIST, () => nestError(400, reason, 'Bad Request'));
-    renderAt('/service-clients');
+    renderAt('/settings/service-accounts');
     await fillAndSubmit('sdg-console', 'Console');
     const alert = await screen.findByRole('alert');
     expect(alert).toHaveTextContent('sdg-console was not added');
@@ -73,7 +73,7 @@ describe('add a service account (R16)', () => {
 
   it('asks for both fields before calling console-api', async () => {
     const api = fakeConsoleApi();
-    renderAt('/service-clients');
+    renderAt('/settings/service-accounts');
     await fillAndSubmit('', '');
     expect(await screen.findByText('Enter a client ID')).toBeInTheDocument();
     expect(screen.getByText('Enter a display name')).toBeInTheDocument();
@@ -83,7 +83,7 @@ describe('add a service account (R16)', () => {
   it('keeps the input and offers a retry on a 503', async () => {
     const api = fakeConsoleApi();
     api.refuseNext('POST', LIST, () => nestError(503, 'Service Unavailable'));
-    renderAt('/service-clients');
+    renderAt('/settings/service-accounts');
     const { id } = await fillAndSubmit('reports-1234', 'Reports');
     const alert = await screen.findByRole('alert');
     expect(alert).toHaveTextContent('The service is temporarily unavailable');

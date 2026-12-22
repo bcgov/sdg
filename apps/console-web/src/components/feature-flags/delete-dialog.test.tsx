@@ -26,7 +26,7 @@ function withOverrides() {
 describe('delete a flag from its page, with confirmation (R17, R19)', () => {
   it('names the key and its override count, and says the history is kept; Cancel deletes nothing', async () => {
     const api = withOverrides();
-    renderAt('/feature-flags/hello_world');
+    renderAt('/settings/feature-flags/hello_world');
     const { remove, dialog } = await openDialog();
     expect(dialog).toHaveTextContent('hello_world and its 2 overrides will be deleted');
     expect(dialog).toHaveTextContent('Its history is kept.');
@@ -39,11 +39,11 @@ describe('delete a flag from its page, with confirmation (R17, R19)', () => {
 
   it('deletes once core-api confirms, then goes back to the list, which says so and has no row for it', async () => {
     const api = withOverrides();
-    const { router } = renderAt('/feature-flags/hello_world');
+    const { router } = renderAt('/settings/feature-flags/hello_world');
     const { dialog } = await openDialog();
     await userEvent.click(within(dialog).getByRole('button', { name: 'Delete' }));
 
-    await waitFor(() => expect(router.state.location.pathname).toBe('/feature-flags'));
+    await waitFor(() => expect(router.state.location.pathname).toBe('/settings/feature-flags'));
     expect(await screen.findByRole('rowheader', { name: 'other_flag' })).toBeInTheDocument();
     expect(screen.queryByRole('rowheader', { name: 'hello_world' })).toBeNull();
     expect(screen.getByRole('status', { name: 'Feature flag updates' })).toHaveTextContent('Deleted hello_world.');
@@ -54,20 +54,20 @@ describe('delete a flag from its page, with confirmation (R17, R19)', () => {
   it('stays on the page and offers a retry when the delete gets a 503', async () => {
     const api = withOverrides();
     api.refuseNext('DELETE', HELLO, () => nestError(503, 'Service Unavailable'));
-    const { router } = renderAt('/feature-flags/hello_world');
+    const { router } = renderAt('/settings/feature-flags/hello_world');
     const { dialog } = await openDialog();
     await userEvent.click(within(dialog).getByRole('button', { name: 'Delete' }));
 
     const alert = await screen.findByRole('alert');
     expect(alert).toHaveTextContent('Nothing was changed for hello_world');
-    expect(router.state.location.pathname).toBe('/feature-flags/hello_world');
+    expect(router.state.location.pathname).toBe('/settings/feature-flags/hello_world');
     await userEvent.click(within(alert).getByRole('button', { name: 'Try again' }));
-    await waitFor(() => expect(router.state.location.pathname).toBe('/feature-flags'));
+    await waitFor(() => expect(router.state.location.pathname).toBe('/settings/feature-flags'));
   });
 
   it('says another administrator already removed it (404) and shows its deleted view', async () => {
     const api = withOverrides();
-    renderAt('/feature-flags/hello_world');
+    renderAt('/settings/feature-flags/hello_world');
     const { dialog } = await openDialog();
     api.flags = api.flags.filter(({ key }) => key !== 'hello_world');
     await userEvent.click(within(dialog).getByRole('button', { name: 'Delete' }));
@@ -80,7 +80,7 @@ describe('delete a flag from its page, with confirmation (R17, R19)', () => {
 
   it('omits override count when there are none and closes on Escape without deleting (line 36)', async () => {
     const api = fakeFeatureFlagsApi({ flags: [flag('hello_world')] });
-    renderAt('/feature-flags/hello_world');
+    renderAt('/settings/feature-flags/hello_world');
     const { dialog } = await openDialog();
     expect(dialog).toHaveTextContent('hello_world will be deleted');
 

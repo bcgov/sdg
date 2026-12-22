@@ -83,6 +83,7 @@ jobs:
       # Optional override; see scripts/deploy-values.sh
       VAULT_SECRET_PATH: ${{ vars.VAULT_SECRET_PATH }}
       CONSOLE_VAULT_SECRET_PATH: ${{ vars.CONSOLE_VAULT_SECRET_PATH }}
+      OPENFGA_VAULT_SECRET_PATH: ${{ vars.OPENFGA_VAULT_SECRET_PATH }}
       # Optional: "true" reports to the observability stack (doc 20; scripts/deploy-values.sh)
       OBSERVABILITY: ${{ vars.OBSERVABILITY }}
       # Optional: "true" serves the portal's maintenance placeholder and a 503 for portal and gateway /api (SDG-785;
@@ -207,7 +208,7 @@ jobs:
             fi
 
             # file:// dependencies: leaf charts before the umbrella, which packages them
-            for chart in portal-web portal-api console-web console-api gateway-api core-api shared-ui edge postgres sdg; do
+            for chart in portal-web portal-api console-web console-api gateway-api core-api openfga shared-ui edge postgres sdg; do
               helm dependency build "charts/${chart}" > /dev/null
             done
 

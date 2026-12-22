@@ -1,0 +1,39 @@
+import { ApiError } from './http';
+
+// Shape checks for console-api's answers: a body that doesn't match is treated as unexpected, never trusted.
+
+export type Fields = Record<string, unknown>;
+
+export const isObject = (value: unknown): value is Fields => typeof value === 'object' && value !== null;
+export const isString = (value: unknown): value is string => typeof value === 'string';
+export const isNullableString = (value: unknown): value is string | null => value === null || isString(value);
+export const isCount = (value: unknown): value is number => Number.isInteger(value);
+export const isCursor = (value: unknown): value is number | null => value === null || isCount(value);
+export const oneOf = (values: readonly unknown[], value: unknown) => values.includes(value);
+
+/** A numbered page (`{ items, total, limit, offset }`) whose items all pass `isItem`. */
+export function isNumberedPage(value: unknown, isItem: (item: unknown) => boolean): boolean {
+  if (!isObject(value) || !Array.isArray(value['items'])) return false;
+  const { items, total, limit, offset } = value;
+  return items.every(isItem) && isCount(total) && isCount(limit) && isCount(offset);
+}
+
+/** A cursor page (`{ items, older, newer }`) whose items all pass `isItem`. */
+export function isCursorPage(value: unknown, isItem: (item: unknown) => boolean): boolean {
+  if (!isObject(value) || !Array.isArray(value['items'])) return false;
+  return value['items'].every(isItem) && isCursor(value['older']) && isCursor(value['newer']);
+}
+
+/** The body, if it has the expected shape; otherwise the answer is treated as unexpected. */
+export function expectShape<T>(body: unknown, guard: (value: unknown) => value is T): T {
+  if (!guard(body)) throw new ApiError('unexpected', undefined, ['console-api returned an unexpected body']);
+  return body;
+}
+
+/** The query string of the fields that are set, in the order given. */
+export function queryString(fields: Readonly<Record<string, string | number | undefined>>): string {
+  const entries = Object.entries(fields).flatMap(([name, value]) =>
+    value === undefined ? [] : [[name, String(value)]],
+  );
+  return new URLSearchParams(entries).toString();
+}

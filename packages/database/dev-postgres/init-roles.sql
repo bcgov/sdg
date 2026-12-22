@@ -5,6 +5,8 @@
 CREATE ROLE core LOGIN PASSWORD 'core';
 CREATE ROLE portal LOGIN PASSWORD 'portal';
 CREATE ROLE console LOGIN PASSWORD 'console';
+-- OpenFGA's login: it owns only its own database (end of this file) and gets nothing here.
+CREATE ROLE openfga LOGIN PASSWORD 'openfga';
 
 -- As PGO grants a user its databases. drizzle's migrator needs CREATE: it runs CREATE SCHEMA IF NOT EXISTS for its
 -- journal's schema, which Postgres checks against the database even when the schema exists.
@@ -22,3 +24,10 @@ GRANT USAGE ON SCHEMA cron TO portal, console;
 
 -- pg_cron logs every run in cron.job_run_details; keep a week of every login's runs. Scheduled as the superuser.
 SELECT cron.schedule('purge-cron-run-details', '0 3 * * *', $$DELETE FROM cron.job_run_details WHERE end_time < now() - interval '7 days'$$);
+
+-- OpenFGA keeps its data in its own database, as charts/postgres's openfga user does, in a schema named after its login
+-- so the default search_path puts OpenFGA's unqualified tables there (the openfga chart creates it before migrating).
+-- Last in the file: psql's \connect moves the rest of the script to that database.
+CREATE DATABASE openfga OWNER openfga;
+\connect openfga
+CREATE SCHEMA openfga AUTHORIZATION openfga;

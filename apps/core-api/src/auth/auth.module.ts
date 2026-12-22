@@ -4,9 +4,11 @@ import { createJwtVerifier, type AuthFetch, type JwtVerifier } from '@repo/auth'
 import { JWT_VERIFIER } from '@repo/auth/nestjs';
 
 import type { Env } from '../config/env.js';
+import { PrincipalsModule } from '../principals/principals.module.js';
 import { ConsoleGuard, InternalGuard, OptionalSharedGuard, PortalGuard, SharedGuard } from './audience.guards.js';
 import type { KeycloakClients } from './caller.js';
 import { acceptedClaims, KEYCLOAK_CLIENTS, PrincipalResolver } from './principal.resolver.js';
+import { RoleAccess } from './role-access.js';
 import { UserinfoClient } from './userinfo.client.js';
 
 /** Injection token for the fetch used to reach Keycloak (discovery, JWKS, userinfo). Tests point it at a fake IdP. */
@@ -16,11 +18,13 @@ const issuerUrl = (config: ConfigService<Env, true>): string => config.get('KEYC
 
 /**
  * Token verification and classification: one JWKS-backed verifier for the realm, accepting the portal client,
- * the console client and service-account tokens; the resolver, the audience guards and the userinfo client. Global, so
- * every feature module's controllers can use the guards.
+ * the console client and service-account tokens; the resolver, the role check against OpenFGA (`RoleAccess`, through
+ * the global `AuthzModule`), the audience guards and the userinfo client. Global, so every feature module's
+ * controllers can use the guards.
  */
 @Global()
 @Module({
+  imports: [PrincipalsModule],
   providers: [
     { provide: AUTH_FETCH, useValue: ((url, init) => fetch(url, init)) satisfies AuthFetch },
     {
@@ -44,6 +48,7 @@ const issuerUrl = (config: ConfigService<Env, true>): string => config.get('KEYC
         new UserinfoClient(issuerUrl(config), fetchImpl),
     },
     PrincipalResolver,
+    RoleAccess,
     PortalGuard,
     ConsoleGuard,
     SharedGuard,
@@ -53,6 +58,7 @@ const issuerUrl = (config: ConfigService<Env, true>): string => config.get('KEYC
   exports: [
     KEYCLOAK_CLIENTS,
     PrincipalResolver,
+    RoleAccess,
     UserinfoClient,
     PortalGuard,
     ConsoleGuard,

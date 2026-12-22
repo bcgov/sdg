@@ -88,14 +88,14 @@ function useDeletion(key: string, { reset, fail }: FlagFeedback) {
   const [isAskingDelete, setIsAskingDelete] = useState(false);
   const { mutate, isPending } = useDeleteFlag();
   const navigate = useNavigate();
-  const search = useSearch({ from: '/_app/feature-flags/$key' });
+  const search = useSearch({ from: '/_app/settings/feature-flags/$key' });
   const confirmDelete = useCallback(() => {
     const attempt = () => {
       reset();
       mutate(key, {
         onSuccess: () => {
           setIsAskingDelete(false);
-          void navigate({ to: '/feature-flags', search: { ...listParams(search), deleted: key } });
+          void navigate({ to: '/settings/feature-flags', search: { ...listParams(search), deleted: key } });
         },
         onError: (error) => {
           setIsAskingDelete(false);

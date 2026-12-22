@@ -2,6 +2,8 @@ import { Module } from '@nestjs/common';
 import { HealthModule, LoggingModule } from '@repo/server-core/nestjs';
 
 import { AuthModule } from './auth/auth.module.js';
+import { AuthzConsoleModule } from './authz/authz-console.module.js';
+import { AuthzModule } from './authz/authz.module.js';
 import { AppConfigModule } from './config/config.module.js';
 import { DatabaseModule } from './database/database.module.js';
 import { FeatureFlagsModule } from './feature-flags/feature-flags.module.js';
@@ -18,11 +20,13 @@ export const UNPREFIXED_ROUTES: readonly string[] = ['internal/{*path}'];
     AppConfigModule,
     LoggingModule,
     DatabaseModule,
+    AuthzModule,
     AuthModule,
     PrincipalsModule,
     ProfileModule,
     RegistryModule,
     FeatureFlagsModule,
+    AuthzConsoleModule,
     HealthModule.forRootAsync(readiness),
   ],
 })

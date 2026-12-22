@@ -59,7 +59,7 @@ test.describe('console-web Feature Flags pages', () => {
     page,
   }) => {
     const requests = await mockFeatureFlagsAdmin(page, [helloWorld()]);
-    await page.goto('/feature-flags');
+    await page.goto('/settings/feature-flags');
     await expect(page.getByRole('banner').getByRole('heading', { level: 1 })).toHaveText('Feature flags');
     const table = page.getByRole('grid', { name: 'Feature flags' });
     await expect(table.getByRole('row').filter({ has: page.getByRole('rowheader') })).toHaveText([
@@ -87,10 +87,10 @@ test.describe('console-web Feature Flags pages', () => {
     page,
   }) => {
     const requests = await mockFeatureFlagsAdmin(page, [helloWorld()]);
-    await page.goto('/feature-flags');
+    await page.goto('/settings/feature-flags');
     // The whole row is the link: a press on its middle, away from the key, opens the flag.
     await page.getByRole('row').filter({ hasText: 'hello_world' }).click();
-    await expect(page).toHaveURL(/\/feature-flags\/hello_world$/);
+    await expect(page).toHaveURL(/\/settings\/feature-flags\/hello_world$/);
     await expect(page.getByRole('heading', { level: 2, name: 'hello_world' })).toBeVisible();
 
     await page.getByRole('button', { name: 'Edit settings' }).click();
@@ -138,7 +138,7 @@ test.describe('console-web Feature Flags pages', () => {
         },
       ],
     );
-    await page.goto('/feature-flags/old_flag');
+    await page.goto('/settings/feature-flags/old_flag');
     await expect(page.getByRole('main')).toContainText('This flag was deleted.');
     const history = page
       .getByRole('grid', { name: 'Changes to old_flag, newest first' })
@@ -184,7 +184,7 @@ test.describe('console-web feature flag tables', () => {
     page,
   }) => {
     await mockFeatureFlagsAdmin(page, manyFlags());
-    await page.goto('/feature-flags');
+    await page.goto('/settings/feature-flags');
     const table = page.getByRole('grid', { name: 'Feature flags' });
     const pager = page.getByRole('navigation', { name: 'Pagination' });
     const keys = table.getByRole('rowheader');
@@ -192,19 +192,19 @@ test.describe('console-web feature flag tables', () => {
     await expect(pager.getByText('Page 1 of 2')).toBeVisible();
 
     await pager.getByRole('button', { name: 'Next' }).click();
-    await expect(page).toHaveURL(/\/feature-flags\?page=2$/);
+    await expect(page).toHaveURL(/\/settings\/feature-flags\?page=2$/);
     await expect(pager.getByText('Showing 21–26 of 26')).toBeVisible();
 
     await page.getByRole('searchbox', { name: 'Search' }).fill('check');
-    await expect(page).toHaveURL(/\/feature-flags\?q=check$/);
+    await expect(page).toHaveURL(/\/settings\/feature-flags\?q=check$/);
     await expect(keys).toHaveText(['check_one']);
     await page.getByRole('button', { name: 'Clear search' }).click();
-    await expect(page).toHaveURL(/\/feature-flags$/);
+    await expect(page).toHaveURL(/\/settings\/feature-flags$/);
 
     await page.getByRole('button', { name: /Audience/ }).click();
     await expectNoInlineStyles(page);
     await page.getByRole('option', { name: 'Console' }).click();
-    await expect(page).toHaveURL(/\/feature-flags\?audience=console$/);
+    await expect(page).toHaveURL(/\/settings\/feature-flags\?audience=console$/);
     await expect(keys).toHaveText(CONSOLE_KEYS);
 
     await table.getByRole('columnheader', { name: /Overrides/ }).click();
@@ -214,7 +214,7 @@ test.describe('console-web feature flag tables', () => {
 
     await table.getByRole('row').filter({ hasText: 'flag_07' }).focus();
     await page.keyboard.press('Enter');
-    await expect(page).toHaveURL(/\/feature-flags\/flag_07\?audience=console&sort=overridesOn&order=desc$/);
+    await expect(page).toHaveURL(/\/settings\/feature-flags\/flag_07\?audience=console&sort=overridesOn&order=desc$/);
     await expect(page.getByRole('heading', { level: 2, name: 'flag_07' })).toBeVisible();
   });
 
@@ -230,7 +230,7 @@ test.describe('console-web feature flag tables', () => {
       createdAt: new Date(Date.parse('2026-11-10T17:00:00.000Z') + index * 60_000).toISOString(),
     }));
     await mockFeatureFlagsAdmin(page, [helloWorld()], events);
-    await page.goto('/feature-flags/hello_world?tab=history');
+    await page.goto('/settings/feature-flags/hello_world?tab=history');
     const history = page.getByRole('grid', { name: 'Changes to hello_world, newest first' });
     const pager = page.getByRole('tabpanel', { name: 'History' }).getByRole('navigation', { name: 'Pagination' });
     const firstChange = history.getByRole('row').nth(1).getByRole('gridcell').last();
@@ -239,7 +239,7 @@ test.describe('console-web feature flag tables', () => {
     await pager.getByRole('button', { name: 'Older' }).click();
     await expect(firstChange).toHaveText('Rollout: 54% → 55%');
     await pager.getByRole('button', { name: 'Older' }).click();
-    await expect(page).toHaveURL(/\/feature-flags\/hello_world\?tab=history&h\.before=36$/);
+    await expect(page).toHaveURL(/\/settings\/feature-flags\/hello_world\?tab=history&h\.before=36$/);
     await page.reload();
     await expect(firstChange).toHaveText('Rollout: 34% → 35%');
 
@@ -247,7 +247,7 @@ test.describe('console-web feature flag tables', () => {
     await expect(firstChange).toHaveText('Rollout: 54% → 55%');
     await pager.getByRole('button', { name: 'Newer' }).click();
     await expect(firstChange).toHaveText('Rollout: 74% → 75%');
-    await expect(page).toHaveURL(/\/feature-flags\/hello_world\?tab=history$/);
+    await expect(page).toHaveURL(/\/settings\/feature-flags\/hello_world\?tab=history$/);
     await expect(pager.getByRole('button', { name: 'Newer' })).toBeDisabled();
     await expect(pager.getByRole('button', { name: 'Newest' })).toBeDisabled();
   });
@@ -262,7 +262,7 @@ test.describe('console-web feature flag tables', () => {
     }));
     await mockFeatureFlagsAdmin(page, [helloWorld({ overrides, overrideCounts: { on: 13, off: 12 } })]);
     await page.setViewportSize({ width: 1280, height: 700 });
-    await page.goto('/feature-flags/hello_world?tab=overrides');
+    await page.goto('/settings/feature-flags/hello_world?tab=overrides');
     const region = page.getByRole('region', { name: 'Overrides' });
     const pager = region.getByRole('navigation', { name: 'Pagination' });
     await pager.scrollIntoViewIfNeeded();

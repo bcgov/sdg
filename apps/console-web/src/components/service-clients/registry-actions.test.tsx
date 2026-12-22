@@ -26,7 +26,7 @@ async function findRow(clientId: string) {
 describe('disable and re-enable (R16, R32)', () => {
   it('disables a client only once core-api confirms, then offers to re-enable it', async () => {
     const api = fakeConsoleApi({ clients: [serviceClient('billing-1')] });
-    renderAt('/service-clients');
+    renderAt('/settings/service-accounts');
     await userEvent.click(await screen.findByRole('button', { name: 'Disable billing-1' }));
     await waitFor(() => expect(updates()).toHaveTextContent('Disabled billing-1.'));
     expect(within(await findRow('billing-1')).getByRole('cell', { name: 'Disabled' })).toBeInTheDocument();
@@ -41,7 +41,7 @@ describe('disable and re-enable (R16, R32)', () => {
   it('keeps the row enabled and offers a retry when console-api answers 503 on disable', async () => {
     const api = fakeConsoleApi({ clients: [serviceClient('billing-1')] });
     api.refuseNext('POST', DISABLE, () => nestError(503, 'Service Unavailable'));
-    const { router } = renderAt('/service-clients');
+    const { router } = renderAt('/settings/service-accounts');
     await userEvent.click(await screen.findByRole('button', { name: 'Disable billing-1' }));
 
     const alert = await screen.findByRole('alert');
@@ -49,7 +49,7 @@ describe('disable and re-enable (R16, R32)', () => {
     expect(alert).toHaveTextContent('Nothing was changed for billing-1');
     expect(within(await findRow('billing-1')).getByRole('cell', { name: 'Enabled' })).toBeInTheDocument();
     expect(updates()).toHaveTextContent('');
-    expect(router.state.location.pathname).toBe('/service-clients');
+    expect(router.state.location.pathname).toBe('/settings/service-accounts');
 
     await userEvent.click(within(alert).getByRole('button', { name: 'Try again' }));
     await waitFor(() => expect(updates()).toHaveTextContent('Disabled billing-1.'));
@@ -61,7 +61,7 @@ describe('disable and re-enable (R16, R32)', () => {
     const api = fakeConsoleApi({ clients: [serviceClient('billing-1'), serviceClient('reports-2')] });
     const pending = Promise.withResolvers<Response>();
     api.refuseNext('POST', DISABLE, () => pending.promise);
-    renderAt('/service-clients');
+    renderAt('/settings/service-accounts');
     await userEvent.click(await screen.findByRole('button', { name: 'Disable billing-1' }));
 
     await waitFor(() => expect(screen.getByRole('button', { name: 'Disable reports-2' })).toBeDisabled());
@@ -79,12 +79,12 @@ describe('disable and re-enable (R16, R32)', () => {
     api.refuseNext('POST', DISABLE, () => nestError(403, ORIGIN_REFUSAL_MESSAGE, 'Forbidden'));
     const reload = vi.fn<() => void>();
     Object.defineProperty(window, 'location', { configurable: true, writable: true, value: { reload } });
-    const { router } = renderAt('/service-clients');
+    const { router } = renderAt('/settings/service-accounts');
     await userEvent.click(await screen.findByRole('button', { name: 'Disable billing-1' }));
 
     const alert = await screen.findByRole('alert');
     expect(alert).toHaveTextContent('The request was blocked');
-    expect(router.state.location.pathname).toBe('/service-clients');
+    expect(router.state.location.pathname).toBe('/settings/service-accounts');
     expect(within(await findRow('billing-1')).getByRole('cell', { name: 'Enabled' })).toBeInTheDocument();
     await userEvent.click(within(alert).getByRole('button', { name: 'Reload the page' }));
     expect(reload).toHaveBeenCalledTimes(1);
@@ -92,7 +92,7 @@ describe('disable and re-enable (R16, R32)', () => {
 
   it('says another administrator already removed the client (404) and refetches the registry', async () => {
     const api = fakeConsoleApi({ clients: [serviceClient('billing-1'), serviceClient('reports-2')] });
-    renderAt('/service-clients');
+    renderAt('/settings/service-accounts');
     await findRow('billing-1');
     const listLoads = api.callsTo('GET', '/api/v1/console/service-clients').length;
     api.clients = api.clients.filter(({ clientId }) => clientId !== 'billing-1');

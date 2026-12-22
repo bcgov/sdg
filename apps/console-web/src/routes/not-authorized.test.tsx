@@ -10,16 +10,19 @@ afterEach(() => {
   vi.restoreAllMocks();
 });
 
-describe('not-authorized page (R3)', () => {
-  it('says the admin client role is required on the sign-in card, with sign-out and a different account', async () => {
+const TITLE = 'You don’t have access to SDG Console';
+
+describe('not-authorized page (R9)', () => {
+  it('says the account has no console access and an admin can grant it', async () => {
     renderAt('/not-authorized');
     const main = await screen.findByRole('main');
     const card = within(main);
-    expect(
-      await card.findByRole('heading', { level: 1, name: 'You are not authorized to use SDG Console' }),
-    ).toBeInTheDocument();
+    expect(await card.findByRole('heading', { level: 1, name: TITLE })).toBeInTheDocument();
     expect(main).toHaveAttribute('id', 'main-content');
-    expect(main).toHaveTextContent('requires the admin client role');
+    expect(main).toHaveTextContent('Your account doesn’t currently have access to SDG Console.');
+    expect(main).toHaveTextContent('Ask an admin to grant you access, then sign in again.');
+    expect(main).not.toHaveTextContent('the attempt was recorded');
+    expect(main).not.toHaveTextContent('admin client role');
     expect(main.querySelector('img[src="/favicon.svg"]')).toHaveAttribute('alt', '');
     expect(screen.queryByRole('banner')).toBeNull();
     expect(card.getByRole('button', { name: 'Sign out' })).toBeInTheDocument();
@@ -39,5 +42,20 @@ describe('not-authorized page (R3)', () => {
     expect(logout).toHaveBeenCalledTimes(1);
     expect(consoleApi.callsTo('POST', '/api/auth/logout')).toHaveLength(1);
     expect(navigate).toHaveBeenCalledWith('/');
+  });
+
+  it('signs a revoked admin who still has a session out through Keycloak (AE6)', async () => {
+    const navigate = vi.fn<(url: string) => void>();
+    const realLogout = api.logout;
+    vi.spyOn(api, 'logout').mockImplementation((onSignedOut) => realLogout(onSignedOut, navigate));
+    const consoleApi = fakeConsoleApi({ signedIn: true });
+    consoleApi.refuseNext('POST', '/api/auth/logout', () =>
+      Response.json({ redirectUrl: 'https://keycloak.example.test/logout' }),
+    );
+    renderAt('/not-authorized');
+    expect(await screen.findByRole('heading', { level: 1, name: TITLE })).toBeInTheDocument();
+    await userEvent.click(screen.getByRole('button', { name: 'Sign out' }));
+    expect(consoleApi.callsTo('POST', '/api/auth/logout')).toHaveLength(1);
+    expect(navigate).toHaveBeenCalledWith('https://keycloak.example.test/logout');
   });
 });

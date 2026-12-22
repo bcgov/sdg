@@ -102,7 +102,7 @@ test.describe('console-web under the edge CSP', () => {
 
   test('opens the remove dialog without CSP violations', async ({ page }) => {
     await mockRegistry(page);
-    await page.goto('/service-clients');
+    await page.goto('/settings/service-accounts');
     const remove = page.getByRole('button', { name: 'Remove billing-1' });
     await openAndClose(page, () => remove.click(), page.getByRole('alertdialog', { name: 'Remove billing-1?' }));
     await expect(remove).toBeFocused();

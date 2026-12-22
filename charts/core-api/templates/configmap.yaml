@@ -1,4 +1,5 @@
-# Non-secret env for src/config/env.ts. DATABASE_URL comes from the core login's Crunchy Secret (deployment.yaml).
+# Non-secret env for src/config/env.ts. DATABASE_URL comes from the core login's Crunchy Secret and
+# OPENFGA_PRESHARED_KEY from Vault (deployment.yaml).
 apiVersion: v1
 kind: ConfigMap
 metadata:
@@ -16,6 +17,8 @@ data:
   {{- with .Values.keycloak.consoleClientId }}
   CONSOLE_CLIENT_ID: {{ . | quote }}
   {{- end }}
+  # The release's OpenFGA (charts/openfga); its preshared key comes from Vault (deployment.yaml).
+  OPENFGA_API_URL: {{ include "common.tplvalue" (dict "value" .Values.openfgaApiUrl "context" .) | required "openfgaApiUrl is required" | quote }}
   {{- $o := include "common.observability" . | fromYaml }}
   {{- with $o.collectorHost }}
   # OpenTelemetry (src/instrumentation.ts): only when a collector is configured.

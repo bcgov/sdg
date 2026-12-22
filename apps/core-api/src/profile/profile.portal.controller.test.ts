@@ -13,6 +13,12 @@ describe('GET /api/v1/portal/profile (R17, KTD1, KTD3, KTD8)', () => {
     const request = t.http().get(PROFILE);
     return token === undefined ? request : request.set('Authorization', `Bearer ${token}`);
   };
+  /** A signed-in resident holding portal user; userinfo's request count starts after the sign-in. */
+  const resident = async (claims?: Record<string, unknown>) => {
+    const { token } = await t.signInResident(claims);
+    t.idp.userinfoRequests = 0;
+    return token;
+  };
   const rowCounts = async () => ({
     principals: await t.database.db.$count(principals),
     identities: await t.database.db.$count(identities),
@@ -37,7 +43,7 @@ describe('GET /api/v1/portal/profile (R17, KTD1, KTD3, KTD8)', () => {
       gender: 'female',
       address: { formatted: '12 St James Sq\nLondon SW1Y 4JH' },
     };
-    const res = await get(await t.idp.portalToken());
+    const res = await get(await resident());
     expect(res.status).toBe(200);
     expect(res.body).toEqual({
       name: 'Ada Lovelace',
@@ -52,7 +58,7 @@ describe('GET /api/v1/portal/profile (R17, KTD1, KTD3, KTD8)', () => {
   });
 
   it('Should answer null for the profile claims userinfo does not release', async () => {
-    const res = await get(await t.idp.portalToken());
+    const res = await get(await resident());
     expect(res.status).toBe(200);
     expect(res.body).toEqual({
       name: 'Ada Lovelace',
@@ -66,14 +72,18 @@ describe('GET /api/v1/portal/profile (R17, KTD1, KTD3, KTD8)', () => {
 
   it('Should store nothing', async () => {
     t.idp.profile = { ...t.idp.profile, birthdate: '1815-12-10' };
-    expect((await get(await t.idp.portalToken())).status).toBe(200);
-    expect(await rowCounts()).toEqual({ principals: 0, identities: 0 });
+    const token = await resident();
+    const before = await rowCounts();
+    expect((await get(token)).status).toBe(200);
+    expect(await rowCounts()).toEqual(before);
   });
 
   it('Should warn, naming only the keys, when the token carries profile claims (KTD8)', async () => {
     const warn = vi.spyOn(Logger.prototype, 'warn').mockImplementation(() => undefined);
     try {
-      expect((await get(await t.idp.portalToken({ birthdate: '1815-12-10' }))).status).toBe(200);
+      const token = await resident({ birthdate: '1815-12-10' });
+      warn.mockClear();
+      expect((await get(token)).status).toBe(200);
       expect(warn).toHaveBeenCalledWith(expect.objectContaining({ claims: ['birthdate'] }));
       expect(JSON.stringify(warn.mock.calls)).not.toContain('1815-12-10');
     } finally {
@@ -82,7 +92,9 @@ describe('GET /api/v1/portal/profile (R17, KTD1, KTD3, KTD8)', () => {
   });
 
   it('Should answer 403 to console-client and service-account tokens, and 401 without a token', async () => {
-    expect((await get(await t.idp.consoleToken(['admin']))).status).toBe(403);
+    const { token: admin } = await t.signInConsoleAdmin();
+    t.idp.userinfoRequests = 0;
+    expect((await get(admin)).status).toBe(403);
     expect((await get(await t.idp.serviceAccountToken())).status).toBe(403);
     expect((await get()).status).toBe(401);
     expect(t.idp.userinfoRequests).toBe(0);
@@ -91,10 +103,11 @@ describe('GET /api/v1/portal/profile (R17, KTD1, KTD3, KTD8)', () => {
   it('Should answer 503 when userinfo is unreachable or answers for another subject', async () => {
     const error = vi.spyOn(Logger.prototype, 'error').mockImplementation(() => undefined);
     try {
+      const token = await resident();
       t.idp.userinfoMode = 'down';
-      expect((await get(await t.idp.portalToken())).status).toBe(503);
+      expect((await get(token)).status).toBe(503);
       t.idp.userinfoMode = 'wrong-subject';
-      expect((await get(await t.idp.portalToken())).status).toBe(503);
+      expect((await get(token)).status).toBe(503);
     } finally {
       error.mockRestore();
     }
@@ -103,8 +116,9 @@ describe('GET /api/v1/portal/profile (R17, KTD1, KTD3, KTD8)', () => {
   it('Should answer 401 when Keycloak refuses the token at userinfo', async () => {
     const warn = vi.spyOn(Logger.prototype, 'warn').mockImplementation(() => undefined);
     try {
+      const token = await resident();
       t.idp.userinfoMode = 'reject';
-      expect((await get(await t.idp.portalToken())).status).toBe(401);
+      expect((await get(token)).status).toBe(401);
     } finally {
       warn.mockRestore();
     }

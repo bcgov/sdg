@@ -93,6 +93,9 @@ MIGRATE_CONSOLE="$(container migrate-console)"
 CONSOLE_API="$(container console-api)"
 GATEWAY_API="$(container gateway-api)"
 POSTGIS="$(container postgis)"
+OPENFGA="$(container openfga)"
+OPENFGA_MIGRATE="$(container openfga-migrate)"
+AUTHZ_SETUP="$(container authz-setup)"
 
 # Verify TLS against Caddy's own local root, not with -k.
 "$ENGINE" cp "$CADDY:/data/caddy/pki/authorities/local/root.crt" "$TMP/root.crt"
@@ -182,6 +185,20 @@ check "core-api is ready (its database) and reachable from portal-api" "$ENGINE"
 check "core-api answers 401 to a request without a token" "$ENGINE" exec "$CORE" node -e \
   "fetch('http://localhost:3000/api/v1/shared/me').then((r) => process.exit(r.status === 401 ? 0 : 1), () => process.exit(1))"
 
+echo "OpenFGA"
+# Only core-api calls OpenFGA (R3); from its container, which holds the key in OPENFGA_PRESHARED_KEY.
+openfga_from_core() { "$ENGINE" exec "$CORE" node -e "$1"; }
+check "OpenFGA answers GET /healthz with SERVING" openfga_from_core \
+  "fetch('http://openfga:8080/healthz').then((r) => r.json()).then((b) => process.exit(b.status === 'SERVING' ? 0 : 1), () => process.exit(1))"
+check "OpenFGA refuses a request without the preshared key (401)" openfga_from_core \
+  "fetch('http://openfga:8080/stores').then((r) => process.exit(r.status === 401 ? 0 : 1), () => process.exit(1))"
+check "OpenFGA accepts core-api's preshared key" openfga_from_core \
+  "fetch('http://openfga:8080/stores', { headers: { authorization: 'Bearer ' + process.env.OPENFGA_PRESHARED_KEY } }) \
+    .then((r) => process.exit(r.ok ? 0 : 1), () => process.exit(1))"
+check "OpenFGA publishes no host port" test -z "$("$ENGINE" port "$OPENFGA" 2>/dev/null)"
+check "OpenFGA is not reachable from the host on its default port" \
+  bash -c "! curl -sS --max-time 3 http://localhost:8080/healthz 2>/dev/null | grep -q SERVING"
+
 echo "Console host"
 # console-api needs the console Keycloak client (apps/console-api/.env), which a developer may not have; the rest of the
 # stack must work without it.
@@ -257,6 +274,10 @@ check "core migrations completed before core-api started" ready_before "$MIGRATE
 check "migrate-portal completed (healthy)" test "$("$ENGINE" inspect -f '{{.State.Health.Status}}' "$MIGRATE_PORTAL")" = healthy
 check "sessions migrations completed before portal-api started" ready_before "$MIGRATE_PORTAL" "$API"
 check "migrate-console completed (healthy)" test "$("$ENGINE" inspect -f '{{.State.Health.Status}}' "$MIGRATE_CONSOLE")" = healthy
+check "openfga-migrate exited successfully" \
+  test "$("$ENGINE" inspect -f '{{.State.Status}} {{.State.ExitCode}}' "$OPENFGA_MIGRATE")" = "exited 0"
+check "authz-setup completed (healthy)" test "$("$ENGINE" inspect -f '{{.State.Health.Status}}' "$AUTHZ_SETUP")" = healthy
+check "OpenFGA store and model were set up before core-api started" ready_before "$AUTHZ_SETUP" "$CORE"
 # Runs SQL as login $1 over the container's local socket (trusted by the image's pg_hba).
 psql_as() { "$ENGINE" exec "$POSTGIS" sh -c "psql -v ON_ERROR_STOP=1 -U $1 -d \"\$POSTGRES_DB\" -tAc \"$2\""; }
 expected="$(grep -c '"tag"' packages/database/migrations/meta/_journal.json)"
@@ -283,7 +304,10 @@ check "console cannot read the core schema" denied console 'select count(*) from
 check "console cannot read portal's sessions" denied console 'select count(*) from portal.sessions'
 check "portal cannot read console's sessions" denied portal 'select count(*) from console.sessions'
 check "no login is a superuser" test "$(psql_as core \
-  "select count(*) from pg_roles where rolname in ('core', 'portal', 'console') and not rolsuper")" = 3
+  "select count(*) from pg_roles where rolname in ('core', 'portal', 'console', 'openfga') and not rolsuper")" = 4
+check "openfga cannot read the core schema" denied openfga 'select count(*) from core.principals'
+check "openfga owns the openfga database" test "$(psql_as core \
+  "select datdba::regrole::text from pg_database where datname = 'openfga'")" = openfga
 
 echo
 echo "Passed: $PASSED  Failed: $FAILED"

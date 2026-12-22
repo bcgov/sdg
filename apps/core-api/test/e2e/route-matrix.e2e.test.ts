@@ -14,13 +14,15 @@ import {
   splitRoute,
 } from './route-matrix.js';
 import {
-  type CallerTokens,
   hasNoData,
   inBatches,
+  type MatrixCallers,
   outcome,
   prepareCallers,
+  refusalRecords,
   send,
   snapshotCore,
+  tokenFor,
 } from './support/callers.js';
 
 /** Swagger UI, served only outside production (`configureApp`), is not part of the matrix. */
@@ -110,11 +112,11 @@ async function docsTable(): Promise<string[][]> {
 
 describe('Route authorization matrix (SDG-761, ISRA PR.AC-4)', () => {
   let t: TestApp;
-  let tokens: CallerTokens;
+  let callers: MatrixCallers;
 
   beforeAll(async () => {
     t = await createTestApp();
-    tokens = await prepareCallers(t);
+    callers = await prepareCallers(t);
   });
 
   afterAll(() => t.close());
@@ -130,7 +132,7 @@ describe('Route authorization matrix (SDG-761, ISRA PR.AC-4)', () => {
     async (_route, entry) => {
       const { method, path } = splitRoute(entry.route);
       const responses = await Promise.all(
-        CALLER_KINDS.map((caller) => send(t, method, concretePath(path), tokens[caller])),
+        CALLER_KINDS.map((caller) => send(t, method, concretePath(path), tokenFor(callers, entry, caller))),
       );
       // An admitted caller's body is the handler's; only a refusal must carry no data.
       const actual = CALLER_KINDS.map((caller, i) => {
@@ -141,6 +143,7 @@ describe('Route authorization matrix (SDG-761, ISRA PR.AC-4)', () => {
     },
   );
 
+  // Except a refused console sign-in, which records the person by design (R6); its own tests cover what it writes.
   it('Should leave the database unchanged after every denied write', async () => {
     const before = await snapshotCore(t);
     const body = { clientId: 'matrix-denied', displayName: 'Denied', key: 'matrix-denied', enabled: true };
@@ -149,11 +152,12 @@ describe('Route authorization matrix (SDG-761, ISRA PR.AC-4)', () => {
       if (method === 'GET') return [];
       return CALLER_KINDS.flatMap((caller) => {
         const expected = expectationFor(entry, caller);
-        return expected === 'ok' ? [] : [{ label: `${caller} ${entry.route}`, method, path, caller, expected }];
+        if (expected === 'ok' || refusalRecords(entry, caller)) return [];
+        return [{ label: `${caller} ${entry.route}`, method, path, token: tokenFor(callers, entry, caller), expected }];
       });
     });
-    const responses = await inBatches(denied, ({ method, path, caller }) =>
-      send(t, method, concretePath(path), tokens[caller], body),
+    const responses = await inBatches(denied, ({ method, path, token }) =>
+      send(t, method, concretePath(path), token, body),
     );
     expect(responses.map((res, i) => [denied[i]!.label, outcome(res.status)])).toEqual(
       denied.map(({ label, expected }) => [label, expected]),

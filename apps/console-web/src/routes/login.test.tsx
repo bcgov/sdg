@@ -65,25 +65,25 @@ describe('sign-in card (R1)', () => {
 
 describe('session ended (R2)', () => {
   it('shows the notice and signs in again back to where the administrator was', async () => {
-    renderAt('/login?session=ended&returnTo=%2Fservice-clients');
+    renderAt('/login?session=ended&returnTo=%2Fsettings%2Fservice-accounts');
     const card = await findCard();
     expect(await card.findByRole('alert')).toHaveTextContent('Your session ended');
     expect(card.getByRole('link', { name: 'Sign in again' })).toHaveAttribute(
       'href',
-      '/api/auth/login?returnTo=%2Fservice-clients',
+      '/api/auth/login?returnTo=%2Fsettings%2Fservice-accounts',
     );
     expect(card.getByRole('link', { name: 'Sign in' })).toHaveAttribute(
       'href',
-      '/api/auth/login?returnTo=%2Fservice-clients',
+      '/api/auth/login?returnTo=%2Fsettings%2Fservice-accounts',
     );
   });
 
   it('clears the notice from the URL when dismissed, keeping where Sign in returns to', async () => {
-    const { router } = renderAt('/login?session=ended&returnTo=%2Fservice-clients');
+    const { router } = renderAt('/login?session=ended&returnTo=%2Fsettings%2Fservice-accounts');
     await userEvent.click(await screen.findByRole('button', { name: /close/i }));
     await waitFor(() => expect(screen.queryByRole('alert')).toBeNull());
     expect(router.state.location.pathname).toBe('/login');
-    expect(router.state.location.search).toEqual({ returnTo: '/service-clients' });
+    expect(router.state.location.search).toEqual({ returnTo: '/settings/service-accounts' });
   });
 });
 

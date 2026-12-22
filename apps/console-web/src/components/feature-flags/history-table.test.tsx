@@ -52,7 +52,7 @@ describe('a flag’s history as a cursor DataTable (R19, R20)', () => {
         }),
       ],
     });
-    renderAt('/feature-flags/hello_world?tab=history');
+    renderAt('/settings/feature-flags/hello_world?tab=history');
     const grid = await historyGrid();
     expect(
       within(grid)
@@ -74,16 +74,16 @@ describe('a flag’s history as a cursor DataTable (R19, R20)', () => {
 
   it('Should go Older twice, survive a reload, and go Newer twice back to the newest (AE5)', async () => {
     const api = fakeFeatureFlagsApi({ flags: [flag('hello_world')], events: updates(75) });
-    const first = renderAt('/feature-flags/hello_world?tab=history');
+    const first = renderAt('/settings/feature-flags/hello_world?tab=history');
     expect((await shownIds())[0]).toBe(75);
     await userEvent.click(button('Older'));
     await waitFor(async () => expect((await shownIds())[0]).toBe(55));
     await userEvent.click(button('Older'));
     await waitFor(async () => expect((await shownIds())[0]).toBe(35));
-    expect(first.router.state.location.href).toBe('/feature-flags/hello_world?tab=history&h.before=36');
+    expect(first.router.state.location.href).toBe('/settings/feature-flags/hello_world?tab=history&h.before=36');
 
     cleanup();
-    const { router } = renderAt('/feature-flags/hello_world?tab=history&h.before=36');
+    const { router } = renderAt('/settings/feature-flags/hello_world?tab=history&h.before=36');
     expect(await shownIds()).toEqual(Array.from({ length: 20 }, (_, index) => 35 - index));
     await userEvent.click(button('Newer'));
     await waitFor(async () => expect((await shownIds())[0]).toBe(55));
@@ -105,7 +105,7 @@ describe('a flag’s history as a cursor DataTable (R19, R20)', () => {
 
   it('Should show the full newest page for an h.after past the newest, dropping it with replace (KTD3)', async () => {
     fakeFeatureFlagsApi({ flags: [flag('hello_world')], events: updates(75) });
-    const { router } = renderAt('/feature-flags/hello_world?tab=history&h.after=70');
+    const { router } = renderAt('/settings/feature-flags/hello_world?tab=history&h.after=70');
     await waitFor(() => expect(router.state.location.search).toEqual({ tab: 'history' }));
     expect(await shownIds()).toHaveLength(20);
     expect((await shownIds())[0]).toBe(75);
@@ -115,21 +115,21 @@ describe('a flag’s history as a cursor DataTable (R19, R20)', () => {
   it('Should keep the carried list params beside h.before, and deleting returns to that list view (KTD10)', async () => {
     const others = Array.from({ length: 25 }, (_, index) => flag(`flag_${String(index + 1).padStart(2, '0')}`));
     fakeFeatureFlagsApi({ flags: [flag('hello_world'), ...others], events: updates(50) });
-    const { router } = renderAt('/feature-flags/hello_world?enabled=false&page=2&tab=history');
+    const { router } = renderAt('/settings/feature-flags/hello_world?enabled=false&page=2&tab=history');
     await userEvent.click(await screen.findByRole('button', { name: 'Older' }));
     await waitFor(() =>
       expect(router.state.location.search).toEqual({ enabled: 'false', page: '2', tab: 'history', 'h.before': '31' }),
     );
     expect(screen.getByRole('link', { name: 'All feature flags' })).toHaveAttribute(
       'href',
-      '/feature-flags?enabled=false&page=2',
+      '/settings/feature-flags?enabled=false&page=2',
     );
 
     await userEvent.click(screen.getByRole('button', { name: 'Delete hello_world' }));
     const dialog = await screen.findByRole('alertdialog', { name: 'Delete hello_world?' });
     await userEvent.click(within(dialog).getByRole('button', { name: 'Delete' }));
 
-    await waitFor(() => expect(router.state.location.pathname).toBe('/feature-flags'));
+    await waitFor(() => expect(router.state.location.pathname).toBe('/settings/feature-flags'));
     expect(router.state.location.search).toEqual({ enabled: 'false', page: '2', deleted: 'hello_world' });
   });
 
@@ -142,7 +142,7 @@ describe('a flag’s history as a cursor DataTable (R19, R20)', () => {
         flagEvent(3, 'old_flag', 'deleted', { overridesRemoved: 2 }),
       ],
     });
-    renderAt('/feature-flags/old_flag');
+    renderAt('/settings/feature-flags/old_flag');
     expect(await screen.findByText('This flag was deleted. Its history is kept.')).toBeInTheDocument();
     expect(await rowTexts('old_flag')).toEqual([
       ['Ada Lovelace', 'Deleted', '2 overrides removed'],
@@ -156,7 +156,7 @@ describe('a flag’s history as a cursor DataTable (R19, R20)', () => {
 
   it('Should add a change made on the page to the top of the history', async () => {
     fakeFeatureFlagsApi({ flags: [flag('hello_world')] });
-    renderAt('/feature-flags/hello_world');
+    renderAt('/settings/feature-flags/hello_world');
     const switchCard = within(await screen.findByRole('region', { name: 'Switch' }));
     await userEvent.click(switchCard.getByRole('switch', { name: 'On' }));
     await waitFor(() => expect(switchCard.getByRole('switch', { name: 'On' })).toBeChecked());

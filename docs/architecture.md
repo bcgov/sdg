@@ -11,13 +11,13 @@ Who uses SDG and which outside systems it depends on.
 ```mermaid
 flowchart TB
   resident["<b>Resident</b><br/>Signs in with BC Services Card"]:::person
-  console["<b>Console user</b><br/>Government staff, IDIR,<br/>with a console role"]:::person
+  console["<b>Console user</b><br/>Government staff, IDIR,<br/>holding console admin"]:::person
   partner["<b>Partner system</b><br/>Service account registered<br/>by an administrator"]:::ext
 
   sdg["<b>Single Digital Gateway</b><br/>Resident portal, console app and<br/>read-only service gateway"]:::internal
 
   sso["<b>BC Gov SSO</b><br/>Keycloak loginproxy, standard realm<br/>BC Services Card and IDIR"]:::ext
-  vault["<b>Vault</b><br/>Session and client secrets"]:::ext
+  vault["<b>Vault</b><br/>Session and client secrets,<br/>OpenFGA key"]:::ext
   objstore["<b>OCIO Object Storage</b><br/>Encrypted off-cluster backups"]:::ext
   obs["<b>Observability stack</b><br/>Grafana LGTM + Alloy"]:::optional
 
@@ -37,6 +37,7 @@ flowchart TB
 ```
 
 - Residents and console users are always different people: the portal client uses BC Services Card and the console client uses IDIR.
+- SDG decides who holds its roles itself, in OpenFGA inside SDG (Level 2); BC Gov SSO only says who the person is.
 - Partners never sign in. Their token is accepted only while their client is registered and enabled in SDG.
 
 ## Level 2: Containers
@@ -70,7 +71,8 @@ flowchart TB
     end
 
     coreapi["<b>core-api</b><br/>NestJS<br/>Principals, registry,<br/>all authorization"]:::internal
-    db[("<b>Postgres</b><br/>PGO cluster, database portal<br/>Schemas core, portal, console")]:::internal
+    openfga["<b>OpenFGA</b><br/>Role authority<br/>Preshared key, core-api only"]:::internal
+    db[("<b>Postgres</b><br/>PGO cluster<br/>Database portal: schemas core, portal, console<br/>Database openfga")]:::internal
   end
 
   sso["<b>BC Gov SSO</b>"]:::ext
@@ -95,13 +97,17 @@ flowchart TB
 
   portalapi -->|"login portal: sessions"| db
   consoleapi -->|"login console: sessions"| db
-  coreapi -->|"login core: principals, registry"| db
+  coreapi -->|"login core: principals, registry,<br/>role history"| db
+  coreapi -->|"Check, read and write roles"| openfga
+  openfga -->|"login openfga: tuples, model"| db
 
   portalapi -->|"OIDC sign-in, refresh, sign-out"| sso
   consoleapi -->|"OIDC sign-in, refresh, sign-out"| sso
   coreapi -->|"Signing keys, userinfo"| sso
   vault -.->|"Vault Agent: session + client secret"| portalapi
   vault -.->|"Vault Agent: session + client secret"| consoleapi
+  vault -.->|"Vault Agent: OpenFGA key"| coreapi
+  vault -.->|"Vault Agent: OpenFGA key"| openfga
 
   classDef person fill:#08427b,stroke:#052e56,color:#ffffff
   classDef internal fill:#1168bd,stroke:#0b4884,color:#ffffff
@@ -115,7 +121,8 @@ flowchart TB
 - Each lane has one entry point into core-api: a BFF for people (portal-api, console-api) and gateway-api for service accounts. The web apps only serve files; the SPA in the browser then calls its own host's `/api`, so it reaches its BFF through the edge like any other request.
 - Routes have the shape `/api/v1/<audience>/…`. Each entry point passes on only its own audiences and answers 404 to the rest without calling core-api.
 - gateway-api checks only the request's shape: 401 without a Bearer token, 405 for anything but GET, 404 outside `/api/v1/gateway/*`. On the gateway host the edge answers 404 to anything outside `/api*`.
-- Each service has its own Postgres login and schema and can't read the others'. pg_cron prunes expired sessions. gateway-api has no database.
+- Each service has its own Postgres login and schema and can't read the others'. OpenFGA's login has its own `openfga` database. pg_cron prunes expired sessions. gateway-api has no database.
+- OpenFGA holds the roles (console admin, portal user). Only core-api reaches it, with a preshared key both read from Vault; its NetworkPolicy admits nothing else.
 - A host whose upstream isn't deployed answers 503.
 
 ## Level 3: core-api components
@@ -129,22 +136,26 @@ flowchart TB
   sso["<b>BC Gov SSO</b>"]:::ext
 
   subgraph CORE["core-api"]
-    guards["<b>Audience guards</b><br/>Shared, OptionalShared, Console, Internal<br/>403 for the wrong kind of caller"]:::comp
+    guards["<b>Audience guards</b><br/>Shared, OptionalShared, Console, Internal<br/>403 for the wrong kind of caller,<br/>then the role check (RoleAccess)"]:::comp
     gguard["<b>GatewayGuard</b><br/>Client must be registered and enabled<br/>Read on every request, no cache"]:::comp
     resolver["<b>PrincipalResolver</b><br/>Verifies the JWT, classifies the caller:<br/>portal user, console user, service account<br/>401 invalid, 503 keys unreachable"]:::comp
     me["<b>MeController</b><br/>GET /api/v1/shared/me"]:::comp
-    principals["<b>Principals</b><br/>POST /internal/principals/login<br/>Userinfo, upsert, admin role check"]:::comp
+    principals["<b>Principals</b><br/>POST /internal/principals/login<br/>Userinfo, upsert, then console admin check<br/>or portal user grant"]:::comp
     regconsole["<b>Registry console controller</b><br/>/api/v1/console/service-clients<br/>List, history, add, disable, enable, remove"]:::comp
     reggw["<b>Registry gateway controller</b><br/>GET /api/v1/gateway/me"]:::comp
     regsvc["<b>RegistryService</b><br/>Each change and its history event<br/>in one transaction"]:::comp
     flagshared["<b>Feature flags shared controller</b><br/>GET /api/v1/shared/flags<br/>GET /api/v1/shared/hello-world<br/>No token is anonymous"]:::comp
     flagconsole["<b>Feature flags console controllers</b><br/>/api/v1/console/feature-flags (CRUD),<br/>…/:key/overrides, /feature-flag-history"]:::comp
-    people["<b>People console controller</b><br/>POST /api/v1/console/people/search<br/>Partial name or email"]:::comp
+    people["<b>People console controller</b><br/>POST /api/v1/console/people/search<br/>GET /api/v1/console/people/:principalId"]:::comp
+    admins["<b>Admins and role history console controllers</b><br/>/api/v1/console/admins (list, grant, revoke),<br/>/api/v1/console/role-history"]:::comp
+    roles["<b>RoleAssignmentsService</b><br/>Lock, pending history row, OpenFGA write,<br/>applied or failed"]:::comp
+    authz["<b>OpenFGA client</b><br/>Allowed, denied or unavailable"]:::comp
     flagsvc["<b>Feature flag services</b><br/>Evaluation (isEnabled), management,<br/>each change and its history event<br/>in one transaction"]:::comp
     userinfo["<b>UserinfoClient</b>"]:::comp
   end
 
-  db[("<b>core schema</b><br/>principals, identities,<br/>service_clients, service_client_events,<br/>feature_flags, feature_flag_overrides,<br/>feature_flag_events")]:::internal
+  db[("<b>core schema</b><br/>principals, identities,<br/>service_clients, service_client_events,<br/>feature_flags, feature_flag_overrides,<br/>feature_flag_events,<br/>role_assignment_events, openfga_store")]:::internal
+  fga["<b>OpenFGA</b>"]:::internal
 
   bffs --> guards
   gw --> gguard
@@ -157,6 +168,15 @@ flowchart TB
   guards --> flagshared
   guards --> flagconsole
   guards --> people
+  guards --> admins
+  guards -->|"Check can_access"| authz
+  principals --> roles
+  admins --> roles
+  people --> authz
+  roles --> authz
+  roles --> db
+  admins --> db
+  authz --> fga
   gguard --> reggw
   regconsole --> regsvc
   flagshared --> flagsvc
@@ -178,7 +198,9 @@ flowchart TB
 ```
 
 - A person token is accepted only from the portal or console client. Service-account tokens are recognized by their `client_id` claim or `service-account-` username, and the registry is matched on `azp`.
-- `/internal/*` is never forwarded. Only the BFFs call it, at sign-in. A refused console user gets 403 there, and console-api turns that into a sign-out.
+- `/internal/*` is never forwarded. Only the BFFs call it, at sign-in. Sign-in upserts the principal first, so a refused console user is recorded, then checks console admin or grants portal user (actor `system`). A refused console user gets 403 there, and console-api turns that into a sign-out; when OpenFGA can't answer it is 503, and no session is created.
+- Roles: after the audience check, a guard looks up the caller's principal and asks OpenFGA for `can_access`. A console caller without console admin is 403 with reason `console-admin-required`; a portal caller without portal user is 401 until they have an applied grant in the history, then 503; OpenFGA unavailable is 503. Details: [access-control](./access-control.md#roles-in-openfga).
+- Every grant and revoke goes through `RoleAssignmentsService`: the history row is written as `pending` before OpenFGA changes and marked `applied` or `failed` after, so OpenFGA never changes without a row. The `authz-setup` initContainer creates the store and model and keeps their ids in `openfga_store`; `grant-admin` and `authz-reconcile` are commands in the same image.
 - The portal audience still has no routes of its own. Residents use only `shared` routes: `/me`, `/flags` and `/hello-world`. The two flag routes sit behind `OptionalSharedGuard`: no token is admitted as an anonymous portal visitor, a portal or console person token resolves as usual, an invalid token stays 401, a verifier outage 503 and a service-account token 403.
 - The flag list is evaluated for the caller's app (portal for no token or a portal token, console for a console token) and names only the flags that are on, so unreleased flag names never leave core-api. Console admins manage flags, per-person overrides, history and people search under `console`; the flag list is a numbered page (search, audience and switch filters, any column sorted) and the history a two-way cursor page, both following the `list-query.ts` convention. `feature_flag_events` has no foreign keys, so history outlives a deleted flag. core-api keeps the flag table in memory (`FlagCache`): a console create, edit or delete clears the pod's copy at once, and a 30-second expiry bounds how long another replica, or a change made outside the console, can lag. Overrides are read per request.
 
@@ -240,6 +262,7 @@ flowchart LR
   gha["<b>GitHub Actions</b><br/>PR open, merge, release"]:::ext
   ghcr["<b>GHCR</b><br/>9 images"]:::ext
   artifactory["<b>Artifactory</b><br/>Crunchy Postgres, Vault Agent images"]:::ext
+  dockerhub["<b>Docker Hub</b><br/>openfga image, pinned by digest"]:::ext
 
   subgraph NS["Namespace d62e77-dev (PRs), -test, -prod"]
     routes["<b>Routes</b><br/>portal, console, gateway hosts"]:::internal
@@ -247,7 +270,8 @@ flowchart LR
     webs["<b>portal-web, console-web,<br/>shared-ui</b> pods"]:::internal
     bffp["<b>portal-api, console-api</b> pods<br/>+ Vault Agent, migrate initContainer"]:::internal
     gwp["<b>gateway-api</b> pods"]:::internal
-    corep["<b>core-api</b> pods<br/>+ migrate initContainer"]:::internal
+    corep["<b>core-api</b> pods<br/>+ Vault Agent, migrate and<br/>authz-setup initContainers"]:::internal
+    fgap["<b>openfga</b> pods<br/>+ Vault Agent, schema and<br/>migrate initContainers"]:::internal
     pg[("<b>PostgresCluster</b> (PGO)<br/>pgBackRest, encrypted")]:::internal
   end
 
@@ -268,8 +292,13 @@ flowchart LR
   gwp --> corep
   bffp --> pg
   corep --> pg
+  corep --> fgap
+  fgap --> pg
   vault -.-> bffp
+  vault -.-> corep
+  vault -.-> fgap
   artifactory -->|"Pulls Postgres, Vault Agent images"| NS
+  dockerhub -->|"Pulls openfga"| NS
   pg -->|"Encrypted backups, HTTPS"| objstore
   alloy -.->|"Scrapes, receives OTLP"| NS
 
@@ -281,8 +310,9 @@ flowchart LR
 ```
 
 - Every PR gets the full stack, sized down, as release `sdg-N` in the dev namespace. TEST and PROD are `sdg-test` and `sdg-prod`.
-- NetworkPolicies separate the tiers in both directions. Ingress: the edge accepts only the OpenShift router, the web apps, shared-ui and the forwarders accept only the edge, core-api accepts only the three forwarders, and Postgres accepts only core-api and the two BFFs. Egress: each pod opens only the connections it needs (the table in `charts/README.md`, Network policies). Peers are matched by release, so releases sharing the dev namespace can't reach each other.
+- NetworkPolicies separate the tiers in both directions. Ingress: the edge accepts only the OpenShift router, the web apps, shared-ui and the forwarders accept only the edge, core-api accepts only the three forwarders, OpenFGA accepts only core-api, and Postgres accepts only core-api, the two BFFs and OpenFGA. Egress: each pod opens only the connections it needs (the table in `charts/README.md`, Network policies). Peers are matched by release, so releases sharing the dev namespace can't reach each other.
 - The release rolls back as a whole: if one service fails to start, none of the new versions stay.
+- PROD runs two OpenFGA pods with a PodDisruptionBudget, since every role check goes through it.
 - Observability is wired only when `OBSERVABILITY=true`. Otherwise nothing is scraped or sent.
 
 ## Data in transit
@@ -306,7 +336,8 @@ flowchart LR
       webs["<b>portal-web, console-web,<br/>shared-ui</b> :8080"]:::internal
       bffs["<b>portal-api, console-api</b> :3000<br/>Vault Agent init container"]:::internal
       gw["<b>gateway-api</b> :3000"]:::internal
-      core["<b>core-api</b> :3000"]:::internal
+      core["<b>core-api</b> :3000<br/>Vault Agent init container"]:::internal
+      fga["<b>OpenFGA</b> :8080<br/>Vault Agent init container"]:::internal
       pg[("<b>Postgres</b> (PGO) :5432<br/>TLS only")]:::internal
     end
 
@@ -329,9 +360,13 @@ flowchart LR
   gw -->|"HTTP 3000, Bearer token"| core
   bffs -->|"TLS 5432, CA verified"| pg
   core -->|"TLS 5432, CA verified"| pg
+  core -->|"HTTP 8080, preshared key"| fga
+  fga -->|"TLS 5432, CA and name verified"| pg
   bffs -->|"HTTPS 443"| sso
   core -->|"HTTPS 443"| sso
   bffs -->|"HTTPS 443"| vault
+  core -->|"HTTPS 443"| vault
+  fga -->|"HTTPS 443"| vault
   bffs -.->|"HTTP 4318 OTLP"| alloy
   core -.->|"HTTP 4318 OTLP"| alloy
   edge -.->|"HTTP 12347 Faro"| alloy
@@ -354,9 +389,11 @@ flowchart LR
 | Edge → portal-web, console-web, shared-ui                               | HTTP 8080                                             | Namespace only. Each admits only the edge and has no egress at all.                                                                                                                                                                                                                                                                                                     |
 | Edge → portal-api, console-api, gateway-api                             | HTTP 3000                                             | Namespace only. Each admits only the edge. Carries the session cookie or the partner's Bearer token.                                                                                                                                                                                                                                                                    |
 | portal-api, console-api, gateway-api → core-api                         | HTTP 3000                                             | Namespace only. core-api admits only these three, and only from its own release. Carries the user's access token or the partner's Bearer token, which core-api verifies itself.                                                                                                                                                                                         |
-| portal-api, console-api, core-api → Postgres                            | PostgreSQL 5432 over TLS                              | PGO accepts only TLS. Each client sets `PGSSLMODE=require` and trusts PGO's cluster CA (`<release>-postgres-cluster-cert`, through `NODE_EXTRA_CA_CERTS`), so the server certificate is verified. Postgres admits only these three.                                                                                                                                     |
+| core-api → OpenFGA                                                      | HTTP 8080                                             | Namespace only. OpenFGA admits only core-api's pods from its own release, and every API call needs the preshared key from Vault. Carries principal UUIDs and role names, no personal information.                                                                                                                                                                       |
+| portal-api, console-api, core-api → Postgres                            | PostgreSQL 5432 over TLS                              | PGO accepts only TLS. Each client sets `PGSSLMODE=require` and trusts PGO's cluster CA (`<release>-postgres-cluster-cert`, through `NODE_EXTRA_CA_CERTS`), so the server certificate is verified. Postgres admits only these three and OpenFGA.                                                                                                                         |
+| OpenFGA → Postgres                                                      | PostgreSQL 5432 over TLS                              | The `openfga` login and database. OpenFGA connects with `sslmode=verify-full` against PGO's cluster CA, so the server's certificate and name are verified.                                                                                                                                                                                                              |
 | portal-api, console-api, core-api → BC Gov SSO                          | HTTPS 443                                             | TLS to the loginproxy, with its platform-managed certificate verified against the system trust store: OIDC sign-in, token refresh, sign-out, signing keys and userinfo. Egress allows only TCP 443 outside the cluster.                                                                                                                                                 |
-| Vault Agent (portal-api, console-api) → Vault                           | HTTPS 443                                             | TLS to the platform's Vault, at pod start only (init container). Secrets are written to an in-memory volume, never to the image or a ConfigMap.                                                                                                                                                                                                                         |
+| Vault Agent (portal-api, console-api, core-api, OpenFGA) → Vault        | HTTPS 443                                             | TLS to the platform's Vault, at pod start only (init container). Secrets are written to an in-memory volume, never to the image or a ConfigMap.                                                                                                                                                                                                                         |
 | Partner → BC Gov SSO                                                    | HTTPS 443                                             | The partner gets its token from the loginproxy directly; SDG never sees its client secret.                                                                                                                                                                                                                                                                              |
 | Postgres (PGO pods) → OCIO Object Storage                               | HTTPS 443                                             | TEST and PROD only (pgBackRest repo2). TLS to the S3 endpoint, and the backups are already encrypted (`aes-256-cbc`) before they leave the pod ([data-at-rest](./data-at-rest.md)).                                                                                                                                                                                     |
 | Postgres (PGO pods), Alloy → Kubernetes API                             | HTTPS 6443                                            | TLS to the cluster API with the pod's service-account token: Patroni's leader election and backup Jobs, and Alloy's pod discovery.                                                                                                                                                                                                                                      |
@@ -393,4 +430,4 @@ Adding TLS to these internal hops (for example, OpenShift service-serving certif
 ## Shared packages
 
 - `@repo/feature-flags` is the flag provider used by portal-web (around the whole app) and console-web (inside the signed-in shell). It fetches `GET /api/v1/shared/flags` once per page load and exposes a hook that reports loading as well as on/off. It never delays unflagged content, and a failed fetch leaves every flag off. A flag the list doesn't name is off.
-- Flags have an audience of portal, console or both. The console's Feature Flags page (`/feature-flags` in console-web) is the admin UI for the `console` routes above.
+- Flags have an audience of portal, console or both. The console's Feature Flags page (`/settings/feature-flags` in console-web, under Settings) is the admin UI for the `console` routes above.

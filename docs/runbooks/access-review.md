@@ -8,8 +8,8 @@ cadence. It replaces the narrower backup-key review that used to be in the [secr
 granted and date last reviewed) is the review's Jira ticket. The [log](#review-log) below keeps only the date, the
 ticket key and the outcome.
 
-Who: the review owner named in SDG-764, or an SDG team member they delegate to, with namespace access, a BC Gov SSO team role on SDG's integrations and repository admin. Never
-an automated agent: the review reads, and may change, access in OpenShift, GitHub and BC Gov SSO.
+Who: the review owner named in SDG-764, or an SDG team member they delegate to, with namespace access, a BC Gov SSO team role on SDG's integrations, repository admin and console admin in TEST and PROD. Never
+an automated agent: the review reads, and may change, access in OpenShift, GitHub, BC Gov SSO and the console.
 
 ## When
 
@@ -26,10 +26,10 @@ an automated agent: the review reads, and may change, access in OpenShift, GitHu
 
    | System                               | How to list the holders                                                                                                                                                                       |
    | :----------------------------------- | :-------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-   | Console admin                        | BC Gov SSO request app → the console integration → Roles → `admin` → users, for each environment                                                                                              |
+   | Console admin                        | console-web → Users → Console users (Role column), in each environment (or `grant-admin --list` in a core-api pod, [cutover runbook](./openfga-cutover.md))                                   |
    | SSO team admins and members          | BC Gov SSO request app → the team behind SDG's integrations → members                                                                                                                         |
    | Grafana roles                        | BC Gov SSO request app → the Grafana integration → Roles → `admin`, `editor`                                                                                                                  |
-   | Partner service accounts             | console-web → Service accounts, in each environment: every registered client, enabled or not                                                                                                  |
+   | Partner service accounts             | console-web → Settings → Service Accounts, in each environment: every registered client, enabled or not                                                                                       |
    | Product Registry                     | The Product Registry entry for `<plate>`: its admins                                                                                                                                          |
    | Namespace rolebindings               | `oc get rolebindings -n <plate>-<env> -o wide`: expect the Registry admins, `github-actions`, `shared-ui-resign` (PROD), the Alloy discovery role (with observability) and PGO's own accounts |
    | Repository admin, maintain and write | `gh api repos/<owner>/<repo>/collaborators --paginate --jq '.[] \| [.login, .role_name] \| @tsv'` and `gh api repos/<owner>/<repo>/teams --jq '.[] \| [.slug, .permission] \| @tsv'`          |
@@ -42,20 +42,40 @@ an automated agent: the review reads, and may change, access in OpenShift, GitHu
    it, and its level is the least that does the job. Fill in the date last reviewed for each. Repository admins and maintainers also hold the Postgres
    superuser through `OC_TOKEN`: list them under it too.
 
-4. **Act on what doesn't pass:**
-   - Remove access that is no longer needed, in the system that grants it.
+4. **Console admin grants outside the console.** In TEST and PROD:
+   - **Bootstrap grants.** On console-web's Settings → Role History page, list every grant whose actor is the bootstrap
+     script (actor kind `bootstrap`, with the operator's IDIR username and the reason) since the last review. Each must
+     match a Jira ticket: an environment's cutover or a recovery from the break-glass list. Record them in the review
+     ticket.
+   - **Reconcile.** Run `authz-reconcile` in a core-api pod and record its summary lines in the ticket:
+
+     ```bash
+     oc exec deploy/<release>-core-api -c core-api -n <plate>-<env> -- \
+       node --env-file=/vault/secrets/core-api.env dist/authz-reconcile.js
+     ```
+
+     Exit 0 means OpenFGA matches the history. The command first settles any `pending` row older than 30 seconds
+     (a change whose write OpenFGA never confirmed) from what OpenFGA holds, and its summary says how many it settled.
+     A `pending` row it still lists, or a difference that is gone on a second run, was a change in flight. A `tuple-without-grant` (a role held in OpenFGA with no applied history row) means someone
+     changed OpenFGA outside core-api ([privileged access](../privileged-access.md#granting-console-admin-outside-the-console)):
+     handle it as an incident ([incident response](./incident-response.md)). Any other difference gets a follow-up
+     ticket.
+
+5. **Act on what doesn't pass:**
+   - Remove access that is no longer needed, in the system that grants it (console admin: open the person from
+     console-web's Users page and revoke it on their page, with the review ticket as the reason).
    - Open a follow-up ticket for anything with no owner or no justification, linked to the review ticket.
    - Rotate every secret a removed person could read ([secrets runbook](./secrets-rotation.md), the
-     [backup runbook](./database-backup-restore.md#rotation)).
+     [backup runbook](./database-backup-restore.md#rotation)), the OpenFGA key included.
 
-5. **Backup keys.** Reading a backup needs its passphrase and, for repo2, the S3 keys, which live only in Vault and the
-   namespace Secret `<release>-postgres-pgbackrest`. Confirm from steps 2 and 4 that only the Registry admins and the
+6. **Backup keys.** Reading a backup needs its passphrase and, for repo2, the S3 keys, which live only in Vault and the
+   namespace Secret `<release>-postgres-pgbackrest`. Confirm from steps 2 and 5 that only the Registry admins and the
    `github-actions` service account can read either in `<plate>-prod`.
 
-6. **Inventory and register.** Update [`privileged-access.md`](../privileged-access.md) if a role, account or system
+7. **Inventory and register.** Update [`privileged-access.md`](../privileged-access.md) if a role, account or system
    was added or removed, and repeat the [asset register's reconciliation](../asset-register.md#keeping-it-current).
 
-7. **Sign-off and record.** The sign-off named in SDG-764 signs off the review ticket. Add a line to the log below in a PR.
+8. **Sign-off and record.** The sign-off named in SDG-764 signs off the review ticket. Add a line to the log below in a PR.
 
 ## Review log
 

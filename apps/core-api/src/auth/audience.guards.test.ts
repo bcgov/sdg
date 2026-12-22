@@ -21,12 +21,12 @@ import type { Caller, CallerRequest } from './caller.js';
 import { CurrentCaller } from './current-caller.decorator.js';
 import { optionalCaller } from './optional-caller.decorator.js';
 import { PrincipalResolver } from './principal.resolver.js';
+import type { RoleAccess } from './role-access.js';
 
 const user = claimsToAuthUser({ iss: 'https://idp.test', sub: 'someone' });
 const callers = {
   portal: { kind: 'portal-user', user, token: 't' },
-  admin: { kind: 'console-user', user, token: 't', isAdmin: true },
-  consoleWithoutRole: { kind: 'console-user', user, token: 't', isAdmin: false },
+  console: { kind: 'console-user', user, token: 't' },
   service: { kind: 'service-account', user, token: 't', clientId: 'partner' },
 } satisfies Record<string, Caller>;
 
@@ -42,59 +42,63 @@ function resolverFor(caller: Caller): PrincipalResolver {
   return resolver as PrincipalResolver;
 }
 
+/** A role check that admits every caller and records the role each guard asked for. */
+function roleAccess(required: string[] = []): RoleAccess {
+  const access: Pick<RoleAccess, 'require'> = {
+    require: (_caller, role) => {
+      required.push(role);
+      return Promise.resolve();
+    },
+  };
+  // oxlint-disable-next-line typescript/no-unsafe-type-assertion -- the guards only call require().
+  return access as RoleAccess;
+}
+
 function context(request: CallerRequest): ExecutionContext {
   const http = { getRequest: () => request };
   // oxlint-disable-next-line typescript/no-unsafe-type-assertion -- the guards only read the HTTP request.
   return { switchToHttp: () => http } as unknown as ExecutionContext;
 }
 
-type GuardClass = new (resolver: PrincipalResolver) => AudienceGuard;
+type GuardClass = new (resolver: PrincipalResolver, access: RoleAccess) => AudienceGuard;
 
-async function verdict(Guard: GuardClass, caller: Caller): Promise<'allowed' | 'forbidden'> {
+/** `allowed` with the role the guard then checked in OpenFGA (`none` when it checks none), or `forbidden`. */
+async function verdict(Guard: GuardClass, caller: Caller): Promise<string> {
+  const required: string[] = [];
   try {
-    await new Guard(resolverFor(caller)).canActivate(context({ headers: {} }));
-    return 'allowed';
+    await new Guard(resolverFor(caller), roleAccess(required)).canActivate(context({ headers: {} }));
+    return `allowed, ${required.join(', ') || 'none'}`;
   } catch (error) {
     if (error instanceof ForbiddenException) return 'forbidden';
     throw error;
   }
 }
 
-describe('Audience guards (R9)', () => {
+describe('Audience guards (R9, KTD9)', () => {
   it.each([
-    [
-      'PortalGuard',
-      PortalGuard,
-      { portal: 'allowed', admin: 'forbidden', consoleWithoutRole: 'forbidden', service: 'forbidden' },
-    ],
-    [
-      'ConsoleGuard',
-      ConsoleGuard,
-      { portal: 'forbidden', admin: 'allowed', consoleWithoutRole: 'forbidden', service: 'forbidden' },
-    ],
+    ['PortalGuard', PortalGuard, { portal: 'allowed, portal-user', console: 'forbidden', service: 'forbidden' }],
+    ['ConsoleGuard', ConsoleGuard, { portal: 'forbidden', console: 'allowed, console-admin', service: 'forbidden' }],
     [
       'SharedGuard',
       SharedGuard,
-      { portal: 'allowed', admin: 'allowed', consoleWithoutRole: 'allowed', service: 'forbidden' },
+      { portal: 'allowed, portal-user', console: 'allowed, console-admin', service: 'forbidden' },
     ],
-    [
-      'InternalGuard',
-      InternalGuard,
-      { portal: 'allowed', admin: 'allowed', consoleWithoutRole: 'allowed', service: 'forbidden' },
-    ],
-  ] as const)('%s admits only its audience', async (_name, Guard, expected) => {
-    const actual = {
-      portal: await verdict(Guard, callers.portal),
-      admin: await verdict(Guard, callers.admin),
-      consoleWithoutRole: await verdict(Guard, callers.consoleWithoutRole),
-      service: await verdict(Guard, callers.service),
-    };
-    expect(actual).toEqual(expected);
-  });
+    ['InternalGuard', InternalGuard, { portal: 'allowed, none', console: 'allowed, none', service: 'forbidden' }],
+  ] as const)(
+    '%s admits only its audience and checks its role by the token’s audience',
+    async (_name, Guard, expected) => {
+      const actual = {
+        portal: await verdict(Guard, callers.portal),
+        console: await verdict(Guard, callers.console),
+        service: await verdict(Guard, callers.service),
+      };
+      expect(actual).toEqual(expected);
+    },
+  );
 
   it('Should leave the resolved caller on the request for the handler', async () => {
     const request: CallerRequest = { headers: {} };
-    await new PortalGuard(resolverFor(callers.portal)).canActivate(context(request));
+    await new PortalGuard(resolverFor(callers.portal), roleAccess()).canActivate(context(request));
     expect(request.caller).toBe(callers.portal);
   });
 });
@@ -106,12 +110,18 @@ const ISS = 'https://idp.test';
 function guardVerifying(outcome: { claims: Record<string, unknown> } | { error: unknown }): {
   guard: OptionalSharedGuard;
   verify: ReturnType<typeof vi.fn>;
+  required: string[];
 } {
   const verify = vi.fn<(token: string) => Promise<AuthUser>>();
   if ('claims' in outcome) verify.mockResolvedValue(claimsToAuthUser(outcome.claims));
   else verify.mockRejectedValue(outcome.error);
   const verifier: JwtVerifier = { verify };
-  return { guard: new OptionalSharedGuard(new PrincipalResolver(verifier, CLIENTS)), verify };
+  const required: string[] = [];
+  return {
+    guard: new OptionalSharedGuard(new PrincipalResolver(verifier, CLIENTS), roleAccess(required)),
+    verify,
+    required,
+  };
 }
 
 const withAuthorization = (authorization: string): CallerRequest => ({ headers: { authorization } });
@@ -124,11 +134,12 @@ describe('OptionalSharedGuard (KTD3, R5, R12)', () => {
 
   afterEach(() => vi.restoreAllMocks());
 
-  it('Should admit a request without an Authorization header as anonymous, without verifying', async () => {
-    const { guard, verify } = guardVerifying({ claims: { iss: ISS, sub: 'resident-1', azp: 'sdg-portal' } });
+  it('Should admit a request without an Authorization header as anonymous, without verifying or a role check', async () => {
+    const { guard, verify, required } = guardVerifying({ claims: { iss: ISS, sub: 'resident-1', azp: 'sdg-portal' } });
     const request: CallerRequest = { headers: {} };
     await expect(guard.canActivate(context(request))).resolves.toBe(true);
     expect(verify).not.toHaveBeenCalled();
+    expect(required).toEqual([]);
     expect(optionalCaller(context(request))).toBeUndefined();
   });
 
@@ -143,11 +154,14 @@ describe('OptionalSharedGuard (KTD3, R5, R12)', () => {
     });
   });
 
-  it('Should admit a valid console token with a console-user caller, admin role or not', async () => {
-    const { guard } = guardVerifying({ claims: { iss: ISS, sub: 'idir-1', azp: 'sdg-console', client_roles: [] } });
+  it('Should check console admin for a valid console token, whatever its Keycloak roles', async () => {
+    const { guard, required } = guardVerifying({
+      claims: { iss: ISS, sub: 'idir-1', azp: 'sdg-console', client_roles: [] },
+    });
     const request = withAuthorization('Bearer a.b.c');
     await expect(guard.canActivate(context(request))).resolves.toBe(true);
-    expect(optionalCaller(context(request))).toMatchObject({ kind: 'console-user', isAdmin: false });
+    expect(optionalCaller(context(request))).toMatchObject({ kind: 'console-user' });
+    expect(required).toEqual(['console-admin']);
   });
 
   it('Should answer 403 to a service-account token', async () => {

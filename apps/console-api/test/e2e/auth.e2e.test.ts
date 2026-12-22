@@ -9,7 +9,7 @@ import { APP_URL, authorize, createTestApp, signIn, TEST_ENV, type TestApp } fro
 
 const EXPIRED_COOKIE = /^console\.sid=;.*Expires=Thu, 01 Jan 1970/;
 const NOT_AUTHORIZED = `${APP_URL}/not-authorized`;
-/** core-api's refusal of a console-client token without the admin client role. */
+/** core-api's refusal of a console user without console admin in OpenFGA. */
 const refused = json(403, { statusCode: 403, message: 'Forbidden' });
 
 describe('console-api sign-in (F2, R7, R14)', () => {
@@ -65,7 +65,7 @@ describe('console-api sign-in (F2, R7, R14)', () => {
     expect(endSession).not.toHaveBeenCalled();
   });
 
-  describe('when core-api refuses the token (no admin client role; KTD6, AE1)', () => {
+  describe('when core-api refuses the token (no console admin; KTD6, AE1)', () => {
     it('Should end the Keycloak session with the fresh tokens and send the browser to /not-authorized, keeping no session', async () => {
       t.coreApi.respond = refused;
       const endSession = vi.spyOn(t.oidc, 'endSession').mockResolvedValue();

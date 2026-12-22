@@ -22,7 +22,7 @@ write_lock "$LOCK_DIR/loaders.lock.json" "$INTEGRITY_PR"
 
 # PR defaults; each case overrides what it tests
 base_env() {
-  export TARGET=12 TAG=0123abc REPOSITORY=Acme/sdg ENVIRONMENT='' VAULT_SECRET_PATH='' CONSOLE_VAULT_SECRET_PATH='' OBSERVABILITY=''
+  export TARGET=12 TAG=0123abc REPOSITORY=Acme/sdg ENVIRONMENT='' VAULT_SECRET_PATH='' CONSOLE_VAULT_SECRET_PATH='' OPENFGA_VAULT_SECRET_PATH='' OBSERVABILITY=''
   export MAINTENANCE_MODE='' CONSOLE_ALLOWED_RANGES=''
   export PGBACKREST_S3_ENDPOINT='' PGBACKREST_S3_BUCKET='' PGBACKREST_S3_REGION='' PGBACKREST_S3_PATH=''
   export OC_NAMESPACE=d62e77-dev OC_SERVER=https://api.gold.devops.gov.bc.ca:6443
@@ -113,6 +113,23 @@ expect "CONSOLE_VAULT_SECRET_PATH overrides console-api's path" "$(sed -n '/^con
   "    secretPath: \"d62e77-nonprod/test/console-api\""
 expect "CONSOLE_VAULT_SECRET_PATH leaves portal-api's path alone" "$(sed -n '/^portal-api:/,/^[a-z]/p' <<< "$values")" \
   "    secretPath: \"d62e77-nonprod/portal-api\""
+
+base_env
+values="$("$SCRIPT" values)"
+expect "core-api reads OpenFGA's key from <plate>-nonprod/openfga" "$(sed -n '/^core-api:/,/^[a-z]/p' <<< "$values")" \
+  "    secretPath: \"d62e77-nonprod/openfga\""
+expect "openfga reads the same key" "$(sed -n '/^openfga:/,/^[a-z]/p' <<< "$values")" \
+  "    secretPath: \"d62e77-nonprod/openfga\""
+expect "openfga's Vault agent uses the plate's Vault service account" "$(sed -n '/^openfga:/,/^[a-z]/p' <<< "$values")" \
+  "    serviceAccountName: \"d62e77-vault\""
+export OPENFGA_VAULT_SECRET_PATH=d62e77-nonprod/test/openfga
+values="$("$SCRIPT" values)"
+expect "OPENFGA_VAULT_SECRET_PATH overrides core-api's path" "$(sed -n '/^core-api:/,/^[a-z]/p' <<< "$values")" \
+  "    secretPath: \"d62e77-nonprod/test/openfga\""
+expect "OPENFGA_VAULT_SECRET_PATH overrides openfga's path" "$(sed -n '/^openfga:/,/^[a-z]/p' <<< "$values")" \
+  "    secretPath: \"d62e77-nonprod/test/openfga\""
+expect "OPENFGA_VAULT_SECRET_PATH leaves console-api's path alone" "$(sed -n '/^console-api:/,/^[a-z]/p' <<< "$values")" \
+  "    secretPath: \"d62e77-nonprod/console-api\""
 
 base_env
 unset TAG KEYCLOAK_ISSUER_URL KEYCLOAK_CLIENT_ID KEYCLOAK_CONSOLE_CLIENT_ID OC_NAMESPACE
@@ -283,6 +300,7 @@ rejects "server not shaped like https://api.<cluster>.<domain>:6443" OC_SERVER '
 rejects "tag with YAML metacharacters" TAG 'x: y'
 rejects "Vault path with a quote" VAULT_SECRET_PATH "a'b"
 rejects "console Vault path with a quote" CONSOLE_VAULT_SECRET_PATH "a'b"
+rejects "OpenFGA Vault path with a quote" OPENFGA_VAULT_SECRET_PATH "a'b"
 
 if "$SCRIPT" bogus >/dev/null 2>&1; then echo "FAIL: unknown command accepted"; FAILED=1
 else echo "PASS: unknown command rejected"; fi

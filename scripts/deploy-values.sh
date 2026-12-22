@@ -15,6 +15,8 @@
 #   VAULT_SECRET_PATH    optional, portal-api's; default <plate>-nonprod/portal-api (<plate>-prod/portal-api for prod).
 #   CONSOLE_VAULT_SECRET_PATH  optional, console-api's; default <plate>-nonprod/console-api (<plate>-prod/console-api for
 #                        prod). PRs and test share the nonprod role, so test sets both when its secrets differ.
+#   OPENFGA_VAULT_SECRET_PATH  optional, OpenFGA's preshared key, read by openfga and core-api; default
+#                        <plate>-nonprod/openfga (<plate>-prod/openfga for prod), overridden as CONSOLE_VAULT_SECRET_PATH is.
 #   OBSERVABILITY        optional; "true" reports to the observability stack (doc 20): <plate>-tools for PRs and test,
 #                        <plate>-prod for prod. Unset or "false" leaves telemetry off.
 #   MAINTENANCE_MODE     optional; "true" puts the release behind the edge's maintenance placeholder (charts/edge
@@ -70,6 +72,7 @@ case "${1:-}" in
     check KEYCLOAK_CONSOLE_CLIENT_ID '^[A-Za-z0-9._-]+$'
     check VAULT_SECRET_PATH '^([A-Za-z0-9_-]+(/[A-Za-z0-9_.-]+)+)?$'
     check CONSOLE_VAULT_SECRET_PATH '^([A-Za-z0-9_-]+(/[A-Za-z0-9_.-]+)+)?$'
+    check OPENFGA_VAULT_SECRET_PATH '^([A-Za-z0-9_-]+(/[A-Za-z0-9_.-]+)+)?$'
     check OBSERVABILITY '^(true|false)?$'
     check MAINTENANCE_MODE '^(true|false)?$'
     # Each entry as charts/edge's template checks it. Prod fails closed: no ranges, no deploy (rather than an open console,
@@ -131,6 +134,12 @@ postgres:
     scraperNamespace: \"${stack_namespace}\"
     environment: \"${environment_label}\""
     fi
+    # OpenFGA's preshared key: one secret, read by openfga and core-api alike.
+    openfga_vault="
+    authPath: \"auth/k8s-${cluster}\"
+    role: \"${vault_role}\"
+    secretPath: \"${OPENFGA_VAULT_SECRET_PATH:-${vault_role}/openfga}\"
+    serviceAccountName: \"${plate}-vault\""
     # Unset: prod stays behind the placeholder until someone sets MAINTENANCE_MODE=false (launch); PRs and test are off.
     maintenance_mode="${MAINTENANCE_MODE:-$([ "$ENVIRONMENT" = prod ] && echo true || echo false)}"
     cat <<EOF
@@ -164,6 +173,9 @@ core-api:
     issuerUrl: "${KEYCLOAK_ISSUER_URL}"
     portalClientId: "${KEYCLOAK_CLIENT_ID}"
     consoleClientId: "${KEYCLOAK_CONSOLE_CLIENT_ID}"
+  vault:${openfga_vault}
+openfga:
+  vault:${openfga_vault}
 edge:
   sharedUiLoaderIntegrity: "${loader_integrity}"
   maintenanceMode: ${maintenance_mode}${console_ranges}${backup_s3}

@@ -108,7 +108,7 @@ describe('Console flag history GET /api/v1/console/feature-flag-history, two-way
   beforeEach(async () => {
     t.idp.reset();
     await Promise.all([t.database.db.delete(featureFlags), t.database.db.delete(featureFlagEvents)]);
-    token = await t.idp.consoleToken(['admin']);
+    ({ token } = await t.signInConsoleAdmin());
   });
 
   it('Should page 75 events older to the oldest 15 and newer back again, never sharing an event (AE5)', async () => {

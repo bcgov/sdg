@@ -79,8 +79,9 @@ full backup and check both repos as in the [backup runbook](./database-backup-re
 
 The console is never behind maintenance mode, so PROD's setup is finished there before residents can reach the portal.
 
-1. Sign in to `https://sdg-prod-console.apps.gold.devops.gov.bc.ca` with an IDIR that has the console client's `admin`
-   role. Without it you land on `/not-authorized`.
+1. Sign in to `https://sdg-prod-console.apps.gold.devops.gov.bc.ca` with your IDIR. Until you hold console admin you land
+   on `/not-authorized`, which records your principal; grant yourself console admin with `grant-admin` as in the
+   [OpenFGA cutover runbook](./openfga-cutover.md), then sign in again.
 2. Set the feature flags for launch (Feature flags) and register the service accounts PROD needs (Service clients).
 3. Embedding sites can already load the header and footer from
    `https://sdg-prod.apps.gold.devops.gov.bc.ca/shared-ui/v1/loader.js`: `/shared-ui/*` is never behind maintenance mode.

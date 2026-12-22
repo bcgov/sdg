@@ -17,7 +17,8 @@
     "lint:workflows": "actionlint",
     "format": "oxfmt",
     "format:check": "oxfmt --check",
-    "stack:trust": "scripts/trust-caddy-root.sh"
+    "stack:trust": "scripts/trust-caddy-root.sh",
+    "stack:grant-admin": "scripts/dev-grant-admin.sh"
   },
   "devDependencies": {
     "@repo/typescript-config": "workspace:*",

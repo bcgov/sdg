@@ -1,4 +1,15 @@
-import { ApiError, apiRequest } from './http';
+import { apiRequest } from './http';
+import {
+  expectShape,
+  isCount,
+  isCursorPage,
+  isNullableString,
+  isNumberedPage,
+  isObject,
+  isString,
+  oneOf,
+  queryString,
+} from './shapes';
 
 export const AUDIENCES = ['portal', 'console', 'both'] as const;
 export type Audience = (typeof AUDIENCES)[number];
@@ -113,14 +124,6 @@ export const PEOPLE_SEARCH_PATH = '/api/v1/console/people/search';
 /** KTD13's key rule, repeated here for instant feedback; core-api checks it too. */
 export const FLAG_KEY_PATTERN = /^[a-z][a-z0-9_]{1,62}$/;
 
-type Fields = Record<string, unknown>;
-
-const isObject = (value: unknown): value is Fields => typeof value === 'object' && value !== null;
-const isString = (value: unknown): value is string => typeof value === 'string';
-const isNullableString = (value: unknown): value is string | null => value === null || isString(value);
-const isCount = (value: unknown): value is number => Number.isInteger(value);
-const oneOf = (values: readonly unknown[], value: unknown) => values.includes(value);
-
 function isSummary(value: unknown): value is FlagSummary {
   if (!isObject(value) || !isObject(value['overrideCounts'])) return false;
   const counts = value['overrideCounts'];
@@ -166,18 +169,8 @@ function isEvent(value: unknown): value is FlagEvent {
   );
 }
 
-const isCursor = (value: unknown) => value === null || isCount(value);
-
-function isHistoryPage(value: unknown): value is FlagHistoryPage {
-  if (!isObject(value) || !Array.isArray(value['items'])) return false;
-  return value['items'].every(isEvent) && isCursor(value['older']) && isCursor(value['newer']);
-}
-
-function isListPage(value: unknown): value is FlagListPage {
-  if (!isObject(value) || !Array.isArray(value['items'])) return false;
-  const { items, total, limit, offset } = value;
-  return items.every(isSummary) && isCount(total) && isCount(limit) && isCount(offset);
-}
+const isHistoryPage = (value: unknown): value is FlagHistoryPage => isCursorPage(value, isEvent);
+const isListPage = (value: unknown): value is FlagListPage => isNumberedPage(value, isSummary);
 
 function isPerson(value: unknown): value is Person {
   return (
@@ -196,23 +189,9 @@ const isSearchResult = (value: unknown): value is PeopleSearchResult =>
   value['results'].every(isPerson) &&
   typeof value['more'] === 'boolean';
 
-/** The body, if it has the expected shape; otherwise the answer is treated as unexpected. */
-function expectShape<T>(body: unknown, guard: (value: unknown) => value is T): T {
-  if (!guard(body)) throw new ApiError('unexpected', undefined, ['console-api returned an unexpected body']);
-  return body;
-}
-
 const flagPath = (key: string) => `${FEATURE_FLAGS_PATH}/${encodeURIComponent(key)}`;
 const overridePath = (key: string, principalId: string) =>
   `${flagPath(key)}/overrides/${encodeURIComponent(principalId)}`;
-
-/** The query string of the fields that are set, in the order given. */
-function queryString(fields: Readonly<Record<string, string | number | undefined>>): string {
-  const entries = Object.entries(fields).flatMap(([name, value]) =>
-    value === undefined ? [] : [[name, String(value)]],
-  );
-  return new URLSearchParams(entries).toString();
-}
 
 /** One page of the flags matching the search and filters, in the requested order (R15–R17). */
 export async function listFlags(query: FlagListQuery): Promise<FlagListPage> {

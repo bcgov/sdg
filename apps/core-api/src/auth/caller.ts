@@ -8,13 +8,13 @@ export interface KeycloakClients {
   console: string | undefined;
 }
 
-/** The client role a console-client token needs for console routes and to sign in to console-web. */
-export const ADMIN_ROLE = 'admin';
-
-/** Who a verified token belongs to. Authorization by audience happens in the guards, not here. */
+/**
+ * Who a verified token belongs to. Authorization by audience happens in the guards, and roles come from OpenFGA
+ * (`RoleAccess`), never from the token's Keycloak client roles (R5).
+ */
 export type Caller =
   | { kind: 'portal-user'; user: AuthUser; token: string }
-  | { kind: 'console-user'; user: AuthUser; token: string; isAdmin: boolean }
+  | { kind: 'console-user'; user: AuthUser; token: string }
   | { kind: 'service-account'; user: AuthUser; token: string; clientId: string };
 
 export type CallerKind = Caller['kind'];

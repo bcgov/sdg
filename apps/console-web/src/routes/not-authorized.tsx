@@ -13,22 +13,18 @@ export const Route = createFileRoute('/not-authorized')({
 });
 
 /**
- * Where console-api sends a sign-in core-api refused, and where console-web goes when core-api refuses a call.
- * console-api has already ended the refused Keycloak session over the back channel and kept no session, so
- * Sign out goes through console-api's logout: with a session it returns Keycloak's end-session URL, without one `/`,
- * which the signed-in routes' guard sends on to the sign-in card.
+ * Where console-api sends a refused sign-in (no console admin in OpenFGA), and where console-web goes when core-api
+ * refuses a call for lacking console admin, e.g. an admin revoked while signed in (R9, AE6). After a refused sign-in
+ * console-api has ended the Keycloak session and kept none; a revoked admin still has one. Sign out goes through
+ * console-api's logout either way: with a session it returns Keycloak's end-session URL, without one `/`, which the
+ * signed-in routes' guard sends on to the sign-in card.
  */
 function NotAuthorizedPage() {
   const signOut = useSignOut();
   return (
-    <AuthCard title="You are not authorized to use SDG Console">
-      <Text elementType="p">
-        Signing in to SDG Console requires the admin client role on the SDG console client. Your account does not have
-        it, so you have not been signed in.
-      </Text>
-      <Text elementType="p">
-        Ask your team&apos;s administrator to grant the role, or sign in with an account that has it.
-      </Text>
+    <AuthCard title="You don’t have access to SDG Console">
+      <Text elementType="p">Your account doesn’t currently have access to SDG Console.</Text>
+      <Text elementType="p">Ask an admin to grant you access, then sign in again.</Text>
       <ButtonGroup>
         <Button variant="primary" onPress={signOut}>
           Sign out

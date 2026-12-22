@@ -96,7 +96,7 @@ describe('Gateway route /api/v1/gateway/me behind GatewayGuard (R9, R20, R21, R2
 
   it('Should answer 403 to portal and console person tokens', async () => {
     expect((await call(await t.idp.portalToken())).status).toBe(403);
-    expect((await call(await t.idp.consoleToken(['admin']))).status).toBe(403);
+    expect((await call((await t.signInConsoleAdmin()).token)).status).toBe(403);
   });
 
   it('Should answer 401 without a token', async () => {

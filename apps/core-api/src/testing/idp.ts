@@ -43,8 +43,8 @@ export const DEFAULT_PROFILE: Readonly<Record<string, unknown>> = {
 
 const payloadSchema = z.object({ sub: z.string() });
 
-/** The `sub` of an unverified JWT: the fake userinfo endpoint answers for whoever the token names. */
-function tokenSubject(authorization: string | null): string | undefined {
+/** The `sub` of an unverified JWT (a token or an `Authorization` header): the fake userinfo endpoint answers for whoever the token names. */
+export function tokenSubject(authorization: string | null): string | undefined {
   const payload = authorization?.replace(/^Bearer /, '').split('.')[1];
   if (payload === undefined) return undefined;
   const parsed = payloadSchema.safeParse(JSON.parse(Buffer.from(payload, 'base64url').toString('utf8')));

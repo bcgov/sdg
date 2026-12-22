@@ -1,8 +1,9 @@
+import { identities, principals } from '@repo/database';
 import { sql } from 'drizzle-orm';
 import type supertest from 'supertest';
 
 import type { TestApp } from '../../../src/testing/app.js';
-import type { CallerKey } from '../route-matrix.js';
+import type { CallerKey, MatrixEntry } from '../route-matrix.js';
 
 /** Registry entries the gateway columns need: one registered and enabled, one registered and disabled. */
 export const ENABLED_CLIENT = 'matrix-partner-enabled';
@@ -12,8 +13,16 @@ export const UNREGISTERED_CLIENT = 'matrix-partner-unregistered';
 /** A Bearer token per caller kind; `anon` sends no Authorization header. */
 export type CallerTokens = Readonly<Record<CallerKey, string | undefined>>;
 
-/** Only Nest's error shape: a refusal carries no data. */
-const ERROR_KEYS = new Set(['statusCode', 'message', 'error']);
+/** The matrix's callers: a token per kind, plus a second `portalNoRole` resident that only ever signs in. */
+export interface MatrixCallers {
+  readonly tokens: CallerTokens;
+  readonly signInNoRole: string;
+}
+
+const LOGIN_PATH = '/internal/principals/login';
+
+/** Only Nest's error shape, plus a refusal's machine-readable `reason` (KTD10): a refusal carries no data. */
+const ERROR_KEYS = new Set(['statusCode', 'message', 'error', 'reason']);
 
 export function send(
   t: TestApp,
@@ -53,10 +62,33 @@ export function requireStatus(res: supertest.Response, status: number, what: str
     throw new Error(`${what}: expected ${status}, got ${res.status} ${JSON.stringify(res.body)}`);
 }
 
-/** Signs the console admin in, registers the gateway clients and returns a token for every caller kind. */
-export async function prepareCallers(t: TestApp): Promise<CallerTokens> {
-  const admin = await t.idp.consoleToken(['admin']);
-  requireStatus(await send(t, 'POST', '/internal/principals/login', admin), 200, 'admin sign-in');
+/**
+ * A resident who signed in before portal user existed (AE2): a principal with a portal sign-in marker, but no role in
+ * OpenFGA and no grant in the history.
+ */
+export async function seedResidentWithoutRole(t: TestApp, subject: string): Promise<void> {
+  const [principal] = await t.database.db
+    .insert(principals)
+    .values({ displayName: 'Matrix Resident Without Role' })
+    .returning({ id: principals.id });
+  if (!principal) throw new Error('Seeding the resident without a role returned no row');
+  await t.database.db
+    .insert(identities)
+    .values({ principalId: principal.id, issuer: t.idp.issuer, subject, portalSignedInAt: new Date() });
+}
+
+/**
+ * Signs the console admin and the resident in (each granted their role), signs the console user without console admin
+ * in once (refused, but recorded as a principal, R6), registers the gateway clients and returns a token for every
+ * caller kind.
+ */
+export async function prepareCallers(t: TestApp): Promise<MatrixCallers> {
+  const { token: admin } = await t.signInConsoleAdmin();
+  const { token: portal } = await t.signInResident({ sub: 'matrix-resident' });
+  await Promise.all([
+    seedResidentWithoutRole(t, 'matrix-resident-no-role'),
+    seedResidentWithoutRole(t, 'matrix-resident-no-role-sign-in'),
+  ]);
   const registered = await Promise.all(
     [ENABLED_CLIENT, DISABLED_CLIENT].map((clientId) =>
       send(t, 'POST', '/api/v1/console/service-clients', admin, { clientId, displayName: clientId }),
@@ -65,13 +97,31 @@ export async function prepareCallers(t: TestApp): Promise<CallerTokens> {
   for (const res of registered) requireStatus(res, 201, 'registering a service client');
   const disabled = await send(t, 'POST', `/api/v1/console/service-clients/${DISABLED_CLIENT}/disable`, admin);
   requireStatus(disabled, 200, 'disabling a service client');
-  const [portal, staff, sa, saOff] = await Promise.all([
-    t.idp.portalToken({ sub: 'matrix-resident' }),
+  const [portalNoRole, signInNoRole, staff, sa, saOff] = await Promise.all([
+    t.idp.portalToken({ sub: 'matrix-resident-no-role' }),
+    t.idp.portalToken({ sub: 'matrix-resident-no-role-sign-in' }),
     t.idp.consoleToken([], { sub: 'matrix-staff' }),
     t.idp.serviceAccountToken(ENABLED_CLIENT),
     t.idp.serviceAccountToken(DISABLED_CLIENT),
   ]);
-  return { anon: undefined, portal, console: staff, admin, sa, saOff };
+  requireStatus(await send(t, 'POST', LOGIN_PATH, staff), 403, 'the console user’s refused sign-in');
+  return { tokens: { anon: undefined, portal, portalNoRole, console: staff, admin, sa, saOff }, signInNoRole };
+}
+
+/**
+ * The token `caller` sends to `entry`. Sign-in grants portal user (R11), so on the sign-in route `portalNoRole` is a
+ * second resident without a role: the first keeps holding no role for every other route, in any order.
+ */
+export function tokenFor(callers: MatrixCallers, entry: MatrixEntry, caller: CallerKey): string | undefined {
+  return entry.guard === 'Internal' && caller === 'portalNoRole' ? callers.signInNoRole : callers.tokens[caller];
+}
+
+/**
+ * Whether a denied call writes by design: a console user refused at sign-in is still recorded, with their sign-in
+ * time (R6, KTD12).
+ */
+export function refusalRecords(entry: MatrixEntry, caller: CallerKey): boolean {
+  return entry.guard === 'Internal' && caller === 'console';
 }
 
 /** Whether a refusal's body is empty or Nest's error shape and nothing else. */
