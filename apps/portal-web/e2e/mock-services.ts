@@ -1,9 +1,16 @@
-import type { Page } from '@playwright/test';
+import type { Locator, Page } from '@playwright/test';
 
 import { answerPublicServices, PUBLISHED_SERVICES } from '../src/test-support/published-services';
 
 /** The mocked catalogue, in the order the portal lists it. */
 export const SERVICES = PUBLISHED_SERVICES;
+
+/** The links of these services' cards, in tab order: the title, then the details icon. */
+export const cardLinks = (within: Locator, services: typeof SERVICES): Locator[] =>
+  services.flatMap(({ name, sdg }) => [
+    within.getByRole('link', { name: sdg.accessURL ? `${name.en} (opens in a new tab)` : name.en, exact: true }),
+    within.getByRole('link', { name: `View details of ${name.en}`, exact: true }),
+  ]);
 
 /**
  * Answers the public services API with made-up published services and guides, so a page looks the same whatever the

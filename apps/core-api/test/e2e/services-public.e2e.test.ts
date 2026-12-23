@@ -69,6 +69,8 @@ const GUIDE_KEYS = [
   'contactPoint[].hasEmail',
   'contactPoint[].contactPage',
   ...text('contactPoint[].openingHours'),
+  'contactPoint[].sdg',
+  ...text('contactPoint[].sdg.purpose'),
   'hasLegalResource',
   ...text('hasLegalResource[].name'),
   'hasLegalResource[].url',
@@ -86,10 +88,19 @@ const LIST_KEYS = [
   'items[].id',
   ...text('items[].name'),
   ...text('items[].description'),
+  'items[].sdg',
+  'items[].sdg.accessURL',
   'total',
   'limit',
   'offset',
 ];
+
+const way = (type: string, accessURL: string | null) => ({
+  type,
+  description: null,
+  openingHours: null,
+  sdg: { accessURL },
+});
 
 /** GET shared/services and shared/services/:serviceId: published services, for anyone (R19, R27, R29, R30). */
 describe('Public services', () => {
@@ -222,6 +233,17 @@ describe('Public services', () => {
     });
     const past = await list('?q=quokka&limit=2&offset=50');
     expect(past.body).toEqual(second.body);
+  });
+
+  it('Should list the first online web address, else the first of any kind, else none', async () => {
+    const [phone, blank] = [way('phone', 'https://phone.example/'), way('online', null)];
+    const online = [way('online', 'https://one.example/'), way('online', 'https://two.example/')];
+    await publish('Ferret A', { hasChannel: [phone, blank, ...online] });
+    await publish('Ferret B', { hasChannel: [blank, phone] });
+    await publish('Ferret C', { hasChannel: [blank] });
+    expect((await list('?q=ferret')).body.items).toMatchObject(
+      ['https://one.example/', 'https://phone.example/', null].map((accessURL) => ({ sdg: { accessURL } })),
+    );
   });
 
   it('Should answer signed-out visitors while OpenFGA is unavailable (KTD12)', async () => {

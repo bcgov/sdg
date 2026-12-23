@@ -16,7 +16,9 @@ const SERVICE: ServiceSummary = {
   id: '91bf0155-6bc6-47d9-9b01-6c0139b287a3',
   name: { en: 'Evacuee Registration and Assistance' },
   description: { en: 'Register for support in the event of an emergency or evacuation.' },
+  sdg: { accessURL: 'https://ess.example/' },
 };
+const GUIDE = `/services/${SERVICE.id}`;
 const UNDESCRIBED: ServiceSummary = { ...SERVICE, description: null };
 
 async function renderCard(card: ReactNode) {
@@ -31,18 +33,36 @@ async function renderCard(card: ReactNode) {
 }
 
 describe('ServiceCard', () => {
-  it("Should link its h2 title to the service's guide in the same tab, with the description and no other link (R28)", async () => {
+  it('Should open the service in a new tab from its h2 title, and its guide from the icon', async () => {
     const article = await renderCard(<ServiceCard service={SERVICE} />);
 
     const heading = within(article).getByRole('heading', { level: 2 });
-    const link = within(heading).getByRole('link', { name: 'Evacuee Registration and Assistance' });
-    expect(link).toHaveAttribute('href', '/services/91bf0155-6bc6-47d9-9b01-6c0139b287a3');
-    expect(link).not.toHaveAttribute('target');
+    const title = within(heading).getByRole('link', {
+      name: 'Evacuee Registration and Assistance (opens in a new tab)',
+    });
+    expect(title).toHaveAttribute('href', 'https://ess.example/');
+    expect(title).toHaveAttribute('target', '_blank');
+    const details = within(article).getByRole('link', {
+      name: 'View details of Evacuee Registration and Assistance',
+    });
+    expect(details).toHaveAttribute('href', GUIDE);
+    expect(details).not.toHaveAttribute('target');
     expect(
       within(article).getByText('Register for support in the event of an emergency or evacuation.'),
     ).toBeInTheDocument();
-    expect(within(article).getAllByRole('link')).toEqual([link]);
+    expect(within(article).getAllByRole('link')).toEqual([title, details]);
   });
+
+  it.each([null, 'http://ess.example/', 'javascript:alert(1)'])(
+    'Should link the title to the guide when the web address is %s',
+    async (accessURL) => {
+      const service: ServiceSummary = { ...SERVICE, sdg: { accessURL } };
+      const article = await renderCard(<ServiceCard service={service} />);
+      const link = within(article).getByRole('link', { name: 'Evacuee Registration and Assistance' });
+      expect(link).toHaveAttribute('href', GUIDE);
+      expect(link).not.toHaveAttribute('target');
+    },
+  );
 
   it('Should take heading level 3 inside a titled section', async () => {
     const article = await renderCard(<ServiceCard service={SERVICE} headingLevel={3} />);

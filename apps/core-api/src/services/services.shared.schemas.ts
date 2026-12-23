@@ -15,7 +15,12 @@ export const publicServiceQuerySchema = numberedQuerySchema({
 export type PublicServiceQuery = z.output<typeof publicServiceQuerySchema>;
 
 export const publicServicePageSchema = numberedPageSchema(
-  z.object({ id: z.uuid(), name: localizedTextSchema, description: localizedTextSchema.nullable() }),
+  z.object({
+    id: z.uuid(),
+    name: localizedTextSchema,
+    description: localizedTextSchema.nullable(),
+    sdg: z.object({ accessURL: z.string().nullable() }),
+  }),
 );
 export type PublicServicePage = z.infer<typeof publicServicePageSchema>;
 

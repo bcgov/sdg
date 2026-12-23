@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 
-import { formatCost, formatDuration } from './format';
+import { costRange, formatCost, formatDuration } from './format';
 
 describe('formatDuration', () => {
   it.each([
@@ -25,8 +25,23 @@ describe('formatCost', () => {
   it.each([
     [36, '$36.00'],
     [1250.5, '$1,250.50'],
-    [0, '$0.00'],
+    [0, 'Free'],
   ])('Should show %d as %s', (value, dollars) => {
     expect(formatCost(value)).toBe(dollars);
+  });
+});
+
+describe('costRange', () => {
+  it.each([
+    [[36], '$36'],
+    [[5.5, 100], 'From $5.50'],
+    [[0, 41.15, 180], 'Free to $180'],
+    [[0, 6, null], 'Free to $6'],
+    [[0, 0], 'Free'],
+    [[10, null], 'Varies'],
+    [[0, null], 'Varies'],
+    [[null], 'Varies'],
+  ])('Should put %j as %s', (amounts, words) => {
+    expect(costRange(amounts)).toBe(words);
   });
 });

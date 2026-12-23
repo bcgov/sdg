@@ -41,6 +41,14 @@ const itemsOf = (name: string) =>
   within(section(name))
     .getAllByRole('listitem')
     .map((item) => item.textContent);
+/** What "At a glance" says for a label. */
+const fact = (label: string) => {
+  const term = within(section('Overview'))
+    .getAllByRole('term')
+    .find(({ textContent }) => textContent === label);
+  if (!(term?.nextElementSibling instanceof HTMLElement)) throw new Error(`No ${label}`);
+  return term.nextElementSibling;
+};
 const headings = () =>
   within(screen.getByRole('main'))
     .getAllByRole('heading', { level: 2 })
@@ -52,12 +60,11 @@ describe('service guide', () => {
     const main = screen.getByRole('main');
     expect(within(main).getAllByRole('heading', { level: 1 })).toHaveLength(1);
     expect(headings()).toEqual([
-      'Who it’s for',
+      'Overview',
       'Eligibility',
       'Cost',
       'Documents needed',
       'Ways to access it',
-      'Processing time',
       'What you receive',
       'Contact',
       'Where it’s available',
@@ -65,19 +72,19 @@ describe('service guide', () => {
       'Life or business events',
       'Related services',
     ]);
-    // The name, then who provides it, then the description, then the sections.
-    const text = main.textContent;
-    const positions = ['Fishing licence', 'Provided by', 'Get a licence to fish', 'Who it’s for'].map((part) =>
-      text.indexOf(part),
-    );
-    expect(positions).toEqual(positions.toSorted((a, b) => a - b));
-    expect(positions).not.toContain(-1);
+    const nav = within(main).getByRole('navigation', { name: 'On this page' });
+    const links = within(nav).getAllByRole('link');
+    expect(links.map((link) => link.textContent)).toEqual(headings());
+    for (const link of links) {
+      const target = document.querySelector(link.getAttribute('href') ?? '');
+      expect(target).toContainElement(screen.getByRole('heading', { level: 2, name: link.textContent }));
+    }
   });
 
   it('Should name the organizations, linking those with a home page (R27)', async () => {
     await renderGuide(FULL_GUIDE);
-    const provided = screen.getByText(/^Provided by/);
-    expect(provided).toHaveTextContent('Provided by Ministry of Water, Land and Resource Stewardship, FrontCounter BC');
+    const provided = fact('Provided by');
+    expect(provided).toHaveTextContent('Ministry of Water, Land and Resource Stewardship, FrontCounter BC');
     const links = within(provided).getAllByRole('link');
     expect(links.map((link) => link.getAttribute('href'))).toEqual(['https://www2.gov.bc.ca/gov/content/water-land']);
   });
@@ -90,7 +97,9 @@ describe('service guide', () => {
 
   it('Should show what each listed section holds (R10, R11, R27)', async () => {
     await renderGuide(FULL_GUIDE);
-    expect(itemsOf('Who it’s for')).toEqual(['Everyone', 'Visitors']);
+    expect(fact('Who it’s for')).toHaveTextContent('Everyone, Visitors');
+    expect(fact('Cost')).toHaveTextContent('Varies');
+    expect(fact('Processing time')).toHaveTextContent('2 weeks');
     expect(itemsOf('Eligibility')).toEqual(['AgeYou are 16 or older.', 'Residency']);
     expect(itemsOf('Cost')).toEqual([
       '$36.00Annual licence for residents of B.C.',
@@ -101,13 +110,12 @@ describe('service guide', () => {
       'Driver’s licence',
       'Fish and Wildlife IDThe number on your last licence.',
     ]);
-    expect(section('Processing time')).toHaveTextContent('2 weeks');
     expect(itemsOf('What you receive')).toEqual(['Freshwater fishing licenceLicenceValid until March 31.']);
     expect(itemsOf('Where it’s available')).toEqual(['British Columbia']);
     expect(itemsOf('Life or business events')).toEqual(['Moving']);
   });
 
-  it('Should give each way with a web address its link, online ones as the primary button (R27, R28)', async () => {
+  it('Should lead with the online service, and link each way with a web address (R27, R28)', async () => {
     await renderGuide(FULL_GUIDE);
     const ways = within(section('Ways to access it'));
     expect(ways.getAllByRole('heading', { level: 3 }).map((heading) => heading.textContent)).toEqual([
@@ -115,13 +123,13 @@ describe('service guide', () => {
       'In person',
       'Phone',
     ]);
-    const [online, inPerson, ...others] = ways.getAllByRole('link');
-    expect(others).toEqual([]);
-    expect(online).toHaveAccessibleName('Go to the online service (opens in a new tab)');
-    expect(online).toHaveAttribute('href', 'https://fishing.gov.bc.ca/buy');
-    expect(online).toHaveClass('bcds-react-aria-Button', 'primary');
-    expect(inPerson).toHaveAccessibleName('Learn more: In person (opens in a new tab)');
-    expect(inPerson).not.toHaveClass('primary');
+    expect(ways.getAllByRole('link').map((link) => link.getAttribute('href'))).toEqual([
+      'https://fishing.gov.bc.ca/buy',
+      'https://fishing.gov.bc.ca/vendors',
+    ]);
+    const main = screen.getByRole('link', { name: 'Go to the online service (opens in a new tab)' });
+    expect(main).toHaveAttribute('href', 'https://fishing.gov.bc.ca/buy');
+    expect(main).toHaveClass('bcds-react-aria-Button', 'primary');
     expect(section('Ways to access it')).toHaveTextContent('Monday to Friday, 9 am to 4 pm');
   });
 
@@ -137,6 +145,7 @@ describe('service guide', () => {
       ['Go to the contact page', 'https://fishing.gov.bc.ca/contact'],
     ]);
     expect(section('Contact')).toHaveTextContent('Monday to Friday, 8:30 am to 4:30 pm');
+    expect(within(section('Contact')).getByRole('heading', { level: 3, name: 'Help with licences' })).toBeVisible();
     expect(hrefs('Legislation')).toEqual([['Wildlife Act', 'https://www.bclaws.gov.bc.ca/wildlife-act']]);
     expect(itemsOf('Legislation')).toEqual(['Wildlife Act', 'Fisheries Act']);
   });
@@ -146,7 +155,7 @@ describe('service guide', () => {
     const external = within(screen.getByRole('main'))
       .getAllByRole('link')
       .filter((link) => link.getAttribute('href')?.startsWith('https:'));
-    expect(external).toHaveLength(5);
+    expect(external).toHaveLength(6);
     for (const link of external) {
       expect(link).toHaveAttribute('target', '_blank');
       expect(link).toHaveAttribute('rel', 'noopener noreferrer');
@@ -160,11 +169,16 @@ describe('service guide', () => {
       ...FULL_GUIDE,
       hasCompetentAuthority: FULL_GUIDE.hasCompetentAuthority.map((each) => ({ ...each, homepage: unsafe })),
       hasChannel: FULL_GUIDE.hasChannel.map((each) => ({ ...each, sdg: { accessURL: 'http://fishing.gov.bc.ca' } })),
-      contactPoint: [{ hasTelephone: null, hasEmail: null, contactPage: unsafe, openingHours: null }],
+      contactPoint: [
+        { hasTelephone: null, hasEmail: null, contactPage: unsafe, openingHours: null, sdg: { purpose: null } },
+      ],
       hasLegalResource: [{ name: { en: 'Wildlife Act' }, url: unsafe }],
       relatedService: [],
     });
-    expect(within(screen.getByRole('main')).queryAllByRole('link')).toEqual([]);
+    const hrefs = within(screen.getByRole('main'))
+      .getAllByRole('link')
+      .map((link) => link.getAttribute('href') ?? '');
+    expect(hrefs.filter((href) => href !== '/services' && !href.startsWith('#'))).toEqual([]);
     expect(itemsOf('Legislation')).toEqual(['Wildlife Act']);
   });
 
@@ -186,7 +200,7 @@ describe('service guide', () => {
 
   it('Should say in words that nothing is needed or charged, and leave out the optional sections (AE1, R9)', async () => {
     await renderGuide(MINIMAL_GUIDE);
-    expect(headings()).toEqual(['Who it’s for', 'Eligibility', 'Cost', 'Documents needed', 'Ways to access it']);
+    expect(headings()).toEqual(['Overview', 'Eligibility', 'Cost', 'Documents needed', 'Ways to access it']);
     expect(within(section('Eligibility')).getByText('There are no requirements.')).toBeInTheDocument();
     expect(within(section('Cost')).getByText('There is no cost.')).toBeInTheDocument();
     expect(within(section('Documents needed')).getByText('No documents are needed.')).toBeInTheDocument();
@@ -204,7 +218,8 @@ describe('service guide', () => {
       ...MINIMAL_GUIDE,
       sdg: { answers: { holdsRequirement: null, hasInputType: null, hasCost: null } },
     });
-    expect(headings()).toEqual(['Who it’s for', 'Ways to access it']);
+    expect(headings()).toEqual(['Overview', 'Ways to access it']);
+    expect(section('Overview')).not.toHaveTextContent('Cost');
   });
 });
 

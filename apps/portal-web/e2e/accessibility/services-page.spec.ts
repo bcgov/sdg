@@ -2,7 +2,7 @@ import { AxeBuilder } from '@axe-core/playwright';
 import { expect, type Page } from '@playwright/test';
 import { test } from '@repo/playwright-config';
 
-import { SERVICES, mockServices } from '../mock-services';
+import { cardLinks, SERVICES, mockServices } from '../mock-services';
 import { AXE_TAGS, FOOTER_LINKS, NAV_LINKS, tabThrough } from '../setup/utils-accessibility';
 import { BREAKPOINTS, ZOOM_LEVELS } from '../setup/utils-layout';
 
@@ -28,9 +28,7 @@ async function expectNavigation(
     main.getByRole('button', { name: 'Search', exact: true }),
   ];
 
-  const serviceCardControls = FIRST_PAGE_SERVICES.map(({ name }) =>
-    main.getByRole('link', { name: name.en, exact: true }),
-  );
+  const serviceCardControls = cardLinks(main, FIRST_PAGE_SERVICES);
 
   const paginationControls = [
     main.getByRole('button', { name: '1' }),

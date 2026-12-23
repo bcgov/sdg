@@ -54,6 +54,8 @@ export interface ContactPoint {
   readonly hasEmail: string | null;
   readonly contactPage: string | null;
   readonly openingHours: LocalizedText | null;
+  /** What the contact is for, e.g. "Claims". */
+  readonly sdg: { readonly purpose: LocalizedText | null };
 }
 
 export interface LegalResource {

@@ -1,53 +1,38 @@
 import { FormattedText } from '@repo/design-system/components/formatted-text';
 import { Section } from '@repo/design-system/components/section';
-import { Fragment, useMemo } from 'react';
+import {
+  faAward,
+  faCalendarDay,
+  faCircleInfo,
+  faDollarSign,
+  faFileLines,
+  faLayerGroup,
+  faListCheck,
+  faLocationDot,
+  faPhone,
+  faRightToBracket,
+  faScaleBalanced,
+} from '@repo/design-system/icons';
+import { type ReactNode, useMemo } from 'react';
 
-import type { Answer, Organization, ServiceGuide } from '../../api/service-guide';
-import { trimHttpsUrl } from '../../api/services';
-import { NewTabLink } from '../new-tab-link';
+import type { Answer, ServiceGuide } from '../../api/service-guide';
+import { Link } from '../link';
+import { OnThisPage, type PageSection } from '../on-this-page';
 import { PageLayout } from '../page-layout';
-import { Channels } from './channels';
+import { Channels, OnlineServiceLink } from './channels';
 import { Contacts } from './contacts';
-import { formatCost, formatDuration } from './format';
+import { formatCost } from './format';
+import { Glance } from './glance';
 import { Labels, Legislation, RelatedServices, type Row, Rows } from './lists';
 
 import styles from './service-guide.module.css';
 
 const DEPENDS = 'Depends on what you use it for.';
 
-interface AnsweredSectionProps {
-  title: string;
-  answer: Answer | null;
-  /** The words for an answer of "none". */
-  none: string;
-  rows: readonly Row[];
-}
-
 /** Eligibility, cost or documents: the rows listed, or the answer in words. Unanswered never reads as "none" (R9). */
-function AnsweredSection({ title, answer, none, rows }: Readonly<AnsweredSectionProps>) {
+function answered(answer: Answer | null, none: string, rows: readonly Row[]): ReactNode {
   if (answer === null) return null;
-  return (
-    <Section title={title}>
-      {answer === 'listed' ? <Rows rows={rows} /> : <p>{answer === 'none' ? none : DEPENDS}</p>}
-    </Section>
-  );
-}
-
-function ProvidedBy({ organizations }: Readonly<{ organizations: readonly Organization[] }>) {
-  return (
-    <span className={styles['organizations']}>
-      Provided by{' '}
-      {organizations.map(({ id, prefLabel, homepage }, index) => {
-        const href = trimHttpsUrl(homepage);
-        return (
-          <Fragment key={id}>
-            {index > 0 && ', '}
-            {href ? <NewTabLink href={href}>{prefLabel.en}</NewTabLink> : prefLabel.en}
-          </Fragment>
-        );
-      })}
-    </span>
-  );
+  return answer === 'listed' ? <Rows rows={rows} /> : <p>{answer === 'none' ? none : DEPENDS}</p>;
 }
 
 const requirementRows = ({ holdsRequirement }: ServiceGuide): Row[] =>
@@ -68,73 +53,128 @@ const documentRows = ({ hasInputType }: ServiceGuide): Row[] =>
 const outputRows = ({ produces }: ServiceGuide): Row[] =>
   produces.map(({ type, name, description }) => ({ title: name.en, note: type.prefLabel.en, text: description }));
 
-/** The sections every guide has, in R27's order. */
-function RequiredSections({ guide }: Readonly<{ guide: ServiceGuide }>) {
-  const { answers } = guide.sdg;
+interface GuideSection extends PageSection {
+  content: ReactNode;
+}
+
+function Overview({ guide }: Readonly<{ guide: ServiceGuide }>) {
   return (
     <>
-      <Section title="Who it’s for">
-        <Labels values={guide.addressee} />
-      </Section>
-      <AnsweredSection
-        title="Eligibility"
-        answer={answers.holdsRequirement}
-        none="There are no requirements."
-        rows={requirementRows(guide)}
-      />
-      <AnsweredSection title="Cost" answer={answers.hasCost} none="There is no cost." rows={costRows(guide)} />
-      <AnsweredSection
-        title="Documents needed"
-        answer={answers.hasInputType}
-        none="No documents are needed."
-        rows={documentRows(guide)}
-      />
-      <Section title="Ways to access it">
-        <Channels channels={guide.hasChannel} />
-      </Section>
+      {guide.description && <FormattedText text={guide.description.en} />}
+      <h3 className={styles['subheading']}>At a glance</h3>
+      <Glance guide={guide} />
     </>
   );
 }
 
-/** The sections a service may leave empty: each shows only when it has content (R27). */
-function OptionalSections({ guide }: Readonly<{ guide: ServiceGuide }>) {
-  const processingTime = formatDuration(guide.processingTime);
-  const sections = [
-    { title: 'Processing time', content: processingTime && <p>{processingTime}</p> },
-    { title: 'What you receive', content: guide.produces.length > 0 && <Rows rows={outputRows(guide)} /> },
-    { title: 'Contact', content: guide.contactPoint.length > 0 && <Contacts contacts={guide.contactPoint} /> },
-    { title: 'Where it’s available', content: guide.spatial.length > 0 && <Labels values={guide.spatial} /> },
+/** The sections every guide has; an unanswered one has no content. */
+function requiredSections(guide: ServiceGuide): GuideSection[] {
+  const { answers } = guide.sdg;
+  return [
+    { id: 'overview', title: 'Overview', icon: faCircleInfo, content: <Overview guide={guide} /> },
     {
+      id: 'eligibility',
+      title: 'Eligibility',
+      icon: faListCheck,
+      content: answered(answers.holdsRequirement, 'There are no requirements.', requirementRows(guide)),
+    },
+    {
+      id: 'cost',
+      title: 'Cost',
+      icon: faDollarSign,
+      content: answered(answers.hasCost, 'There is no cost.', costRows(guide)),
+    },
+    {
+      id: 'documents',
+      title: 'Documents needed',
+      icon: faFileLines,
+      content: answered(answers.hasInputType, 'No documents are needed.', documentRows(guide)),
+    },
+    {
+      id: 'access',
+      title: 'Ways to access it',
+      icon: faRightToBracket,
+      content: <Channels channels={guide.hasChannel} />,
+    },
+  ];
+}
+
+/** The sections a service may leave empty (R27). */
+function optionalSections(guide: ServiceGuide): GuideSection[] {
+  return [
+    {
+      id: 'results',
+      title: 'What you receive',
+      icon: faAward,
+      content: guide.produces.length > 0 && <Rows rows={outputRows(guide)} />,
+    },
+    {
+      id: 'contact',
+      title: 'Contact',
+      icon: faPhone,
+      content: guide.contactPoint.length > 0 && <Contacts contacts={guide.contactPoint} />,
+    },
+    {
+      id: 'regions',
+      title: 'Where it’s available',
+      icon: faLocationDot,
+      content: guide.spatial.length > 0 && <Labels values={guide.spatial} />,
+    },
+    {
+      id: 'legislation',
       title: 'Legislation',
+      icon: faScaleBalanced,
       content: guide.hasLegalResource.length > 0 && <Legislation resources={guide.hasLegalResource} />,
     },
     {
+      id: 'events',
       title: 'Life or business events',
+      icon: faCalendarDay,
       content: guide.isGroupedBy.length > 0 && <Labels values={guide.isGroupedBy} />,
     },
     {
+      id: 'related',
       title: 'Related services',
+      icon: faLayerGroup,
       content: guide.relatedService.length > 0 && <RelatedServices services={guide.relatedService} />,
     },
   ];
-  return sections.map(({ title, content }) =>
-    content ? (
-      <Section key={title} title={title}>
-        {content}
-      </Section>
-    ) : null,
+}
+
+function Breadcrumb({ name }: Readonly<{ name: string }>) {
+  return (
+    <nav aria-label="Breadcrumb">
+      <ol className={styles['breadcrumb']}>
+        <li>
+          <Link to="/services">Services</Link>
+        </li>
+        <li aria-current="page">{name}</li>
+      </ol>
+    </nav>
   );
 }
 
 export function Guide({ guide }: Readonly<{ guide: ServiceGuide }>) {
-  const { name, hasCompetentAuthority } = guide;
-  const providedBy = useMemo(() => <ProvidedBy organizations={hasCompetentAuthority} />, [hasCompetentAuthority]);
+  const name = guide.name.en;
+  const above = useMemo(() => <Breadcrumb name={name} />, [name]);
+  const action = useMemo(() => <OnlineServiceLink channels={guide.hasChannel} />, [guide.hasChannel]);
+  const sections = useMemo(
+    () => [...requiredSections(guide), ...optionalSections(guide)].filter(({ content }) => Boolean(content)),
+    [guide],
+  );
   return (
-    <PageLayout title={name.en} subtitle={providedBy}>
-      <div className={styles['sections']}>
-        {guide.description && <FormattedText text={guide.description.en} />}
-        <RequiredSections guide={guide} />
-        <OptionalSections guide={guide} />
+    <PageLayout title={name} above={above} action={action}>
+      <div className={styles['columns']}>
+        <div className={styles['aside']}>
+          <OnThisPage sections={sections} />
+        </div>
+        <div className={styles['sections']}>
+          {sections.map(({ id, title, content }) => (
+            <div key={id} id={id} className={styles['anchor']}>
+              <Section title={title}>{content}</Section>
+            </div>
+          ))}
+        </div>
       </div>
     </PageLayout>
   );

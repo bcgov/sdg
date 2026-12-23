@@ -9,6 +9,23 @@
   background-color: var(--surface-color-background-white);
 }
 
+.header {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: var(--layout-margin-small);
+}
+
+.detailsLink {
+  flex: none;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: var(--layout-margin-large);
+  min-height: var(--layout-margin-large);
+  color: var(--typography-color-link);
+}
+
 .title {
   margin: 0;
   color: var(--typography-color-primary);
@@ -26,7 +43,8 @@
   text-decoration: underline;
 }
 
-.titleLink:focus-visible {
+.titleLink:focus-visible,
+.detailsLink:focus-visible {
   border-radius: var(--layout-border-radius-small);
   outline: var(--layout-border-width-medium) solid var(--surface-color-border-active);
   outline-offset: var(--layout-margin-hair);

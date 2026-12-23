@@ -1,4 +1,4 @@
-import { services, serviceVersions } from '@repo/database';
+import { serviceVersionChannels, services, serviceVersions } from '@repo/database';
 import { and, asc, desc, eq, ilike, inArray, or, sql } from 'drizzle-orm';
 
 import { containsPattern, readNumberedPage } from '../common/list-query.js';
@@ -9,6 +9,13 @@ import type { PublicServicePage, PublicServiceQuery, ServiceGuide } from './serv
 
 const englishName = sql`${serviceVersions.name} ->> 'en'`;
 const englishDescription = sql`${serviceVersions.description} ->> 'en'`;
+
+/** Where the service itself is: its first online way with a web address, else its first way with one. */
+const accessURL = sql<string | null>`(
+  select ${serviceVersionChannels.accessUrl} from ${serviceVersionChannels}
+  where ${serviceVersionChannels.versionId} = ${serviceVersions.id} and ${serviceVersionChannels.accessUrl} is not null
+  order by ${serviceVersionChannels.type} <> 'online', ${serviceVersionChannels.position} limit 1
+)`;
 
 /** Only what residents can read: the current version of a service that is on the portal now (R30). */
 const isPublished = eq(services.status, 'published');
@@ -27,6 +34,7 @@ async function selectPage(db: Database, query: PublicServiceQuery, offset: numbe
       id: services.id,
       name: serviceVersions.name,
       description: serviceVersions.description,
+      accessURL,
       total: sql<number>`(count(*) over ())::int`,
     })
     .from(services)
@@ -35,7 +43,12 @@ async function selectPage(db: Database, query: PublicServiceQuery, offset: numbe
     .orderBy(direction(sql`lower(${englishName})`), asc(services.id))
     .limit(query.limit)
     .offset(offset);
-  const items = rows.map(({ id, name, description }) => ({ id, name, description }));
+  const items = rows.map(({ id, name, description, ...row }) => ({
+    id,
+    name,
+    description,
+    sdg: { accessURL: row.accessURL },
+  }));
   return { items, total: rows[0]?.total ?? 0 };
 }
 

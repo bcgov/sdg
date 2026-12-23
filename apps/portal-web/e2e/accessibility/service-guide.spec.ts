@@ -9,6 +9,23 @@ import { ZOOM_LEVELS } from '../setup/utils-layout';
 
 const GUIDE_PATH = `/services/${FULL_GUIDE.id}`;
 
+/** The "On this page" links show from this width. */
+const NAV_MIN_WIDTH = 900;
+const isWide = ({ width }: { width: number }) => width >= NAV_MIN_WIDTH;
+const SECTIONS = [
+  'Overview',
+  'Eligibility',
+  'Cost',
+  'Documents needed',
+  'Ways to access it',
+  'What you receive',
+  'Contact',
+  'Where it’s available',
+  'Legislation',
+  'Life or business events',
+  'Related services',
+];
+
 test.beforeEach(({ page }) => mockServices(page));
 
 test.describe('Service Guide Accessibility Testing', () => {
@@ -24,23 +41,29 @@ test.describe('Service Guide Accessibility Testing', () => {
 
   test('Should reach every link of a full guide in reading order', async ({ page, browserName }) => {
     const main = page.getByRole('main');
+    const nav = main.getByRole('navigation', { name: 'On this page' });
+    const breadcrumb = main.getByRole('navigation', { name: 'Breadcrumb' });
+    const header = [
+      breadcrumb.getByRole('link', { name: 'Services' }),
+      ...newTabLinks(main, ['Go to the online service']),
+    ];
+    const content = [
+      ...newTabLinks(main, ['Ministry of Water, Land and Resource Stewardship', 'Online', 'In person']),
+      main.getByRole('link', { name: '1-877-855-3222 ext. 4' }),
+      main.getByRole('link', { name: 'fishing@example.gov.bc.ca' }),
+      ...newTabLinks(main, ['Go to the contact page', 'Wildlife Act']),
+      main.getByRole('link', { name: 'Boating licence' }),
+      main.getByRole('link', { name: 'Hunting licence' }),
+    ];
+    const sections = SECTIONS.map((name) => nav.getByRole('link', { name }));
+    const viewports = [{ width: 1280, height: 800 }, ...ZOOM_LEVELS];
+    await expectTabOrder(page, browserName, GUIDE_PATH, [...header, ...sections, ...content], viewports.filter(isWide));
     await expectTabOrder(
       page,
       browserName,
       GUIDE_PATH,
-      [
-        ...newTabLinks(main, [
-          'Ministry of Water, Land and Resource Stewardship',
-          'Go to the online service',
-          'Learn more: In person',
-        ]),
-        main.getByRole('link', { name: '1-877-855-3222 ext. 4' }),
-        main.getByRole('link', { name: 'fishing@example.gov.bc.ca' }),
-        ...newTabLinks(main, ['Go to the contact page', 'Wildlife Act']),
-        main.getByRole('link', { name: 'Boating licence' }),
-        main.getByRole('link', { name: 'Hunting licence' }),
-      ],
-      [{ width: 1280, height: 800 }, ...ZOOM_LEVELS],
+      [...header, ...content],
+      viewports.filter((viewport) => !isWide(viewport)),
     );
   });
 });

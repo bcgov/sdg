@@ -40,6 +40,8 @@ export const PUBLISHED_SERVICES: readonly ServiceSummary[] = NAMES.map((name, in
   id: idOf(index),
   name: { en: name },
   description: { en: `What to know about ${name.toLowerCase()}, and where to go for it.` },
+  // Every third service has no web address of its own.
+  sdg: { accessURL: index % 3 === 2 ? null : `https://service-${index + 1}.example/` },
 }));
 
 const summary = (index: number): ServiceSummary => PUBLISHED_SERVICES[index]!;
@@ -115,6 +117,7 @@ export const FULL_GUIDE: ServiceGuide = {
       hasEmail: 'fishing@example.gov.bc.ca',
       contactPage: 'https://fishing.gov.bc.ca/contact',
       openingHours: { en: 'Monday to Friday, 8:30 am to 4:30 pm' },
+      sdg: { purpose: { en: 'Help with licences' } },
     },
   ],
   hasLegalResource: [

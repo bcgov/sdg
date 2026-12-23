@@ -1,7 +1,10 @@
+import { faMagnifyingGlass, FontAwesomeIcon } from '@repo/design-system/icons';
 import { Link } from '@tanstack/react-router';
 import { useMemo } from 'react';
 
-import type { ServiceSummary } from '../../api/services';
+import { type ServiceSummary, trimHttpsUrl } from '../../api/services';
+import { NewTabLink } from '../new-tab-link';
+import { openingText } from './opening-text';
 
 import styles from './service-card.module.css';
 
@@ -11,19 +14,41 @@ export interface ServiceCardProps {
   headingLevel?: 2 | 3;
 }
 
-/** A published service as an `<article>` card: its title, linked to its guide, and a three-line clamped description. */
+/**
+ * A published service as an `<article>` card: its title, which opens the service itself in a new tab (or its guide when
+ * it has no web address), an icon that opens its guide, and a three-line clamped description.
+ */
 export function ServiceCard({ service, headingLevel = 2 }: Readonly<ServiceCardProps>) {
   const HeadingTag = headingLevel === 3 ? 'h3' : 'h2';
   const params = useMemo(() => ({ serviceId: service.id }), [service.id]);
+  const href = trimHttpsUrl(service.sdg.accessURL);
+  const name = service.name.en;
 
   return (
     <article className={styles['card']}>
-      <HeadingTag className={styles['title']}>
-        <Link to="/services/$serviceId" params={params} className={styles['titleLink']}>
-          {service.name.en}
+      <div className={styles['header']}>
+        <HeadingTag className={styles['title']}>
+          {href ? (
+            <NewTabLink href={href} className={styles['titleLink']}>
+              {name}
+            </NewTabLink>
+          ) : (
+            <Link to="/services/$serviceId" params={params} className={styles['titleLink']}>
+              {name}
+            </Link>
+          )}
+        </HeadingTag>
+        <Link
+          to="/services/$serviceId"
+          params={params}
+          className={styles['detailsLink']}
+          aria-label={`View details of ${name}`}
+          title="View details"
+        >
+          <FontAwesomeIcon icon={faMagnifyingGlass} aria-hidden="true" />
         </Link>
-      </HeadingTag>
-      {service.description && <p className={styles['description']}>{service.description.en}</p>}
+      </div>
+      {service.description && <p className={styles['description']}>{openingText(service.description.en)}</p>}
     </article>
   );
 }

@@ -23,9 +23,17 @@ export function Rows({ rows }: Readonly<{ rows: readonly Row[] }>) {
     <ul className={styles['rows']}>
       {numbered(rows).map(({ position, item: { title, note, text } }) => (
         <li key={position} className={styles['row']}>
-          {title !== undefined && <p className={styles['rowTitle']}>{title}</p>}
-          {note !== undefined && <p className={styles['note']}>{note}</p>}
-          {text && <FormattedText text={text.en} />}
+          {title !== undefined && (
+            <div className={styles['cell']}>
+              <p className={styles['rowTitle']}>{title}</p>
+              {note !== undefined && <p className={styles['note']}>{note}</p>}
+            </div>
+          )}
+          {text && (
+            <div className={styles['cell']}>
+              <FormattedText text={text.en} />
+            </div>
+          )}
         </li>
       ))}
     </ul>
@@ -77,7 +85,7 @@ function RelatedServiceLink({ service }: Readonly<{ service: RelatedService }>) 
 
 export function RelatedServices({ services }: Readonly<{ services: readonly RelatedService[] }>) {
   return (
-    <ul className={styles['labels']}>
+    <ul className={styles['related']}>
       {services.map((service) => (
         <li key={service.id}>
           <RelatedServiceLink service={service} />

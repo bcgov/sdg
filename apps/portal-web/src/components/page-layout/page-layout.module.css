@@ -22,8 +22,18 @@
   margin: 0;
 }
 
+/* The action drops below a title too long to share its line. */
+.titleRow {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--layout-margin-medium);
+  align-items: center;
+  justify-content: space-between;
+}
+
 /* R18: no design token is exactly 28px/42px bold (bold-h3 is 28px/48px), so the type is set explicitly. */
-.header > .title {
+.header .title {
+  margin: 0;
   font:
     700 1.75rem/2.625rem 'BC Sans',
     sans-serif;

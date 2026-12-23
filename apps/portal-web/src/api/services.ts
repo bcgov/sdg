@@ -16,6 +16,8 @@ export interface ServiceSummary {
   readonly id: string;
   readonly name: LocalizedText;
   readonly description: LocalizedText | null;
+  /** Where the service itself is, outside the portal. */
+  readonly sdg: { readonly accessURL: string | null };
 }
 
 /** One page of the published services, by name. `offset` is the page answered: the last one when asked past the end. */
@@ -43,7 +45,9 @@ const isServiceSummary = (value: unknown): value is ServiceSummary =>
   isObject(value) &&
   typeof value['id'] === 'string' &&
   isLocalizedText(value['name']) &&
-  (value['description'] === null || isLocalizedText(value['description']));
+  (value['description'] === null || isLocalizedText(value['description'])) &&
+  isObject(value['sdg']) &&
+  (value['sdg']['accessURL'] === null || typeof value['sdg']['accessURL'] === 'string');
 
 const isServiceList = (value: unknown): value is ServiceList =>
   isObject(value) &&

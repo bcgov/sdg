@@ -41,10 +41,16 @@ function detailsOf({ hasTelephone, hasEmail, contactPage, openingHours }: Contac
 
 function Contact({ contact }: Readonly<{ contact: ContactPoint }>) {
   const items = useMemo(() => detailsOf(contact), [contact]);
-  return <Details items={items} bordered />;
+  const { purpose } = contact.sdg;
+  return (
+    <div className={styles['contact']}>
+      {purpose && <h3 className={styles['subheading']}>{purpose.en}</h3>}
+      <Details items={items} bordered />
+    </div>
+  );
 }
 
-/** Each contact's details, whichever of them it has. */
+/** Each contact's details, whichever of them it has, under what the contact is for. */
 export function Contacts({ contacts }: Readonly<{ contacts: readonly ContactPoint[] }>) {
   return (
     <div className={styles['contacts']}>

@@ -10,10 +10,10 @@ const UNPUBLISHED_PATH = '/services/00000000-0000-4000-8000-999999999999';
 test.beforeEach(({ page }) => mockServices(page));
 
 test.describe('Service guide', () => {
-  test('Should open signed out from a card on Services (F5, R27, R28)', async ({ page }) => {
+  test('Should open signed out from a card’s details icon on Services (F5, R27, R28)', async ({ page }) => {
     await page.goto('/services?q=fishing');
     const main = page.getByRole('main');
-    await main.getByRole('link', { name: 'Fishing licence' }).click();
+    await main.getByRole('link', { name: 'View details of Fishing licence' }).click();
     await expect(page).toHaveURL(GUIDE_PATH);
     await expect(main.getByRole('heading', { level: 1 })).toHaveText('Fishing licence');
     await expect(main.getByRole('link', { name: 'Go to the online service (opens in a new tab)' })).toHaveAttribute(
