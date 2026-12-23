@@ -13,7 +13,11 @@ describe('RegistryService (KTD11)', () => {
   let database: TestDatabase;
   let registry: RegistryService;
 
-  const actions = async () => (await registry.history({ limit: 100 })).events.map((event) => event.action);
+  const read = async (cursor: { before?: number; after?: number }) => {
+    const page = await registry.history({ limit: 2, ...cursor });
+    return { ...page, ids: page.items.map((event) => event.clientId) };
+  };
+  const actions = async () => (await registry.history({ limit: 100 })).items.map((event) => event.action);
 
   beforeAll(async () => {
     database = await createTestDatabase();
@@ -35,7 +39,7 @@ describe('RegistryService (KTD11)', () => {
       createdAt: expect.any(String),
       updatedAt: expect.any(String),
     });
-    const { events } = await registry.history({ limit: 10 });
+    const { items: events } = await registry.history({ limit: 10 });
     expect(events).toEqual([
       {
         id: expect.any(Number),
@@ -79,7 +83,7 @@ describe('RegistryService (KTD11)', () => {
     await registry.setEnabled('partner', false, ada);
     await registry.remove('partner', grace);
     expect(await registry.find('partner')).toBeUndefined();
-    const { events } = await registry.history({ limit: 10 });
+    const { items: events } = await registry.history({ limit: 10 });
     expect(events.map((event) => [event.action, event.actor.name])).toEqual([
       ['removed', 'Grace Hopper'],
       ['disabled', 'Ada Lovelace'],
@@ -108,17 +112,34 @@ describe('RegistryService (KTD11)', () => {
     expect((await registry.list()).map((entry) => entry.clientId)).toEqual(['alpha', 'zeta']);
   });
 
-  it('Should page the history with a cursor', async () => {
+  it('Should page the history older and newer with cursors', async () => {
     // One at a time: the cursor follows insertion order.
-    await registry.add({ clientId: 'a', displayName: 'A' }, ada);
-    await registry.add({ clientId: 'b', displayName: 'B' }, ada);
-    await registry.add({ clientId: 'c', displayName: 'C' }, ada);
-    const first = await registry.history({ limit: 2 });
-    expect(first.events.map((event) => event.clientId)).toEqual(['c', 'b']);
-    expect(first.nextBefore).toBe(first.events[1]?.id);
-    const second = await registry.history({ limit: 2, before: first.nextBefore ?? undefined });
-    expect(second.events.map((event) => event.clientId)).toEqual(['a']);
-    expect(second.nextBefore).toBeNull();
+    for (const clientId of ['a', 'b', 'c', 'd', 'e']) {
+      // oxlint-disable-next-line no-await-in-loop -- as above
+      await registry.add({ clientId, displayName: clientId }, ada);
+    }
+    const first = await read({});
+    expect(first).toMatchObject({ ids: ['e', 'd'], older: first.items[1]?.id, newer: null });
+    const second = await read({ before: first.older! });
+    expect(second).toMatchObject({ ids: ['c', 'b'], older: second.items[1]?.id, newer: second.items[0]?.id });
+    const last = await read({ before: second.older! });
+    expect(last).toMatchObject({ ids: ['a'], older: null, newer: last.items[0]?.id });
+
+    expect(await read({ after: last.newer! })).toEqual(second);
+    expect(await read({ after: second.newer! })).toEqual(first);
+  });
+
+  it('Should read one client id’s history, with cursors that ignore other clients', async () => {
+    await registry.add({ clientId: 'partner', displayName: 'Partner' }, ada);
+    await registry.add({ clientId: 'other', displayName: 'Other' }, ada);
+    await registry.remove('partner', grace);
+    await registry.setEnabled('other', false, ada);
+
+    const newest = await registry.history({ clientId: 'partner', limit: 1 });
+    expect(newest).toMatchObject({ items: [{ clientId: 'partner', action: 'removed' }], newer: null });
+    const oldest = await registry.history({ clientId: 'partner', limit: 1, before: newest.older! });
+    expect(oldest).toMatchObject({ items: [{ clientId: 'partner', action: 'added' }], older: null });
+    expect(await registry.history({ clientId: 'unknown', limit: 1 })).toEqual({ items: [], older: null, newer: null });
   });
 
   it('Should omit the console client from reserved clients when console is undefined', async () => {
@@ -131,11 +152,5 @@ describe('RegistryService (KTD11)', () => {
     await expect(
       serviceWithoutConsole.add({ clientId: PORTAL_CLIENT_ID, displayName: 'Portal' }, ada),
     ).rejects.toBeInstanceOf(BadRequestException);
-  });
-
-  it('Should return null nextBefore when limit is 0 even if events exist', async () => {
-    await registry.add({ clientId: 'a', displayName: 'A' }, ada);
-    const page = await registry.history({ limit: 0 });
-    expect(page).toEqual({ events: [], nextBefore: null });
   });
 });

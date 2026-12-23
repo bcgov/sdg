@@ -24,9 +24,9 @@ describe('Platform dashboard /api/v1/console/dashboard (R33)', () => {
     admin = await t.signInConsoleAdmin({ sub: 'idir-dashboard-admin' });
   });
 
-  it('Should count active and archived workspaces and console users, with the latest 10 role changes, newest first', async () => {
+  it('Should count active and archived workspaces, console users and portal users, with the latest 10 role changes, newest first', async () => {
     const staff = await Promise.all(Array.from({ length: 4 }, (_, i) => signInStaff(t, `idir-dashboard-${i}`)));
-    await t.signInResident({ sub: 'resident-dashboard' });
+    const residents = await Promise.all(['a', 'b'].map((id) => t.signInResident({ sub: `resident-dashboard-${id}` })));
     const ids = await Promise.all(
       ['Housing', 'Parks', 'Grants'].map((name, i) => createWorkspace(t, admin.token, name, staff[i]!.principalId)),
     );
@@ -34,7 +34,11 @@ describe('Platform dashboard /api/v1/console/dashboard (R33)', () => {
 
     const res = await dashboard();
     expect(res.status).toBe(200);
-    expect(res.body).toMatchObject({ workspaces: { active: 2, archived: 1 }, consoleUsers: 5 });
+    expect(res.body).toMatchObject({
+      workspaces: { active: 2, archived: 1 },
+      consoleUsers: 5,
+      portalUsers: residents.length,
+    });
     const changes: { id: number }[] = res.body.recentRoleChanges;
     expect(changes).toHaveLength(DASHBOARD_ROLE_CHANGES);
     expect(changes.map(({ id }) => id)).toEqual(changes.map(({ id }) => id).toSorted((a, b) => b - a));

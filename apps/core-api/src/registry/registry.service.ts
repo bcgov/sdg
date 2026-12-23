@@ -1,23 +1,12 @@
 import { BadRequestException, ConflictException, Inject, Injectable, NotFoundException } from '@nestjs/common';
-import {
-  serviceClientEvents,
-  serviceClients,
-  type ServiceClient,
-  type ServiceClientAction,
-  type ServiceClientEvent,
-} from '@repo/database';
-import { and, asc, desc, eq, lt } from 'drizzle-orm';
+import { serviceClientEvents, serviceClients, type ServiceClient, type ServiceClientAction } from '@repo/database';
+import { and, asc, eq } from 'drizzle-orm';
 
 import type { KeycloakClients } from '../auth/caller.js';
 import { KEYCLOAK_CLIENTS } from '../auth/principal.resolver.js';
 import { InjectDatabase, type Database } from '../database/database.module.js';
-import type {
-  AddServiceClient,
-  HistoryPage,
-  HistoryQuery,
-  ServiceClientEventView,
-  ServiceClientView,
-} from './registry.schemas.js';
+import { readRegistryHistory } from './registry-history.query.js';
+import type { AddServiceClient, HistoryPage, HistoryQuery, ServiceClientView } from './registry.schemas.js';
 
 /** The administrator making a registry change: their principal id and current display name. */
 export interface Actor {
@@ -34,16 +23,6 @@ function toView(row: ServiceClient): ServiceClientView {
     enabled: row.enabled,
     createdAt: row.createdAt.toISOString(),
     updatedAt: row.updatedAt.toISOString(),
-  };
-}
-
-function toEventView(row: ServiceClientEvent): ServiceClientEventView {
-  return {
-    id: row.id,
-    clientId: row.clientId,
-    action: row.action,
-    actor: { principalId: row.actorPrincipalId, name: row.actorName },
-    createdAt: row.createdAt.toISOString(),
   };
 }
 
@@ -118,16 +97,9 @@ export class RegistryService {
     });
   }
 
-  /** The whole log, newest first, `limit` events before the event id `before`. */
-  async history({ limit, before }: HistoryQuery): Promise<HistoryPage> {
-    const rows = await this.db
-      .select()
-      .from(serviceClientEvents)
-      .where(before === undefined ? undefined : lt(serviceClientEvents.id, before))
-      .orderBy(desc(serviceClientEvents.id))
-      .limit(limit + 1);
-    const events = rows.slice(0, limit).map(toEventView);
-    return { events, nextBefore: rows.length > limit ? (events.at(-1)?.id ?? null) : null };
+  /** The log newest first, a cursor page at a time, optionally for one client id. */
+  history(query: HistoryQuery): Promise<HistoryPage> {
+    return readRegistryHistory(this.db, query);
   }
 }
 

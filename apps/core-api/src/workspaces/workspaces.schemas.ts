@@ -148,10 +148,11 @@ export const myWorkspacesSchema = z.object({
 });
 export type MyWorkspaces = z.infer<typeof myWorkspacesSchema>;
 
-/** GET /api/v1/console/dashboard: workspace and console user counts, and the latest role changes. */
+/** GET /api/v1/console/dashboard: workspace, console user and portal user counts, and the latest role changes. */
 export const dashboardSchema = z.object({
   workspaces: z.object({ active: z.int().nonnegative(), archived: z.int().nonnegative() }),
   consoleUsers: z.int().nonnegative(),
+  portalUsers: z.int().nonnegative(),
   recentRoleChanges: z.array(roleEventSchema),
 });
 export type Dashboard = z.infer<typeof dashboardSchema>;

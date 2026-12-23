@@ -15,7 +15,7 @@ describe('Console registry routes /api/v1/console/service-clients (R16, R17, F3)
   const auth = (request: ReturnType<ReturnType<TestApp['http']>['get']>, bearer = token) =>
     request.set('Authorization', `Bearer ${bearer}`);
   const add = (body: object, bearer = token) => auth(t.http().post(BASE), bearer).send(body);
-  const history = async () => (await auth(t.http().get(`${BASE}/history`))).body.events;
+  const history = async () => (await auth(t.http().get(`${BASE}/history`))).body.items;
 
   beforeAll(async () => {
     t = await createTestApp();
@@ -119,15 +119,22 @@ describe('Console registry routes /api/v1/console/service-clients (R16, R17, F3)
     expect((await auth(t.http().post(`${BASE}/bad%20id/disable`))).status).toBe(400);
   });
 
-  it('Should page the history with limit and before', async () => {
+  it('Should page the history with limit and before, and filter it by client id', async () => {
     // One at a time: the cursor follows insertion order.
     await add({ clientId: 'a', displayName: 'A' });
     await add({ clientId: 'b', displayName: 'B' });
     await add({ clientId: 'c', displayName: 'C' });
     const first = await auth(t.http().get(`${BASE}/history?limit=2`));
-    expect(first.body.events.map((event: { clientId: string }) => event.clientId)).toEqual(['c', 'b']);
-    const second = await auth(t.http().get(`${BASE}/history?limit=2&before=${first.body.nextBefore}`));
-    expect(second.body).toEqual({ events: [expect.objectContaining({ clientId: 'a' })], nextBefore: null });
+    expect(first.body.items.map((event: { clientId: string }) => event.clientId)).toEqual(['c', 'b']);
+    const second = await auth(t.http().get(`${BASE}/history?limit=2&before=${first.body.older}`));
+    expect(second.body).toEqual({
+      items: [expect.objectContaining({ clientId: 'a' })],
+      older: null,
+      newer: second.body.items[0].id,
+    });
+    const ofB = await auth(t.http().get(`${BASE}/history?clientId=b`));
+    expect(ofB.body).toEqual({ items: [expect.objectContaining({ clientId: 'b' })], older: null, newer: null });
+    expect((await auth(t.http().get(`${BASE}/history?clientId=not%20one`))).status).toBe(400);
     expect((await auth(t.http().get(`${BASE}/history?limit=0`))).status).toBe(400);
   });
 

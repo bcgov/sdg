@@ -73,8 +73,11 @@ export class RegistryConsoleController {
   }
 
   @Get('history')
-  @ApiOkResponse({ description: 'Every registry change, newest first', standardSchema: historyPageSchema })
-  @ApiBadRequestResponse({ description: 'limit outside 1–200 or a malformed cursor' })
+  @ApiOkResponse({
+    description: 'Registry changes, newest first, optionally for one client id',
+    standardSchema: historyPageSchema,
+  })
+  @ApiBadRequestResponse({ description: 'limit outside 1–100, a malformed cursor or client id, or before with after' })
   history(@Query({ schema: historyQuerySchema }) query: HistoryQuery): Promise<HistoryPage> {
     return this.registry.history(query);
   }

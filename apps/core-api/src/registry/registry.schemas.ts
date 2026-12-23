@@ -1,6 +1,8 @@
 import { SERVICE_CLIENT_ACTIONS } from '@repo/database';
 import { z } from 'zod';
 
+import { cursorPageSchema, cursorQuerySchema } from '../common/list-query.js';
+
 /** A Keycloak client id as the registry accepts it: the characters Keycloak client ids use, no slashes or spaces. */
 export const clientIdSchema = z
   .string()
@@ -37,19 +39,12 @@ export const serviceClientEventSchema = z.object({
 });
 export type ServiceClientEventView = z.infer<typeof serviceClientEventSchema>;
 
-export const HISTORY_DEFAULT_LIMIT = 50;
-export const HISTORY_MAX_LIMIT = 200;
+/**
+ * GET /api/v1/console/service-clients/history?clientId=&limit=&before=&after= : a cursor list, optionally for one client
+ * id, which needn't be registered any more.
+ */
+export const historyQuerySchema = cursorQuerySchema({ clientId: clientIdSchema.optional() });
+export type HistoryQuery = z.output<typeof historyQuerySchema>;
 
-/** GET /api/v1/console/service-clients/history?limit=&before= (before: an event id from `nextBefore`). */
-export const historyQuerySchema = z.object({
-  limit: z.coerce.number().int().min(1).max(HISTORY_MAX_LIMIT).default(HISTORY_DEFAULT_LIMIT),
-  before: z.coerce.number().int().positive().optional(),
-});
-export type HistoryQuery = z.infer<typeof historyQuerySchema>;
-
-/** The history newest first; pass `nextBefore` as `before` for the next page, null when there is none. */
-export const historyPageSchema = z.object({
-  events: z.array(serviceClientEventSchema),
-  nextBefore: z.int().positive().nullable(),
-});
+export const historyPageSchema = cursorPageSchema(serviceClientEventSchema);
 export type HistoryPage = z.infer<typeof historyPageSchema>;
