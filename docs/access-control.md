@@ -137,6 +137,7 @@ controller has one guard, set on the class, so no route is left unguarded by omi
 | `OptionalSharedGuard`  | as above                                                                                                        | Anon, and whoever `SharedGuard` admits |
 | `InternalGuard`        | as above (sign-in grants portal user, or console staff and then applies the console gate, in the login handler) | Portal, Staff, Admin                   |
 | `WorkspaceViewGuard`   | `apps/core-api/src/workspaces/workspace.guard.ts` (the console gate, then `can_view` on the path's workspace)   | Ws viewer, Ws editor, Ws admin, Admin  |
+| `WorkspaceEditGuard`   | as above (the console gate, then `can_edit`, and the caller's own active editor or admin row)                   | Ws editor, Ws admin, Admin             |
 | `WorkspaceManageGuard` | as above (the console gate, then `can_manage`, and the caller's own active admin row)                           | Ws admin, Admin                        |
 | `GatewayGuard`         | `apps/core-api/src/registry/gateway.guard.ts`                                                                   | SA                                     |
 
@@ -227,12 +228,12 @@ and path, in the same order.
 Health and `/metrics` (middleware, not a route) carry no data beyond liveness and counters and are reachable only
 inside the namespace (probes, and Alloy when observability is on). Swagger UI (`/api/docs`) exists only outside production.
 
-**Object-level authorization (BOLA/IDOR).** Routes that take a workspace id (`:workspaceId`) behind `WorkspaceView`
-or `WorkspaceManage` run the console gate, then check `can_view` or `can_manage` in OpenFGA on exactly the workspace
-in the path, so a member or admin of one workspace can do nothing in another (403 `workspace-not-member`); an archived
-workspace refuses its members (403 `workspace-archived`), and an admin whose own removal is pending can no longer
-manage it (403 `workspace-role-insufficient`). The member routes read and change only the memberships of the
-workspace in the path (`:principalId` names a member of it; leaving removes the caller's own), and their people
+**Object-level authorization (BOLA/IDOR).** Routes that take a workspace id (`:workspaceId`) behind `WorkspaceView`,
+`WorkspaceEdit` or `WorkspaceManage` run the console gate, then check `can_view`, `can_edit` or `can_manage` in
+OpenFGA on exactly the workspace in the path, so a member or admin of one workspace can do nothing in another (403 `workspace-not-member`); an archived
+workspace refuses its members (403 `workspace-archived`), and an editor or admin whose own removal is pending can
+no longer edit or manage it (403 `workspace-role-insufficient`). The member routes read and change only the
+memberships of the workspace in the path (`:principalId` names a member of it; leaving removes the caller's own), and their people
 search returns only people who have signed in to the console, never residents. Console admins act as admin on every
 workspace, and read an archived one read-only. Workspace and principal ids are lowercased as they are parsed, so an
 id in another case names the same lock, rows and tuples. The other routes that take an object id (`:key`, `:principalId`,

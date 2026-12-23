@@ -38,6 +38,7 @@ function derivedRules(related: RelatedLookup): Record<string, Record<string, Rul
       editor: either('admin'),
       viewer: either('editor'),
       can_view: butNotArchived('viewer'),
+      can_edit: butNotArchived('editor'),
       can_manage: butNotArchived('admin'),
       can_view_archived: platformAdmin,
     },

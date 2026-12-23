@@ -43,6 +43,7 @@ export type Guard =
   | 'Console'
   | 'Platform'
   | 'WorkspaceView'
+  | 'WorkspaceEdit'
   | 'WorkspaceManage'
   | 'Internal'
   | 'Gateway'
@@ -75,7 +76,7 @@ const outsideWorkspaces = (
 });
 
 /** The console gate, then the workspace check: only console admins and the workspace's own members pass. */
-const workspaceExpectations = (viewers: Expected): Readonly<Record<CallerKey, Expected>> => ({
+const workspaceExpectations = (viewer: Expected, editor: Expected): Readonly<Record<CallerKey, Expected>> => ({
   anon: 401,
   portal: 403,
   portalNoRole: 403,
@@ -86,8 +87,8 @@ const workspaceExpectations = (viewers: Expected): Readonly<Record<CallerKey, Ex
   sa: 403,
   saOff: 403,
   wsNone: 403,
-  wsViewer: viewers,
-  wsEditor: viewers,
+  wsViewer: viewer,
+  wsEditor: editor,
   wsAdmin: 'ok',
   wsOtherAdmin: 403,
   wsAdminOff: 403,
@@ -158,9 +159,10 @@ export const GUARD_EXPECTATIONS: Readonly<Record<Guard, Readonly<Record<CallerKe
   }),
   // Sign-in grants portal user, or console staff and then applies the console gate, so a console user the gate
   // refuses is a 403 from the handler, after their principal and staff role are recorded.
-  // Members of the workspace in the path (`can_view`), or its active admins (`can_manage`); console admins always.
-  WorkspaceView: workspaceExpectations('ok'),
-  WorkspaceManage: workspaceExpectations(403),
+  // The path's workspace: its members (`can_view`), editors and up (`can_edit`), or admins; console admins always.
+  WorkspaceView: workspaceExpectations('ok', 'ok'),
+  WorkspaceEdit: workspaceExpectations(403, 'ok'),
+  WorkspaceManage: workspaceExpectations(403, 403),
   Internal: outsideWorkspaces({
     anon: 401,
     portal: 'ok',
@@ -270,7 +272,7 @@ const PARAMS: Readonly<Record<string, string>> = {
   workspaceId: '00000000-0000-4000-8000-000000000000',
 };
 
-const isWorkspaceGuard = (guard: Guard): boolean => guard === 'WorkspaceView' || guard === 'WorkspaceManage';
+const isWorkspaceGuard = (guard: Guard): boolean => guard.startsWith('Workspace');
 
 export function splitRoute(route: string): { method: string; path: string } {
   const [method = '', path = ''] = route.split(' ');

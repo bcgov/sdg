@@ -1,4 +1,6 @@
-import { Logger } from '@nestjs/common';
+import { Controller, Get, Logger, UseGuards } from '@nestjs/common';
+import { workspaceMembers } from '@repo/database';
+import { eq } from 'drizzle-orm';
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { createTestApp, type SignedIn, type TestApp } from '../testing/app.js';
@@ -10,6 +12,17 @@ import {
   signInStaff,
   WORKSPACES,
 } from '../testing/workspaces.js';
+import { WorkspaceEditGuard } from './workspace.guard.js';
+
+/** No route needs edit access yet, so the guard is tested on a probe. */
+@Controller({ path: 'console/edit-probe', version: '1' })
+class EditProbeController {
+  @Get(':workspaceId')
+  @UseGuards(WorkspaceEditGuard)
+  probe() {
+    return { ok: true };
+  }
+}
 
 const refusal = (reason: string) => expect.objectContaining({ statusCode: 403, reason });
 
@@ -28,9 +41,11 @@ describe('WorkspaceGuard: the console gate, then the workspace in the path (KTD1
     t.http().get(`${WORKSPACES}/${id}`).set('Authorization', `Bearer ${token}`);
   const edit = (token: string, id = workspaceId) =>
     t.http().patch(`${WORKSPACES}/${id}`).set('Authorization', `Bearer ${token}`).send({ description: 'Edited' });
+  const editContent = (token: string) =>
+    t.http().get(`/api/v1/console/edit-probe/${workspaceId}`).set('Authorization', `Bearer ${token}`);
 
   beforeAll(async () => {
-    t = await createTestApp();
+    t = await createTestApp({ controllers: [EditProbeController] });
   });
 
   afterAll(() => t.close());
@@ -70,6 +85,35 @@ describe('WorkspaceGuard: the console gate, then the workspace in the path (KTD1
     const read = await detail(admin.token);
     expect([read.status, read.body.readOnly]).toEqual([200, true]);
   });
+
+  it('Should let its editors, its admins and a console admin through the edit guard, and refuse a viewer (R15, R24)', async () => {
+    const answers = await Promise.all([admin, priya, editor, viewer].map(({ token }) => editContent(token)));
+    expect(answers.map(outcome)).toEqual([
+      [200, 'ok'],
+      [200, 'ok'],
+      [200, 'ok'],
+      [403, refusal('workspace-role-insufficient')],
+    ]);
+  });
+
+  it('Should refuse everyone, console admins included, at the edit guard of an archived workspace', async () => {
+    await t.http().post(`${WORKSPACES}/${workspaceId}/archive`).set('Authorization', `Bearer ${admin.token}`);
+    const answers = await Promise.all([admin, priya, editor, viewer].map(({ token }) => editContent(token)));
+    expect(answers.map(outcome)).toEqual(answers.map(() => [403, refusal('workspace-archived')]));
+  });
+
+  it.each([
+    ['removed', { state: 'revoked', sync: 'pending' }],
+    ['made a viewer', { role: 'viewer', sync: 'pending' }],
+  ] as const)(
+    'Should refuse an editor who was %s at the edit guard while OpenFGA still has them as editor (KTD9)',
+    async (_change, row) => {
+      await t.database.db.update(workspaceMembers).set(row).where(eq(workspaceMembers.principalId, editor.principalId));
+      const held = { user: `user:${editor.principalId}`, relation: 'can_edit', object: `workspace:${workspaceId}` };
+      expect(await t.authz.check(held)).toBe('allowed');
+      expect(outcome(await editContent(editor.token))).toEqual([403, refusal('workspace-role-insufficient')]);
+    },
+  );
 
   it('Should refuse someone who has left with workspace-not-member', async () => {
     const left = await t.roles.revoke({
