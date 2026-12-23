@@ -75,7 +75,11 @@ describe('a service’s History (R22)', () => {
     expect(screen.getByText('Earlier version')).toBeInTheDocument();
     expect(screen.getByText('Help with rent.')).toBeInTheDocument();
     expect(within(screen.getByRole('main')).queryByRole('button')).toBeNull();
-    expect(screen.getByRole('link', { name: 'Back to the service' })).toHaveAttribute('href', `${AT}?tab=history`);
+    expect(
+      within(screen.getByRole('navigation', { name: 'Breadcrumb' }))
+        .getAllByRole('link')
+        .at(-1),
+    ).toHaveAttribute('href', AT);
   });
 
   it('links no version for a discarded draft, whose version is gone', async () => {

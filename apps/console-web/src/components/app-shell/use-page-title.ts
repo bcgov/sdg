@@ -3,7 +3,7 @@ import { useMatches, useParams } from '@tanstack/react-router';
 
 import { textOf } from '../../api/localized';
 import { organizationQueryOptions } from '../../api/organizations';
-import { serviceQueryOptions, serviceVersionQueryOptions } from '../../api/services';
+import { serviceQueryOptions } from '../../api/services';
 import { workspaceQueryOptions } from '../../api/workspaces';
 import { personQueryOptions } from '../role-history/use-role-history';
 import { currentVersion } from '../services/labels';
@@ -27,17 +27,14 @@ function useDetailName(): string | undefined {
   const params: {
     workspaceId?: string;
     organizationId?: string;
-    serviceId?: string;
-    versionId?: string;
     principalId?: string;
     key?: string;
     clientId?: string;
   } = match?.params ?? {};
-  const { workspaceId = '', serviceId = '', versionId = '' } = params;
+  const { workspaceId = '' } = params;
   const workspace = useQuery({ ...workspaceQueryOptions(workspaceId), enabled: false });
   const organization = useQuery({ ...organizationQueryOptions(params.organizationId ?? ''), enabled: false });
   const serviceName = useServiceName();
-  const version = useQuery({ ...serviceVersionQueryOptions(workspaceId, serviceId, versionId), enabled: false });
   const person = useQuery({ ...personQueryOptions(params.principalId ?? ''), enabled: false });
   switch (match?.routeId) {
     case '/_app/workspaces/$workspaceId':
@@ -46,8 +43,6 @@ function useDetailName(): string | undefined {
       return organization.data && textOf(organization.data.prefLabel);
     case '/_app/w/$workspaceId/services_/$serviceId':
       return serviceName;
-    case '/_app/w/$workspaceId/services_/$serviceId_/versions/$versionId':
-      return version.data && textOf(version.data.content.name);
     case '/_app/people/$principalId':
       return person.data?.displayName;
     case '/_app/settings/feature-flags/$key':

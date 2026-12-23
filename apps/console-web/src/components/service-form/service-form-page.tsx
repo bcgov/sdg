@@ -1,12 +1,11 @@
 import { Text } from '@repo/design-system/components/text';
 import { useQuery } from '@tanstack/react-query';
-import { type ReactNode, useCallback, useId, useMemo, useState } from 'react';
+import { type ReactNode, useCallback, useId, useState } from 'react';
 
 import { apiErrorKind } from '../../api/http';
 import { textOf } from '../../api/localized';
 import { type ConsoleService, serviceQueryOptions } from '../../api/services';
 import { useHasUnsavedWork } from '../../auth/unsaved-work';
-import { Link, TO_PARENT } from '../link';
 import { useOrganizationChoices } from '../organizations/use-organizations';
 import { DetailHeading } from '../page-header';
 import { loadFailureNotice, NoticeAlert } from '../service-clients/notice';
@@ -33,24 +32,10 @@ function whyNotEditable(service: ConsoleService, canEdit: boolean): string | nul
 
 function EditHeader({ service }: Readonly<{ service: ConsoleService }>) {
   const headingId = useId();
-  const { id, workspaceId } = service;
-  const params = useMemo(() => ({ workspaceId, serviceId: id }), [workspaceId, id]);
   const shown = currentVersion(service);
   return (
     <section className={styles.header} aria-labelledby={headingId}>
       <DetailHeading id={headingId}>Edit {shown ? textOf(shown.content.name) : 'service'}</DetailHeading>
-      <div className={styles.actions}>
-        <Link
-          to="/w/$workspaceId/services/$serviceId"
-          params={params}
-          activeOptions={TO_PARENT}
-          isButton
-          buttonVariant="secondary"
-          size="small"
-        >
-          Back to the service
-        </Link>
-      </div>
     </section>
   );
 }

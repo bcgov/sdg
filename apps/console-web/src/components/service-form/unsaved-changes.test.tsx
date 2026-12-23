@@ -25,7 +25,13 @@ type User = ReturnType<typeof userEvent.setup>;
 
 const nameField = () => within(screen.getByRole('region', { name: 'Name' })).getByRole('textbox');
 const save = (user: User) => user.click(screen.getByRole('button', { name: 'Save draft' }));
-const goBack = (user: User) => user.click(screen.getByRole('link', { name: 'Back to the service' }));
+/** By the breadcrumb, whose last link is the service. */
+const goBack = (user: User) =>
+  user.click(
+    within(screen.getByRole('navigation', { name: 'Breadcrumb' }))
+      .getAllByRole('link')
+      .at(-1)!,
+  );
 const signInLink = () => screen.findByRole('link', { name: 'Sign in again in a new tab' });
 
 afterEach(() => {

@@ -37,7 +37,8 @@ test.describe('a workspace’s Services', () => {
     await expect(published).toContainText('Pat Morgan');
     await published.getByRole('link', { name: /View version/ }).click();
     await expect(page.getByRole('heading', { level: 1, name: 'Rental assistance' })).toBeVisible();
-    await page.getByRole('link', { name: 'Back to the service' }).click();
+    await page.getByRole('navigation', { name: 'Breadcrumb' }).getByRole('link', { name: 'Rental assistance' }).click();
+    await page.getByRole('tab', { name: 'History' }).click();
     await expect(page.getByRole('grid', { name: 'History' })).toBeVisible();
   });
 

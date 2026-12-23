@@ -6,7 +6,10 @@ export const Route = createFileRoute('/_app/w/$workspaceId/services_/$serviceId_
   staticData: {
     title: 'Service version',
     isDetail: true,
-    parents: [{ label: 'Services', to: '/w/$workspaceId/services' }],
+    parents: [
+      { label: 'Services', to: '/w/$workspaceId/services' },
+      { label: 'Service', to: '/w/$workspaceId/services/$serviceId' },
+    ],
   },
   component: VersionRoute,
 });

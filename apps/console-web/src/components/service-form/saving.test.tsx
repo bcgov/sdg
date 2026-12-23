@@ -243,7 +243,11 @@ describe('when there is no form (R18, R24, AE4)', () => {
     renderAt(`${AT}/edit`);
     expect(await screen.findByText(text)).toBeInTheDocument();
     expect(screen.queryByRole('button', { name: 'Save draft' })).toBeNull();
-    expect(screen.getByRole('link', { name: 'Back to the service' })).toHaveAttribute('href', AT);
+    expect(
+      within(screen.getByRole('navigation', { name: 'Breadcrumb' }))
+        .getAllByRole('link')
+        .at(-1),
+    ).toHaveAttribute('href', AT);
   });
 
   it('Should show none in an archived workspace, even to a platform admin', async () => {

@@ -1,12 +1,11 @@
 import { Text } from '@repo/design-system/components/text';
 import { useQuery } from '@tanstack/react-query';
-import { useCallback, useId, useMemo } from 'react';
+import { useCallback, useId } from 'react';
 
 import { apiErrorKind } from '../../api/http';
 import { textOf } from '../../api/localized';
 import { type ServiceVersion, serviceVersionQueryOptions } from '../../api/services';
 import { dateTime } from '../feature-flags/labels';
-import { Link, TO_PARENT } from '../link';
 import { DetailHeading } from '../page-header';
 import { loadFailureNotice, NoticeAlert } from '../service-clients/notice';
 import { Guide, LastSaved } from './guide';
@@ -20,29 +19,7 @@ const VERSION_LABELS: Readonly<Record<ServiceVersion['state'], string>> = {
   superseded: 'Earlier version',
 };
 
-const HISTORY_SEARCH = { tab: 'history' };
-
-function BackToService({ workspaceId, serviceId }: Readonly<Omit<VersionPageProps, 'versionId'>>) {
-  const params = useMemo(() => ({ workspaceId, serviceId }), [workspaceId, serviceId]);
-  return (
-    <Link
-      to="/w/$workspaceId/services/$serviceId"
-      params={params}
-      search={HISTORY_SEARCH}
-      activeOptions={TO_PARENT}
-      isButton
-      buttonVariant="secondary"
-      size="small"
-    >
-      Back to the service
-    </Link>
-  );
-}
-
-function VersionDetail({
-  version,
-  ...ids
-}: Readonly<{ version: ServiceVersion } & Omit<VersionPageProps, 'versionId'>>) {
+function VersionDetail({ version }: Readonly<{ version: ServiceVersion }>) {
   const headingId = useId();
   const { publishedAt } = version;
   return (
@@ -58,9 +35,6 @@ function VersionDetail({
               Published on <time dateTime={publishedAt}>{dateTime.format(new Date(publishedAt))}</time>
             </p>
           )}
-        </div>
-        <div className={styles.actions}>
-          <BackToService {...ids} />
         </div>
       </section>
       <LastSaved version={version} />
@@ -80,7 +54,7 @@ export function VersionPage({ workspaceId, serviceId, versionId }: Readonly<Vers
   const { data, error, refetch } = useQuery(serviceVersionQueryOptions(workspaceId, serviceId, versionId));
   const retry = useCallback(() => void refetch(), [refetch]);
   let body;
-  if (data) body = <VersionDetail version={data} workspaceId={workspaceId} serviceId={serviceId} />;
+  if (data) body = <VersionDetail version={data} />;
   else if (apiErrorKind(error) === 'not-found') {
     body = <Text elementType="p">There is no such version of this service.</Text>;
   } else if (error) {
