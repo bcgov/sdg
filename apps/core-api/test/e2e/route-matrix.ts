@@ -63,6 +63,18 @@ export const ROUTE_MATRIX: readonly MatrixEntry[] = [
   entry('POST /api/v1/console/workspaces/:workspaceId/members/people', 'WorkspaceManage', CONSOLE),
   entry('PUT /api/v1/console/workspaces/:workspaceId/members/:principalId', 'WorkspaceManage', CONSOLE),
   entry('DELETE /api/v1/console/workspaces/:workspaceId/members/:principalId', 'WorkspaceManage', CONSOLE),
+  entry('GET /api/v1/console/workspaces/:workspaceId/services', 'WorkspaceView', CONSOLE),
+  entry('POST /api/v1/console/workspaces/:workspaceId/services', 'WorkspaceEdit', CONSOLE),
+  entry('GET /api/v1/console/workspaces/:workspaceId/services/:serviceId', 'WorkspaceView', CONSOLE),
+  entry('DELETE /api/v1/console/workspaces/:workspaceId/services/:serviceId', 'WorkspaceEdit', CONSOLE),
+  entry('POST /api/v1/console/workspaces/:workspaceId/services/:serviceId/draft', 'WorkspaceEdit', CONSOLE),
+  entry('PUT /api/v1/console/workspaces/:workspaceId/services/:serviceId/draft', 'WorkspaceEdit', CONSOLE),
+  entry('DELETE /api/v1/console/workspaces/:workspaceId/services/:serviceId/draft', 'WorkspaceEdit', CONSOLE),
+  entry(
+    'GET /api/v1/console/workspaces/:workspaceId/services/:serviceId/versions/:versionId',
+    'WorkspaceView',
+    CONSOLE,
+  ),
   // Keep last of the workspace-guarded routes: admitted, the matrix workspace's viewer, editor and admin leave it.
   entry('POST /api/v1/console/workspaces/:workspaceId/members/leave', 'WorkspaceView', CONSOLE),
   entry('GET /api/v1/console/dashboard', 'Platform', CONSOLE),
@@ -99,6 +111,8 @@ const PARAMS: Readonly<Record<string, string>> = {
   clientId: 'matrix-missing-client',
   organizationId: '00000000-0000-4000-8000-000000000000',
   workspaceId: '00000000-0000-4000-8000-000000000000',
+  serviceId: '00000000-0000-4000-8000-000000000000',
+  versionId: '00000000-0000-4000-8000-000000000000',
 };
 
 const isWorkspaceGuard = (guard: Guard): boolean => guard.startsWith('Workspace');

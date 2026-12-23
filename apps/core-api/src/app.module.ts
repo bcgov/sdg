@@ -13,6 +13,7 @@ import { OrganizationsModule } from './organizations/organizations.module.js';
 import { PrincipalsModule } from './principals/principals.module.js';
 import { ProfileModule } from './profile/profile.module.js';
 import { RegistryModule } from './registry/registry.module.js';
+import { ServicesModule } from './services/services.module.js';
 import { WorkspacesModule } from './workspaces/workspaces.module.js';
 
 /** Routes served outside /api (configureApp's `unprefixed`): the BFF-only /internal/*, never forwarded. */
@@ -33,6 +34,7 @@ export const UNPREFIXED_ROUTES: readonly string[] = ['internal/{*path}'];
     WorkspacesModule,
     CodeListsModule,
     OrganizationsModule,
+    ServicesModule,
     HealthModule.forRootAsync(readiness),
   ],
 })

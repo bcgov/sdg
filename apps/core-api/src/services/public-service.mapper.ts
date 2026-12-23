@@ -1,0 +1,114 @@
+import type { NewServiceVersion, ServiceConceptProperty } from '@repo/database';
+
+import { toCoded, type CodeList } from '../code-lists/code-list.js';
+import { CODE_LISTS } from '../code-lists/code-lists.js';
+import type { NewServiceParts, StoredVersion } from './service-content.js';
+import type { ServiceContent, ServiceContentBody } from './service-content.schemas.js';
+
+/** The list behind each property that holds codes. */
+export const CONCEPT_LISTS: Readonly<Record<ServiceConceptProperty, CodeList>> = {
+  addressee: CODE_LISTS.audiences,
+  spatial: CODE_LISTS.regions,
+  isGroupedBy: CODE_LISTS.events,
+};
+
+/** A stored version's content under the names of CPSV-AP's PublicService, with SDG's additions under `sdg` (KTD7). */
+export function toServiceContent({ version, parts }: Pick<StoredVersion, 'version' | 'parts'>): ServiceContent {
+  const concepts = (property: ServiceConceptProperty) =>
+    parts.concepts.filter((row) => row.property === property).map((row) => toCoded(CONCEPT_LISTS[property], row.code));
+  return {
+    name: version.name,
+    description: version.description,
+    hasCompetentAuthority: parts.organizations.map(({ organizationId, name, homepage, retired }) => ({
+      id: organizationId,
+      prefLabel: name,
+      homepage,
+      retired,
+    })),
+    addressee: concepts('addressee'),
+    spatial: concepts('spatial'),
+    isGroupedBy: concepts('isGroupedBy'),
+    hasChannel: parts.channels.map(({ type, description, openingHours, accessUrl }) => ({
+      type: toCoded(CODE_LISTS.accessTypes, type),
+      description,
+      openingHours,
+      sdg: { accessURL: accessUrl },
+    })),
+    holdsRequirement: parts.requirements.map(({ type, description }) => ({
+      type: toCoded(CODE_LISTS.eligibilityTypes, type),
+      description,
+    })),
+    hasInputType: parts.documents.map(({ type, customName, description }) => ({
+      type: type === null ? null : toCoded(CODE_LISTS.documentTypes, type),
+      description,
+      sdg: { customName },
+    })),
+    hasCost: parts.costs.map(({ value, description }) => ({ hasValue: value, currency: 'CAD', description })),
+    processingTime: version.processingTime,
+    produces: parts.outputs.map(({ type, name, description }) => ({
+      type: toCoded(CODE_LISTS.resultTypes, type),
+      name,
+      description,
+    })),
+    contactPoint: parts.contacts.map(({ telephone, email, contactPage, openingHours }) => ({
+      hasTelephone: telephone,
+      hasEmail: email,
+      contactPage,
+      openingHours,
+    })),
+    hasLegalResource: parts.legalResources,
+    relatedService: parts.related.map(({ relatedServiceId, name, available }) => ({
+      id: relatedServiceId,
+      name,
+      available,
+    })),
+    sdg: {
+      answers: {
+        holdsRequirement: version.eligibilityAnswer,
+        hasInputType: version.documentsAnswer,
+        hasCost: version.costAnswer,
+      },
+    },
+  };
+}
+
+/** A version's own columns that hold content. */
+export type ServiceContentColumns = Required<
+  Pick<
+    NewServiceVersion,
+    'name' | 'description' | 'processingTime' | 'eligibilityAnswer' | 'documentsAnswer' | 'costAnswer'
+  >
+>;
+
+/** The version's columns for a save's content. */
+export function toContentColumns({ sdg, ...content }: ServiceContentBody): ServiceContentColumns {
+  return {
+    name: content.name,
+    description: content.description,
+    processingTime: content.processingTime,
+    eligibilityAnswer: sdg.answers.holdsRequirement,
+    documentsAnswer: sdg.answers.hasInputType,
+    costAnswer: sdg.answers.hasCost,
+  };
+}
+
+/** The rows of the version's repeating sections for a save's content. */
+export function toServiceParts(content: ServiceContentBody): NewServiceParts {
+  const concepts = (property: ServiceConceptProperty) => content[property].map((code) => ({ property, code }));
+  return {
+    organizations: content.hasCompetentAuthority.map((organizationId) => ({ organizationId })),
+    concepts: [...concepts('addressee'), ...concepts('spatial'), ...concepts('isGroupedBy')],
+    channels: content.hasChannel.map(({ sdg, ...channel }) => ({ ...channel, accessUrl: sdg.accessURL })),
+    requirements: content.holdsRequirement,
+    documents: content.hasInputType.map(({ sdg, ...document }) => ({ ...document, customName: sdg.customName })),
+    costs: content.hasCost.map(({ hasValue, description }) => ({ value: hasValue, description })),
+    outputs: content.produces,
+    contacts: content.contactPoint.map(({ hasTelephone, hasEmail, ...contact }) => ({
+      ...contact,
+      telephone: hasTelephone,
+      email: hasEmail,
+    })),
+    legalResources: content.hasLegalResource,
+    related: content.relatedService.map((relatedServiceId) => ({ relatedServiceId })),
+  };
+}
