@@ -1,6 +1,7 @@
 import { SERVICE_CLIENT_ACTIONS } from '@repo/database';
 import { z } from 'zod';
 
+import { enteredText } from '../common/entered-text.js';
 import { cursorPageSchema, cursorQuerySchema } from '../common/list-query.js';
 
 /** A Keycloak client id as the registry accepts it: the characters Keycloak client ids use, no slashes or spaces. */
@@ -13,7 +14,7 @@ export const clientIdSchema = z
 /** POST /api/v1/console/service-clients */
 export const addServiceClientSchema = z.object({
   clientId: clientIdSchema,
-  displayName: z.string().trim().min(1).max(200),
+  displayName: enteredText().trim().min(1).max(200),
 });
 export type AddServiceClient = z.infer<typeof addServiceClientSchema>;
 

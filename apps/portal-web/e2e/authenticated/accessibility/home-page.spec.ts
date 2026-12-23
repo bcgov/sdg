@@ -2,11 +2,13 @@ import { AxeBuilder } from '@axe-core/playwright';
 import { expect, type Locator } from '@playwright/test';
 import { test } from '@repo/playwright-config';
 
-import { HOME_FEATURED_SERVICES_COUNT, SERVICES } from '../../../src/api/services';
+import { cardLinks, SERVICES, mockServices } from '../../mock-services';
 import { AXE_TAGS, expectTabOrder, serviceBcContactLinks } from '../../setup/utils-accessibility';
 import { BREAKPOINTS, ZOOM_LEVELS } from '../../setup/utils-layout';
 
-const FEATURED_SERVICES = SERVICES.slice(0, HOME_FEATURED_SERVICES_COUNT);
+const FEATURED_SERVICES = SERVICES.slice(0, 6);
+
+test.beforeEach(({ page }) => mockServices(page));
 
 test.describe('Home Page Accessibility Testing', () => {
   let main: Locator;
@@ -18,10 +20,7 @@ test.describe('Home Page Accessibility Testing', () => {
     await page.goto(clientURL);
     main = page.getByRole('main');
 
-    const featuredServiceControls = FEATURED_SERVICES.flatMap((service) => {
-      const title = main.getByRole('link', { name: `${service.name} (opens in a new tab)`, exact: true });
-      return service.links.apply ? [title, main.getByRole('link', { name: `Apply: ${service.name}` })] : [title];
-    });
+    const featuredServiceControls = cardLinks(main, FEATURED_SERVICES);
 
     searchToolsControls = [
       main.getByRole('textbox', { name: 'Search for services' }),
@@ -46,6 +45,7 @@ test.describe('Home Page Accessibility Testing', () => {
 
   test('Should have no axe violations on home page', async ({ page, clientURL }) => {
     await page.goto(clientURL);
+    await expect(page.getByRole('main').getByRole('article')).toHaveCount(6);
     const results = await new AxeBuilder({ page }).withTags(AXE_TAGS).analyze();
     expect(results.violations).toEqual([]);
   });

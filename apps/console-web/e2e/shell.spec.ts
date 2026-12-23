@@ -19,7 +19,7 @@ test.describe('console-web app shell', () => {
     await expect(sidebar).toHaveAttribute('data-state', 'collapsed');
     await expect(menuButton).toHaveCount(0);
     // The rail still offers every destination, by its accessible name.
-    await expect(page.getByRole('navigation', { name: 'Main' }).getByRole('link')).toHaveCount(4);
+    await expect(page.getByRole('navigation', { name: 'Main' }).getByRole('link')).toHaveCount(5);
 
     await page.setViewportSize({ width: 767, height: 800 });
     await expect(sidebar).toHaveCount(0);
@@ -35,7 +35,7 @@ test.describe('console-web app shell', () => {
     const palette = page.getByRole('dialog', { name: 'Search' });
     await expect(palette).toBeVisible();
     await expect(palette.getByRole('searchbox', { name: 'Search' })).toBeFocused();
-    await expect(palette.getByRole('menuitem')).toHaveCount(8);
+    await expect(palette.getByRole('menuitem')).toHaveCount(9);
 
     await page.keyboard.type('serv');
     await expect(palette.getByRole('menuitem')).toHaveText(['Service Accounts']);

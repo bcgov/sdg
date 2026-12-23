@@ -2,15 +2,20 @@ import { QueryClient } from '@tanstack/react-query';
 import { createMemoryHistory } from '@tanstack/react-router';
 import { render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import { describe, expect, it, vi } from 'vitest';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
 
-import { HOME_FEATURED_SERVICES_COUNT, SERVICES } from '../../api/services';
 import { App } from '../../app';
 import { currentUserQueryKey } from '../../auth/use-current-user';
 import { createAppRouter } from '../../router';
+import { PUBLISHED_SERVICES } from '../../test-support/published-services';
+import { stubServices } from '../../test-support/stub-services';
 
 // Devtools render only in dev; keep them out of jsdom.
 vi.mock('../devtools', () => ({ Devtools: () => null }));
+
+beforeEach(() => {
+  stubServices();
+});
 
 async function renderHome(path = '/') {
   const queryClient = new QueryClient();
@@ -97,19 +102,62 @@ describe('home page', () => {
   });
 
   describe('find a service', () => {
-    it('has its description, the first six service cards as h3s, then a View all services link', async () => {
+    it('has its description, the first six service cards as h3s, then a View all services link (R29)', async () => {
+      const asked = stubServices();
       await renderHome();
       const region = screen.getByRole('region', { name: 'Find a service' });
       expect(within(region).getByText('Choose from popular options or browse the full list.')).toBeInTheDocument();
       const link = within(region).getByRole('link', { name: 'View all services' });
       expect(link).toHaveAttribute('href', '/services');
 
-      const articles = within(region).getAllByRole('article');
-      expect(articles).toHaveLength(HOME_FEATURED_SERVICES_COUNT);
+      const articles = await within(region).findAllByRole('article');
+      expect(asked).toEqual(['/api/v1/shared/services?limit=6&offset=0']);
       expect(articles.map((article) => within(article).getByRole('heading', { level: 3 }).textContent)).toEqual(
-        SERVICES.slice(0, HOME_FEATURED_SERVICES_COUNT).map((service) => service.name),
+        PUBLISHED_SERVICES.slice(0, 6).map(({ name }) => name.en),
       );
       expect(articles.at(-1)!.compareDocumentPosition(link)).toBe(Node.DOCUMENT_POSITION_FOLLOWING);
+    });
+
+    it('Should show it is loading, then the cards', async () => {
+      const held = Promise.withResolvers<undefined>();
+      stubServices((path) => (path.startsWith('/api/v1/shared/services') ? held.promise : undefined));
+      await renderHome();
+      const region = screen.getByRole('region', { name: 'Find a service' });
+      expect(within(region).getByRole('status')).toHaveTextContent('Loading services…');
+      expect(within(region).queryByRole('article')).toBeNull();
+
+      held.resolve(undefined);
+      expect(await within(region).findAllByRole('article')).toHaveLength(6);
+      expect(within(region).queryByRole('status')).toBeNull();
+    });
+
+    it('Should show an error with Try again in its own section, and every other section as usual', async () => {
+      let failing = true;
+      stubServices((path) =>
+        failing && path.startsWith('/api/v1/shared/services') ? { status: 503, json: { statusCode: 503 } } : undefined,
+      );
+      await renderHome();
+      const region = screen.getByRole('region', { name: 'Find a service' });
+      const alert = await within(region).findByRole('alert');
+      expect(alert).toHaveTextContent('Could not load services');
+      expect(within(region).getByRole('link', { name: 'View all services' })).toBeInTheDocument();
+      for (const name of ['Do more with a BC Services Card Account', 'Find more services', 'Contact information']) {
+        expect(screen.getByRole('region', { name })).toBeInTheDocument();
+      }
+
+      failing = false;
+      await userEvent.click(within(alert).getByRole('button', { name: 'Try again' }));
+      expect(await within(region).findAllByRole('article')).toHaveLength(6);
+    });
+
+    it('Should say no services are published yet for an empty catalogue (AE10)', async () => {
+      stubServices((path) =>
+        path.startsWith('/api/v1/shared/services')
+          ? { status: 200, json: { items: [], total: 0, limit: 6, offset: 0 } }
+          : undefined,
+      );
+      await renderHome();
+      expect(await screen.findByText('No services are published yet.')).toBeInTheDocument();
     });
 
     it('navigates to /services from View all services', async () => {

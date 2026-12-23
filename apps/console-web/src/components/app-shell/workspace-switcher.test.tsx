@@ -62,13 +62,17 @@ describe('the workspace switcher (R23, R24)', () => {
     expect(within(dialog).queryByRole('button', { name: 'Create workspace' })).not.toBeInTheDocument();
     await user.keyboard('{Escape}');
 
-    expect(linkNames(within(sidebar).getByRole('navigation', { name: 'Main' }))).toEqual(['Overview', 'Members']);
+    expect(linkNames(within(sidebar).getByRole('navigation', { name: 'Main' }))).toEqual([
+      'Overview',
+      'Services',
+      'Members',
+    ]);
     await user.click(within(sidebar).getByRole('button', { name: 'Search' }));
     const palette = await screen.findByRole('dialog', { name: 'Search' });
     const entries = within(palette)
       .getAllByRole('menuitem')
       .map((item) => item.textContent);
-    expect(entries).toEqual(['Overview', 'Members', 'Get help']);
+    expect(entries).toEqual(['Overview', 'Services', 'Members', 'Get help']);
   });
 
   it('shows "Admin (platform)" for an admin who also holds editor in a workspace', async () => {
@@ -84,6 +88,7 @@ describe('the workspace switcher (R23, R24)', () => {
     await user.keyboard('{Escape}');
     expect(linkNames(within(sidebar).getByRole('navigation', { name: 'Main' }))).toEqual([
       'Overview',
+      'Services',
       'Members',
       'Settings',
     ]);
@@ -107,6 +112,7 @@ describe('the workspace switcher (R23, R24)', () => {
       'Dashboard',
       'Users',
       'Workspaces',
+      'Organizations',
       'Settings',
     ]);
 

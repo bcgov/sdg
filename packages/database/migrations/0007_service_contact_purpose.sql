@@ -1,0 +1,2 @@
+ALTER TABLE "core"."service_version_contacts" ADD COLUMN "purpose" jsonb;--> statement-breakpoint
+ALTER TABLE "core"."service_version_contacts" ADD CONSTRAINT "service_version_contacts_purpose_check" CHECK ("core"."service_version_contacts"."purpose" is null or coalesce("core"."service_version_contacts"."purpose" ->> 'en', '') <> '');

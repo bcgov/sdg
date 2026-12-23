@@ -2,6 +2,8 @@ import { apiRequest } from './http';
 import { isRoleEvent, type RoleEvent } from './role-history';
 import {
   expectShape,
+  fetchAllPages,
+  MAX_PAGE,
   isCount,
   isNullableString,
   isNumberedPage,
@@ -143,6 +145,13 @@ const isCreated = (value: unknown): value is CreatedWorkspace =>
 export async function listWorkspaces({ limit, offset, q, status, sort, order }: WorkspaceListQuery) {
   const search = queryString({ limit, offset, q, status, sort, order });
   return expectShape(await apiRequest(`${WORKSPACES_PATH}?${search}`), isWorkspacePage);
+}
+
+/** Every active workspace, by name, over as many pages as that takes. */
+export function fetchActiveWorkspaces(): Promise<readonly Workspace[]> {
+  return fetchAllPages((offset) =>
+    listWorkspaces({ limit: MAX_PAGE, offset, status: 'active', sort: 'name', order: 'asc' }),
+  );
 }
 
 export async function createWorkspace(body: NewWorkspace): Promise<CreatedWorkspace> {

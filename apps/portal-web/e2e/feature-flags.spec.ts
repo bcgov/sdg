@@ -1,6 +1,8 @@
 import { expect, type Page } from '@playwright/test';
 import { test } from '@repo/playwright-config';
 
+import { mockServices } from './mock-services';
+
 /**
  * PR environments start with no flags (KTD14), so the flag list is faked in the browser, as is
  * /api/auth/me (signed out): the suite needs no API, database or Keycloak.
@@ -14,6 +16,7 @@ async function signedOut(page: Page) {
 test.describe('portal-web feature flags', () => {
   test('Should render the home page with no error when the flag list fails (AE8)', async ({ page }) => {
     await signedOut(page);
+    await mockServices(page);
     await page.route('**/api/v1/shared/flags', (route) =>
       route.fulfill({ status: 503, json: { statusCode: 503, message: 'Service Unavailable' } }),
     );

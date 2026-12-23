@@ -1,7 +1,8 @@
-import { keepPreviousData, type QueryClient, useQuery } from '@tanstack/react-query';
+import { keepPreviousData, type QueryClient, queryOptions, useQuery } from '@tanstack/react-query';
 
 import {
   type ActivityQuery,
+  fetchActiveWorkspaces,
   fetchActivity,
   fetchDashboard,
   listWorkspaces,
@@ -33,6 +34,12 @@ export function useWorkspaceList(query: WorkspaceListQuery) {
       state.state.data?.items.some((workspace) => workspace.sync === 'pending') ? PENDING_REFETCH_MS : false,
   });
 }
+
+/** The workspaces a service can move to. */
+export const activeWorkspacesQueryOptions = queryOptions({
+  queryKey: [...platformKeys.all, 'active'] as const,
+  queryFn: fetchActiveWorkspaces,
+});
 
 export function useDashboard() {
   return useQuery({ queryKey: platformKeys.dashboard, queryFn: fetchDashboard });

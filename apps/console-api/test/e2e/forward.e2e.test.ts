@@ -78,6 +78,14 @@ describe('console-api forwarding to core-api (R2, R4, R31, KTD3)', () => {
     expect(t.coreApi.received).toEqual([]);
   });
 
+  it.each(['/api/v1/shared/services', '/api/v1/shared/services/6f1c2a4e-8b3d-4f5a-9c7e-1d2b3a4c5d6e'])(
+    'Should answer 401 to a signed-out GET to %s, public only on the portal (KTD12)',
+    async (path) => {
+      expect((await t.http().get(path)).status).toBe(401);
+      expect(t.coreApi.received).toEqual([]);
+    },
+  );
+
   describe('portal sessions (R7)', () => {
     it('Should treat a portal.sid cookie as signed out', async () => {
       const { value } = sessionCookie(consoleUser);

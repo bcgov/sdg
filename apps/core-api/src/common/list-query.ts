@@ -1,5 +1,7 @@
 import { z } from 'zod';
 
+import { enteredText } from './entered-text.js';
+
 /**
  * core-api's list convention (KTD1–KTD3). Numbered lists, for data with a knowable total, take `limit`, `offset`,
  * `q`, per-endpoint filters and `sort` with `order`, and answer `{ items, total, limit, offset }`. Cursor lists, for
@@ -48,8 +50,7 @@ export function numberedQuerySchema<const C extends string, F extends z.ZodRawSh
     .object({
       limit: limitSchema,
       offset: z.coerce.number().int().min(0).default(0),
-      q: z
-        .string()
+      q: enteredText()
         .trim()
         .transform((q) => q || undefined)
         .optional(),
@@ -103,6 +104,22 @@ export function cursorPageSchema<T extends z.ZodType>(item: T) {
 export function clampOffset(offset: number, limit: number, total: number): number {
   if (offset < total) return offset;
   return Math.max(0, Math.ceil(total / limit) - 1) * limit;
+}
+
+interface PageRead<T> {
+  limit: number;
+  offset: number;
+  /** The rows at an offset, with the count of every matching row, which an empty page can't tell. */
+  select: (offset: number) => Promise<{ items: T[]; total: number }>;
+  count: () => Promise<number>;
+}
+
+/** A numbered page, read again at the clamped offset when the one asked for is past the end (R14). */
+export async function readNumberedPage<T>({ limit, offset, select, count }: PageRead<T>) {
+  const page = await select(offset);
+  if (page.items.length > 0 || offset === 0) return { ...page, limit, offset };
+  const clamped = clampOffset(offset, limit, await count());
+  return { ...(await select(clamped)), limit, offset: clamped };
 }
 
 /** The query as a LIKE pattern matching it literally anywhere: `\`, `%` and `_` escaped (KTD4). */

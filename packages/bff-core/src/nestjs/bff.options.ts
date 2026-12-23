@@ -46,6 +46,13 @@ export interface BffModuleOptions {
    * is still 503. None when omitted.
    */
   readonly optionalSessionPaths?: readonly string[];
+  /**
+   * Forwarded GET paths that never use the session (KTD12): the call goes to core-api with no token even when the
+   * caller is signed in, and the session is neither read nor renewed, so an IdP or session store outage can't hide them.
+   * `:param` matches one segment of letters, digits, `-` and `_` (`/api/v1/shared/services/:id`). Matched against the
+   * path exactly as received, without its query; any other spelling needs a session as usual. None when omitted.
+   */
+  readonly publicPaths?: readonly string[];
   /** Runs after the code exchange. Defaults to core-api's `/internal/principals/login` (`createCoreApiLogin`). */
   readonly onLogin?: LoginHook;
   /** Runs when `onLogin` is refused. Defaults to `<appUrl>/?authError=access_denied`. */

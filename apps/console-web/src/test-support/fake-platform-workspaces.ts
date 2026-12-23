@@ -7,6 +7,7 @@ import type { RoleEvent } from '../api/role-history';
 import type { Workspace } from '../api/workspaces';
 import { SYNC_REASON } from '../components/role-history/role-labels';
 import { ADMIN, fakeConsoleApi, nestError, type FakeConsoleApi, type RecordedCall } from './fake-console-api';
+import { serviceRefusal } from './fake-services';
 import { workspaceRead } from './fake-workspaces';
 
 const WORKSPACES = '/api/v1/console/workspaces';
@@ -57,9 +58,9 @@ const nameTaken = () =>
 
 /**
  * core-api's platform workspace routes in memory, in front of a FakeConsoleApi: the list, create (409 `name-taken`
- * ignoring case), edit, archive and restore (`sync` as `nextSync` says), Activity (newest first, cursor strings), the
- * read-only members list, the dashboard and the console people search. Workspaces live in the console fake's
- * `workspaces`, so its workspace read and the shell see every change.
+ * ignoring case), edit, archive (409 while it has published services) and restore (`sync` as `nextSync` says), Activity
+ * (newest first, cursor strings), the read-only members list, the dashboard and the console people search. Workspaces
+ * live in the console fake's `workspaces`, so its workspace read and the shell see every change.
  */
 export class FakePlatformWorkspaces {
   people: Person[];
@@ -238,6 +239,11 @@ export class FakePlatformWorkspaces {
   private setStatus(id: string, archive: boolean) {
     const found = this.find(id);
     if (!found) return nestError(404, 'No such workspace', 'Not Found');
+    const live = this.consoleApi.services.filter((s) => s.workspaceId === id && s.status === 'published');
+    if (archive && live.length > 0) {
+      const services = live.map((s) => ({ id: s.id, name: s.published!.content.name.en }));
+      return serviceRefusal(409, 'workspace-has-published-services', { services });
+    }
     this.record(id, archive ? 'archived' : 'restored');
     return this.replace({ ...found, status: archive ? 'archived' : 'active', readOnly: archive, sync: this.nextSync });
   }

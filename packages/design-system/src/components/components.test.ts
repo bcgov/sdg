@@ -13,6 +13,7 @@ const custom: Record<string, string[]> = {
   card: ['Card'],
   'data-table': ['DataTable', 'dataTableColumnHelper', 'readTableState', 'tableParamKeys', 'writeTableState'],
   details: ['Details'],
+  'formatted-text': ['FormattedText'],
   'nav-link': ['NavLink'],
   section: ['Section'],
   stat: ['Stat'],

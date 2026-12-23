@@ -1,6 +1,8 @@
 import { expect, type Page } from '@playwright/test';
 import { test } from '@repo/playwright-config';
 
+import { mockServices } from './mock-services';
+
 /** Viewport-relative boxes of the layout regions, plus the document's scroll height. */
 async function measureLayout(page: Page) {
   return page.evaluate(() => {
@@ -19,6 +21,8 @@ async function measureLayout(page: Page) {
     };
   });
 }
+
+test.beforeEach(({ page }) => mockServices(page));
 
 test.describe('portal-web layout', () => {
   test('sets the document title and shows "SDG" in the header', async ({ page }) => {
@@ -207,7 +211,7 @@ test.describe('portal-web home page layout', () => {
   }) => {
     await page.setViewportSize({ width: 1280, height: 900 });
     await page.goto('/');
-    await expect(page.getByRole('region', { name: 'Find a service' })).toBeVisible();
+    await expect(page.getByRole('region', { name: 'Find a service' }).getByRole('article')).toHaveCount(6);
     let m = await measureHome(page);
     expect(m.cards).toHaveLength(6);
     expect(new Set(m.cards.map((c) => Math.round(c.top))).size).toBe(2);

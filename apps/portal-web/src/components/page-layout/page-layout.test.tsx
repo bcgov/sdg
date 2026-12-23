@@ -39,6 +39,15 @@ describe('PageLayout', () => {
     expect(subtitle.nextElementSibling).toBe(screen.getByRole('separator'));
   });
 
+  it('renders what goes above the title first, and the action beside the title', () => {
+    const above = <nav>Services</nav>;
+    const action = <a href="/apply">Apply</a>;
+    render(<PageLayout title="Permit" above={above} action={action} />);
+    const heading = screen.getByRole('heading', { level: 1, name: 'Permit' });
+    expect(heading.nextElementSibling).toBe(screen.getByRole('link', { name: 'Apply' }));
+    expect(heading.parentElement?.previousElementSibling).toBe(screen.getByRole('navigation'));
+  });
+
   it('renders no subtitle when none is given', () => {
     render(<PageLayout title="Help" />);
     expect(screen.getByRole('heading', { level: 1 }).nextElementSibling).toBe(screen.getByRole('separator'));
@@ -50,6 +59,6 @@ describe('PageLayout', () => {
   });
 
   it('sets the title in 28px bold', () => {
-    expect(stylesheet).toMatch(/\.header > \.title \{[^}]*700 1\.75rem\/2\.625rem/u);
+    expect(stylesheet).toMatch(/\.header \.title \{[^}]*700 1\.75rem\/2\.625rem/u);
   });
 });

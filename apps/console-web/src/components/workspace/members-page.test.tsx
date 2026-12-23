@@ -34,7 +34,7 @@ describe('the Members page for a viewer (R18, R27)', () => {
     const { sidebar } = await renderShell(membersPath, api);
     const priya = await row('Priya Sharma');
     expect(within(priya).getByText('Admin')).toBeInTheDocument();
-    expect(navLinks(sidebar)).toEqual(['Overview', 'Members']);
+    expect(navLinks(sidebar)).toEqual(['Overview', 'Services', 'Members']);
     expect(screen.queryByRole('button', { name: 'Add member' })).not.toBeInTheDocument();
     expect(screen.queryByRole('button', { name: /^Role for/ })).not.toBeInTheDocument();
     expect(screen.queryByRole('button', { name: /^Remove/ })).not.toBeInTheDocument();
@@ -150,10 +150,10 @@ describe('member changes (R4, R17)', () => {
   it('takes Settings away after the caller demotes themself (KTD20)', async () => {
     const user = userEvent.setup();
     const { sidebar } = await renderShell(membersPath, housingWith('admin', [member(PRIYA, 'admin')]));
-    await waitFor(() => expect(navLinks(sidebar)).toEqual(['Overview', 'Members', 'Settings']));
+    await waitFor(() => expect(navLinks(sidebar)).toEqual(['Overview', 'Services', 'Members', 'Settings']));
     await row('Ada Lovelace');
     await chooseRole(user, 'Ada Lovelace', 'Viewer');
-    await waitFor(() => expect(navLinks(sidebar)).toEqual(['Overview', 'Members']));
+    await waitFor(() => expect(navLinks(sidebar)).toEqual(['Overview', 'Services', 'Members']));
     expect(screen.queryByRole('button', { name: 'Add member' })).not.toBeInTheDocument();
   });
 });

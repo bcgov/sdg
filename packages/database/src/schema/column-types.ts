@@ -7,6 +7,7 @@ import type {
   PgIntegerBuilderInitial,
   PgColumnBuilderBase,
   PgJsonbBuilderInitial,
+  PgNumericNumberBuilderInitial,
   PgSmallIntBuilderInitial,
   PgTableWithColumns,
   PgTextBuilderInitial,
@@ -20,6 +21,7 @@ export type TextColumn = PgTextBuilderInitial<'', [string, ...string[]]>;
 export type SmallIntColumn = PgSmallIntBuilderInitial<''>;
 export type BooleanColumn = PgBooleanBuilderInitial<''>;
 export type IntegerColumn = PgIntegerBuilderInitial<''>;
+export type NumericColumn = PgNumericNumberBuilderInitial<''>;
 export type JsonbColumn = PgJsonbBuilderInitial<''>;
 export type TimestamptzColumn = PgTimestampBuilderInitial<''>;
 

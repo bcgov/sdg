@@ -1,4 +1,12 @@
-import { featureFlags, roleAssignmentEvents, workspaceEvents, workspaces } from '@repo/database';
+import {
+  featureFlags,
+  roleAssignmentEvents,
+  serviceEvents,
+  services,
+  serviceVersionRelated,
+  workspaceEvents,
+  workspaces,
+} from '@repo/database';
 import { eq } from 'drizzle-orm';
 
 import { SELF_SERVICE_FLAG } from '../auth/console-gate.js';
@@ -60,7 +68,11 @@ export async function grantMember(
 export async function resetWorkspaces(t: TestApp): Promise<void> {
   t.authz.available = true;
   await deletePrincipals(t.database.db);
+  // A workspace that holds services, and a service that another names as related, refuse to be deleted.
+  await t.database.db.delete(serviceVersionRelated);
+  await t.database.db.delete(services);
   await Promise.all([
+    t.database.db.delete(serviceEvents),
     t.database.db.delete(workspaces),
     t.database.db.delete(workspaceEvents),
     t.database.db.delete(roleAssignmentEvents),

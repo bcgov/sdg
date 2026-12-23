@@ -134,6 +134,7 @@ describe('build output', () => {
     expect(readFileSync(join(outDir, 'components/button/index.d.ts'), 'utf8')).toMatch(/ButtonProps/);
     expect(readFileSync(join(outDir, 'components/card/index.d.ts'), 'utf8')).toMatch(/CardProps/);
     expect(readFileSync(join(outDir, 'components/stat/index.d.ts'), 'utf8')).toMatch(/StatProps/);
+    expect(readFileSync(join(outDir, 'components/formatted-text/index.d.ts'), 'utf8')).toMatch(/FormattedTextProps/);
   });
 
   it('emits Props type aliases in the component declarations', () => {

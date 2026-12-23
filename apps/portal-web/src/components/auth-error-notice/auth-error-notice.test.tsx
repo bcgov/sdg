@@ -2,12 +2,18 @@ import { QueryClient } from '@tanstack/react-query';
 import { createMemoryHistory } from '@tanstack/react-router';
 import { render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import { describe, expect, it, vi } from 'vitest';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { App } from '../../app';
 import { createAppRouter } from '../../router';
+import { stubServices } from '../../test-support/stub-services';
 
 vi.mock('../devtools', () => ({ Devtools: () => null }));
+
+// Home lists services, whose own failure would be a second alert.
+beforeEach(() => {
+  stubServices();
+});
 
 function renderAt(path: string) {
   const queryClient = new QueryClient();

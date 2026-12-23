@@ -1,0 +1,20 @@
+.formattedText {
+  display: flex;
+  flex-direction: column;
+  gap: var(--layout-margin-medium);
+  color: var(--typography-color-primary);
+  font: var(--typography-regular-body);
+  overflow-wrap: anywhere;
+}
+
+/* A single newline in the text is a line break. */
+.paragraph {
+  margin: 0;
+  white-space: pre-line;
+}
+
+.list {
+  margin: 0;
+  padding-inline-start: var(--layout-padding-large);
+  list-style: disc;
+}

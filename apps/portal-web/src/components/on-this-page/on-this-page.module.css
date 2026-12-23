@@ -1,0 +1,51 @@
+.heading {
+  margin: 0;
+  padding: var(--layout-padding-small) var(--layout-padding-medium);
+  color: var(--typography-color-secondary);
+  font: var(--typography-bold-small-body);
+  text-transform: uppercase;
+}
+
+.list {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+/* The bar and the blue fill mark the section being read; the bar's space is always there, so nothing moves. */
+.item {
+  border-inline-start: var(--layout-border-width-large) solid transparent;
+}
+
+.item[data-current] {
+  border-inline-start-color: var(--surface-color-primary-default);
+  background-color: var(--surface-color-background-light-blue);
+}
+
+.item > a[href] {
+  display: flex;
+  gap: var(--layout-margin-small);
+  align-items: baseline;
+  padding: var(--layout-padding-small) var(--layout-padding-small);
+  color: var(--typography-color-primary);
+  font: var(--typography-regular-small-body);
+  text-decoration: none;
+}
+
+.item[data-current] > a[href] {
+  color: var(--typography-color-link);
+  font: var(--typography-bold-small-body);
+}
+
+.item > a[href]:hover {
+  text-decoration: underline;
+}
+
+.item > a[href]:focus-visible {
+  outline: var(--layout-border-width-medium) solid var(--surface-color-border-active);
+  outline-offset: calc(var(--layout-border-width-medium) * -1);
+}
+
+.icon {
+  color: var(--icons-color-link);
+}

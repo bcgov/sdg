@@ -46,6 +46,7 @@ jobs:
           # and the PostgreSQL .sql files, which Sonar would analyze as Oracle PL/SQL.
           # Test code (tests, e2e, apps' test/ helpers) is excluded like the tests themselves.
           # Tool config files (vite, vitest, playwright, drizzle) are analyzed but not counted for coverage.
+          # The imported services are content in one repeated shape, so only the duplication check skips them.
           # Ignores:
           # - e1: docker:S8431 (Renovate pins images as tag@digest, keeping the tag readable).
           # - e2: secrets:S9131 on keys/dev.private.json (local-only dev key, trusted only by loaders/dev/loader.js).
@@ -54,6 +55,7 @@ jobs:
           sonar_args: >
             -Dsonar.exclusions=**/coverage/**,**/node_modules/**,**/dist/**,**/*.test.ts,**/*.test.tsx,**/e2e/**,apps/*/test/**,**/routeTree.gen.ts,**/tsconfig*.json,tooling/typescript-config/*.json,tooling/typescript-config/test/fixtures/**,**/*.sql
             -Dsonar.coverage.exclusions=**/*.config.ts
+            -Dsonar.cpd.exclusions=apps/core-api/src/commands/imported-services/**
             -Dsonar.issue.ignore.multicriteria=e1,e2,e3,e4,e5
             -Dsonar.issue.ignore.multicriteria.e1.ruleKey=docker:S8431
             -Dsonar.issue.ignore.multicriteria.e1.resourceKey=**/Dockerfile

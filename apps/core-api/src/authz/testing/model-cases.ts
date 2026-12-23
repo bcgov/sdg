@@ -70,6 +70,7 @@ const none = {
   editor: false,
   viewer: false,
   can_view: false,
+  can_edit: false,
   can_manage: false,
   can_view_archived: false,
 };
@@ -92,25 +93,41 @@ function modelCases(ids: Ids): ModelCase[] {
       name: 'a console admin with no tuple on a workspace is its admin (AE5)',
       user: user(ids.platformAdmin),
       object: ids.open,
-      expect: { admin: true, editor: true, viewer: true, can_view: true, can_manage: true, can_view_archived: true },
+      expect: {
+        admin: true,
+        editor: true,
+        viewer: true,
+        can_view: true,
+        can_edit: true,
+        can_manage: true,
+        can_view_archived: true,
+      },
     },
     {
-      name: 'a viewer can view and not manage',
+      name: 'a viewer can view and not edit or manage',
       user: user(ids.viewer),
       object: ids.open,
       expect: { ...none, viewer: true, can_view: true },
     },
     {
-      name: 'an editor can view and not manage',
+      name: 'an editor can view and edit, and not manage',
       user: user(ids.editor),
       object: ids.open,
-      expect: { ...none, editor: true, viewer: true, can_view: true },
+      expect: { ...none, editor: true, viewer: true, can_view: true, can_edit: true },
     },
     {
-      name: 'a workspace admin can view and manage, and not view archived',
+      name: 'a workspace admin can view, edit and manage, and not view archived',
       user: user(ids.admin),
       object: ids.open,
-      expect: { admin: true, editor: true, viewer: true, can_view: true, can_manage: true, can_view_archived: false },
+      expect: {
+        admin: true,
+        editor: true,
+        viewer: true,
+        can_view: true,
+        can_edit: true,
+        can_manage: true,
+        can_view_archived: false,
+      },
     },
     {
       name: 'an admin of one workspace has nothing on another',
@@ -126,7 +143,7 @@ function modelCases(ids: Ids): ModelCase[] {
       expect: { ...none, viewer: true },
     },
     {
-      name: 'an archived workspace’s admin can neither view nor manage it (AE4)',
+      name: 'an archived workspace’s admin can’t view, edit or manage it (AE4)',
       user: user(ids.archivedAdmin),
       object: ids.archived,
       expect: { ...none, admin: true, editor: true, viewer: true },
@@ -135,7 +152,7 @@ function modelCases(ids: Ids): ModelCase[] {
       name: 'a console admin keeps only can_view_archived on an archived workspace (AE4)',
       user: user(ids.platformAdmin),
       object: ids.archived,
-      expect: { admin: true, can_view: false, can_manage: false, can_view_archived: true },
+      expect: { admin: true, can_view: false, can_edit: false, can_manage: false, can_view_archived: true },
     },
   ];
 }

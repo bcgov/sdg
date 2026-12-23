@@ -8,7 +8,7 @@ import { usePeopleSearch } from './use-feature-flags';
 export const SEARCH_DEBOUNCE_MS = 300;
 export const MIN_QUERY_LENGTH = 2;
 
-function useDebouncedValue<T>(value: T, delayMs: number): T {
+export function useDebouncedValue<T>(value: T, delayMs: number): T {
   const [debounced, setDebounced] = useState(value);
   useEffect(() => {
     const timer = setTimeout(() => setDebounced(value), delayMs);
@@ -21,7 +21,7 @@ function useDebouncedValue<T>(value: T, delayMs: number): T {
  * A failed search: the edge's WAF answers a bare 403 (`blocked`) to some text, e.g. an apostrophe, so that gets its
  * own advice. A 401 or core-api's 403 has already left the page.
  */
-function searchFailure(error: unknown, retry: () => void): Notice | null {
+export function searchFailure(error: unknown, retry: () => void): Notice | null {
   const kind = apiErrorKind(error);
   if (kind === 'session-ended' || kind === 'not-authorized') return null;
   if (kind === 'blocked') {

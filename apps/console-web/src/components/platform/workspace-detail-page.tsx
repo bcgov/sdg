@@ -76,8 +76,10 @@ function WorkspaceDetail({ workspace }: Readonly<{ workspace: Workspace }>) {
         <EditDetailsDialog workspace={workspace} isOpen onSaved={actions.onEdited} onClose={actions.closeEdit} />
       )}
       <StatusDialog
+        workspaceId={workspace.id}
         name={workspace.name}
         change={actions.confirming}
+        blockers={actions.blockers}
         isPending={actions.isChanging}
         onConfirm={actions.confirm}
         onCancel={actions.cancel}

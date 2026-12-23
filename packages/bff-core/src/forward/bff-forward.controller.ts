@@ -14,6 +14,7 @@ import type { NextFunction, Request, Response } from 'express';
 
 import { BFF_OPTIONS, type BffModuleOptions } from '../nestjs/bff.options.js';
 import { TokenRefreshService } from '../refresh/token-refresh.service.js';
+import { isPublicRequest } from './public-paths.js';
 import { requestBody } from './request-body.js';
 
 interface ForwardContext {
@@ -21,6 +22,8 @@ interface ForwardContext {
   readonly res: Response;
   /** A GET to one of `optionalSessionPaths`: forwarded with no token when there is no usable session. */
   readonly sessionOptional: boolean;
+  /** A GET to one of `publicPaths`: always forwarded with no token; BffModule gives it no session. */
+  readonly isPublic: boolean;
   /** Set by the token supplier when the call goes to core-api with no token. */
   anonymous: boolean;
 }
@@ -40,7 +43,8 @@ function forwardedPath(url: string): string | undefined {
  * refreshed first when it is about to expire. Paths outside this BFF's audiences get 404, a missing session 401,
  * an unreachable IdP or core-api 503. A 401 from core-api ends the session: the BFF just sent a token it believed valid.
  * A GET to one of `optionalSessionPaths` with no session, or whose session just ended, is forwarded with no token
- * instead of 401 (KTD2), and a 401 from core-api to it is relayed as is.
+ * instead of 401 (KTD2), and a 401 from core-api to it is relayed as is. A GET to one of `publicPaths` is always
+ * forwarded with no token, signed in or not (KTD12).
  */
 @ApiExcludeController()
 @Controller({ version: VERSION_NEUTRAL })
@@ -49,6 +53,7 @@ export class BffForwardController {
   private readonly refresh: TokenRefreshService;
   private readonly cookieName: string;
   private readonly optionalSessionPaths: ReadonlySet<string>;
+  private readonly publicPaths: readonly string[] | undefined;
   private readonly forwarder: Forwarder<ForwardContext>;
 
   constructor(
@@ -58,6 +63,7 @@ export class BffForwardController {
     this.refresh = refresh;
     this.cookieName = options.session.cookieName;
     this.optionalSessionPaths = new Set(options.optionalSessionPaths);
+    this.publicPaths = options.publicPaths;
     this.forwarder = new Forwarder<ForwardContext>({
       upstream: options.coreApiUrl,
       audiences: [...options.audiences, 'shared'],
@@ -82,6 +88,7 @@ export class BffForwardController {
       req,
       res,
       sessionOptional: req.method === 'GET' && this.optionalSessionPaths.has(path),
+      isPublic: isPublicRequest(req, this.publicPaths),
       anonymous: false,
     };
     const result = await this.forwarder.forward(
@@ -95,6 +102,10 @@ export class BffForwardController {
   }
 
   private async token(context: ForwardContext): Promise<TokenResult> {
+    if (context.isPublic) {
+      context.anonymous = true;
+      return { anonymous: true };
+    }
     const result = await this.refresh.accessToken(context.req);
     if (result.kind === 'token') return { token: result.token };
     if (result.kind === 'unavailable') return { status: 503 };

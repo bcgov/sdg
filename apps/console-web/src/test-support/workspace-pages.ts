@@ -1,8 +1,9 @@
 import type { Member } from '../api/members';
+import type { ConsoleService } from '../api/services';
 import type { MyWorkspace, WorkspaceRole } from '../api/workspaces';
 import { ADMIN, type FakeConsoleApi, fakeConsoleApi } from './fake-console-api';
 import { type FakePerson, member, PAT, PRIYA, TAYLOR } from './fake-members';
-import { HOUSING, mine, workspaceRead } from './fake-workspaces';
+import { HOUSING, mine, minePlatform, workspaceRead } from './fake-workspaces';
 
 /** The signed-in caller as a person the member routes know. */
 export const ADA: FakePerson = { principalId: ADMIN.id, displayName: ADMIN.name, email: ADMIN.email };
@@ -41,3 +42,16 @@ export function housingWith(
     people: [ADA, PRIYA, PAT, TAYLOR],
   });
 }
+
+/** Housing Supports with `services`, opened by a member with `role` or by a platform admin. */
+export function housingServices(role: WorkspaceRole | 'platform', services: ConsoleService[]): FakeConsoleApi {
+  const api =
+    role === 'platform'
+      ? housingWith('viewer', [], { mine: [minePlatform(HOUSING, 'viewer')], isPlatformAdmin: true })
+      : housingWith(role, []);
+  api.services = services;
+  return api;
+}
+
+export const servicesPath = `/w/${HOUSING.id}/services`;
+export const SERVICES_API = `/api/v1/console/workspaces/${HOUSING.id}/services`;

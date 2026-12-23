@@ -109,12 +109,6 @@
   font: var(--typography-regular-body);
 }
 
-.statusMessage {
-  margin: 0;
-  color: var(--typography-color-secondary);
-  font: var(--typography-regular-body);
-}
-
 /* A button-styled link reads as a button, so no underline in any state. */
 .helpActions > a,
 .helpActions > a:hover,

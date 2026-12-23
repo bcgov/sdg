@@ -151,10 +151,12 @@ flowchart TB
     roles["<b>RoleAssignmentsService</b><br/>Lock, pending history row, OpenFGA write,<br/>applied or failed"]:::comp
     authz["<b>OpenFGA client</b><br/>Allowed, denied or unavailable"]:::comp
     flagsvc["<b>Feature flag services</b><br/>Evaluation (isEnabled), management,<br/>each change and its history event<br/>in one transaction"]:::comp
+    svcconsole["<b>Services and organizations console controllers</b><br/>…/workspaces/:workspaceId/services (drafts, review,<br/>publishing, history), /organizations, /code-lists"]:::comp
+    svcshared["<b>Services shared controller</b><br/>GET /api/v1/shared/services, …/:serviceId<br/>Published versions only"]:::comp
     userinfo["<b>UserinfoClient</b>"]:::comp
   end
 
-  db[("<b>core schema</b><br/>principals, identities,<br/>service_clients, service_client_events,<br/>feature_flags, feature_flag_overrides,<br/>feature_flag_events,<br/>role_assignment_events, openfga_store")]:::internal
+  db[("<b>core schema</b><br/>principals, identities,<br/>service_clients, service_client_events,<br/>feature_flags, feature_flag_overrides,<br/>feature_flag_events,<br/>role_assignment_events, openfga_store,<br/>organizations, services, service_versions<br/>and their parts, service_events")]:::internal
   fga["<b>OpenFGA</b>"]:::internal
 
   bffs --> guards
@@ -169,6 +171,8 @@ flowchart TB
   guards --> flagconsole
   guards --> people
   guards --> admins
+  guards --> svcconsole
+  guards --> svcshared
   guards -->|"Check can_access"| authz
   principals --> roles
   admins --> roles
@@ -190,6 +194,8 @@ flowchart TB
   regsvc --> db
   flagsvc --> db
   people --> db
+  svcconsole --> db
+  svcshared --> db
 
   classDef internal fill:#1168bd,stroke:#0b4884,color:#ffffff
   classDef comp fill:#85bbf0,stroke:#5d82a8,color:#0b2340
@@ -199,10 +205,23 @@ flowchart TB
 
 - A person token is accepted only from the portal or console client. Service-account tokens are recognized by their `client_id` claim or `service-account-` username, and the registry is matched on `azp`.
 - `/internal/*` is never forwarded. Only the BFFs call it, at sign-in. Sign-in upserts the principal first, so a refused console user is recorded, then grants console staff and applies the console gate, or grants portal user (both actor `system`). A refused console user gets 403 there, and console-api turns that into a sign-out; when OpenFGA can't answer it is 503, and no session is created.
-- Roles: after the audience check, a guard looks up the caller's principal and asks OpenFGA (`can_access`, `can_enter`, or `can_view`/`can_manage` on the workspace in the path). Console staff pass the console gate only while `self_service` is enabled for them (403 `console-closed` or `self-service-not-enabled`), and `PlatformGuard` admits console admins only (403 `platform-admin-required`). A console caller with no console role is 403 with reason `console-admin-required`; a portal caller without portal user is 401 until they have an applied grant in the history, then 503; OpenFGA unavailable is 503. Details: [access-control](./access-control.md#roles-in-sdg-and-openfga).
+- Roles: after the audience check, a guard looks up the caller's principal and asks OpenFGA (`can_access`, `can_enter`, or `can_view`/`can_edit`/`can_manage` on the workspace in the path). Console staff pass the console gate only while `self_service` is enabled for them (403 `console-closed` or `self-service-not-enabled`), and `PlatformGuard` admits console admins only (403 `platform-admin-required`). A console caller with no console role is 403 with reason `console-admin-required`; a portal caller without portal user is 401 until they have an applied grant in the history, then 503; OpenFGA unavailable is 503. Details: [access-control](./access-control.md#roles-in-sdg-and-openfga).
 - Roles are held in `principal_roles` and `workspace_members` and pushed to OpenFGA ([ADR 0002, amendment](./adr/0002-openfga-authorization.md#amendment-sdg-809-sdgs-tables-are-the-source-of-truth)). Every grant and revoke goes through `RoleAssignmentsService`: the row and its history row are saved together, then the person's current roles on that object are pushed, and the history row is marked `applied`, or `failed` (saved, not yet in OpenFGA), so OpenFGA never changes without a saved row. The `authz-sync` CronJob (`authz-reconcile --repair`, every 5 minutes) pushes what is still pending and fixes drift. The `authz-setup` initContainer creates the store and model and keeps their ids in `openfga_store`; `grant-admin`, `authz-copy` and `authz-reconcile` are commands in the same image.
-- The portal audience still has no routes of its own. Residents use only `shared` routes: `/me`, `/flags` and `/hello-world`. The two flag routes sit behind `OptionalSharedGuard`: no token is admitted as an anonymous portal visitor, a portal or console person token resolves as usual, an invalid token stays 401, a verifier outage 503 and a service-account token 403.
+- The portal audience still has no routes of its own. Residents use only `shared` routes: `/me`, `/flags`, `/hello-world` and `/services`. The flag and services routes sit behind `OptionalSharedGuard`: no token is admitted as an anonymous portal visitor, a portal or console person token resolves as usual, an invalid token stays 401, a verifier outage 503 and a service-account token 403.
 - The flag list is evaluated for the caller's app (portal for no token or a portal token, console for a console token) and names only the flags that are on, so unreleased flag names never leave core-api. Console admins manage flags, per-person overrides, history and people search under `console`; the flag list is a numbered page (search, audience and switch filters, any column sorted) and the history a two-way cursor page, both following the `list-query.ts` convention. `feature_flag_events` has no foreign keys, so history outlives a deleted flag. core-api keeps the flag table in memory (`FlagCache`): a console create, edit or delete clears the pod's copy at once, and a 30-second expiry bounds how long another replica, or a change made outside the console, can lag. Overrides are read per request.
+
+### Services
+
+Workspace members write services in the console, and the portal shows the published ones to everyone, signed in or not.
+
+- A service belongs to one workspace and has versions: at most one open (a draft, or in review) and one published; earlier published ones are kept as `superseded`. Publishing freezes the open version, so later edits need a new draft and residents keep reading the published one meanwhile. Unpublishing keeps the version, so it can be put back.
+- Requests and responses use the property names of CPSV-AP 3.2 (services) and CPOV 2.1 (organizations) as plain JSON, not JSON-LD, with SDG's additions under `sdg`. Single values are columns of `service_versions`; repeating ones are `service_version_*` tables.
+- Text residents read is a language map (`{ "en": "…" }`). Only English is accepted for now, and a CHECK requires it.
+- Every action on a draft names the version and revision it was read at (409 `draft-changed` otherwise), and every change takes the workspace's advisory lock, which archiving takes too. A workspace with published services can't be archived.
+- Each step is a `service_events` row, saved in the same transaction. It has no foreign keys, so a deleted service's history remains.
+- The public routes read only the current version of services that are published now, through a mapper that names each property it sends. An unpublished, draft or unknown id gets the same 404.
+- The B.C. lists (audiences, regions, document types and so on) are typed modules in `apps/core-api/src/code-lists/`, changed by a release. Organizations are rows, kept by console admins; one that is in use can be retired but not deleted.
+- The portal's former fixed list is imported as drafts by a command ([runbook](./runbooks/services-import.md)).
 
 ## Level 3: BFF components
 
@@ -251,6 +270,7 @@ flowchart TB
 
 - The browser never sees a token, only the session cookie. The BFF attaches the access token when it forwards.
 - Optional-session allow-list: `optionalSessionPaths` names GET paths that are forwarded without a token when the request has no usable session. portal-api sets `/api/v1/shared/flags` and `/api/v1/shared/hello-world`, so a signed-out visitor, or one whose session just ended (the stale cookie is cleared), reaches core-api as an anonymous caller. console-api sets none, so those requests get 401. An unreachable IdP is still 503, and a core-api 401 on an anonymous request does not end any session.
+- Public allow-list: `publicPaths` names GET paths that never use the session. They are forwarded with no token even when the caller is signed in, and the session is neither read nor extended, so published services stay readable while the IdP is down. The path must match exactly as received. portal-api sets `/api/v1/shared/services` and `/api/v1/shared/services/:id`; console-api sets none.
 - A failed sign-in redirects to the app with `?authError=` (`unavailable`, `login_failed`, `access_denied`, `invalid_state`) and keeps any existing session.
 
 ## Deployment: OpenShift

@@ -22,11 +22,13 @@ import { Route as DevButtonRouteImport } from './routes/dev/button'
 import { Route as DevCardRouteImport } from './routes/dev/card'
 import { Route as DevDataTableRouteImport } from './routes/dev/data-table'
 import { Route as DevDetailsRouteImport } from './routes/dev/details'
+import { Route as DevFormattedTextRouteImport } from './routes/dev/formatted-text'
 import { Route as DevNavLinkRouteImport } from './routes/dev/nav-link'
 import { Route as DevSectionRouteImport } from './routes/dev/section'
 import { Route as DevStatRouteImport } from './routes/dev/stat'
 import { Route as DevTabsRouteImport } from './routes/dev/tabs'
 import { Route as DevTextFieldRouteImport } from './routes/dev/text-field'
+import { Route as ServicesServiceIdRouteImport } from './routes/services_.$serviceId'
 import { Route as AuthenticatedServicesBookmarksRouteImport } from './routes/_authenticated/services.bookmarks'
 
 const IndexRoute = IndexRouteImport.update({
@@ -93,6 +95,11 @@ const DevDetailsRoute = DevDetailsRouteImport.update({
   path: '/details',
   getParentRoute: () => DevRouteRoute,
 } as any)
+const DevFormattedTextRoute = DevFormattedTextRouteImport.update({
+  id: '/formatted-text',
+  path: '/formatted-text',
+  getParentRoute: () => DevRouteRoute,
+} as any)
 const DevNavLinkRoute = DevNavLinkRouteImport.update({
   id: '/nav-link',
   path: '/nav-link',
@@ -118,6 +125,11 @@ const DevTextFieldRoute = DevTextFieldRouteImport.update({
   path: '/text-field',
   getParentRoute: () => DevRouteRoute,
 } as any)
+const ServicesServiceIdRoute = ServicesServiceIdRouteImport.update({
+  id: '/services_/$serviceId',
+  path: '/services/$serviceId',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const AuthenticatedServicesBookmarksRoute =
   AuthenticatedServicesBookmarksRouteImport.update({
     id: '/services/bookmarks',
@@ -137,11 +149,13 @@ export interface FileRoutesByFullPath {
   '/dev/card': typeof DevCardRoute
   '/dev/data-table': typeof DevDataTableRoute
   '/dev/details': typeof DevDetailsRoute
+  '/dev/formatted-text': typeof DevFormattedTextRoute
   '/dev/nav-link': typeof DevNavLinkRoute
   '/dev/section': typeof DevSectionRoute
   '/dev/stat': typeof DevStatRoute
   '/dev/tabs': typeof DevTabsRoute
   '/dev/text-field': typeof DevTextFieldRoute
+  '/services/$serviceId': typeof ServicesServiceIdRoute
   '/dev/': typeof DevIndexRoute
   '/services/bookmarks': typeof AuthenticatedServicesBookmarksRoute
 }
@@ -156,11 +170,13 @@ export interface FileRoutesByTo {
   '/dev/card': typeof DevCardRoute
   '/dev/data-table': typeof DevDataTableRoute
   '/dev/details': typeof DevDetailsRoute
+  '/dev/formatted-text': typeof DevFormattedTextRoute
   '/dev/nav-link': typeof DevNavLinkRoute
   '/dev/section': typeof DevSectionRoute
   '/dev/stat': typeof DevStatRoute
   '/dev/tabs': typeof DevTabsRoute
   '/dev/text-field': typeof DevTextFieldRoute
+  '/services/$serviceId': typeof ServicesServiceIdRoute
   '/dev': typeof DevIndexRoute
   '/services/bookmarks': typeof AuthenticatedServicesBookmarksRoute
 }
@@ -178,11 +194,13 @@ export interface FileRoutesById {
   '/dev/card': typeof DevCardRoute
   '/dev/data-table': typeof DevDataTableRoute
   '/dev/details': typeof DevDetailsRoute
+  '/dev/formatted-text': typeof DevFormattedTextRoute
   '/dev/nav-link': typeof DevNavLinkRoute
   '/dev/section': typeof DevSectionRoute
   '/dev/stat': typeof DevStatRoute
   '/dev/tabs': typeof DevTabsRoute
   '/dev/text-field': typeof DevTextFieldRoute
+  '/services_/$serviceId': typeof ServicesServiceIdRoute
   '/dev/': typeof DevIndexRoute
   '/_authenticated/services/bookmarks': typeof AuthenticatedServicesBookmarksRoute
 }
@@ -200,11 +218,13 @@ export interface FileRouteTypes {
     | '/dev/card'
     | '/dev/data-table'
     | '/dev/details'
+    | '/dev/formatted-text'
     | '/dev/nav-link'
     | '/dev/section'
     | '/dev/stat'
     | '/dev/tabs'
     | '/dev/text-field'
+    | '/services/$serviceId'
     | '/dev/'
     | '/services/bookmarks'
   fileRoutesByTo: FileRoutesByTo
@@ -219,11 +239,13 @@ export interface FileRouteTypes {
     | '/dev/card'
     | '/dev/data-table'
     | '/dev/details'
+    | '/dev/formatted-text'
     | '/dev/nav-link'
     | '/dev/section'
     | '/dev/stat'
     | '/dev/tabs'
     | '/dev/text-field'
+    | '/services/$serviceId'
     | '/dev'
     | '/services/bookmarks'
   id:
@@ -240,11 +262,13 @@ export interface FileRouteTypes {
     | '/dev/card'
     | '/dev/data-table'
     | '/dev/details'
+    | '/dev/formatted-text'
     | '/dev/nav-link'
     | '/dev/section'
     | '/dev/stat'
     | '/dev/tabs'
     | '/dev/text-field'
+    | '/services_/$serviceId'
     | '/dev/'
     | '/_authenticated/services/bookmarks'
   fileRoutesById: FileRoutesById
@@ -256,6 +280,7 @@ export interface RootRouteChildren {
   ContactUsRoute: typeof ContactUsRoute
   HelpRoute: typeof HelpRoute
   ServicesRoute: typeof ServicesRoute
+  ServicesServiceIdRoute: typeof ServicesServiceIdRoute
 }
 
 declare module '@tanstack/react-router' {
@@ -351,6 +376,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof DevDetailsRouteImport
       parentRoute: typeof DevRouteRoute
     }
+    '/dev/formatted-text': {
+      id: '/dev/formatted-text'
+      path: '/formatted-text'
+      fullPath: '/dev/formatted-text'
+      preLoaderRoute: typeof DevFormattedTextRouteImport
+      parentRoute: typeof DevRouteRoute
+    }
     '/dev/nav-link': {
       id: '/dev/nav-link'
       path: '/nav-link'
@@ -386,6 +418,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof DevTextFieldRouteImport
       parentRoute: typeof DevRouteRoute
     }
+    '/services_/$serviceId': {
+      id: '/services_/$serviceId'
+      path: '/services/$serviceId'
+      fullPath: '/services/$serviceId'
+      preLoaderRoute: typeof ServicesServiceIdRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/_authenticated/services/bookmarks': {
       id: '/_authenticated/services/bookmarks'
       path: '/services/bookmarks'
@@ -402,6 +441,7 @@ interface DevRouteRouteChildren {
   DevCardRoute: typeof DevCardRoute
   DevDataTableRoute: typeof DevDataTableRoute
   DevDetailsRoute: typeof DevDetailsRoute
+  DevFormattedTextRoute: typeof DevFormattedTextRoute
   DevNavLinkRoute: typeof DevNavLinkRoute
   DevSectionRoute: typeof DevSectionRoute
   DevStatRoute: typeof DevStatRoute
@@ -416,6 +456,7 @@ const DevRouteRouteChildren: DevRouteRouteChildren = {
   DevCardRoute: DevCardRoute,
   DevDataTableRoute: DevDataTableRoute,
   DevDetailsRoute: DevDetailsRoute,
+  DevFormattedTextRoute: DevFormattedTextRoute,
   DevNavLinkRoute: DevNavLinkRoute,
   DevSectionRoute: DevSectionRoute,
   DevStatRoute: DevStatRoute,
@@ -449,6 +490,7 @@ const rootRouteChildren: RootRouteChildren = {
   ContactUsRoute: ContactUsRoute,
   HelpRoute: HelpRoute,
   ServicesRoute: ServicesRoute,
+  ServicesServiceIdRoute: ServicesServiceIdRoute,
 }
 export const routeTree = rootRouteImport
   ._addFileChildren(rootRouteChildren)

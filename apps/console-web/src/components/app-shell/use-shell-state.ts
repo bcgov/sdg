@@ -93,6 +93,8 @@ export function useShellState(): ShellState {
 
 /** Pages staff may open outside a workspace; every other one is Platform's, so staff go to their landing. */
 const STAFF_PAGES = new Set(['/', '/no-workspace', '/help', '/account-settings']);
+/** Where the console sends someone it won't keep. The shell is still mounted until these load, and must not turn them back. */
+const EXITS = new Set(['/login', '/not-authorized']);
 
 /**
  * Mounted once, in the shell: refetches `console/me/workspaces` on every navigation, so a role change shows in the
@@ -111,7 +113,7 @@ export function useShellQuerySync(): void {
   }, [pathname, queryClient]);
   const isStaff = data?.isPlatformAdmin === false;
   useEffect(() => {
-    if (!isStaff || workspaceIdOf(pathname) !== null || STAFF_PAGES.has(pathname)) return;
+    if (!isStaff || workspaceIdOf(pathname) !== null || STAFF_PAGES.has(pathname) || EXITS.has(pathname)) return;
     void router.navigate({ to: '/', replace: true });
   }, [isStaff, pathname, router]);
 }

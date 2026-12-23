@@ -38,14 +38,15 @@ export type WorkspaceRefusal = keyof typeof WORKSPACE_REFUSALS;
 export const refuse = (reason: WorkspaceRefusal) =>
   new ForbiddenException({ statusCode: 403, error: 'Forbidden', message: WORKSPACE_REFUSALS[reason], reason });
 
-/** What the route needs on the `:workspaceId` object: to view it, or to manage it. */
-export type WorkspaceAccess = 'view' | 'manage';
+/** What the route needs on the `:workspaceId` object: to view it, to edit its content, or to manage it. */
+export type WorkspaceAccess = 'view' | 'edit' | 'manage';
 
 /**
  * Workspace routes: the console gate first (so `self_service` applies), then OpenFGA on exactly the
- * workspace in the path: `can_view` (or, for a console admin, `can_view_archived`, read-only) or `can_manage`. A
- * `manage` route also needs the caller's own membership to be an active admin row, unless they are a console admin,
- * so an admin whose removal is pending keeps read access only. A refusal reads the tables once for its reason.
+ * workspace in the path: `can_view` (or, for a console admin, `can_view_archived`, read-only), `can_edit` or
+ * `can_manage`. An `edit` or `manage` route also needs the caller's own membership to be an active row with a role that
+ * allows it, unless they are a console admin, so a member whose removal is pending keeps read access only. A refusal
+ * reads the tables once for its reason.
  */
 export abstract class WorkspaceGuard implements CanActivate {
   private readonly logger = new Logger(WorkspaceGuard.name);
@@ -71,6 +72,7 @@ export abstract class WorkspaceGuard implements CanActivate {
     if (!parsed.success) throw new BadRequestException('Malformed workspace id');
     const workspaceId = parsed.data;
     if (this.access === 'view') return this.requireView(admitted, workspaceId);
+    if (this.access === 'edit') return this.requireEdit(admitted, workspaceId);
     return this.requireManage(admitted, workspaceId);
   }
 
@@ -78,6 +80,14 @@ export abstract class WorkspaceGuard implements CanActivate {
     if (await this.allows(admitted, 'can_view', workspaceId)) return true;
     if (admitted.platformAdmin && (await this.allows(admitted, 'can_view_archived', workspaceId))) return true;
     throw await this.refusal(admitted, workspaceId);
+  }
+
+  private async requireEdit(admitted: AdmittedCaller, workspaceId: string): Promise<boolean> {
+    if (!(await this.allows(admitted, 'can_edit', workspaceId))) throw await this.refusal(admitted, workspaceId);
+    if (admitted.platformAdmin) return true;
+    const own = await this.membership(admitted.principalId, workspaceId);
+    if (own?.state === 'active' && (own.role === 'editor' || own.role === 'admin')) return true;
+    throw refuse('workspace-role-insufficient');
   }
 
   private async requireManage(admitted: AdmittedCaller, workspaceId: string): Promise<boolean> {
@@ -121,6 +131,21 @@ export abstract class WorkspaceGuard implements CanActivate {
 @Injectable()
 export class WorkspaceViewGuard extends WorkspaceGuard {
   protected readonly access = 'view';
+
+  constructor(
+    @Inject(PrincipalResolver) resolver: PrincipalResolver,
+    @Inject(ConsoleGate) gate: ConsoleGate,
+    @Inject(AUTHZ_CLIENT) authz: AuthzClient,
+    @InjectDatabase() db: Database,
+  ) {
+    super(resolver, gate, authz, db);
+  }
+}
+
+/** Changes to a workspace's content: its active editors and admins, and console admins, while it is active. */
+@Injectable()
+export class WorkspaceEditGuard extends WorkspaceGuard {
+  protected readonly access = 'edit';
 
   constructor(
     @Inject(PrincipalResolver) resolver: PrincipalResolver,

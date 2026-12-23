@@ -1,87 +1,84 @@
-import serviceRecords from './services.json' with { type: 'json' };
+import { keepPreviousData, queryOptions } from '@tanstack/react-query';
 
-export interface PublishedServiceLinks {
-  /** The service's information page; the card title links here. */
-  readonly homepage: string;
-  /** Where to start an application; when present, the card shows an Apply button. */
-  readonly apply?: string;
-}
+import { apiRequest } from './http';
 
-export interface PublishedService {
-  readonly id: string;
-  readonly name: string;
-  readonly description: string;
-  readonly links: PublishedServiceLinks;
-}
-
+export const SERVICES_PATH = '/api/v1/shared/services';
 export const HOME_FEATURED_SERVICES_COUNT = 6;
 export const SERVICES_PAGE_SIZE = 12;
 
-/** Canonical list of published B.C. online services, sorted A–Z by name and shared by Home and Services pages. */
-export const SERVICES: readonly PublishedService[] = serviceRecords.toSorted((a, b) =>
-  a.name.localeCompare(b.name, 'en', { sensitivity: 'base' }),
-);
+/** Text by language. English is always there, and the only language shown in this release (R12). */
+export interface LocalizedText {
+  readonly en: string;
+}
 
-/** Returns the trimmed URL when it parses as an `https:` URL with a non-empty hostname, otherwise `undefined`. */
-export function trimHttpsUrl(value: string | undefined): string | undefined {
-  if (typeof value !== 'string') return undefined;
-  const trimmed = value.trim();
-  if (trimmed === '') return undefined;
+/** A published service as lists show it. */
+export interface ServiceSummary {
+  readonly id: string;
+  readonly name: LocalizedText;
+  readonly description: LocalizedText | null;
+  /** Where the service itself is, outside the portal. */
+  readonly sdg: { readonly accessURL: string | null };
+}
+
+/** One page of the published services, by name. `offset` is the page answered: the last one when asked past the end. */
+export interface ServiceList {
+  readonly items: readonly ServiceSummary[];
+  readonly total: number;
+  readonly limit: number;
+  readonly offset: number;
+}
+
+export interface ServiceListQuery {
+  /** 1-based. */
+  readonly page: number;
+  readonly pageSize: number;
+  readonly q?: string;
+}
+
+export const isObject = (value: unknown): value is Readonly<Record<string, unknown>> =>
+  typeof value === 'object' && value !== null;
+
+export const isLocalizedText = (value: unknown): value is LocalizedText =>
+  isObject(value) && typeof value['en'] === 'string';
+
+const isServiceSummary = (value: unknown): value is ServiceSummary =>
+  isObject(value) &&
+  typeof value['id'] === 'string' &&
+  isLocalizedText(value['name']) &&
+  (value['description'] === null || isLocalizedText(value['description'])) &&
+  isObject(value['sdg']) &&
+  (value['sdg']['accessURL'] === null || typeof value['sdg']['accessURL'] === 'string');
+
+const isServiceList = (value: unknown): value is ServiceList =>
+  isObject(value) &&
+  Array.isArray(value['items']) &&
+  value['items'].every(isServiceSummary) &&
+  [value['total'], value['limit'], value['offset']].every(Number.isInteger);
+
+export async function fetchServices({ page, pageSize, q }: ServiceListQuery): Promise<ServiceList> {
+  const search = new URLSearchParams({ limit: String(pageSize), offset: String((page - 1) * pageSize) });
+  if (q) search.set('q', q);
+  const body = await apiRequest(`${SERVICES_PATH}?${search}`, { needsSession: false });
+  if (!isServiceList(body)) throw new Error(`GET ${SERVICES_PATH} returned an unexpected body`);
+  return body;
+}
+
+export const servicesQueryOptions = (query: ServiceListQuery) =>
+  queryOptions({
+    queryKey: ['shared', 'services', 'list', query] as const,
+    queryFn: () => fetchServices(query),
+    // A failed load shows its error, which offers Retry, at once.
+    retry: false,
+    // The last results stay up while another page or search loads.
+    placeholderData: keepPreviousData,
+  });
+
+/** The trimmed URL when it is an absolute `https:` one, otherwise `undefined`: the only addresses shown as links. */
+export function trimHttpsUrl(value: string | null): string | undefined {
+  const trimmed = value?.trim() ?? '';
   try {
-    const parsed = new URL(trimmed);
-    return parsed.protocol === 'https:' && parsed.hostname !== '' ? trimmed : undefined;
+    return new URL(trimmed).protocol === 'https:' ? trimmed : undefined;
   } catch {
     return undefined;
   }
-}
-
-/** True when trimming the value and parsing it as a URL yields `https:` and a non-empty hostname. */
-export function isHttpsUrl(value: string | undefined): boolean {
-  return trimHttpsUrl(value) !== undefined;
-}
-
-/** Case-insensitive substring filter over service name and description. */
-export function filterServices(
-  services: readonly PublishedService[],
-  query: string | undefined,
-): readonly PublishedService[] {
-  const normalized = query?.trim().toLowerCase() ?? '';
-  if (normalized === '') return services;
-  return services.filter(
-    (service) =>
-      service.name.toLowerCase().includes(normalized) || service.description.toLowerCase().includes(normalized),
-  );
-}
-
-export interface PaginatedServices {
-  readonly items: readonly PublishedService[];
-  readonly total: number;
-  readonly page: number;
-  readonly pageCount: number;
-  readonly start: number;
-  readonly end: number;
-}
-
-/** Slices a list of services into a 1-based page, clamping out-of-range page numbers to valid bounds. */
-export function paginateServices(
-  services: readonly PublishedService[],
-  requestedPage: number,
-  pageSize: number = SERVICES_PAGE_SIZE,
-): PaginatedServices {
-  const total = services.length;
-  if (total === 0) {
-    return { items: [], total: 0, page: 1, pageCount: 0, start: 0, end: 0 };
-  }
-  const pageCount = Math.ceil(total / pageSize);
-  const page = Math.min(Math.max(1, Math.trunc(requestedPage)), pageCount);
-  const offset = (page - 1) * pageSize;
-  const items = services.slice(offset, offset + pageSize);
-  return {
-    items,
-    total,
-    page,
-    pageCount,
-    start: offset + 1,
-    end: offset + items.length,
-  };
 }

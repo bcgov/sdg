@@ -1,6 +1,7 @@
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { useCallback, useState } from 'react';
 
+import { ApiError, type RefusedService } from '../../api/http';
 import { archiveWorkspace } from '../../api/platform-workspaces';
 import { restoreWorkspace, type Workspace } from '../../api/workspaces';
 import type { Notice } from '../service-clients/notice';
@@ -22,10 +23,16 @@ function doneText(change: StatusChange, workspace: Workspace): string {
 interface Outcome {
   readonly done: (change: StatusChange, changed: Workspace) => void;
   readonly failed: (notice: Notice | null) => void;
+  /** Published services stand in the way of archiving; null once a new attempt starts. */
+  readonly blocked: (services: readonly RefusedService[] | null) => void;
 }
 
+/** The published services an archive was refused for (R25), or undefined for any other failure. */
+const blockersOf = (error: unknown) =>
+  error instanceof ApiError && error.reason === 'workspace-has-published-services' ? error.services : undefined;
+
 /** Archive or Restore, sent; the outcome says what the page shows, and a retry from its notice sends it again. */
-function useStatusChange(workspace: Workspace, { done, failed }: Outcome) {
+function useStatusChange(workspace: Workspace, { done, failed, blocked }: Outcome) {
   const queryClient = useQueryClient();
   const { mutate, isPending } = useMutation({
     mutationFn: (change: StatusChange) =>
@@ -39,12 +46,17 @@ function useStatusChange(workspace: Workspace, { done, failed }: Outcome) {
             refreshAfterChange(queryClient, changed);
             done(change, changed);
           },
-          onError: (error) => failed(changeFailure(error, workspace.name, attempt)),
+          onError: (error) => {
+            const services = blockersOf(error);
+            if (services) blocked(services);
+            else failed(changeFailure(error, workspace.name, attempt));
+          },
         });
       failed(null);
+      blocked(null);
       attempt();
     },
-    [mutate, queryClient, workspace.name, done, failed],
+    [mutate, queryClient, workspace.name, done, failed, blocked],
   );
   return { run, isPending };
 }
@@ -62,6 +74,7 @@ export function useWorkspaceActions(workspace: Workspace) {
   const [isEditing, setEditing] = useState(false);
   const [status, setStatus] = useState('');
   const [notice, setNotice] = useState<Notice | null>(null);
+  const [blockers, setBlockers] = useState<readonly RefusedService[] | null>(null);
   const done = useCallback((change: StatusChange, changed: Workspace) => {
     setConfirming(null);
     setLastChange(change);
@@ -71,7 +84,7 @@ export function useWorkspaceActions(workspace: Workspace) {
     if (next) setConfirming(null);
     setNotice(next);
   }, []);
-  const { run, isPending } = useStatusChange(workspace, { done, failed });
+  const { run, isPending } = useStatusChange(workspace, { done, failed, blocked: setBlockers });
   const confirm = useCallback(() => {
     if (confirming) run(confirming);
   }, [confirming, run]);
@@ -88,9 +101,13 @@ export function useWorkspaceActions(workspace: Workspace) {
     notice,
     dismiss: useCallback(() => setNotice(null), []),
     confirming,
+    blockers,
     lastChange,
     isChanging: isPending,
-    askArchive: useCallback(() => setConfirming('archive'), []),
+    askArchive: useCallback(() => {
+      setBlockers(null);
+      setConfirming('archive');
+    }, []),
     askRestore: useCallback(() => setConfirming('restore'), []),
     cancel: useCallback(() => setConfirming(null), []),
     confirm,

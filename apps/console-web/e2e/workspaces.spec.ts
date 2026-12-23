@@ -22,6 +22,9 @@ const read = (workspace: { id: string; name: string }) => ({
 
 async function mockWorkspaces(page: Page, myWorkspaces: MockMyWorkspaces): Promise<void> {
   await mockSession(page, () => true, myWorkspaces);
+  await page.route('**/api/v1/console/workspaces/*/services?*', (route) =>
+    route.fulfill({ json: { items: [], total: 0, limit: 1, offset: 0 } }),
+  );
   await page.route('**/api/v1/console/workspaces/*', (route) => {
     const id = new URL(route.request().url()).pathname.split('/').at(-1);
     const found = [GRANTS, PARKS].find((workspace) => workspace.id === id);

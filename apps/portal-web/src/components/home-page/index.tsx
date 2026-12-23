@@ -1,21 +1,38 @@
 import { Heading } from '@repo/design-system/components/heading';
 import { Section } from '@repo/design-system/components/section';
 import { faChevronRight, FontAwesomeIcon } from '@repo/design-system/icons';
-import type { ReactNode } from 'react';
+import { useQuery } from '@tanstack/react-query';
+import { type ReactNode, useCallback } from 'react';
 
-import { HOME_FEATURED_SERVICES_COUNT, SERVICES } from '../../api/services';
+import { HOME_FEATURED_SERVICES_COUNT, servicesQueryOptions } from '../../api/services';
 import { ContactInformation } from '../contact-information';
 import { SERVICE_BC_CONTACTS, SERVICE_BC_HOURS } from '../contact-information/service-bc';
 import { FindMoreServices } from '../find-more-services';
 import { Link } from '../link';
 import { ServiceCard } from '../service-card';
 import { ServiceSearch } from '../service-search';
+import { NoServices, ServicesError, ServicesLoading } from '../services-state';
 import { AccountSection } from './account-section';
 
 import styles from './home-page.module.css';
 
 const CHEVRON = <FontAwesomeIcon icon={faChevronRight} aria-hidden="true" />;
-const FEATURED_SERVICES = SERVICES.slice(0, HOME_FEATURED_SERVICES_COUNT);
+const FEATURED_QUERY = servicesQueryOptions({ page: 1, pageSize: HOME_FEATURED_SERVICES_COUNT });
+
+/** The first services by name, or why there are none to show. */
+function FeaturedServices() {
+  const { data, error, refetch } = useQuery(FEATURED_QUERY);
+  const retry = useCallback(() => void refetch(), [refetch]);
+  if (!data) return error ? <ServicesError error={error} onRetry={retry} /> : <ServicesLoading />;
+  if (data.items.length === 0) return <NoServices />;
+  return (
+    <div className={styles['grid']}>
+      {data.items.map((service) => (
+        <ServiceCard key={service.id} service={service} headingLevel={3} />
+      ))}
+    </div>
+  );
+}
 
 interface HomePageProps {
   children?: ReactNode;
@@ -35,11 +52,7 @@ export function HomePage({ children }: Readonly<HomePageProps>) {
         </div>
       </div>
       <Section title="Find a service" description="Choose from popular options or browse the full list.">
-        <div className={styles['grid']}>
-          {FEATURED_SERVICES.map((service) => (
-            <ServiceCard key={service.id} service={service} headingLevel={3} />
-          ))}
-        </div>
+        <FeaturedServices />
         <div className={styles['actions']}>
           <Link to="/services" isButton buttonVariant="secondary" iconRight={CHEVRON}>
             View all services

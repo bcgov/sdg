@@ -1,0 +1,277 @@
+/* The blocks under the page header, 48px apart as on the Help page. */
+.sections {
+  display: flex;
+  flex-direction: column;
+  gap: var(--layout-margin-xxxlarge);
+  color: var(--typography-color-primary);
+  font: var(--typography-regular-body);
+  overflow-wrap: anywhere;
+}
+
+/* 16px from a title to its content; (0,1,1) outranks the Section's own 24px gap. */
+.sections section {
+  gap: var(--layout-margin-medium);
+}
+
+.sections p {
+  margin: 0;
+}
+
+.loading {
+  color: var(--typography-color-secondary);
+  font: var(--typography-regular-body);
+}
+
+.labels {
+  display: flex;
+  flex-direction: column;
+  gap: var(--layout-margin-xsmall);
+  margin: 0;
+  padding-inline-start: var(--layout-padding-large);
+}
+
+.rows {
+  margin: 0;
+  padding: 0;
+  border: var(--layout-border-width-small) solid var(--surface-color-border-default);
+  border-radius: var(--layout-border-radius-medium);
+  list-style: none;
+}
+
+/* What it is on the left, about it on the right; either alone takes the whole row. */
+.row {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+}
+
+.row + .row {
+  border-block-start: var(--layout-border-width-small) solid var(--surface-color-border-default);
+}
+
+.cell {
+  padding: var(--layout-padding-medium);
+}
+
+.rowTitle {
+  font: var(--typography-bold-body);
+}
+
+.note {
+  color: var(--typography-color-secondary);
+  font: var(--typography-regular-small-body);
+}
+
+.channels {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--layout-margin-medium);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.channel {
+  height: 100%;
+}
+
+/* Below the section's own title in size; the attribute outranks the design system's heading. */
+.channel h3[id] {
+  font: var(--typography-bold-large-body);
+}
+
+/* Two classes, to outrank the card's own title link. */
+.channel .channelLink {
+  color: var(--typography-color-link);
+}
+
+/* The link's name says it opens a new tab; this shows it. */
+.channelLink > svg {
+  margin-inline-start: var(--layout-margin-small);
+  font-size: 0.875rem;
+}
+
+/* A button-styled link reads as a button, so no underline in any state. */
+.mainAction > a,
+.mainAction > a:hover,
+.mainAction > a:focus-visible {
+  text-decoration: none;
+}
+
+/* Centred text, but bullets stay beside their items. */
+.channel :is(ul, ol) {
+  display: inline-block;
+  text-align: start;
+}
+
+.cell + .cell {
+  padding-block-start: 0;
+}
+
+.hours {
+  margin-block-start: var(--layout-margin-small);
+}
+
+.iconTile {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  width: 2rem;
+  height: 2rem;
+  border-radius: var(--layout-border-radius-small);
+  background-color: var(--surface-color-background-light-blue);
+  color: var(--theme-blue-80);
+  font-size: 1rem;
+}
+
+.iconTile[data-size='large'] {
+  width: 3.5rem;
+  height: 3.5rem;
+  font-size: 1.5rem;
+}
+
+.subheading {
+  margin: 0;
+  font: var(--typography-bold-large-body);
+}
+
+/* Each fact draws its top and left edges; the 1px offset hides those on the outside, whatever the column count. */
+.glance {
+  display: flex;
+  flex-wrap: wrap;
+  margin: 0;
+  overflow: hidden;
+  border: var(--layout-border-width-small) solid var(--surface-color-border-default);
+  border-radius: var(--layout-border-radius-medium);
+}
+
+.fact {
+  flex: 1 1 11rem;
+  box-sizing: border-box;
+  margin: -1px 0 0 -1px;
+  padding: var(--layout-padding-medium);
+  border-block-start: var(--layout-border-width-small) solid var(--surface-color-border-default);
+  border-inline-start: var(--layout-border-width-small) solid var(--surface-color-border-default);
+}
+
+.fact[data-wide] {
+  flex-basis: 100%;
+}
+
+.factLabel {
+  display: flex;
+  gap: var(--layout-margin-small);
+  align-items: center;
+  color: var(--typography-color-secondary);
+  font: var(--typography-regular-small-body);
+}
+
+/* Under the label, clear of the icon. */
+.factValue {
+  margin: 0;
+  padding-inline-start: calc(2rem + var(--layout-margin-small));
+  font: var(--typography-bold-body);
+}
+
+.factValue a[href] {
+  display: inline;
+  font: inherit;
+}
+
+.breadcrumb {
+  display: flex;
+  flex-wrap: wrap;
+  margin: 0;
+  padding: 0;
+  font: var(--typography-regular-small-body);
+  list-style: none;
+}
+
+.breadcrumb a[href] {
+  color: var(--typography-color-link);
+  font: inherit;
+}
+
+.breadcrumb li + li::before {
+  margin-inline: var(--layout-margin-small);
+  color: var(--typography-color-secondary);
+  content: '/' / '';
+}
+
+.breadcrumb [aria-current] {
+  font: var(--typography-bold-small-body);
+}
+
+.related {
+  display: flex;
+  flex-direction: column;
+  gap: var(--layout-margin-small);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.related li {
+  padding: var(--layout-padding-medium);
+  border: var(--layout-border-width-small) solid var(--surface-color-border-default);
+  border-inline-start: var(--layout-border-width-large) solid var(--theme-primary-gold);
+  border-radius: var(--layout-border-radius-medium);
+}
+
+.contacts {
+  display: flex;
+  flex-direction: column;
+  gap: var(--layout-margin-large);
+}
+
+.contact {
+  display: flex;
+  flex-direction: column;
+  gap: var(--layout-margin-small);
+}
+
+/* Jumping to a section leaves room above its gold bar. */
+.anchor {
+  scroll-margin-block-start: var(--layout-margin-large);
+}
+
+.aside {
+  display: none;
+}
+
+/* The main element is the container. */
+@container (min-width: 600px) {
+  .channels {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .row:has(.cell + .cell) {
+    grid-template-columns: minmax(0, 1fr) minmax(0, 2fr);
+  }
+
+  .cell + .cell {
+    padding-block-start: var(--layout-padding-medium);
+    border-inline-start: var(--layout-border-width-small) solid var(--surface-color-border-default);
+  }
+}
+
+/* Wide enough for the page's sections beside its content; narrower, the content is all there is. */
+@container (min-width: 900px) {
+  .columns {
+    display: grid;
+    grid-template-columns: 15rem minmax(0, 1fr);
+    gap: var(--layout-margin-large);
+  }
+
+  .aside {
+    position: sticky;
+    top: var(--layout-margin-large);
+    display: block;
+    align-self: start;
+  }
+
+  .sections {
+    padding-inline-start: var(--layout-padding-large);
+    border-inline-start: var(--layout-border-width-small) solid var(--surface-color-border-default);
+  }
+}

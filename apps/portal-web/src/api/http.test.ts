@@ -48,10 +48,26 @@ describe('apiRequest', () => {
     [503, 'unavailable'],
     [504, 'unavailable'],
     [403, 'unexpected'],
+    [404, 'not-found'],
     [500, 'unexpected'],
   ] as const)('reads a %i as %s', async (status, kind) => {
     const error = await failure(Response.json({ statusCode: status }, { status }));
     expect(error).toMatchObject({ kind, status });
+  });
+
+  it.each(['', '<html>403 Forbidden</html>', '{"error":"denied"}'])(
+    'reads a 403 with the body %j, which core-api never sends, as blocked by the edge',
+    async (body) => {
+      expect(await failure(new Response(body, { status: 403 }))).toMatchObject({ kind: 'blocked', status: 403 });
+    },
+  );
+
+  it('reads a 401 as unexpected, not an ended session, for a call that needs no session', async () => {
+    fetchMock.mockResolvedValue(Response.json({ statusCode: 401 }, { status: 401 }));
+    await expect(apiRequest('/api/v1/shared/services', { needsSession: false })).rejects.toMatchObject({
+      kind: 'unexpected',
+      status: 401,
+    });
   });
 
   it('reads no answer at all as unavailable, keeping the cause', async () => {

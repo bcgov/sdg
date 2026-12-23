@@ -15,6 +15,10 @@ afterEach(cleanup);
 beforeEach(() => {
   // The router's scroll restoration calls scrollTo, which jsdom doesn't implement.
   vi.stubGlobal('scrollTo', vi.fn<typeof window.scrollTo>());
+  // jsdom has no layout, so nothing to scroll into view. A test in the node environment has no elements at all.
+  if (typeof Element !== 'undefined') {
+    Element.prototype.scrollIntoView = vi.fn<typeof Element.prototype.scrollIntoView>();
+  }
   // jsdom has no matchMedia: every test starts on a wide screen unless it stubs another width.
   stubViewport('wide');
   vi.stubGlobal(
