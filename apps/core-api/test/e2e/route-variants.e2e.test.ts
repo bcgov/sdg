@@ -91,8 +91,8 @@ async function refusals(t: TestApp, cases: readonly Case[]): Promise<{ actual: u
   };
 }
 
-/** Every unrouted method on every path, for each of the matrix's caller kinds: over a thousand requests. */
-const NOT_ROUTED_TIMEOUT_MS = 30_000;
+/** For tests that send most of the matrix, hundreds of requests or more, on a busy machine. */
+const MATRIX_TIMEOUT_MS = 30_000;
 
 /** Each matrix route with one caller kind it refuses, and the refusal. */
 const DENIALS = ROUTE_MATRIX.flatMap((entry) =>
@@ -113,21 +113,25 @@ describe('Negative authorization variants (SDG-766)', () => {
 
   afterAll(() => t.close());
 
-  it('Should refuse a trailing slash and different casing as it refuses the route itself', async () => {
-    const cases = DENIALS.flatMap(({ entry, caller, expected }) => {
-      const { method } = splitRoute(entry.route);
-      const concrete = entryPath(entry);
-      return [`${concrete}/`, concrete.toUpperCase()].map((variant) => ({
-        label: `${caller} ${method} ${variant}`,
-        method,
-        path: variant,
-        token: tokens[caller],
-        expected,
-      }));
-    });
-    const { actual, expected } = await refusals(t, cases);
-    expect(actual).toEqual(expected);
-  });
+  it(
+    'Should refuse a trailing slash and different casing as it refuses the route itself',
+    async () => {
+      const cases = DENIALS.flatMap(({ entry, caller, expected }) => {
+        const { method } = splitRoute(entry.route);
+        const concrete = entryPath(entry);
+        return [`${concrete}/`, concrete.toUpperCase()].map((variant) => ({
+          label: `${caller} ${method} ${variant}`,
+          method,
+          path: variant,
+          token: tokens[caller],
+          expected,
+        }));
+      });
+      const { actual, expected } = await refusals(t, cases);
+      expect(actual).toEqual(expected);
+    },
+    MATRIX_TIMEOUT_MS,
+  );
 
   it('Should refuse HEAD on a GET route as it refuses GET', async () => {
     const cases = DENIALS.filter(({ entry }) => splitRoute(entry.route).method === 'GET').map(
@@ -165,7 +169,7 @@ describe('Negative authorization variants (SDG-766)', () => {
       const { actual, expected } = await refusals(t, cases);
       expect(actual).toEqual(expected);
     },
-    NOT_ROUTED_TIMEOUT_MS,
+    MATRIX_TIMEOUT_MS,
   );
 
   it('Should answer 401 with no data to an invalid token on every kind of route', async () => {
