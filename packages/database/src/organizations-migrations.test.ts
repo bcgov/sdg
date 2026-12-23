@@ -77,7 +77,7 @@ describe('organizations migration', () => {
       .returning();
     const statements = seedStatements();
     expect(statements).toHaveLength(2);
-    for (const statement of statements) await db.execute(sql.raw(statement));
+    await Promise.all(statements.map((statement) => db.execute(sql.raw(statement))));
     expect(await db.$count(organizations)).toBe(before);
     const [after] = await db
       .select()

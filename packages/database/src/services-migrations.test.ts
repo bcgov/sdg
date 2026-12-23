@@ -165,11 +165,13 @@ describe('services migration', () => {
   it('Should take a document from the list or by custom name, never both or neither (R11)', async () => {
     const { versionId } = await draft();
     const both = { versionId, position: 0, type: 'passport', customName: en('Boat licence') };
-    for (const values of [both, { versionId, position: 0 }]) {
-      expect(await rejectionOf(db.insert(serviceVersionDocuments).values(values))).toMatchObject(
-        violation('23514', 'service_version_documents_one_name_check'),
-      );
-    }
+    const refusals = await Promise.all(
+      [both, { versionId, position: 0 }].map((values) =>
+        rejectionOf(db.insert(serviceVersionDocuments).values(values)),
+      ),
+    );
+    const refusal = violation('23514', 'service_version_documents_one_name_check');
+    expect(refusals).toMatchObject([refusal, refusal]);
   });
 
   it('Should keep cents, and refuse a negative cost or one that says nothing (R7)', async () => {
