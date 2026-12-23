@@ -10,6 +10,9 @@ import { SESSION_COOKIE, SESSION_KEY_INFO } from './portal-session.js';
  */
 export const OPTIONAL_SESSION_PATHS = ['/api/v1/shared/flags', '/api/v1/shared/hello-world'] as const;
 
+/** The published services list and guides, forwarded with no token whether or not the visitor is signed in (KTD12). */
+export const PUBLIC_PATHS = ['/api/v1/shared/services', '/api/v1/shared/services/:id'] as const;
+
 /**
  * bff-core wired for the resident portal: the portal client, the `portal` login, the portal audience, and the
  * paths a signed-out visitor may call.
@@ -22,6 +25,7 @@ export function portalBffOptions(config: ConfigService<Env, true>): BffModuleOpt
       audiences: ['portal'],
     }),
     optionalSessionPaths: OPTIONAL_SESSION_PATHS,
+    publicPaths: PUBLIC_PATHS,
   };
 }
 

@@ -13,6 +13,7 @@ import { createOidcClient, type OidcClient } from '@repo/auth';
 import type { AsyncModuleOptions } from '@repo/auth/nestjs';
 import { OIDC_CLIENT } from '@repo/auth/nestjs';
 import { describeError } from '@repo/server-core';
+import type { NextFunction, Request, Response } from 'express';
 import session from 'express-session';
 import { Pool } from 'pg';
 
@@ -20,6 +21,7 @@ import { AuthController } from '../auth/auth.controller.js';
 import { createCoreApiLogin, type LoginHook } from '../auth/core-api-login.js';
 import { SessionAuthGuard } from '../auth/session-auth.guard.js';
 import { BffForwardController } from '../forward/bff-forward.controller.js';
+import { isPublicRequest } from '../forward/public-paths.js';
 import { OriginGuard } from '../origin/origin.guard.js';
 import { KeepAliveController } from '../refresh/keep-alive.controller.js';
 import { TokenRefreshService } from '../refresh/token-refresh.service.js';
@@ -126,7 +128,8 @@ export class BffModule implements NestModule, OnApplicationShutdown {
 
   configure(consumer: MiddlewareConsumer): void {
     const { cookieName, secret, ttlSeconds } = this.options.session;
-    const middleware = session({
+    const { publicPaths } = this.options;
+    const withSession = session({
       name: cookieName,
       secret,
       store: this.store,
@@ -141,6 +144,11 @@ export class BffModule implements NestModule, OnApplicationShutdown {
         path: '/',
       },
     });
+    // Public paths skip the session, which `rolling` would otherwise read and extend on every request (KTD12).
+    const middleware = (req: Request, res: Response, next: NextFunction): void => {
+      if (isPublicRequest(req, publicPaths)) return next();
+      withSession(req, res, next);
+    };
     // Only /api/* routes get a session; the /healthz probes are outside the prefix and never touch the session store.
     consumer.apply(middleware).forRoutes({ path: '*path', method: RequestMethod.ALL });
   }
