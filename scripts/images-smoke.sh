@@ -146,11 +146,13 @@ check "logs are JSON lines (NODE_ENV=production, no pino-pretty)" bash -c \
 # OpenFGA isn't running here: core-api starts without it, and its commands and model ship in the image.
 check "the image ships the authorization model (dist/authz/fga.mod)" \
   "$ENGINE" exec "$PREFIX-core" test -f dist/authz/fga.mod
-for command in authz-setup grant-admin authz-reconcile authz-copy; do
+for command in authz-setup grant-admin authz-reconcile authz-copy import-services; do
   check "dist/$command.js is in the image" "$ENGINE" exec "$PREFIX-core" test -f "dist/$command.js"
 done
 check "grant-admin --help answers without settings" "$ENGINE" exec -e OPENFGA_API_URL= "$PREFIX-core" \
   node dist/grant-admin.js --help
+check "import-services --help answers without settings" "$ENGINE" exec -e DATABASE_URL= "$PREFIX-core" \
+  node dist/import-services.js --help
 
 echo "portal-api sessions migration (initContainer)"
 # migrate_sessions <app> <name> [run options]: runs `node dist/migrate.js` in the app's image once, like migrate above.
