@@ -1,9 +1,9 @@
 import { Button } from '@repo/design-system/components/button';
-import { Heading } from '@repo/design-system/components/heading';
 import { useId, useMemo } from 'react';
 
 import type { Workspace } from '../../api/workspaces';
 import { Link } from '../link';
+import { DetailHeading } from '../page-header';
 import { StatusBadges } from './status-badges';
 import type { WorkspaceActions } from './use-workspace-actions';
 
@@ -26,9 +26,7 @@ export function WorkspaceHeader({ workspace, actions }: Readonly<WorkspaceHeader
     <section className={styles.header} aria-labelledby={headingId}>
       <div className={styles.title}>
         <div className={styles.titleRow}>
-          <Heading level={2} id={headingId}>
-            {workspace.name}
-          </Heading>
+          <DetailHeading id={headingId}>{workspace.name}</DetailHeading>
           <StatusBadges workspace={workspace} change={actions.lastChange} />
         </div>
         {workspace.description && <p className={styles.description}>{workspace.description}</p>}

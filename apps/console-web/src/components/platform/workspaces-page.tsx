@@ -38,7 +38,10 @@ export const WORKSPACE_LIST_CONFIG: TableConfig = {
   defaultSort: { column: 'name', direction: 'asc' },
 };
 
-export const WORKSPACE_LIST_KEYS = tableParamKeys(WORKSPACE_LIST_CONFIG);
+/** `create=true` opens the Create workspace dialog, so the workspace switcher can link to it. */
+const CREATE_KEY = 'create';
+/** The page's params: the list's and the dialog's. */
+export const WORKSPACES_PAGE_KEYS = [...tableParamKeys(WORKSPACE_LIST_CONFIG), CREATE_KEY];
 
 export function workspaceListQuery(state: TableState): WorkspaceListQuery {
   return {
@@ -119,14 +122,31 @@ function WorkspaceList() {
   );
 }
 
+/** Whether the URL has the Create workspace dialog open, and the way to open and close it. */
+function useCreateDialog() {
+  const search = useSearch({ from: '/_app/workspaces' });
+  const navigate = useNavigate({ from: '/workspaces' });
+  const setOpen = useCallback(
+    (isOpen: boolean) => {
+      const { [CREATE_KEY]: _create, ...rest } = stringParams(search);
+      const next = isOpen ? { ...rest, [CREATE_KEY]: 'true' } : rest;
+      // Closing replaces the entry, so Back never reopens the dialog.
+      void navigate({ search: next, replace: !isOpen, resetScroll: false });
+    },
+    [navigate, search],
+  );
+  return { isOpen: search[CREATE_KEY] === 'true', setOpen };
+}
+
 /**
  * Platform › Workspaces: every workspace with its admins, member count and status, each row opening its
  * detail, and Create workspace, which an empty list offers too. The app shell shows the title as the page's `h1`.
  */
 export function WorkspacesPage() {
+  const { isOpen, setOpen } = useCreateDialog();
   return (
     <div className={styles.page}>
-      <CreateWorkspaceAction />
+      <CreateWorkspaceAction isOpen={isOpen} onOpenChange={setOpen} />
       <section aria-label="Workspaces">
         <WorkspaceList />
       </section>

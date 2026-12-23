@@ -5,6 +5,7 @@ import { useNavigate, useRouter, useSearch } from '@tanstack/react-router';
 import { useCallback, useMemo, useState } from 'react';
 
 import type { FlagSummary } from '../../api/feature-flags';
+import { PageActions } from '../page-header';
 import { CreateFlagForm } from './create-flag-form';
 import { FLAG_COLUMNS } from './flag-columns';
 import { FormDialog } from './form-dialog';
@@ -91,11 +92,11 @@ export function FeatureFlagsPage({ deletedKey }: Readonly<{ deletedKey?: string 
       <output className={styles.status} aria-label="Feature flag updates">
         {status && <InlineAlert variant="success" description={status} />}
       </output>
-      <div className={styles.endAction}>
+      <PageActions>
         <Button size="small" onPress={open}>
           Create feature flag
         </Button>
-      </div>
+      </PageActions>
       <section className={styles.section} aria-label="Feature flags">
         <FlagList />
       </section>

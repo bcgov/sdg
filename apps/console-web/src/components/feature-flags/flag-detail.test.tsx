@@ -70,8 +70,9 @@ describe('a flag’s page (R16, R21)', () => {
       events: [flagEvent(1, 'hello_world', 'created', { enabled: { from: null, to: true } })],
     });
     renderAt('/settings/feature-flags/hello_world');
-    const key = await screen.findByRole('heading', { level: 2, name: 'hello_world' });
-    expect(screen.getByRole('heading', { level: 1, name: 'Feature flag' })).toBeInTheDocument();
+    expect(await screen.findByText('The demo')).toBeInTheDocument();
+    const key = screen.getByRole('heading', { level: 1, name: 'hello_world' });
+    expect(screen.getAllByRole('heading', { level: 1 })).toHaveLength(1);
     expect(screen.getByText('The demo')).toBeInTheDocument();
     expect(screen.getByText('Portal · 50% rollout · 0 forced on, 0 forced off')).toBeInTheDocument();
     expect(screen.getByRole('tab', { name: 'Overview' })).toHaveAttribute('aria-selected', 'true');

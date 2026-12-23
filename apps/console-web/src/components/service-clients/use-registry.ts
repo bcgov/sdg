@@ -1,4 +1,4 @@
-import { useInfiniteQuery, useMutation, useQuery, useQueryClient, type QueryClient } from '@tanstack/react-query';
+import { keepPreviousData, useMutation, useQuery, useQueryClient, type QueryClient } from '@tanstack/react-query';
 import { useCallback } from 'react';
 
 import {
@@ -7,6 +7,7 @@ import {
   listServiceClients,
   removeServiceClient,
   setServiceClientEnabled,
+  type HistoryQuery,
   type NewServiceClient,
   type ServiceClient,
 } from '../../api/service-clients';
@@ -14,22 +15,19 @@ import {
 export const registryKeys = {
   all: ['registry'] as const,
   list: ['registry', 'clients'] as const,
-  history: ['registry', 'history'] as const,
+  history: (query: HistoryQuery) => ['registry', 'history', query] as const,
 };
-
-const FIRST_PAGE: number | undefined = undefined;
 
 export function useServiceClients() {
   return useQuery({ queryKey: registryKeys.list, queryFn: listServiceClients });
 }
 
-/** The registry's history, newest first, a page at a time (`nextBefore`). */
-export function useRegistryHistory() {
-  return useInfiniteQuery({
-    queryKey: registryKeys.history,
-    queryFn: ({ pageParam }) => fetchHistory(pageParam),
-    initialPageParam: FIRST_PAGE,
-    getNextPageParam: (lastPage) => lastPage.nextBefore ?? undefined,
+/** One page of a client's history by its cursor; the previous page stays while the next loads. */
+export function useClientHistory(query: HistoryQuery) {
+  return useQuery({
+    queryKey: registryKeys.history(query),
+    queryFn: () => fetchHistory(query),
+    placeholderData: keepPreviousData,
   });
 }
 

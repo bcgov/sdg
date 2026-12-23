@@ -1,13 +1,13 @@
-import { screen, waitFor, within } from '@testing-library/react';
+import { act, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
 import { nestError } from '../../test-support/fake-console-api';
 import { member, PAT, PRIYA, settleMembers, TAYLOR } from '../../test-support/fake-members';
 import { HOUSING } from '../../test-support/fake-workspaces';
-import { renderShell } from '../../test-support/shell';
+import { renderShell, tabTo } from '../../test-support/shell';
 import { housingWith, MEMBERS_API, membersPath } from '../../test-support/workspace-pages';
-import { LAST_ADMIN_EXPLANATION } from './member-feedback';
+import { LAST_ADMIN_EXPLANATION, LAST_ADMIN_TOOLTIP } from './member-feedback';
 import { SIGN_IN_FIRST } from './member-search';
 import { PENDING_REFETCH_MS } from './use-members';
 
@@ -87,19 +87,23 @@ describe('adding a member (R20)', () => {
 });
 
 describe('the last admin (AE3, R21)', () => {
-  it('disables the sole admin’s role Select, Remove and Leave, with the explanation', async () => {
+  it('turns off the sole admin’s role Select, Remove and Leave, with the reason in a tooltip', async () => {
+    const user = userEvent.setup();
     await renderShell(membersPath, housingWith('admin', [member(PRIYA, 'editor')]));
     await row('Ada Lovelace');
-    const explanation = screen.getByText(new RegExp(LAST_ADMIN_EXPLANATION));
-    expect(explanation).toHaveTextContent("You're the only admin");
-    for (const control of [
-      roleSelect('Ada Lovelace'),
-      screen.getByRole('button', { name: 'Remove Ada Lovelace' }),
-      screen.getByRole('button', { name: 'Leave workspace' }),
-    ]) {
-      expect(control).toBeDisabled();
-      expect(control).toHaveAccessibleDescription(expect.stringContaining(LAST_ADMIN_EXPLANATION));
-    }
+    expect(screen.queryByText(/only admin/)).toBeNull();
+    expect(roleSelect('Ada Lovelace')).toBeDisabled();
+    const remove = screen.getByRole('button', { name: 'Remove Ada Lovelace' });
+    const leave = screen.getByRole('button', { name: 'Leave workspace' });
+    expect(remove).toHaveAttribute('aria-disabled', 'true');
+    expect(leave).toHaveAttribute('aria-disabled', 'true');
+    await user.click(remove);
+    await user.click(leave);
+    expect(screen.queryByRole('alertdialog')).toBeNull();
+    act(() => leave.blur());
+    await tabTo(user, leave);
+    expect(await screen.findByRole('tooltip')).toHaveTextContent(LAST_ADMIN_TOOLTIP);
+    expect(leave).toHaveAccessibleDescription(LAST_ADMIN_TOOLTIP);
     expect(roleSelect('Priya Sharma')).toBeEnabled();
   });
 

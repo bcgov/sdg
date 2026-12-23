@@ -1,4 +1,4 @@
-import { faShieldHalved, FontAwesomeIcon } from '@repo/design-system/icons';
+import { faMagnifyingGlass, faPlus, faShieldHalved, FontAwesomeIcon } from '@repo/design-system/icons';
 import { type RefObject, useCallback, useMemo } from 'react';
 // The direct react-aria copy, as in the command palette: bcgov has no SearchField or Autocomplete, and a Menu can't
 // host a text input, so the switcher is a Popover holding a SearchField and a ListBox.
@@ -57,6 +57,18 @@ function PlatformEntry({ onPress }: Readonly<{ onPress: () => void }>) {
   );
 }
 
+function CreateEntry({ onPress }: Readonly<{ onPress: () => void }>) {
+  return (
+    <>
+      <hr className={styles.divider} />
+      <Button className={styles.create} onPress={onPress}>
+        <FontAwesomeIcon icon={faPlus} className={styles.createIcon} />
+        Create workspace
+      </Button>
+    </>
+  );
+}
+
 interface WorkspaceListProps {
   readonly rows: readonly SwitcherRow[];
   readonly currentId: string | null;
@@ -75,6 +87,7 @@ function WorkspaceList({ rows, currentId, onChoose }: WorkspaceListProps) {
     <Autocomplete filter={contains}>
       {/* oxlint-disable-next-line jsx-a11y/no-autofocus -- the switcher opens onto its search; the popover returns focus on close. */}
       <SearchField className={styles.search} aria-label="Find a workspace" autoFocus>
+        <FontAwesomeIcon icon={faMagnifyingGlass} className={styles.searchIcon} />
         <Input className={styles.input} placeholder="Find a workspace" />
       </SearchField>
       <ListBox
@@ -108,12 +121,14 @@ interface SwitcherDialogProps {
   readonly currentId: string | null;
   /** Shows the Platform entry above the list: platform admins only. */
   readonly onPlatform: (() => void) | null;
+  /** Shows Create workspace below the list: only for those who can, the platform admins. */
+  readonly onCreate: (() => void) | null;
   readonly onChoose: (workspaceId: string | null) => void;
 }
 
 /**
- * The switcher's popover: Platform for platform admins, then the search and the caller's workspaces. It
- * opens onto the search, arrows move and Enter chooses, and Escape or a press outside closes it and returns focus to
+ * The switcher's popover: Platform for platform admins, then the search and the caller's workspaces, then
+ * Create workspace for platform admins. It opens onto the search, arrows move and Enter chooses, and Escape or a press outside closes it and returns focus to
  * the trigger.
  */
 export function SwitcherDialog({
@@ -123,6 +138,7 @@ export function SwitcherDialog({
   rows,
   currentId,
   onPlatform,
+  onCreate,
   onChoose,
 }: SwitcherDialogProps) {
   const container = useOverlayContainer();
@@ -142,6 +158,7 @@ export function SwitcherDialog({
         ) : (
           <p className={styles.empty}>You don't belong to any workspaces.</p>
         )}
+        {onCreate ? <CreateEntry onPress={onCreate} /> : null}
       </Dialog>
     </Popover>
   );

@@ -1,14 +1,16 @@
-import { Outlet, useRouter } from '@tanstack/react-router';
+import { Outlet, useMatches, useRouter } from '@tanstack/react-router';
 import { type MouseEvent, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 
 import { useCurrentUser } from '../../auth/use-current-user';
+import { PageHeader, PageHeaderProvider } from '../page-header';
 import { AccountMenu } from './account-menu';
 import { CommandPalette } from './command-palette';
 import { MobilePanel } from './mobile-panel';
 import { SHELL_OVERLAY } from './shell-overlay';
 import { Sidebar } from './sidebar';
 import { SidebarProvider, useSidebar } from './sidebar-context';
-import { SIDEBAR_TOGGLE_ID, TopBar } from './top-bar';
+import { MENU_BUTTON_ID, TopBar } from './top-bar';
+import { usePageTitle } from './use-page-title';
 import { useShellQuerySync } from './use-shell-state';
 
 import styles from './app-shell.module.css';
@@ -50,10 +52,10 @@ function useShortcuts(shortcuts: Shortcuts): void {
  * The palette's open state, owned by the shell so every way of opening it (Search, ⌘K) goes through one place. The
  * palette and the mobile panel never stack (KTD7): they come from different react-aria copies, whose focus containment
  * and hide-outside would fight. Opening the palette from the open panel closes the panel and opens the palette once
- * the panel has gone, from the top-bar toggle, so Escape returns focus there. ⌘B doesn't open the panel over it.
+ * the panel has gone, from the top bar's menu button, so Escape returns focus there.
  */
 function usePalette() {
-  const { isMobile, mobileOpen, setMobileOpen, toggleSidebar } = useSidebar();
+  const { isMobile, mobileOpen, setMobileOpen } = useSidebar();
   const [paletteOpen, setPaletteOpen] = useState(false);
   const queued = useRef(false);
   // The panel stays mounted through its exit animation after mobileOpen turns false; it counts as open until then.
@@ -70,20 +72,20 @@ function usePalette() {
     panelMounted.current = false;
     if (!queued.current) return;
     queued.current = false;
-    document.getElementById(SIDEBAR_TOGGLE_ID)?.focus();
+    document.getElementById(MENU_BUTTON_ID)?.focus();
     setPaletteOpen(true);
   }, []);
-  const toggleUnlessStacking = useCallback(() => {
-    // A queued palette is waiting for the panel to go; reopening the panel would strand it.
-    if (queued.current || (isMobile && paletteOpen)) return;
-    toggleSidebar();
-  }, [isMobile, paletteOpen, toggleSidebar]);
-  const shortcuts = useMemo(() => ({ b: toggleUnlessStacking, k: openPalette }), [toggleUnlessStacking, openPalette]);
+  const shortcuts = useMemo(() => ({ k: openPalette }), [openPalette]);
   useShortcuts(shortcuts);
   return { paletteOpen, setPaletteOpen, openPalette, onPanelClosed };
 }
 
 const ACCOUNT_MENU = <AccountMenu />;
+
+function ShellPageHeader() {
+  const page = useMatches({ select: (matches) => matches.at(-1)?.staticData });
+  return <PageHeader title={usePageTitle()} description={page?.description} isDetail={page?.isDetail ?? false} />;
+}
 
 function ShellLayout() {
   const { isMobile } = useSidebar();
@@ -107,7 +109,10 @@ function ShellLayout() {
       <div className={styles.inset}>
         <TopBar />
         <main ref={mainRef} id="main-content" className={styles.main} tabIndex={-1}>
-          <Outlet />
+          <PageHeaderProvider>
+            <ShellPageHeader />
+            <Outlet />
+          </PageHeaderProvider>
         </main>
       </div>
       <CommandPalette isOpen={paletteOpen} onOpenChange={setPaletteOpen} />

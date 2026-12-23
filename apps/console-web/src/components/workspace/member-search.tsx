@@ -5,7 +5,7 @@ import { useQuery } from '@tanstack/react-query';
 import { useCallback, useEffect, useState } from 'react';
 
 import { type MemberCandidate, type MemberCandidates, memberKeys, searchMemberCandidates } from '../../api/members';
-import { MIN_QUERY_LENGTH, SEARCH_DEBOUNCE_MS } from '../feature-flags/people-search';
+import { MIN_QUERY_LENGTH, SEARCH_DEBOUNCE_MS } from '../feature-flags/use-people-finder';
 import { loadFailureNotice, NoticeAlert } from '../service-clients/notice';
 
 import styles from './workspace.module.css';

@@ -32,9 +32,13 @@ test.describe('a workspace’s pages', () => {
   test('shows the sole admin’s controls disabled with the reason (AE3)', async ({ page }) => {
     await mockHousingMembers(page, 'admin', [{ ...PRIYA, role: 'viewer', pending: 'access' }]);
     await page.goto(`/w/${HOUSING.id}/members`);
-    await expect(page.getByText(/You're the only admin/)).toBeVisible();
     await expect(page.getByRole('button', { name: 'Leave workspace' })).toBeDisabled();
-    await expect(page.getByRole('button', { name: 'Remove Ada Lovelace' })).toBeDisabled();
+    const remove = page.getByRole('button', { name: 'Remove Ada Lovelace' });
+    await expect(remove).toBeDisabled();
+    // react-aria ignores a hover until it has seen the pointer move.
+    await page.mouse.move(1, 1);
+    await remove.hover();
+    await expect(page.getByRole('tooltip')).toHaveText('A workspace needs at least one admin');
     await expect(page.getByRole('row', { name: /Priya Sharma/ })).toContainText('Access pending');
   });
 });

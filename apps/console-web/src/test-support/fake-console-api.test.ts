@@ -80,12 +80,13 @@ describe('FakeConsoleApi', () => {
     // remove
     expect((await fetch(`${BASE}/mike`, { method: 'DELETE' })).status).toBe(204);
 
-    // history: default and paged with limit & before
+    // history: default and paged both ways
     const firstPage = await (await fetch(`${BASE}/history?limit=2`)).json();
-    expect(firstPage.events).toHaveLength(2);
-    expect(firstPage.nextBefore).not.toBeNull();
+    expect(firstPage.items).toHaveLength(2);
+    expect(firstPage.older).toBe(firstPage.items[1].id);
 
-    const fullPage = await (await fetch(`${BASE}/history?before=${firstPage.nextBefore}`)).json();
-    expect(fullPage.nextBefore).toBeNull();
+    const fullPage = await (await fetch(`${BASE}/history?before=${firstPage.older}`)).json();
+    expect(fullPage.older).toBeNull();
+    expect(await (await fetch(`${BASE}/history?limit=2&after=${fullPage.newer}`)).json()).toEqual(firstPage);
   });
 });

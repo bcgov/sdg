@@ -96,6 +96,7 @@ export interface ActivityQuery {
 export interface Dashboard {
   readonly workspaces: { readonly active: number; readonly archived: number };
   readonly consoleUsers: number;
+  readonly portalUsers: number;
   readonly recentRoleChanges: readonly RoleEvent[];
 }
 
@@ -131,6 +132,7 @@ const isDashboard = (value: unknown): value is Dashboard =>
   isCount(value['workspaces']['active']) &&
   isCount(value['workspaces']['archived']) &&
   isCount(value['consoleUsers']) &&
+  isCount(value['portalUsers']) &&
   Array.isArray(value['recentRoleChanges']) &&
   value['recentRoleChanges'].every(isRoleEvent);
 

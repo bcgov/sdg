@@ -34,8 +34,8 @@ describe('the platform workspace detail (R26, KTD21)', () => {
       workspaces: [workspaceRead(HOUSING, { description: 'Rent help', admins: [PRIYA_ADMIN], memberCount: 3 })],
     });
     renderAt(`/workspaces/${HOUSING.id}`);
-    expect(await screen.findByRole('heading', { level: 2, name: HOUSING.name })).toBeInTheDocument();
     const overview = await screen.findByRole('tabpanel', { name: 'Overview' });
+    expect(screen.getByRole('heading', { level: 1, name: HOUSING.name })).toBeInTheDocument();
     expect(overview).toHaveTextContent('Rent help');
     expect(overview).toHaveTextContent('Priya Patel');
     expect(overview).toHaveTextContent('3');
@@ -110,7 +110,7 @@ describe('the platform workspace detail (R26, KTD21)', () => {
     await user.type(name, 'Housing Help');
     await user.click(within(dialog).getByRole('button', { name: 'Save' }));
     await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
-    expect(await screen.findByRole('heading', { level: 2, name: 'Housing Help' })).toBeInTheDocument();
+    expect(await screen.findByRole('heading', { level: 1, name: 'Housing Help' })).toBeInTheDocument();
   });
 
   it('lists the members read only, with their pending state (KTD21)', async () => {

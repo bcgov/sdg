@@ -1,5 +1,5 @@
-/* The desktop sidebar (sidebar-07 structure, bcgov look). `data-state` switches it between expanded and the icon rail
-   (KTD6). The bcgov Button and Heading styles load as adopted stylesheets, later in the cascade, so the overrides of
+/* The desktop sidebar (sidebar-07 structure, bcgov look). The screen's width decides `data-state`: expanded or the
+   icon rail (KTD6). The bcgov Button and Heading styles load as adopted stylesheets, later in the cascade, so the overrides of
    their layout below are more specific than bcgov's own rules. */
 .sidebar {
   --sidebar-width: 16rem;
@@ -69,6 +69,7 @@
   min-height: var(--sidebar-item-size);
   padding: 0 var(--sidebar-item-inset);
   border: var(--layout-border-width-small) solid var(--surface-color-border-default);
+  border-radius: var(--layout-border-radius-large);
   color: var(--typography-color-secondary);
   font: var(--typography-regular-small-body);
 }
@@ -110,12 +111,10 @@
   text-decoration: none;
 }
 
-/* The thick left bar is an inset shadow, not a border, so marking an item current never changes its size or shifts
-   its contents. */
 .list .item[data-current] {
-  background-color: var(--surface-color-background-light-blue);
-  box-shadow: inset 3px 0 0 var(--surface-color-primary-default);
+  background-color: var(--theme-blue-20);
   color: var(--surface-color-primary-default);
+  font-weight: var(--typography-font-weights-bold);
 }
 
 .heading {
@@ -160,13 +159,11 @@
 
 .sidebar[data-mode='platform'] .list .item[data-current] {
   background-color: var(--theme-blue-90);
-  box-shadow: inset 3px 0 0 var(--theme-primary-gold);
   color: var(--typography-color-primary-invert);
-  font-weight: var(--typography-font-weights-bold);
 }
 
 .sidebar[data-mode='platform'] .search > button {
-  border-color: var(--theme-blue-80);
+  border-color: var(--theme-blue-90);
   color: var(--typography-color-secondary-invert);
 }
 

@@ -30,13 +30,20 @@ export interface PageNavItem {
 /** A page inside one workspace: its path names the workspace. */
 export interface WorkspaceNavItem {
   readonly label: string;
-  readonly to: '/w/$workspaceId/overview' | '/w/$workspaceId/members' | '/w/$workspaceId/settings';
+  readonly to:
+    | '/w/$workspaceId/overview'
+    | '/w/$workspaceId/members'
+    | '/w/$workspaceId/settings'
+    | '/w/$workspaceId/help';
   readonly params: { readonly workspaceId: string };
   readonly icon: IconDefinition;
 }
 
 /** A console destination: one of the signed-in pages. */
 export type NavItem = PageNavItem | WorkspaceNavItem;
+
+/** Where an item goes, without its icon: all a link such as a breadcrumb's needs. */
+export type NavTarget = Omit<PageNavItem, 'icon'> | Omit<WorkspaceNavItem, 'icon'>;
 
 /** A page under Settings, which the Settings page lists with its description. */
 export interface SettingsItem extends PageNavItem {
@@ -50,7 +57,7 @@ export const PLATFORM_NAV: readonly PageNavItem[] = [
   { label: 'Settings', to: '/settings', icon: faGear },
 ];
 
-/** The sidebar's Secondary navigation, at its bottom, in every mode. */
+/** The sidebar's Secondary navigation, at its bottom, outside a workspace. */
 export const SECONDARY_NAV: readonly PageNavItem[] = [{ label: 'Get help', to: '/help', icon: faCircleQuestion }];
 
 /** The pages under Settings: not in the sidebar, which marks Settings current on each of them. */
@@ -89,6 +96,11 @@ export function workspaceNav(workspaceId: string, canManage: boolean): readonly 
   return items;
 }
 
+/** A workspace's Secondary navigation: help for its members, not the platform's. */
+const workspaceSecondaryNav = (workspaceId: string): readonly WorkspaceNavItem[] => [
+  { label: 'Get help', to: '/w/$workspaceId/help', params: { workspaceId }, icon: faCircleQuestion },
+];
+
 /**
  * Which navigation the shell shows: Platform for a platform admin outside `/w/`, a workspace's pages inside
  * one, and none while `console/me/workspaces` hasn't answered or for staff outside a workspace.
@@ -102,22 +114,30 @@ export interface ShellNav {
   /** The Main navigation's heading: "Platform" or "Workspace"; none when there is no Main navigation. */
   readonly mainLabel: 'Platform' | 'Workspace' | null;
   readonly main: readonly NavItem[];
+  /** The navigation at the sidebar's bottom: Get help, the platform's or the workspace's. */
+  readonly secondary: readonly NavItem[];
   /** What the command palette searches: the sidebar's destinations, plus the Settings pages in Platform mode. */
   readonly palette: readonly NavItem[];
 }
 
 export function navFor(state: NavMode): ShellNav {
   if (state.mode === 'platform') {
-    return { mainLabel: 'Platform', main: PLATFORM_NAV, palette: [...PLATFORM_NAV, ...SECONDARY_NAV, ...SETTINGS_NAV] };
+    return {
+      mainLabel: 'Platform',
+      main: PLATFORM_NAV,
+      secondary: SECONDARY_NAV,
+      palette: [...PLATFORM_NAV, ...SECONDARY_NAV, ...SETTINGS_NAV],
+    };
   }
   if (state.mode === 'workspace') {
     const main = workspaceNav(state.workspaceId, state.canManage);
-    return { mainLabel: 'Workspace', main, palette: [...main, ...SECONDARY_NAV] };
+    const secondary = workspaceSecondaryNav(state.workspaceId);
+    return { mainLabel: 'Workspace', main, secondary, palette: [...main, ...secondary] };
   }
-  return { mainLabel: null, main: [], palette: SECONDARY_NAV };
+  return { mainLabel: null, main: [], secondary: SECONDARY_NAV, palette: SECONDARY_NAV };
 }
 
 /** The item's path with its workspace filled in: unique among the items shown, so it keys lists and the palette. */
-export function hrefOf(item: NavItem): string {
+export function hrefOf(item: NavTarget): string {
   return 'params' in item ? item.to.replace('$workspaceId', item.params.workspaceId) : item.to;
 }

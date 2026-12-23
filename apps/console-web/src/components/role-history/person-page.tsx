@@ -8,6 +8,7 @@ import { apiErrorKind } from '../../api/http';
 import type { PersonDetail, PersonRoles } from '../../api/people';
 import { ConsoleAdminPanel } from '../admins/console-admin-panel';
 import { dateTime } from '../feature-flags/labels';
+import { DetailHeading } from '../page-header';
 import { loadFailureNotice, type Notice, NoticeAlert } from '../service-clients/notice';
 import { RoleHistoryTable } from './role-history-table';
 import { roleNameLabel } from './role-labels';
@@ -21,9 +22,7 @@ const when = (at: string | null) => (at ? <time dateTime={at}>{dateTime.format(n
 function Details({ person }: Readonly<{ person: PersonDetail }>) {
   return (
     <section className={flagStyles.panel} aria-labelledby="person-heading">
-      <Heading level={2} id="person-heading">
-        {person.displayName}
-      </Heading>
+      <DetailHeading id="person-heading">{person.displayName}</DetailHeading>
       <dl className={styles.details}>
         <dt>Email</dt>
         <dd>{person.email ?? 'No email'}</dd>

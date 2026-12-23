@@ -61,6 +61,33 @@ test.describe('the workspace switcher', () => {
     await expect(page.getByRole('button', { name: `Switch workspace: ${PARKS.name}, Viewer` })).toBeVisible();
   });
 
+  for (const width of [1280, 390]) {
+    test(`opens Create workspace from the switcher's footer at ${width}px, with focus in its dialog`, async ({
+      page,
+    }) => {
+      await page.setViewportSize({ width, height: 844 });
+      await mockWorkspaces(page, { isPlatformAdmin: true, workspaces: [member(GRANTS, 'editor', true)] });
+      await page.goto(`/w/${GRANTS.id}/overview`);
+      if (width < 768) await page.getByRole('button', { name: 'Open navigation' }).click();
+      await page.getByRole('button', { name: /^Switch workspace/ }).click();
+      const switcher = page.getByRole('dialog', { name: 'Switch workspace' });
+      await switcher.getByRole('button', { name: 'Create workspace' }).click();
+
+      await expect(page).toHaveURL(/\/workspaces\?create=true$/);
+      const dialog = page.getByRole('dialog', { name: 'Create workspace' });
+      const name = dialog.getByRole('textbox', { name: 'Name' });
+      await name.click();
+      await page.keyboard.type('Housing');
+      await expect(name).toHaveValue('Housing');
+      await expect(page.getByRole('dialog', { name: 'Navigation' })).toHaveCount(0);
+      await expect(name).toBeFocused();
+
+      await page.keyboard.press('Escape');
+      await expect(dialog).toHaveCount(0);
+      await expect(page).toHaveURL(/\/workspaces$/);
+    });
+  }
+
   test('turns the sidebar navy in Platform mode and back in a workspace (R24)', async ({ page }) => {
     await mockWorkspaces(page, { isPlatformAdmin: true, workspaces: [member(GRANTS, 'editor', true)] });
     await page.goto('/');

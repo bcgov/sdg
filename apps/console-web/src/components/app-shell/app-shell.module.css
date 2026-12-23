@@ -39,8 +39,10 @@
   outline: none;
 }
 
-/* The padding owns the edge spacing; drop the outer margins of headings/paragraphs at the edges. */
-.main > :first-child {
+/* The padding owns the edge spacing; drop the outer margins of headings/paragraphs at the edges. The first child is the
+   page's header, which owns the space under it, except on a detail page. */
+.main > :first-child,
+.main > :first-child + * {
   margin-block-start: 0;
 }
 

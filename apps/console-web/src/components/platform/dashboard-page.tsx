@@ -1,6 +1,6 @@
-import { Card } from '@repo/design-system/components/card';
 import { DataTable, dataTableColumnHelper, type TableConfig } from '@repo/design-system/components/data-table';
 import { Heading } from '@repo/design-system/components/heading';
+import { Stat } from '@repo/design-system/components/stat';
 import { useCallback, useMemo } from 'react';
 
 import type { Dashboard } from '../../api/platform-workspaces';
@@ -11,7 +11,6 @@ import { HelloWorld } from '../hello-world';
 import { Link } from '../link';
 import { actionLabel, actorLabel, roleWithWorkspace, subjectLabel } from '../role-history/role-labels';
 import { loadFailureNotice, NoticeAlert } from '../service-clients/notice';
-import { CreateWorkspaceAction } from './create-workspace-dialog';
 import { useDashboard } from './queries';
 
 import styles from './platform.module.css';
@@ -44,21 +43,20 @@ function Counts({ dashboard }: Readonly<{ dashboard: Dashboard | undefined }>) {
     { title: 'Active workspaces', value: dashboard?.workspaces.active },
     { title: 'Archived workspaces', value: dashboard?.workspaces.archived },
     { title: 'Console users', value: dashboard?.consoleUsers },
+    { title: 'Portal users', value: dashboard?.portalUsers },
   ];
   return (
     <div className={styles.counts}>
       {counts.map(({ title, value }) => (
-        <Card key={title} title={title} titleElement="h2">
-          <p className={styles.count}>{value ?? '…'}</p>
-        </Card>
+        <Stat key={title} title={title} value={value ?? '…'} />
       ))}
     </div>
   );
 }
 
 /**
- * Platform › Dashboard: how many workspaces are active and archived, how many people use the console, the
- * latest role changes, and Create workspace. A platform admin with no workspace lands here.
+ * Platform › Dashboard: how many workspaces are active and archived, how many people use the console and the portal, and
+ * the latest role changes. A platform admin with no workspace lands here.
  */
 export function DashboardPage() {
   const dashboard = useDashboard();
@@ -67,7 +65,6 @@ export function DashboardPage() {
   const notice = useMemo(() => (error ? loadFailureNotice(error, 'The dashboard', retry) : null), [error, retry]);
   return (
     <div className={styles.page}>
-      <CreateWorkspaceAction />
       {notice && <NoticeAlert notice={notice} />}
       <Counts dashboard={data} />
       <section className={styles.page} aria-labelledby="latest-role-changes">

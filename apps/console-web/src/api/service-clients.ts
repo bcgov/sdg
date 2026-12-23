@@ -1,5 +1,5 @@
 import { apiRequest } from './http';
-import { expectShape, isObject, isString } from './shapes';
+import { expectShape, isCursorPage, isObject, isString, queryString } from './shapes';
 
 export interface ServiceClient {
   readonly clientId: string;
@@ -23,10 +23,19 @@ export interface ServiceClientEvent {
   readonly createdAt: string;
 }
 
-/** A page of history, newest first; `nextBefore` fetches the next (older) page, null when there is none. */
+/** A cursor page of a client's history, newest first: `older` and `newer` are the next pages' cursors, or null. */
 export interface HistoryPage {
-  readonly events: readonly ServiceClientEvent[];
-  readonly nextBefore: number | null;
+  readonly items: readonly ServiceClientEvent[];
+  readonly older: number | null;
+  readonly newer: number | null;
+}
+
+/** One client id's history, registered or not; at most one of `before` and `after`, each an event id. */
+export interface HistoryQuery {
+  readonly clientId: string;
+  readonly limit: number;
+  readonly before?: string | undefined;
+  readonly after?: string | undefined;
 }
 
 export interface NewServiceClient {
@@ -35,7 +44,6 @@ export interface NewServiceClient {
 }
 
 export const SERVICE_CLIENTS_PATH = '/api/v1/console/service-clients';
-export const HISTORY_PAGE_SIZE = 20;
 
 function isServiceClient(value: unknown): value is ServiceClient {
   return (
@@ -61,11 +69,7 @@ function isEvent(value: unknown): value is ServiceClientEvent {
   );
 }
 
-function isHistoryPage(value: unknown): value is HistoryPage {
-  if (!isObject(value) || !Array.isArray(value['events'])) return false;
-  const { events, nextBefore } = value;
-  return events.every(isEvent) && (nextBefore === null || typeof nextBefore === 'number');
-}
+const isHistoryPage = (value: unknown): value is HistoryPage => isCursorPage(value, isEvent);
 
 const isServiceClientList = (value: unknown): value is ServiceClient[] =>
   Array.isArray(value) && value.every(isServiceClient);
@@ -76,10 +80,9 @@ export async function listServiceClients(): Promise<ServiceClient[]> {
   return expectShape(await apiRequest(SERVICE_CLIENTS_PATH), isServiceClientList);
 }
 
-export async function fetchHistory(before?: number): Promise<HistoryPage> {
-  const query = new URLSearchParams({ limit: String(HISTORY_PAGE_SIZE) });
-  if (before !== undefined) query.set('before', String(before));
-  return expectShape(await apiRequest(`${SERVICE_CLIENTS_PATH}/history?${query}`), isHistoryPage);
+export async function fetchHistory({ clientId, limit, before, after }: HistoryQuery): Promise<HistoryPage> {
+  const search = queryString({ clientId, limit, before, after });
+  return expectShape(await apiRequest(`${SERVICE_CLIENTS_PATH}/history?${search}`), isHistoryPage);
 }
 
 export async function addServiceClient(client: NewServiceClient): Promise<ServiceClient> {

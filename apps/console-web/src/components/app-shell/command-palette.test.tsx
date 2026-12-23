@@ -1,4 +1,4 @@
-import { act, render, screen, waitFor, within } from '@testing-library/react';
+import { render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import type { ReactNode } from 'react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
@@ -160,10 +160,10 @@ describe('the palette shortcut (R8, KTD7)', () => {
 });
 
 describe('the palette and the mobile panel never stack (KTD7)', () => {
-  it('closes the open panel before Ctrl+K opens the palette, and Escape then returns focus to the toggle', async () => {
+  it('closes the open panel before Ctrl+K opens the palette, and Escape then returns focus to the menu button', async () => {
     const user = userEvent.setup();
-    const { toggle } = await renderMobileShell('/');
-    await user.click(toggle);
+    const { menuButton } = await renderMobileShell('/');
+    await user.click(menuButton);
     await screen.findByRole('dialog', { name: 'Navigation' });
     await user.keyboard('{Control>}k{/Control}');
     const palette = await screen.findByRole('dialog', { name: 'Search' });
@@ -173,32 +173,7 @@ describe('the palette and the mobile panel never stack (KTD7)', () => {
 
     await user.keyboard('{Escape}');
     await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument());
-    await waitFor(() => expect(toggle).toHaveFocus());
-  });
-
-  it('does not open the panel over the open palette with Ctrl+B', async () => {
-    const user = userEvent.setup();
-    await renderMobileShell('/');
-    await user.keyboard('{Control>}k{/Control}');
-    await screen.findByRole('dialog', { name: 'Search' });
-    await user.keyboard('{Control>}b{/Control}');
-    expect(screen.queryByRole('dialog', { name: 'Navigation' })).not.toBeInTheDocument();
-    expect(screen.getByRole('dialog', { name: 'Search' })).toBeInTheDocument();
-  });
-
-  it('ignores Ctrl+B while the palette is queued behind a closing mobile panel (line 77)', async () => {
-    const user = userEvent.setup();
-    const { toggle } = await renderMobileShell('/');
-    await user.click(toggle);
-    await screen.findByRole('dialog', { name: 'Navigation' });
-
-    act(() => {
-      document.dispatchEvent(new KeyboardEvent('keydown', { key: 'k', ctrlKey: true, bubbles: true }));
-      document.dispatchEvent(new KeyboardEvent('keydown', { key: 'b', ctrlKey: true, bubbles: true }));
-    });
-
-    expect(await screen.findByRole('dialog', { name: 'Search' })).toBeInTheDocument();
-    expect(screen.queryByRole('dialog', { name: 'Navigation' })).not.toBeInTheDocument();
+    await waitFor(() => expect(menuButton).toHaveFocus());
   });
 
   it('ignores unknown menu action keys without closing or navigating (line 42)', async () => {

@@ -1,16 +1,18 @@
 import { Button } from '@repo/design-system/components/button';
 import { InlineAlert } from '@repo/design-system/components/inline-alert';
 import { Text } from '@repo/design-system/components/text';
-import { useCallback, useId, useMemo, useState } from 'react';
+import { useCallback, useMemo, useState } from 'react';
 
 import type { Member } from '../../api/members';
 import type { WorkspacePerson } from '../../api/workspaces';
 import { ConfirmDialog } from '../confirm-dialog';
+import { PageActions } from '../page-header';
 import { NoticeAlert } from '../service-clients/notice';
 import { AddMemberDialog } from './add-member-dialog';
+import { LastAdminButton } from './last-admin-button';
 import { LeaveDialog } from './leave-dialog';
 import type { MemberColumnsContext } from './member-columns';
-import { LAST_ADMIN_EXPLANATION, type MemberStatus } from './member-feedback';
+import type { MemberStatus } from './member-feedback';
 import { MembersTable } from './members-table';
 import { type MemberActions, useMemberActions } from './use-members';
 import { type WorkspaceAccess, useWorkspaceAccess } from './use-workspace-access';
@@ -24,47 +26,33 @@ type Dialog = { kind: 'add' } | { kind: 'leave' } | { kind: 'remove'; member: Me
 
 interface HeaderProps {
   readonly access: WorkspaceAccess;
-  readonly soleAdmin: WorkspacePerson | null;
-  readonly noteId: string;
+  readonly isSoleAdmin: boolean;
   readonly onOpen: (dialog: Dialog) => void;
 }
 
-/** Why the last admin's controls are off, and the page's actions: Leave for members, Add for admins. */
-function MembersHeader({ access, soleAdmin, noteId, onOpen }: HeaderProps) {
-  const { canManage, member, callerId } = access;
-  const isSoleAdmin = soleAdmin?.principalId === callerId;
-  const showNote = soleAdmin !== null && (canManage || isSoleAdmin);
-  const who = isSoleAdmin ? "You're" : `${soleAdmin?.displayName ?? 'This person'} is`;
+/** The page's actions: Leave for members (off for the only admin), Add for admins. */
+function MembersHeader({ access, isSoleAdmin, onOpen }: HeaderProps) {
+  const { canManage, member } = access;
   const leave = useCallback(() => onOpen({ kind: 'leave' }), [onOpen]);
   const add = useCallback(() => onOpen({ kind: 'add' }), [onOpen]);
   return (
-    <div className={styles.header}>
-      <div>
-        {showNote && (
-          <Text elementType="p" id={noteId} size="small" color="secondary">
-            {who} the only admin, so that role can't be changed or removed, and can't leave. {LAST_ADMIN_EXPLANATION}
-          </Text>
-        )}
-      </div>
-      <div className={styles.actions}>
-        {member && (
-          <Button
-            variant="secondary"
-            size="small"
-            isDisabled={isSoleAdmin}
-            aria-describedby={isSoleAdmin ? noteId : undefined}
-            onPress={leave}
-          >
+    <PageActions>
+      {member &&
+        (isSoleAdmin ? (
+          <LastAdminButton variant="secondary" size="small">
+            Leave workspace
+          </LastAdminButton>
+        ) : (
+          <Button variant="secondary" size="small" onPress={leave}>
             Leave workspace
           </Button>
-        )}
-        {canManage && (
-          <Button size="small" onPress={add}>
-            Add member
-          </Button>
-        )}
-      </div>
-    </div>
+        ))}
+      {canManage && (
+        <Button size="small" onPress={add}>
+          Add member
+        </Button>
+      )}
+    </PageActions>
   );
 }
 
@@ -123,27 +111,26 @@ function MembersDialogs({ access, dialog, onClose, actions }: DialogsProps) {
 
 /**
  * The Members page: everyone in the workspace with their role and any pending state. Admins add
- * members, change roles and remove; any member can leave. The last admin's controls are off, with the reason shown.
+ * members, change roles and remove; any member can leave. The last admin's controls are off, with the
+ * reason in a tooltip.
  */
 function MembersView({ access }: Readonly<{ access: WorkspaceAccess }>) {
   const actions = useMemberActions(access.workspace.id);
   const [dialog, setDialog] = useState<Dialog>(null);
   const close = useCallback(() => setDialog(null), []);
-  const noteId = useId();
-  const soleAdmin = soleAdminOf(access.workspace.admins);
+  const soleAdminId = soleAdminOf(access.workspace.admins)?.principalId ?? null;
   const { changeRole, chosen, busy, status, notice, dismiss } = actions;
   const onRemove = useCallback((member: Member) => setDialog({ kind: 'remove', member }), []);
   const context = useMemo<MemberColumnsContext>(
     () => ({
       canManage: access.canManage,
-      soleAdminId: soleAdmin?.principalId ?? null,
-      soleAdminNoteId: noteId,
+      soleAdminId,
       chosen,
       busy,
       onChangeRole: changeRole,
       onRemove,
     }),
-    [access.canManage, soleAdmin?.principalId, noteId, chosen, busy, changeRole, onRemove],
+    [access.canManage, soleAdminId, chosen, busy, changeRole, onRemove],
   );
   return (
     <div className={styles.page}>
@@ -153,7 +140,7 @@ function MembersView({ access }: Readonly<{ access: WorkspaceAccess }>) {
         </output>
         {notice && <NoticeAlert notice={notice} onDismiss={dismiss} />}
       </div>
-      <MembersHeader access={access} soleAdmin={soleAdmin} noteId={noteId} onOpen={setDialog} />
+      <MembersHeader access={access} isSoleAdmin={soleAdminId === access.callerId} onOpen={setDialog} />
       <MembersTable workspaceId={access.workspace.id} context={context} />
       <MembersDialogs access={access} dialog={dialog} onClose={close} actions={actions} />
     </div>

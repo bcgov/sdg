@@ -10,7 +10,7 @@ import { WorkspaceSwitcher } from './workspace-switcher';
 
 import styles from './sidebar.module.css';
 
-/** The sidebar element's id, which the top-bar toggle names in `aria-controls`; only one sidebar renders at a time. */
+/** The sidebar element's id, which the top bar's menu button names in `aria-controls`; only one sidebar renders at a time. */
 export const SIDEBAR_ID = 'app-sidebar';
 
 /** The command palette's shortcut as the platform writes it (R8). */
@@ -44,7 +44,7 @@ interface SidebarProps {
 
 /**
  * The sidebar: the workspace switcher, Search, the Main nav for the current mode, then the
- * Secondary nav and the account button at the bottom. Expanded or collapsed to an icon rail is `data-state`, and
+ * Secondary nav and the account button at the bottom. Full width or the icon rail, by the screen's width, is `data-state`, and
  * Platform or a workspace is `data-mode` (navy in Platform), both styled by the CSS modules. The Main nav
  * waits for `console/me/workspaces`. Wide, it sits beside the main area; narrow, the mobile panel holds it,
  * always expanded.
@@ -60,7 +60,7 @@ export function Sidebar({ onSearch, account }: SidebarProps) {
       <SearchButton onPress={onSearch} />
       {nav?.mainLabel ? <SidebarNav label="Main" heading={nav.mainLabel} items={nav.main} /> : null}
       <div className={styles.bottom}>
-        <SidebarNav label="Secondary" items={SECONDARY_NAV} />
+        <SidebarNav label="Secondary" items={nav?.secondary ?? SECONDARY_NAV} />
         {account}
       </div>
     </div>

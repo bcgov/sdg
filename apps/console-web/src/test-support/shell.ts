@@ -1,26 +1,29 @@
-import { screen } from '@testing-library/react';
+import { screen, waitFor } from '@testing-library/react';
 import type userEvent from '@testing-library/user-event';
 import { expect } from 'vitest';
 
+import { SIDEBAR_ID } from '../components/app-shell/sidebar';
 import { fakeConsoleApi, type FakeConsoleApi } from './fake-console-api';
 import { stubViewport } from './match-media';
 import { renderAt } from './render';
 
-/** Renders a signed-in page and waits for the shell; the sidebar is the element the toggle controls. */
+/** Renders a signed-in page and waits for the shell's sidebar: wide, or the icon rail after `stubViewport('medium')`. */
 export async function renderShell(path: string, consoleApi: FakeConsoleApi = fakeConsoleApi()) {
   const rendered = renderAt(path);
-  const toggle = await screen.findByRole('button', { name: /sidebar$/ });
-  const sidebar = document.getElementById(toggle.getAttribute('aria-controls') ?? '');
-  if (!sidebar) throw new Error('the toggle controls no element');
-  return { ...rendered, consoleApi, toggle, sidebar };
+  const sidebar = await waitFor(() => {
+    const element = document.getElementById(SIDEBAR_ID);
+    if (!element) throw new Error('the shell has no sidebar');
+    return element;
+  });
+  return { ...rendered, consoleApi, sidebar };
 }
 
-/** Renders a signed-in page on a narrow screen (below 768px) and waits for the top-bar toggle that opens the panel. */
+/** Renders a signed-in page on a narrow screen (below 768px) and waits for the menu button that opens the panel. */
 export async function renderMobileShell(path: string, consoleApi: FakeConsoleApi = fakeConsoleApi()) {
-  const viewport = stubViewport(true);
+  const viewport = stubViewport('narrow');
   const rendered = renderAt(path);
-  const toggle = await screen.findByRole('button', { name: 'Open navigation' });
-  return { ...rendered, consoleApi, viewport, toggle };
+  const menuButton = await screen.findByRole('button', { name: 'Open navigation' });
+  return { ...rendered, consoleApi, viewport, menuButton };
 }
 
 type User = ReturnType<typeof userEvent.setup>;

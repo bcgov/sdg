@@ -7,6 +7,7 @@ import type { Key } from 'react-aria-components';
 
 import type { Member } from '../../api/members';
 import { WORKSPACE_ROLE_LABELS, WORKSPACE_ROLES, type WorkspaceRole } from '../../api/workspaces';
+import { LastAdminButton } from './last-admin-button';
 import { PENDING_LABELS } from './member-feedback';
 
 /** What the columns need from the page: who may change rows, the sole admin, and the actions. */
@@ -14,8 +15,6 @@ export interface MemberColumnsContext {
   readonly canManage: boolean;
   /** The workspace's only active admin, whose controls are off; null when it has several. */
   readonly soleAdminId: string | null;
-  /** The id of the visible text that explains why, which the disabled controls point to. */
-  readonly soleAdminNoteId: string;
   /** Roles chosen and not yet answered, by principal id. */
   readonly chosen: Readonly<Record<string, WorkspaceRole>>;
   readonly busy: string | null;
@@ -33,7 +32,7 @@ function isLocked(member: Member, context: MemberColumnsContext): boolean {
 }
 
 function RoleCell({ member, context }: Readonly<{ member: Member; context: MemberColumnsContext }>) {
-  const { onChangeRole, chosen, busy, soleAdminId, soleAdminNoteId } = context;
+  const { onChangeRole, chosen, busy } = context;
   const change = useCallback(
     (key: Key | null) => {
       if (isRole(key) && key !== (chosen[member.principalId] ?? member.role)) onChangeRole(member, key);
@@ -44,7 +43,6 @@ function RoleCell({ member, context }: Readonly<{ member: Member; context: Membe
   return (
     <Select
       aria-label={`Role for ${member.displayName}`}
-      aria-describedby={member.principalId === soleAdminId ? soleAdminNoteId : undefined}
       size="small"
       items={ROLE_ITEMS}
       value={chosen[member.principalId] ?? member.role}
@@ -77,15 +75,22 @@ function StateCell({ member }: Readonly<{ member: Member }>) {
 }
 
 function RemoveCell({ member, context }: Readonly<{ member: Member; context: MemberColumnsContext }>) {
-  const { onRemove, busy, soleAdminId, soleAdminNoteId } = context;
+  const { onRemove, busy, soleAdminId } = context;
   const remove = useCallback(() => onRemove(member), [member, onRemove]);
+  const label = `Remove ${member.displayName}`;
+  if (member.principalId === soleAdminId) {
+    return (
+      <LastAdminButton size="small" variant="secondary" danger aria-label={label}>
+        Remove
+      </LastAdminButton>
+    );
+  }
   return (
     <Button
       size="small"
       variant="secondary"
       danger
-      aria-label={`Remove ${member.displayName}`}
-      aria-describedby={member.principalId === soleAdminId ? soleAdminNoteId : undefined}
+      aria-label={label}
       isDisabled={isLocked(member, context) || (busy !== null && busy !== member.principalId)}
       isPending={busy === member.principalId}
       onPress={remove}

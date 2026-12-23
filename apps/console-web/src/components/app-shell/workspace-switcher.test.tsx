@@ -7,6 +7,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 
 import { fakeConsoleApi, nestError } from '../../test-support/fake-console-api';
 import { GRANTS, HOUSING, mine, minePlatform, PARKS, workspaceRead } from '../../test-support/fake-workspaces';
+import { stubViewport } from '../../test-support/match-media';
 import { renderAt } from '../../test-support/render';
 import { renderMobileShell, renderShell, tabTo } from '../../test-support/shell';
 
@@ -58,6 +59,7 @@ describe('the workspace switcher (R23, R24)', () => {
     expect(within(dialog).getByRole('searchbox', { name: 'Find a workspace' })).toHaveFocus();
     expect(options(dialog)).toEqual([`${GRANTS.name}Editor`, `${PARKS.name}Viewer`]);
     expect(within(dialog).queryByRole('button', { name: /Platform/ })).not.toBeInTheDocument();
+    expect(within(dialog).queryByRole('button', { name: 'Create workspace' })).not.toBeInTheDocument();
     await user.keyboard('{Escape}');
 
     expect(linkNames(within(sidebar).getByRole('navigation', { name: 'Main' }))).toEqual(['Overview', 'Members']);
@@ -114,6 +116,28 @@ describe('the workspace switcher (R23, R24)', () => {
     expect(sidebar).toHaveAttribute('data-mode', 'workspace');
   });
 
+  it.each([
+    ['in a workspace', [minePlatform(HOUSING, 'admin')], `/w/${HOUSING.id}/overview`],
+    ['with no workspace yet', [], '/dashboard'],
+    ['already on Workspaces', [], '/workspaces'],
+  ])('offers a platform admin %s Create workspace, which opens its dialog on Workspaces', async (_, workspaces, at) => {
+    const user = userEvent.setup();
+    const api = fakeConsoleApi({
+      myWorkspaces: { isPlatformAdmin: true, workspaces },
+      workspaces: [workspaceRead(HOUSING)],
+    });
+    const { router, sidebar } = await renderShell(at, api);
+    const dialog = await openSwitcher(user, sidebar);
+    await user.click(within(dialog).getByRole('button', { name: 'Create workspace' }));
+
+    const create = await screen.findByRole('dialog', { name: 'Create workspace' });
+    expect(router.state.location.pathname).toBe('/workspaces');
+    await waitFor(() => expect(create.contains(document.activeElement)).toBe(true));
+    await user.click(within(create).getByRole('button', { name: 'Cancel' }));
+    await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument());
+    expect(router.state.location.search).toEqual({});
+  });
+
   it('is fully usable by keyboard: search on open, filter, arrows and Enter, Escape back to the trigger', async () => {
     const user = userEvent.setup();
     const api = staffIn([GRANTS, 'editor'], [HOUSING, 'admin'], [PARKS, 'viewer']);
@@ -142,8 +166,8 @@ describe('the workspace switcher (R23, R24)', () => {
   it('opens from the icon in the collapsed rail, whose trigger keeps its accessible name', async () => {
     const user = userEvent.setup();
     const api = staffIn([GRANTS, 'editor']);
-    const { toggle, sidebar } = await renderShell(`/w/${GRANTS.id}/overview`, api);
-    await user.click(toggle);
+    stubViewport('medium');
+    const { sidebar } = await renderShell(`/w/${GRANTS.id}/overview`, api);
     expect(sidebar).toHaveAttribute('data-state', 'collapsed');
     const trigger = await switcherIn(sidebar);
     expect(trigger).toHaveAccessibleName(`Switch workspace: ${GRANTS.name}, Editor`);
@@ -154,8 +178,8 @@ describe('the workspace switcher (R23, R24)', () => {
   it('works in the mobile panel, and choosing a workspace closes the panel', async () => {
     const user = userEvent.setup();
     const api = staffIn([GRANTS, 'editor'], [PARKS, 'viewer']);
-    const { router, toggle } = await renderMobileShell(`/w/${GRANTS.id}/overview`, api);
-    await user.click(toggle);
+    const { router, menuButton } = await renderMobileShell(`/w/${GRANTS.id}/overview`, api);
+    await user.click(menuButton);
     const panel = await screen.findByRole('dialog', { name: 'Navigation' });
     const dialog = await openSwitcher(user, panel);
     expect(within(dialog).getByRole('searchbox')).toHaveFocus();

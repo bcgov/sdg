@@ -120,10 +120,6 @@ describe('a flag’s history as a cursor DataTable (R19, R20)', () => {
     await waitFor(() =>
       expect(router.state.location.search).toEqual({ enabled: 'false', page: '2', tab: 'history', 'h.before': '31' }),
     );
-    expect(screen.getByRole('link', { name: 'All feature flags' })).toHaveAttribute(
-      'href',
-      '/settings/feature-flags?enabled=false&page=2',
-    );
 
     await userEvent.click(screen.getByRole('button', { name: 'Delete hello_world' }));
     const dialog = await screen.findByRole('alertdialog', { name: 'Delete hello_world?' });

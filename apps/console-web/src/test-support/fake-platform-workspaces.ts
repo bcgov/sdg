@@ -70,6 +70,8 @@ export class FakePlatformWorkspaces {
   firstAdminAccess: 'applied' | 'pending' = 'applied';
   /** The `sync` an archive or restore answers: `pending` when its push to OpenFGA failed. */
   nextSync: 'pending' | 'synced' = 'synced';
+  /** Answers a member add; each succeeds at once unless a test replaces it. */
+  addMember: (body: Body) => Response = (body) => this.added(body);
   readonly consoleApi: FakeConsoleApi;
   readonly calls: RecordedCall[] = [];
   private readonly refusals: Refusal[] = [];
@@ -150,7 +152,9 @@ export class FakePlatformWorkspaces {
     const action = match[2];
     if (!action) return method === 'PATCH' ? () => this.edit(id, body) : undefined;
     if (action === 'activity') return () => this.activityPage(id, searchParams);
-    if (action === 'members') return () => this.memberPage(id, searchParams);
+    if (action === 'members') {
+      return method === 'POST' ? () => this.addMember(body) : () => this.memberPage(id, searchParams);
+    }
     return method === 'POST' ? () => this.setStatus(id, action === 'archive') : undefined;
   }
 
@@ -171,7 +175,8 @@ export class FakePlatformWorkspaces {
     const count = (status: string) => this.workspaces.filter((w) => w.status === status).length;
     return Response.json({
       workspaces: { active: count('active'), archived: count('archived') },
-      consoleUsers: this.people.length + 1,
+      consoleUsers: this.people.filter((p) => p.kind === 'console-user').length + 1,
+      portalUsers: this.people.filter((p) => p.kind === 'resident').length,
       recentRoleChanges: this.roleEvents.toSorted((a, b) => b.id - a.id).slice(0, 10),
     });
   }
@@ -243,6 +248,14 @@ export class FakePlatformWorkspaces {
     const items = newestFirst.slice(start, start + limit);
     const older = start + limit < newestFirst.length ? items.at(-1)!.cursor : null;
     return Response.json({ items, older, newer: start > 0 ? items[0]!.cursor : null });
+  }
+
+  private added(body: Body) {
+    const who = this.people.find((p) => p.principalId === body['principalId']);
+    if (!who) return nestError(409, 'Not a console user', 'Conflict', 'not-console-principal');
+    const { principalId, displayName, email } = who;
+    const member = { principalId, displayName, email, role: body['role'], pending: null };
+    return Response.json({ changed: true, member }, { status: 201 });
   }
 
   private memberPage(id: string, query: URLSearchParams) {

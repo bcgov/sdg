@@ -13,7 +13,12 @@ export interface MockMyWorkspaces {
 
 const PLATFORM_ADMIN: MockMyWorkspaces = { isPlatformAdmin: true, workspaces: [] };
 
-const EMPTY_DASHBOARD = { workspaces: { active: 0, archived: 0 }, consoleUsers: 1, recentRoleChanges: [] };
+const EMPTY_DASHBOARD = {
+  workspaces: { active: 0, archived: 0 },
+  consoleUsers: 1,
+  portalUsers: 4,
+  recentRoleChanges: [],
+};
 
 async function emptyWorkspaceList(route: Route): Promise<void> {
   if (route.request().method() !== 'GET') return route.fallback();
@@ -57,7 +62,7 @@ export async function mockRegistry(page: Page): Promise<void> {
   await page.route('**/api/v1/console/service-clients/history**', (route) =>
     route.fulfill({
       json: {
-        events: [
+        items: [
           {
             id: 1,
             clientId: 'billing-1',
@@ -66,7 +71,8 @@ export async function mockRegistry(page: Page): Promise<void> {
             createdAt: at,
           },
         ],
-        nextBefore: null,
+        older: null,
+        newer: null,
       },
     }),
   );

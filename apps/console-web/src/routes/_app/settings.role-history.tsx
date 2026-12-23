@@ -9,7 +9,11 @@ import { RoleHistoryTable } from '../../components/role-history/role-history-tab
 const HISTORY_KEYS = tableParamKeys(ROLE_HISTORY_CONFIG, ROLE_HISTORY_PREFIX);
 
 export const Route = createFileRoute('/_app/settings/role-history')({
-  staticData: { title: 'Role history' },
+  staticData: {
+    title: 'Role history',
+    description: 'Every role granted or revoked, who did it and why.',
+    parents: [{ label: 'Settings', to: '/settings' }],
+  },
   // The history's `h.` cursor and page size, as plain strings.
   validateSearch: (search: Record<string, unknown>): StringSearch => stringParams(search, HISTORY_KEYS),
   component: RoleHistoryRoute,

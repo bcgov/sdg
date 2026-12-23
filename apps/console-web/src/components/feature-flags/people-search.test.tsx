@@ -7,7 +7,8 @@ import { consoleAdminRequired, nestError } from '../../test-support/fake-console
 import { fakeFeatureFlagsApi, flag, person } from '../../test-support/fake-feature-flags-api';
 import { renderAt } from '../../test-support/render';
 import { tabTo } from '../../test-support/shell';
-import { PeopleSearch, SEARCH_DEBOUNCE_MS } from './people-search';
+import { PeopleSearch } from './people-search';
+import { SEARCH_DEBOUNCE_MS } from './use-people-finder';
 
 const SEARCH = '/api/v1/console/people/search';
 

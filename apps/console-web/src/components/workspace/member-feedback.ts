@@ -12,7 +12,10 @@ export interface MemberStatus {
 /** The text badge for a pending row: never colour alone. */
 export const PENDING_LABELS = { access: 'Access pending', removal: 'Removal pending' } as const;
 
-/** Why the last admin's controls are off. */
+/** The tooltip on the last admin's Leave and Remove. */
+export const LAST_ADMIN_TOOLTIP = 'A workspace needs at least one admin';
+
+/** What a change refused for the last admin says. */
 export const LAST_ADMIN_EXPLANATION =
   'A workspace needs at least one admin of its own. Make someone else an admin first.';
 

@@ -103,6 +103,11 @@ function ReadySwitcher({ state }: Readonly<{ state: Ready }>) {
     setOpen(false);
     void router.navigate({ to: '/dashboard' });
   }, [router]);
+  // The dialog belongs to Platform › Workspaces, which then lists the new workspace.
+  const create = useCallback(() => {
+    setOpen(false);
+    void router.navigate({ to: '/workspaces', search: { create: 'true' } });
+  }, [router]);
   return (
     <div ref={anchor} className={styles.switcher}>
       <RailTooltip label={look.title}>
@@ -123,6 +128,7 @@ function ReadySwitcher({ state }: Readonly<{ state: Ready }>) {
         rows={rowsOf(state)}
         currentId={currentId}
         onPlatform={state.mine.isPlatformAdmin ? goPlatform : null}
+        onCreate={state.mine.isPlatformAdmin ? create : null}
         onChoose={choose}
       />
     </div>

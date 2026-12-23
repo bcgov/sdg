@@ -74,6 +74,17 @@ describe('the landing at / (KTD19)', () => {
     await waitFor(() => expect(router.state.location.pathname).toBe(`/w/${GRANTS.id}/overview`));
   });
 
+  it('gives a workspace its own Get help page, apart from the platform’s', async () => {
+    const user = userEvent.setup();
+    const { router, sidebar } = await renderShell(`/w/${GRANTS.id}/overview`, staffWith());
+    const help = () => within(sidebar).getByRole('link', { name: 'Get help' });
+    await waitFor(() => expect(help()).toHaveAttribute('href', `/w/${GRANTS.id}/help`));
+    await user.click(help());
+    expect(await screen.findByText('Help for workspaces is not written yet.')).toBeInTheDocument();
+    expect(router.state.location.pathname).toBe(`/w/${GRANTS.id}/help`);
+    expect(help()).toHaveAttribute('aria-current', 'page');
+  });
+
   it('sends staff who open a Platform page to their landing instead (R11)', async () => {
     fakeConsoleApi({
       myWorkspaces: { isPlatformAdmin: false, workspaces: [mine(GRANTS, 'viewer')] },

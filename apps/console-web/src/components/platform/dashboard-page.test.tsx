@@ -10,22 +10,22 @@ import { renderAt } from '../../test-support/render';
 
 const PRIYA = person('Priya Patel', 'console-user');
 const SAM = person('Sam Staff', 'console-user');
+const RITA = person('Rita Resident', 'resident');
 
 afterEach(() => {
   vi.restoreAllMocks();
 });
 
-const card = (name: string) => screen.findByRole('article', { name });
-/** Waits for a count card to show `count`. */
-async function expectCount(name: string, count: string) {
-  const found = await card(name);
-  await waitFor(() => expect(found).toHaveTextContent(count));
+/** Waits for the figure under a label to be `count`. */
+async function expectCount(label: string, count: string) {
+  const term = await screen.findByText(label, { selector: 'dt' });
+  await waitFor(() => expect(term.nextElementSibling).toHaveTextContent(count));
 }
 
 describe('Platform › Dashboard (R33)', () => {
-  it('shows the workspace and console user counts, the latest role changes and Create workspace', async () => {
+  it('shows the workspace and user counts and the latest role changes', async () => {
     fakePlatformWorkspaces({
-      people: [PRIYA, SAM],
+      people: [PRIYA, SAM, RITA],
       workspaces: [workspaceRead(HOUSING), workspaceRead(GRANTS), workspaceRead(PARKS, { status: 'archived' })],
       roleEvents: [
         workspaceRoleEvent(1, PRIYA, { workspace: { id: HOUSING.id, name: HOUSING.name } }),
@@ -48,6 +48,7 @@ describe('Platform › Dashboard (R33)', () => {
     await expectCount('Active workspaces', '2');
     await expectCount('Archived workspaces', '1');
     await expectCount('Console users', '3');
+    await expectCount('Portal users', '1');
 
     const table = await screen.findByRole('grid', { name: 'Latest role changes' });
     const rows = within(table).getAllByRole('row').slice(1);
@@ -57,22 +58,6 @@ describe('Platform › Dashboard (R33)', () => {
       expect.stringMatching(/Priya Patel.*Workspace admin, Housing Supports.*Granted.*Ada Lovelace/),
     ]);
     expect(screen.getByRole('link', { name: 'All role history' })).toHaveAttribute('href', '/settings/role-history');
-    expect(screen.getByRole('button', { name: 'Create workspace' })).toBeInTheDocument();
-  });
-
-  it('opens Create workspace from the dashboard and counts the new one', async () => {
-    const user = userEvent.setup();
-    fakePlatformWorkspaces({ people: [PRIYA] });
-    renderAt('/dashboard');
-    await expectCount('Active workspaces', '0');
-    await user.click(screen.getByRole('button', { name: 'Create workspace' }));
-    const dialog = await screen.findByRole('dialog', { name: 'Create a workspace' });
-    await user.type(within(dialog).getByRole('textbox', { name: /^Name/ }), 'Housing Supports');
-    await user.type(within(dialog).getByRole('searchbox', { name: /Find a person/ }), 'pri');
-    await user.click(await within(dialog).findByRole('button', { name: /Priya Patel/ }));
-    await user.click(within(dialog).getByRole('button', { name: 'Create workspace' }));
-    expect(await screen.findByText('Created Housing Supports.')).toBeInTheDocument();
-    await expectCount('Active workspaces', '1');
   });
 
   it('offers a retry in place when the dashboard cannot be loaded', async () => {

@@ -9,7 +9,6 @@ import { useCallback } from 'react';
 import { apiErrorKind } from '../../api/http';
 import { type Workspace, workspaceQueryOptions } from '../../api/workspaces';
 import { stringParams } from '../feature-flags/table-search';
-import { Link } from '../link';
 import { loadFailureNotice, NoticeAlert } from '../service-clients/notice';
 import { PENDING_REFETCH_MS } from '../workspace/use-members';
 import { ActivityTab } from './activity-tab';
@@ -106,10 +105,5 @@ export function WorkspaceDetailPage({ workspaceId }: Readonly<{ workspaceId: str
     const notice = loadFailureNotice(error, 'This workspace', retry);
     body = notice && <NoticeAlert notice={notice} />;
   } else body = <Text elementType="p">Loading the workspace…</Text>;
-  return (
-    <div className={styles.page}>
-      <Link to="/workspaces">All workspaces</Link>
-      {body}
-    </div>
-  );
+  return <div className={styles.page}>{body}</div>;
 }

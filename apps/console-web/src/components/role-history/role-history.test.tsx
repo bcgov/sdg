@@ -125,7 +125,7 @@ describe('a person’s page (R18)', () => {
       events: [roleEvent(1, GRACE), roleEvent(2, RITA, { role: 'portal-user' })],
     });
     renderAt(`/people/${GRACE.principalId}`);
-    expect(await screen.findByRole('heading', { level: 2, name: 'Grace Hopper' })).toBeInTheDocument();
+    expect(await screen.findByRole('heading', { level: 1, name: 'Grace Hopper' })).toBeInTheDocument();
     const details = screen.getByRole('region', { name: 'Grace Hopper' });
     expect(details).toHaveTextContent('grace.hopper@example.test');
     expect(details).toHaveTextContent('Last portal sign-inNever');
@@ -144,7 +144,7 @@ describe('a person’s page (R18)', () => {
   it('Should still show their details and history when roles are unavailable', async () => {
     fakeRolesApi({ people: [GRACE], admins: [adminOf(GRACE)], events: [roleEvent(1, GRACE)], rolesUnavailable: true });
     renderAt(`/people/${GRACE.principalId}`);
-    expect(await screen.findByRole('heading', { level: 2, name: 'Grace Hopper' })).toBeInTheDocument();
+    expect(await screen.findByRole('heading', { level: 1, name: 'Grace Hopper' })).toBeInTheDocument();
     expect(screen.getByRole('region', { name: 'Grace Hopper' })).toHaveTextContent('grace.hopper@example.test');
     const roles = screen.getByRole('region', { name: 'Roles' });
     expect(within(roles).getByRole('alert')).toHaveTextContent('Roles unavailable');
@@ -162,7 +162,7 @@ describe('a person’s page (R18)', () => {
     fakeRolesApi({ people: [GRACE], admins: [adminOf(GRACE), adminOf(SIGNED_IN)], events: [roleEvent(1, GRACE)] });
     const { router } = renderAt('/users');
     await userEvent.click(await screen.findByRole('rowheader', { name: 'Grace Hopper' }));
-    expect(await screen.findByRole('heading', { level: 2, name: 'Grace Hopper' })).toBeInTheDocument();
+    expect(await screen.findByRole('heading', { level: 1, name: 'Grace Hopper' })).toBeInTheDocument();
     expect(router.state.location.pathname).toBe(`/people/${GRACE.principalId}`);
   });
 });

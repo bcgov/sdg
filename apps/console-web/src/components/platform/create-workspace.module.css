@@ -1,0 +1,188 @@
+.status {
+  display: block;
+}
+
+/* Fills the modal, less its margins and borders, so only the form's body scrolls. */
+.dialog {
+  display: flex;
+  flex-direction: column;
+  max-height: calc(100dvh - 2 * var(--layout-margin-large) - 2 * var(--layout-border-width-small));
+}
+
+/* The end padding clears the dialog's Close button. */
+.header {
+  display: flex;
+  flex-direction: column;
+  gap: var(--layout-margin-xsmall);
+  padding: var(--layout-padding-large) var(--layout-margin-xxxlarge) 0 var(--layout-padding-large);
+}
+
+/* The heading's level is its place in the page; its size is the design's. The id outranks bcgov's own font. */
+.header h2[id] {
+  font: var(--typography-bold-h3);
+}
+
+.header p {
+  margin: 0;
+  color: var(--typography-color-secondary);
+  font: var(--typography-regular-small-body);
+}
+
+.form {
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+}
+
+.body {
+  display: flex;
+  flex-direction: column;
+  gap: 1.25rem;
+  padding: 1.25rem var(--layout-padding-large) var(--layout-padding-large);
+  overflow-y: auto;
+}
+
+.body label[class] {
+  font: var(--typography-bold-small-body);
+}
+
+.footer {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.75rem;
+  justify-content: flex-end;
+  padding: var(--layout-padding-medium) var(--layout-padding-large);
+  border-block-start: var(--layout-border-width-small) solid var(--surface-color-border-default);
+}
+
+.search,
+.searchField,
+.members {
+  display: flex;
+  flex-direction: column;
+}
+
+.search,
+.members {
+  gap: 0.375rem;
+}
+
+.members {
+  min-width: 0;
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+
+.results,
+.memberList {
+  display: flex;
+  flex-direction: column;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.results {
+  gap: var(--layout-margin-hair);
+  padding: var(--layout-padding-xsmall);
+  border: var(--layout-border-width-small) solid var(--surface-color-border-default);
+  border-radius: var(--layout-border-radius-large);
+}
+
+/* A result is one full-width button; the attribute outranks bcgov's button sizes. */
+.results button[type] {
+  gap: 0.625rem;
+  justify-content: flex-start;
+  width: 100%;
+  min-height: 2.75rem;
+  padding: var(--layout-padding-xsmall) var(--layout-padding-small);
+  text-align: start;
+}
+
+.memberList {
+  gap: 0.375rem;
+}
+
+.member {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.625rem;
+  align-items: center;
+  padding: var(--layout-padding-small) var(--layout-padding-xsmall) var(--layout-padding-small) 0.75rem;
+  border: var(--layout-border-width-small) solid var(--surface-color-border-default);
+  border-radius: var(--layout-border-radius-large);
+}
+
+.results .avatar,
+.member .avatar {
+  width: 1.75rem;
+  height: 1.75rem;
+  background-color: var(--theme-blue-20);
+  color: var(--theme-primary-blue);
+}
+
+.person {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.member .person {
+  min-width: 8.75rem;
+}
+
+.name {
+  color: var(--typography-color-primary);
+  font: var(--typography-regular-small-body);
+}
+
+.email {
+  color: var(--typography-color-secondary);
+  font: var(--typography-regular-label);
+}
+
+.add {
+  color: var(--typography-color-link);
+  font: var(--typography-bold-small-body);
+}
+
+/* Together, so on a narrow screen they wrap as one. */
+.controls {
+  display: flex;
+  gap: 0.625rem;
+  align-items: center;
+  margin-inline-start: auto;
+}
+
+.role {
+  display: flex;
+  width: 7rem;
+}
+
+.count,
+.hint,
+.error {
+  margin: 0;
+  color: var(--typography-color-secondary);
+  font: var(--typography-regular-small-body);
+}
+
+.count {
+  font: var(--typography-bold-small-body);
+}
+
+.error {
+  color: var(--typography-color-danger);
+}
+
+.visuallyHidden {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}

@@ -47,7 +47,7 @@ export function failureNotice(error: unknown, subject: string, retry: () => void
       return {
         variant: 'warning',
         title: `${subject} was already removed by another administrator`,
-        description: 'The list now shows the current registry.',
+        description: 'This page now shows the current registry.',
       };
     case 'invalid':
       return {

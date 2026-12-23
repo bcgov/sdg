@@ -47,7 +47,7 @@ type InitFields = 'signedIn' | 'clients' | 'events' | 'flags' | 'myWorkspaces' |
 
 /**
  * An in-memory console-api behind a stubbed `fetch`: the session, the registry and its history behave like
- * core-api's (409 on a duplicate, 404 on a missing client, history newest first with `nextBefore`). `flags` are the
+ * core-api's (409 on a duplicate, 404 on a missing client, history newest first with cursors). `flags` are the
  * evaluated flags `shared/flags` lists, and `shared/hello-world` answers 404 unless `hello_world` is among them.
  * `refuseNext` makes the next matching call answer something else, e.g. a 503, without touching the registry.
  * `myWorkspaces` is what `console/me/workspaces` answers (by default a platform admin with no workspace, who lands on
@@ -156,6 +156,7 @@ export class FakeConsoleApi implements WorkspaceState, MemberState {
     return Response.json({
       workspaces: { active: count('active'), archived: count('archived') },
       consoleUsers: 1,
+      portalUsers: 0,
       recentRoleChanges: [],
     });
   }
@@ -185,11 +186,20 @@ export class FakeConsoleApi implements WorkspaceState, MemberState {
   }
 
   private history(query: URLSearchParams): Response {
-    const limit = Number(query.get('limit') ?? 50);
-    const before = query.has('before') ? Number(query.get('before')) : Infinity;
-    const older = this.events.filter((event) => event.id < before).toSorted((a, b) => b.id - a.id);
-    const events = older.slice(0, limit);
-    return Response.json({ events, nextBefore: older.length > limit ? events.at(-1)!.id : null });
+    const limit = Number(query.get('limit') ?? 20);
+    const [clientId, before, after] = [query.get('clientId'), query.get('before'), query.get('after')];
+    const all = this.events
+      .filter((event) => clientId === null || event.clientId === clientId)
+      .toSorted((a, b) => b.id - a.id);
+    const items = after
+      ? all.filter((event) => event.id > Number(after)).slice(-limit)
+      : all.filter((event) => event.id < Number(before ?? Infinity)).slice(0, limit);
+    const [first, last] = [items[0], items.at(-1)];
+    return Response.json({
+      items,
+      older: last && last.id !== all.at(-1)?.id ? last.id : null,
+      newer: first && first.id !== all[0]?.id ? first.id : null,
+    });
   }
 
   private add(body: unknown): Response {

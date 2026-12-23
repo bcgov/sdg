@@ -28,6 +28,8 @@ describe('the shell navigation (KTD20)', () => {
     expect(labels(viewer.main)).toEqual(['Overview', 'Members']);
     expect(viewer.main.map(hrefOf)).toEqual([`/w/${WORKSPACE}/overview`, `/w/${WORKSPACE}/members`]);
     expect(labels(viewer.palette)).toEqual(['Overview', 'Members', 'Get help']);
+    expect(viewer.secondary.map(hrefOf)).toEqual([`/w/${WORKSPACE}/help`]);
+    expect(navFor({ mode: 'platform' }).secondary.map(hrefOf)).toEqual(['/help']);
 
     const admin = navFor({ mode: 'workspace', workspaceId: WORKSPACE, canManage: true });
     expect(labels(admin.main)).toEqual(['Overview', 'Members', 'Settings']);
@@ -47,6 +49,7 @@ describe('the shell navigation (KTD20)', () => {
     expect(navFor({ mode: 'none' })).toEqual({
       mainLabel: null,
       main: [],
+      secondary: [expect.objectContaining({ to: '/help' })],
       palette: [expect.objectContaining({ label: 'Get help' })],
     });
   });

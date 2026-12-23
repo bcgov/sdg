@@ -23,6 +23,10 @@
   gap: var(--layout-margin-small);
 }
 
+.endActions {
+  justify-content: flex-end;
+}
+
 .form {
   display: flex;
   flex-direction: column;
@@ -113,6 +117,7 @@
 }
 
 /* Inside a panel only the gaps space things out: no heading, paragraph or list margins of their own. */
+.panel h1,
 .panel h2,
 .panel h3,
 .panel p,
@@ -124,7 +129,7 @@
 }
 
 /* About 0.75rem under a panel's heading (the gap plus this), and a little more above a sub-heading. */
-.panel > h2 {
+.panel > :is(h1, h2) {
   margin-block-end: var(--layout-margin-xsmall);
 }
 
@@ -164,7 +169,7 @@
   min-width: 0;
 }
 
-.flagTitle h2,
+.flagTitle h1,
 .flagTitle p {
   margin: 0;
 }
@@ -194,7 +199,7 @@
   border-radius: var(--layout-border-radius-large);
   background: var(--surface-color-background-light-gray);
   color: var(--typography-color-primary);
-  font: var(--typography-bold-small-body);
+  font: var(--typography-regular-small-body);
 }
 
 .badgeOn {
@@ -248,7 +253,7 @@
 }
 
 .cardValue {
-  font: var(--typography-bold-h4);
+  font: var(--typography-bold-h2);
 }
 
 .cardNote {
@@ -298,16 +303,14 @@
   flex: 2 1 28rem;
 }
 
-/* The overview's two panels: the cards' padding, and headings a step below the cards' values. */
+/* The overview's two panels: the cards' padding, whose h3s are a step below the cards' values. */
 .decision,
 .recent {
   padding: var(--layout-padding-medium);
 }
 
-.decision .panelTitle,
-.recent .panelTitle {
+.decision > h3 {
   margin: 0;
-  font: var(--typography-bold-large-body);
 }
 
 /* A short table that never pages, in the DataTable's look. */
