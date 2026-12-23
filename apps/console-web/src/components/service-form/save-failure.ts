@@ -25,8 +25,9 @@ const CONFLICTS: Readonly<Record<string, SaveFailure>> = {
 
 const FAILURES: Readonly<Partial<Record<ApiErrorKind, SaveFailure>>> = {
   unavailable: {
-    title: 'The service is temporarily unavailable',
-    description: 'Your changes were not saved, but they are still on this page. Save again in a moment.',
+    // No answer can also mean that it was saved and the answer was lost.
+    title: 'Your changes may not have been saved',
+    description: 'The service is temporarily unavailable. Your changes are still on this page: save again in a moment.',
   },
   blocked: {
     title: 'The save was blocked',

@@ -1,40 +1,12 @@
-import { type QueryClient, useMutation, useQueryClient } from '@tanstack/react-query';
-import { useCallback, useMemo, useRef, useState } from 'react';
+import { type Dispatch, type SetStateAction, useCallback, useMemo, useRef, useState } from 'react';
 
-import { ApiError } from '../../api/http';
-import type { ServiceContentInput } from '../../api/service-content';
-import { type ConsoleService, saveDraft, type ServiceVersion, type VersionRef } from '../../api/services';
-import { currentUserQueryKey, currentUserQueryOptions } from '../../auth/use-current-user';
+import { ApiError, apiErrorKind } from '../../api/http';
+import type { ConsoleService, ServiceVersion } from '../../api/services';
 import { refOf } from '../services/service-commands';
-import { refreshServices } from '../services/use-services';
 import { checkValues, type FormErrors, refusedFields } from './form-errors';
-import { fingerprint, type FormValues, toContent, valuesOf } from './form-values';
+import { fingerprint, type FormValues, valuesOf } from './form-values';
 import { type SaveFailure, saveFailure } from './save-failure';
-
-/**
- * A save that went through after the session ended means someone signed in again in another tab, which this page finds
- * out by asking, before nothing unsaved holds it here any more.
- */
-async function noticeSignIn(queryClient: QueryClient): Promise<void> {
-  if (queryClient.getQueryData(currentUserQueryKey) !== null) return;
-  try {
-    await queryClient.fetchQuery({ ...currentUserQueryOptions, staleTime: 0 });
-  } catch (error) {
-    console.error('console-web: could not load the current user after a save', error);
-  }
-}
-
-function useSave(workspaceId: string, serviceId: string) {
-  const queryClient = useQueryClient();
-  return useMutation({
-    mutationFn: async ({ at, content }: { at: VersionRef; content: ServiceContentInput }) => {
-      const service = await saveDraft(workspaceId, serviceId, at, content);
-      await noticeSignIn(queryClient);
-      return service;
-    },
-    onSuccess: (service) => refreshServices(queryClient, workspaceId, service),
-  });
-}
+import { useSave } from './use-save';
 
 /** What the last save left on the page. */
 interface Outcome {
@@ -68,23 +40,22 @@ const hasErrors = ({ errors }: Outcome) => Object.keys(errors).length > 0;
 function useValues(draft: ServiceVersion) {
   const [version, setVersion] = useState(draft);
   const [values, setValues] = useState(() => valuesOf(draft.content));
-  const [savedAs, setSavedAs] = useState(() => fingerprint(values));
+  // Null when a save got no answer: what the draft holds is then unknown, so anything may differ from it.
+  const [savedAs, setSavedAs] = useState<string | null>(() => fingerprint(values));
   const hasChanges = useMemo(() => fingerprint(values) !== savedAs, [values, savedAs]);
   const markSaved = useCallback((sent: FormValues, next: ServiceVersion) => {
     setVersion(next);
     setSavedAs(fingerprint(sent));
   }, []);
-  return { version, values, setValues, hasChanges, markSaved };
+  const markUnknown = useCallback(() => setSavedAs(null), []);
+  return { version, values, setValues, hasChanges, markSaved, markUnknown };
 }
 
-/** The form's values, and saving them as a whole against the version and revision they were read at (R34). */
-export function useServiceDraft({ service, draft, nameOf, onRefused }: DraftOptions) {
-  const { version, values, setValues, hasChanges, markSaved } = useValues(draft);
-  const [outcome, setOutcome] = useState(NOTHING);
-  const { mutate, isPending } = useSave(service.workspaceId, service.id);
-  const isSaving = useRef(false);
+type SetState<T> = Dispatch<SetStateAction<T>>;
 
-  const change = useCallback(
+/** Changes the values, clearing the errors that corrects and the word that they are saved. */
+function useChange(setValues: SetState<FormValues>, setOutcome: SetState<Outcome>) {
+  return useCallback(
     (update: (current: FormValues) => FormValues, isCorrected: (id: string) => boolean) => {
       setValues(update);
       setOutcome((current) => {
@@ -94,28 +65,40 @@ export function useServiceDraft({ service, draft, nameOf, onRefused }: DraftOpti
         return { ...current, errors: Object.fromEntries(kept), saved: null };
       });
     },
-    [setValues],
+    [setOutcome, setValues],
   );
+}
+
+/** The form's values, and saving them as a whole against the version and revision they were read at (R34). */
+export function useServiceDraft({ service, draft, nameOf, onRefused }: DraftOptions) {
+  const { version, values, setValues, hasChanges, markSaved, markUnknown } = useValues(draft);
+  const [outcome, setOutcome] = useState(NOTHING);
+  const change = useChange(setValues, setOutcome);
+  const { mutate, isPending } = useSave(service);
+  const isSaving = useRef(false);
 
   const send = useCallback(() => {
     isSaving.current = true;
-    const input = { at: refOf(version), content: toContent(values) };
-    mutate(input, {
-      onSuccess: ({ open }) => {
-        const next = open ?? version;
-        markSaved(values, next);
-        setOutcome({ ...NOTHING, saved: next });
+    mutate(
+      { at: refOf(version), values },
+      {
+        onSuccess: ({ open }) => {
+          const next = open ?? version;
+          markSaved(values, next);
+          setOutcome({ ...NOTHING, saved: next });
+        },
+        onError: (error) => {
+          const refusal = refusalOf(error, values, nameOf);
+          setOutcome(refusal);
+          if (hasErrors(refusal)) onRefused();
+          if (apiErrorKind(error) === 'unavailable') markUnknown();
+        },
+        onSettled: () => {
+          isSaving.current = false;
+        },
       },
-      onError: (error) => {
-        const refusal = refusalOf(error, values, nameOf);
-        setOutcome(refusal);
-        if (hasErrors(refusal)) onRefused();
-      },
-      onSettled: () => {
-        isSaving.current = false;
-      },
-    });
-  }, [markSaved, mutate, nameOf, onRefused, values, version]);
+    );
+  }, [markSaved, markUnknown, mutate, nameOf, onRefused, values, version]);
 
   const save = useCallback(() => {
     // A second press can come before the button shows the first; both would name the same revision.

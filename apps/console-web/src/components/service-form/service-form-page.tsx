@@ -68,6 +68,8 @@ function useFormStart({ workspaceId, serviceId }: PageProps) {
   const refusal = isRead && !isHeld ? whyNotEditable(data, access.canEdit) : null;
   const draft = data?.open;
   if (start === null && isRead && refusal === null && draft && choices) setStart({ draft, choices });
+  // The form is gone and nothing in it was unsaved, so the next one starts from the draft as it is by then.
+  if (start !== null && refusal !== null) setStart(null);
   const retry = useCallback(() => {
     if (error) void refetch();
     retryChoices();

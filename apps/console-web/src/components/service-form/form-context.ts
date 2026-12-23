@@ -21,7 +21,8 @@ export function useFormEdits(change: Change) {
       set: (section: FormSection, patch: Partial<FormValues>) =>
         change(
           (values) => ({ ...values, ...patch }),
-          (id) => id === section,
+          // Its rows' errors too: another answer can take the rows away.
+          (id) => id === section || id.startsWith(`${section}.`),
         ),
       setRow: (section: RowSection, key: string, field: RowField, value: string) =>
         change(

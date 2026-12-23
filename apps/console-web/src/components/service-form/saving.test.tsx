@@ -1,5 +1,5 @@
 import { act, fireEvent, screen, waitFor, within } from '@testing-library/react';
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 
 import type { ConsoleService } from '../../api/services';
 import type { WorkspaceRole } from '../../api/workspaces';
@@ -133,9 +133,79 @@ describe('saving (R8, R32, R34)', () => {
     expect(api.services[0]?.open?.content.name.en).toBe('Rent grants (theirs)');
   });
 
+  it('Should save again after a save whose answer was lost, and not call it someone else’s change', async () => {
+    const { user, api, saves } = await openForm();
+    await user.type(nameField(), ' (mine)');
+    api.refuseNext('PUT', DRAFT_API, () => {
+      api.services = [draftOf(emptyContent('Rent grants (mine)'), 5)];
+      return nestError(503, 'down');
+    });
+    await save(user);
+    expect(await screen.findByRole('alert')).toHaveTextContent('Your changes may not have been saved');
+    await user.type(nameField(), '!');
+    await save(user);
+    await savedNote();
+    expect(screen.queryByRole('alert')).toBeNull();
+    expect(saves()).toMatchObject([{ revision: 4 }, { revision: 4 }, { revision: 5 }]);
+    expect(api.services[0]?.open?.content.name.en).toBe('Rent grants (mine)!');
+  });
+
+  it('Should still refuse to save over someone else’s change after a save went unanswered (R34)', async () => {
+    const { user, api } = await openForm();
+    await user.type(nameField(), ' (mine)');
+    api.refuseNext('PUT', DRAFT_API, () => {
+      api.services = [draftOf(emptyContent('Rent grants (theirs)'), 5)];
+      return nestError(503, 'down');
+    });
+    await save(user);
+    await screen.findByRole('alert');
+    await save(user);
+    expect(await screen.findByText('This draft has changed since you opened it')).toBeInTheDocument();
+    expect(api.services[0]?.open?.content.name.en).toBe('Rent grants (theirs)');
+  });
+
+  it('Should drop a row’s error with the row when the answer changes', async () => {
+    const { user, saves } = await openForm();
+    await user.click(inSection('Cost').getByRole('radio', { name: 'There is a cost' }));
+    const add = inSection('Cost').queryByRole('textbox', { name: /Amount/ });
+    if (!add) await user.click(inSection('Cost').getByRole('button', { name: 'Add a cost' }));
+    await user.type(inSection('Cost').getByRole('textbox', { name: /Amount/ }), 'ten');
+    await save(user);
+    await screen.findByRole('region', { name: 'Problems to correct' });
+    await user.click(inSection('Cost').getByRole('radio', { name: 'There is no cost' }));
+    expect(screen.queryByRole('region', { name: 'Problems to correct' })).toBeNull();
+    await save(user);
+    await savedNote();
+    expect(saves()).toHaveLength(1);
+  });
+
+  it('Should keep an edit made while a save is on its way as unsaved', async () => {
+    const { user, api, saves } = await openForm();
+    const { promise: waiting, resolve: answer } = Promise.withResolvers<void>();
+    await user.type(nameField(), ' (one)');
+    const { fetch: answered } = api;
+    vi.stubGlobal('fetch', async (...args: Parameters<typeof fetch>) => {
+      const response = await answered(...args);
+      if (args[1]?.method === 'PUT') await waiting;
+      return response;
+    });
+    await save(user);
+    await user.type(nameField(), ' (two)');
+    await act(async () => {
+      answer();
+      await waiting;
+    });
+    await waitFor(() => expect(api.services[0]?.open?.revision).toBe(5));
+    expect(screen.getByText('Unsaved changes')).toBeInTheDocument();
+    await waitFor(() => expect(screen.getByRole('button', { name: 'Save draft' })).not.toHaveAttribute('data-pending'));
+    await save(user);
+    await savedNote();
+    expect(saves().at(-1)).toMatchObject({ revision: 5, content: { name: { en: 'Rent grants (one) (two)' } } });
+  });
+
   it.each([
     ['submitted for review', () => nestError(409, 'x', 'Conflict', 'service-in-review'), 'This service is in review'],
-    ['unavailable', () => nestError(503, 'down'), 'The service is temporarily unavailable'],
+    ['unavailable', () => nestError(503, 'down'), 'Your changes may not have been saved'],
     ['blocked by the firewall', () => new Response('<html></html>', { status: 403 }), 'The save was blocked'],
     ['deleted', () => nestError(404, 'No such service'), 'This service is no longer in this workspace'],
     [

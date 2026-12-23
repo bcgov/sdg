@@ -162,6 +162,24 @@ describe('what a refetch can do to typed text', () => {
     expect(nameField()).toHaveValue('Rent grants (mine)');
   });
 
+  it('Should open again with what was saved once the service comes back from review', async () => {
+    const { user, api, queryClient } = await openForm();
+    await user.type(nameField(), ' (saved)');
+    await save(user);
+    await screen.findByText(/^Saved at/);
+    const saved = api.services[0]!;
+    api.services = [{ ...saved, open: { ...saved.open!, state: 'in_review' } }];
+    await act(() => queryClient.invalidateQueries());
+    await screen.findByText(/This service is in review/);
+    api.services = [saved];
+    await act(() => queryClient.invalidateQueries());
+    await screen.findByRole('button', { name: 'Save draft' });
+    expect(nameField()).toHaveValue('Rent grants (saved)');
+    await user.type(nameField(), '!');
+    await save(user);
+    expect(await screen.findByText(/^Saved at/)).toBeInTheDocument();
+  });
+
   it('Should start from the draft as it is now, not as another page read it', async () => {
     const { user, api, path } = await openForm();
     await goBack(user);
