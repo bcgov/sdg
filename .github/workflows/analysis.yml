@@ -46,6 +46,7 @@ jobs:
           # and the PostgreSQL .sql files, which Sonar would analyze as Oracle PL/SQL.
           # Test code (tests, e2e, apps' test/ helpers) is excluded like the tests themselves.
           # Tool config files (vite, vitest, playwright, drizzle) are analyzed but not counted for coverage.
+          # The imported services are content in one repeated shape, so only the duplication check skips them.
           # Ignores:
           # - e1: docker:S8431 (Renovate pins images as tag@digest, keeping the tag readable).
           # - e2: secrets:S9131 on keys/dev.private.json (local-only dev key, trusted only by loaders/dev/loader.js).
