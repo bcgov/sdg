@@ -65,6 +65,7 @@ export const DEV_PAGES: readonly DevPage[] = [
     'A page section with an optional title and description above its content.',
     'Section',
   ),
+  placeholder('stat', 'Stat', 'A bordered figure under a small label.', 'Stat'),
   {
     to: '/dev/text-field',
     title: 'Text field',

@@ -7,7 +7,7 @@
   gap: var(--layout-margin-medium);
   min-width: 0;
   color: var(--typography-color-primary);
-  font: var(--typography-regular-body);
+  font: var(--typography-regular-small-body);
 }
 
 /* The toolbar wraps onto more lines on narrow screens (KTD13). */
@@ -260,7 +260,7 @@
 
 .column,
 .cell {
-  padding: var(--layout-padding-small);
+  padding: var(--layout-padding-xsmall) var(--layout-padding-small);
   border-block-end: var(--layout-border-width-small) solid var(--surface-color-border-default);
   text-align: start;
   vertical-align: middle;
@@ -279,7 +279,7 @@
 
 .column {
   background: var(--surface-color-background-light-gray);
-  font: var(--typography-bold-body);
+  font: var(--typography-bold-small-body);
   white-space: nowrap;
 }
 
