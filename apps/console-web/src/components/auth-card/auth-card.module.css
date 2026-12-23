@@ -37,10 +37,3 @@
   width: 2.5rem;
   height: 2.5rem;
 }
-
-/* A card-sized h1. bcgov's h1 rule (h1.bcds-react-aria-Heading) loads as an adopted stylesheet, which comes later in
-   the cascade, so this needs the higher specificity. */
-.card .brand > h1 {
-  margin: 0;
-  font: var(--typography-bold-h4);
-}

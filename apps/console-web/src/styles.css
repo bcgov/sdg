@@ -2,3 +2,49 @@ body {
   margin: 0;
   font-family: 'BC Sans', 'Noto Sans', Verdana, Arial, sans-serif;
 }
+
+/*
+ * The console's heading scale, as the design tokens bcgov's Heading and the card, section and dialog titles read. bcgov
+ * sets the tokens on `:root` in adopted stylesheets, later in the cascade, so `html:root` outranks them. BC Sans is the
+ * B.C. government's Noto Sans; it has no 600 weight, so h6 shows in its bold.
+ */
+html:root {
+  --console-heading-family: 'BC Sans', 'Noto Sans', system-ui, sans-serif;
+  --typography-bold-h1: 700 1.75rem/2.25rem var(--console-heading-family);
+  --typography-bold-h2: 700 1.5rem/2rem var(--console-heading-family);
+  --typography-bold-h3: 700 1.25rem/1.75rem var(--console-heading-family);
+  --typography-bold-h4: 700 1.125rem/1.625rem var(--console-heading-family);
+  --typography-bold-h5: 700 1rem/1.5rem var(--console-heading-family);
+  --typography-bold-h6: 600 0.9375rem/1.25rem var(--console-heading-family);
+}
+
+/* Layouts own the space around headings. */
+:is(h1, h2, h3, h4, h5, h6) {
+  margin: 0;
+  color: #000;
+}
+
+/* Above bcgov's own `.bcds-react-aria-Heading.primary`, below a module's more specific colour. */
+:is(h1, h2, h3, h4, h5, h6).bcds-react-aria-Heading.primary {
+  color: #000;
+}
+
+/*
+ * Fields and their options in the 14px small body, where bcgov's medium size is 16px; the repeated class outranks its
+ * own rules. Touch screens keep 16px: iOS zooms the page into any smaller field on focus.
+ */
+@media (pointer: fine) {
+  .bcds-react-aria-TextField--Input.bcds-react-aria-TextField--Input,
+  .bcds-react-aria-TextArea--Input.bcds-react-aria-TextArea--Input,
+  .bcds-react-aria-NumberField.medium .bcds-react-aria-NumberField--Input.bcds-react-aria-NumberField--Input,
+  .bcds-react-aria-Select.medium .bcds-react-aria-SelectValue--Text.bcds-react-aria-SelectValue--Text,
+  .bcds-react-aria-Select--ListBox.medium
+    .bcds-react-aria-Select--ListBoxItem-Text-label.bcds-react-aria-Select--ListBoxItem-Text-label {
+    font: var(--typography-regular-small-body);
+  }
+}
+
+/* A select's own padding held bcgov's small size at 39px; with less it is the 32px of the buttons and fields beside it. */
+.bcds-react-aria-Select .bcds-react-aria-Select--Button.bcds-react-aria-Select--Button {
+  padding-block: var(--layout-padding-xsmall);
+}

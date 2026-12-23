@@ -1,24 +1,54 @@
 .topBar {
   display: flex;
   align-items: center;
-  /* The space either side of the vertical divider. */
-  gap: var(--layout-margin-xsmall);
-  /* One sidebar row tall (its 2.5rem item square), which fits the 40px toggle button with no padding above or below. */
-  min-height: 2.5rem;
-  padding: 0 var(--layout-padding-small);
+  gap: var(--layout-margin-small);
+  box-sizing: border-box;
+  min-height: 3.75rem;
+  /* The main area's inline padding, so the breadcrumb lines up with the page. */
+  padding: 0 var(--layout-padding-large);
   border-block-end: var(--layout-border-width-small) solid var(--surface-color-border-default);
 }
 
-/* A short divider, as in dashboard-01; bcgov's vertical Separator stretches to its container's height. */
-.separator {
-  display: flex;
-  height: 1rem;
+.breadcrumb {
+  flex: 1;
+  min-width: 0;
 }
 
-/* A top-bar-sized h1. bcgov's h1 rule (h1.bcds-react-aria-Heading) loads as an adopted stylesheet, which comes later
-   in the cascade, so this needs the higher specificity. */
-header.topBar > h1 {
+.crumbs {
+  display: flex;
+  align-items: center;
+  gap: var(--layout-margin-small);
   margin: 0;
-  font: var(--typography-bold-body);
+  padding: 0;
+  list-style: none;
+  color: var(--typography-color-secondary);
+  font: var(--typography-regular-small-body);
+}
+
+/* On a narrow bar every crumb gives way with an ellipsis. */
+.crumb {
+  display: flex;
+  align-items: center;
+  gap: var(--layout-margin-small);
+  min-width: 0;
+}
+
+.current {
+  min-width: 0;
   color: var(--typography-color-primary);
+  font: var(--typography-bold-small-body);
+}
+
+.crumb .crumbLabel,
+.current {
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
+.crumb .crumbLabel {
+  min-height: 0;
+  padding: 0;
+  color: inherit;
+  font: inherit;
 }

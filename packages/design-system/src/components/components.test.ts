@@ -15,6 +15,7 @@ const custom: Record<string, string[]> = {
   details: ['Details'],
   'nav-link': ['NavLink'],
   section: ['Section'],
+  stat: ['Stat'],
   tabs: ['Tab', 'TabList', 'TabPanel', 'Tabs'],
 };
 const wrapped: Record<string, Record<string, unknown>> = Object.fromEntries(

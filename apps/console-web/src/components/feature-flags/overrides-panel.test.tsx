@@ -43,7 +43,9 @@ describe('overrides (R18, R21)', () => {
     expect(counts()).toHaveTextContent('1 forced on, 0 forced off');
     expect(api.find('hello_world')?.overrideCounts).toEqual({ on: 1, off: 0 });
 
-    await userEvent.click(screen.getByRole('link', { name: 'All feature flags' }));
+    await userEvent.click(
+      within(screen.getByRole('navigation', { name: 'Breadcrumb' })).getByRole('link', { name: 'Feature flags' }),
+    );
     const row = (await screen.findByRole('rowheader', { name: 'hello_world' })).closest('[role="row"]');
     expect(row).toHaveTextContent('1 on, 0 off');
   }, 15000);

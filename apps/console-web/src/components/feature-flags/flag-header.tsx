@@ -1,7 +1,7 @@
 import { Button } from '@repo/design-system/components/button';
-import { Heading } from '@repo/design-system/components/heading';
 
 import type { FlagDetail } from '../../api/feature-flags';
+import { DetailHeading } from '../page-header';
 import { AUDIENCE_LABELS, onOff } from './labels';
 
 import styles from './feature-flags.module.css';
@@ -20,9 +20,7 @@ export function FlagHeader({ flag, isDeleting, onEdit, onDelete }: Readonly<Flag
     <div className={styles.flagHeader}>
       <div className={styles.flagTitle}>
         <div className={styles.titleRow}>
-          <Heading level={2} className={styles.flagKey}>
-            {flag.key}
-          </Heading>
+          <DetailHeading className={styles.flagKey}>{flag.key}</DetailHeading>
           <span className={`${styles.badge} ${flag.enabled ? styles.badgeOn : ''}`}>{onOff(flag.enabled)}</span>
         </div>
         {flag.description && <p>{flag.description}</p>}

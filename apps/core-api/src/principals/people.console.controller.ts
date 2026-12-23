@@ -21,11 +21,11 @@ import {
   ApiTags,
   ApiUnauthorizedResponse,
 } from '@nestjs/swagger';
-import { z } from 'zod';
 
-import { ConsoleGuard } from '../auth/audience.guards.js';
+import { PlatformGuard } from '../auth/audience.guards.js';
 import { RoleAssignmentsService } from '../authz/role-assignments.service.js';
 import { AUTHZ_UNAVAILABLE_MESSAGE } from '../authz/roles.js';
+import { idParam } from '../common/id-schema.js';
 import { InjectDatabase, type Database } from '../database/database.module.js';
 import { listPeople } from './people-list.query.js';
 import { PeopleSearchService } from './people-search.service.js';
@@ -46,14 +46,14 @@ import {
 /**
  * People for administrators: the console's or the portal's users a page at a time (the console's Users page), search,
  * to choose whom a flag override targets (the query travels in a POST body so names and emails stay out of request
- * logs, KTD9), and one person's details and roles (R18), where console admin is granted and revoked.
+ * logs), and one person's details and roles, where console admin is granted and revoked.
  */
 @ApiTags('console')
 @ApiBearerAuth()
 @ApiUnauthorizedResponse({ description: 'Missing or invalid token' })
 @ApiForbiddenResponse({ description: 'Not an administrator' })
 @Controller({ path: 'console/people', version: '1' })
-@UseGuards(ConsoleGuard)
+@UseGuards(PlatformGuard)
 export class PeopleConsoleController {
   private readonly people: PeopleSearchService;
   private readonly roles: RoleAssignmentsService;
@@ -105,7 +105,7 @@ export class PeopleConsoleController {
   })
   @ApiBadRequestResponse({ description: 'A malformed principal id' })
   @ApiNotFoundResponse({ description: 'No such principal' })
-  async detail(@Param('principalId', { schema: z.uuid() }) principalId: string): Promise<PersonDetail> {
+  async detail(@Param('principalId', idParam) principalId: string): Promise<PersonDetail> {
     const [person, roles] = await Promise.all([readPerson(this.db, principalId), this.roles.rolesOf(principalId)]);
     if (person === undefined) throw new NotFoundException('No such principal');
     return { ...person, roles: roles.status === 'ok' ? { status: 'ok', held: roles.roles } : roles };

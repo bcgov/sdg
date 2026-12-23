@@ -126,7 +126,7 @@ function overridesRule({ on, off }: FlagDetail['overrideCounts']): string {
 function HowItIsDecided({ flag }: Readonly<{ flag: FlagDetail }>) {
   return (
     <section className={`${styles.panel} ${styles.decision}`} aria-labelledby="how-heading">
-      <Heading level={3} id="how-heading" className={styles.panelTitle}>
+      <Heading level={3} id="how-heading">
         How a person gets {flag.key}
       </Heading>
       <ol>
@@ -186,7 +186,7 @@ function RecentChanges({ flagKey }: Readonly<{ flagKey: string }>) {
   return (
     <section className={`${styles.panel} ${styles.recent}`} aria-labelledby="recent-heading">
       <div className={styles.panelHeader}>
-        <Heading level={3} id="recent-heading" className={styles.panelTitle}>
+        <Heading level={3} id="recent-heading">
           Recent changes
         </Heading>
         <TabLink flagKey={flagKey} tab="history">

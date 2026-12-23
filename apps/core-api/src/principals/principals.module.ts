@@ -9,6 +9,6 @@ import { PrincipalsService } from './principals.service.js';
 @Module({
   controllers: [PrincipalsController, MeController, PeopleConsoleController],
   providers: [PrincipalsService, PeopleSearchService],
-  exports: [PrincipalsService],
+  exports: [PrincipalsService, PeopleSearchService],
 })
 export class PrincipalsModule {}

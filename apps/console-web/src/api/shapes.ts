@@ -24,6 +24,12 @@ export function isCursorPage(value: unknown, isItem: (item: unknown) => boolean)
   return value['items'].every(isItem) && isCursor(value['older']) && isCursor(value['newer']);
 }
 
+/** A search page (`{ results, more }`) whose results all pass `isItem`. */
+export function isSearchPage(value: unknown, isItem: (item: unknown) => boolean): boolean {
+  if (!isObject(value) || !Array.isArray(value['results'])) return false;
+  return value['results'].every(isItem) && typeof value['more'] === 'boolean';
+}
+
 /** The body, if it has the expected shape; otherwise the answer is treated as unexpected. */
 export function expectShape<T>(body: unknown, guard: (value: unknown) => value is T): T {
   if (!guard(body)) throw new ApiError('unexpected', undefined, ['console-api returned an unexpected body']);

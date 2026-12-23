@@ -60,7 +60,7 @@ test.describe('console-web Feature Flags pages', () => {
   }) => {
     const requests = await mockFeatureFlagsAdmin(page, [helloWorld()]);
     await page.goto('/settings/feature-flags');
-    await expect(page.getByRole('banner').getByRole('heading', { level: 1 })).toHaveText('Feature flags');
+    await expect(page.getByRole('main').getByRole('heading', { level: 1 })).toHaveText('Feature flags');
     const table = page.getByRole('grid', { name: 'Feature flags' });
     await expect(table.getByRole('row').filter({ has: page.getByRole('rowheader') })).toHaveText([
       'hello_worldPortalOn50%3 on, 0 off',
@@ -91,7 +91,7 @@ test.describe('console-web Feature Flags pages', () => {
     // The whole row is the link: a press on its middle, away from the key, opens the flag.
     await page.getByRole('row').filter({ hasText: 'hello_world' }).click();
     await expect(page).toHaveURL(/\/settings\/feature-flags\/hello_world$/);
-    await expect(page.getByRole('heading', { level: 2, name: 'hello_world' })).toBeVisible();
+    await expect(page.getByRole('heading', { level: 1, name: 'hello_world' })).toBeVisible();
 
     await page.getByRole('button', { name: 'Edit settings' }).click();
     const edit = page.getByRole('dialog', { name: 'Edit hello_world' });
@@ -215,7 +215,7 @@ test.describe('console-web feature flag tables', () => {
     await table.getByRole('row').filter({ hasText: 'flag_07' }).focus();
     await page.keyboard.press('Enter');
     await expect(page).toHaveURL(/\/settings\/feature-flags\/flag_07\?audience=console&sort=overridesOn&order=desc$/);
-    await expect(page.getByRole('heading', { level: 2, name: 'flag_07' })).toBeVisible();
+    await expect(page.getByRole('heading', { level: 1, name: 'flag_07' })).toBeVisible();
   });
 
   test('pages a flag history older and newer, from a reloaded URL, back to the newest (AE5)', async ({ page }) => {
@@ -261,7 +261,8 @@ test.describe('console-web feature flag tables', () => {
       enabled: index % 2 === 0,
     }));
     await mockFeatureFlagsAdmin(page, [helloWorld({ overrides, overrideCounts: { on: 13, off: 12 } })]);
-    await page.setViewportSize({ width: 1280, height: 700 });
+    // Short enough that the page still scrolls once the filter leaves 12 rows.
+    await page.setViewportSize({ width: 1280, height: 400 });
     await page.goto('/settings/feature-flags/hello_world?tab=overrides');
     const region = page.getByRole('region', { name: 'Overrides' });
     const pager = region.getByRole('navigation', { name: 'Pagination' });

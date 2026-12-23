@@ -12,7 +12,7 @@ import {
   ApiUnauthorizedResponse,
 } from '@nestjs/swagger';
 
-import { ConsoleGuard } from '../auth/audience.guards.js';
+import { PlatformGuard } from '../auth/audience.guards.js';
 import type { Caller } from '../auth/caller.js';
 import { CurrentCaller } from '../auth/current-caller.decorator.js';
 import { PrincipalsService } from '../principals/principals.service.js';
@@ -39,7 +39,7 @@ import {
 import { FeatureFlagsService } from './feature-flags.service.js';
 
 /**
- * Flag management and history for administrators: console users holding console admin in OpenFGA (R20). Every
+ * Flag management and history for administrators: console users holding console admin in OpenFGA. Every
  * change records the administrator's principal and display name, so they must have signed in through console-api.
  */
 @ApiTags('console')
@@ -47,7 +47,7 @@ import { FeatureFlagsService } from './feature-flags.service.js';
 @ApiUnauthorizedResponse({ description: 'Missing or invalid token' })
 @ApiForbiddenResponse({ description: 'Not an administrator, or one who has never signed in' })
 @Controller({ path: 'console', version: '1' })
-@UseGuards(ConsoleGuard)
+@UseGuards(PlatformGuard)
 export class FeatureFlagsConsoleController {
   private readonly flags: FeatureFlagsService;
   private readonly principals: PrincipalsService;

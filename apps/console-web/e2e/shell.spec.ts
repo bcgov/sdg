@@ -6,36 +6,36 @@ import { mockRegistry, mockSession } from './support/mock-console-api';
 // The signed-in app shell with console-api answered in the browser: the sidebar, the command palette and the mobile
 // navigation panel.
 test.describe('console-web app shell', () => {
-  test('keeps the sidebar collapsed to its icon rail after a reload (R12)', async ({ page }) => {
+  test('is full width, an icon rail or a menu button by the screen width (R12)', async ({ page }) => {
+    await page.setViewportSize({ width: 1024, height: 800 });
     await mockSession(page, () => true);
     await page.goto('/');
     const sidebar = page.locator('#app-sidebar');
+    const menuButton = page.getByRole('button', { name: 'Open navigation' });
     await expect(sidebar).toHaveAttribute('data-state', 'expanded');
+    await expect(menuButton).toHaveCount(0);
 
-    await page.getByRole('button', { name: 'Collapse sidebar' }).click();
+    await page.setViewportSize({ width: 1023, height: 800 });
     await expect(sidebar).toHaveAttribute('data-state', 'collapsed');
-    await expect(page.getByRole('button', { name: 'Expand sidebar' })).toHaveAttribute('aria-expanded', 'false');
-
-    await page.reload();
-    await expect(page.getByRole('button', { name: 'Expand sidebar' })).toBeVisible();
-    await expect(sidebar).toHaveAttribute('data-state', 'collapsed');
+    await expect(menuButton).toHaveCount(0);
     // The rail still offers every destination, by its accessible name.
-    await expect(page.getByRole('navigation', { name: 'Main' }).getByRole('link')).toHaveCount(2);
+    await expect(page.getByRole('navigation', { name: 'Main' }).getByRole('link')).toHaveCount(4);
 
-    await page.getByRole('button', { name: 'Expand sidebar' }).click();
-    await expect(sidebar).toHaveAttribute('data-state', 'expanded');
+    await page.setViewportSize({ width: 767, height: 800 });
+    await expect(sidebar).toHaveCount(0);
+    await expect(menuButton).toBeVisible();
   });
 
   test('goes to a destination from the command palette with ⌘K / Ctrl K (R8, R14)', async ({ page }) => {
     await mockRegistry(page);
     await page.goto('/');
-    await expect(page.getByRole('banner').getByRole('heading', { level: 1 })).toHaveText('Dashboard');
+    await expect(page.getByRole('main').getByRole('heading', { level: 1 })).toHaveText('Dashboard');
 
     await page.keyboard.press('ControlOrMeta+k');
     const palette = page.getByRole('dialog', { name: 'Search' });
     await expect(palette).toBeVisible();
     await expect(palette.getByRole('searchbox', { name: 'Search' })).toBeFocused();
-    await expect(palette.getByRole('menuitem')).toHaveCount(7);
+    await expect(palette.getByRole('menuitem')).toHaveCount(8);
 
     await page.keyboard.type('serv');
     await expect(palette.getByRole('menuitem')).toHaveText(['Service Accounts']);
@@ -44,7 +44,7 @@ test.describe('console-web app shell', () => {
 
     await expect(palette).toHaveCount(0);
     await expect(page).toHaveURL(/\/settings\/service-accounts$/);
-    await expect(page.getByRole('banner').getByRole('heading', { level: 1 })).toHaveText('Service accounts');
+    await expect(page.getByRole('main').getByRole('heading', { level: 1 })).toHaveText('Service accounts');
   });
 
   test('navigates from the mobile panel at 390px, which then closes (R13)', async ({ page }) => {
@@ -56,11 +56,11 @@ test.describe('console-web app shell', () => {
     await page.getByRole('button', { name: 'Open navigation' }).click();
     const panel = page.getByRole('dialog', { name: 'Navigation' });
     await expect(panel).toBeVisible();
-    await panel.getByRole('navigation', { name: 'Secondary' }).getByRole('link', { name: 'Settings' }).click();
+    await panel.getByRole('navigation', { name: 'Main' }).getByRole('link', { name: 'Settings' }).click();
 
     await expect(page).toHaveURL(/\/settings$/);
     await expect(panel).toHaveCount(0);
-    await expect(page.getByRole('banner').getByRole('heading', { level: 1 })).toHaveText('Settings');
+    await expect(page.getByRole('main').getByRole('heading', { level: 1 })).toHaveText('Settings');
   });
 
   test('opens the palette only once the closing mobile panel has gone (KTD7)', async ({ page }) => {

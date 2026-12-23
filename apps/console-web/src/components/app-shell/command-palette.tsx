@@ -16,8 +16,9 @@ import {
   useFilter,
 } from 'react-aria-components';
 
-import { ALL_NAV } from './nav-items';
+import { hrefOf, type NavItem, SECONDARY_NAV } from './nav-items';
 import { SHELL_OVERLAY_PROPS } from './shell-overlay';
+import { useShellState } from './use-shell-state';
 
 import styles from './command-palette.module.css';
 
@@ -28,6 +29,12 @@ interface CommandPaletteProps {
   readonly onOpenChange: (isOpen: boolean) => void;
 }
 
+/** The palette's destinations come from the shell's mode: Platform pages never show for staff. */
+function usePaletteItems(): readonly NavItem[] {
+  const shell = useShellState();
+  return shell.status === 'ready' ? shell.nav.palette : SECONDARY_NAV;
+}
+
 /**
  * The command palette (R8, R14): a modal search that filters the destinations as the administrator types and goes
  * to the chosen one with `router.navigate` (KTD8). Escape or a press outside it closes it, and the modal returns focus
@@ -36,14 +43,15 @@ interface CommandPaletteProps {
 export function CommandPalette({ isOpen, onOpenChange }: CommandPaletteProps) {
   const router = useRouter();
   const { contains } = useFilter({ sensitivity: 'base' });
+  const items = usePaletteItems();
   const go = useCallback(
     (key: Key) => {
-      const destination = ALL_NAV.find((item) => item.to === key);
+      const destination = items.find((item) => hrefOf(item) === key);
       if (!destination) return;
       onOpenChange(false);
-      void router.navigate({ to: destination.to });
+      void router.navigate({ to: destination.to, params: 'params' in destination ? destination.params : {} });
     },
-    [onOpenChange, router],
+    [items, onOpenChange, router],
   );
   return (
     <ModalOverlay className={styles.overlay} isOpen={isOpen} onOpenChange={onOpenChange} isDismissable>
@@ -54,9 +62,9 @@ export function CommandPalette({ isOpen, onOpenChange }: CommandPaletteProps) {
             <SearchField className={styles.field} aria-label="Search" autoFocus>
               <Input className={styles.input} placeholder="Search…" />
             </SearchField>
-            <Menu className={styles.list} items={ALL_NAV} onAction={go} renderEmptyState={renderNoResults}>
+            <Menu className={styles.list} items={items} onAction={go} renderEmptyState={renderNoResults}>
               {(item) => (
-                <MenuItem className={styles.item} id={item.to} textValue={item.label}>
+                <MenuItem className={styles.item} id={hrefOf(item)} textValue={item.label}>
                   <FontAwesomeIcon icon={item.icon} className={styles.icon} />
                   {item.label}
                 </MenuItem>

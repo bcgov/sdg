@@ -4,6 +4,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 
 import * as api from '../../auth/api';
 import { ADMIN, fakeConsoleApi } from '../../test-support/fake-console-api';
+import { stubViewport } from '../../test-support/match-media';
 import { renderShell, tabTo } from '../../test-support/shell';
 
 afterEach(() => {
@@ -114,8 +115,8 @@ describe('the account menu (R11)', () => {
 describe('the account button on the icon rail (R12)', () => {
   it('shows only the avatar, keeps its name, and shows the user name as a tooltip on focus', async () => {
     const user = userEvent.setup();
-    const { toggle } = await renderShell('/');
-    await user.click(toggle);
+    stubViewport('medium');
+    await renderShell('/');
     const trigger = screen.getByRole('button', { name: TRIGGER_NAME });
     expect(trigger).not.toHaveTextContent(ADMIN.name);
     expect(trigger).not.toHaveTextContent(ADMIN.email);

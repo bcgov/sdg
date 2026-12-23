@@ -1,9 +1,10 @@
-import { act, render, screen, waitFor, within } from '@testing-library/react';
+import { render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import type { ReactNode } from 'react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
 import { fakeConsoleApi } from '../../test-support/fake-console-api';
+import { GRANTS, mine, workspaceRead } from '../../test-support/fake-workspaces';
 import { renderAt } from '../../test-support/render';
 import { renderMobileShell, renderShell } from '../../test-support/shell';
 
@@ -26,7 +27,7 @@ async function openFromSearch(user: User, sidebar: HTMLElement) {
 }
 
 describe('the command palette (R8, R14)', () => {
-  it('opens from Search as a dialog named Search, with the input focused and the seven destinations, Settings pages last', async () => {
+  it('opens from Search as a dialog named Search, with the input focused and the eight destinations, Settings pages last', async () => {
     const user = userEvent.setup();
     const { sidebar } = await renderShell('/');
     const dialog = await openFromSearch(user, sidebar);
@@ -34,12 +35,27 @@ describe('the command palette (R8, R14)', () => {
     expect(itemNames(dialog)).toEqual([
       'Dashboard',
       'Users',
+      'Workspaces',
       'Settings',
       'Get help',
       'Service Accounts',
       'Feature Flags',
       'Role History',
     ]);
+  });
+
+  it("inside a workspace lists only its pages and Get help for staff, and goes to the workspace's page (R11, KTD20)", async () => {
+    const user = userEvent.setup();
+    const api = fakeConsoleApi({
+      myWorkspaces: { isPlatformAdmin: false, workspaces: [mine(GRANTS, 'viewer')] },
+      workspaces: [workspaceRead(GRANTS)],
+    });
+    const { router, sidebar } = await renderShell(`/w/${GRANTS.id}/overview`, api);
+    await within(sidebar).findByRole('navigation', { name: 'Main' });
+    const dialog = await openFromSearch(user, sidebar);
+    expect(itemNames(dialog)).toEqual(['Overview', 'Members', 'Get help']);
+    await user.keyboard('memb{ArrowDown}{Enter}');
+    await waitFor(() => expect(router.state.location.pathname).toBe(`/w/${GRANTS.id}/members`));
   });
 
   it('filters as the administrator types, and says when nothing matches', async () => {
@@ -76,6 +92,7 @@ describe('the command palette (R8, R14)', () => {
 
   it.each([
     ['users', 'Users', 'Users', '/users'],
+    ['workspaces', 'Workspaces', 'Workspaces', '/workspaces'],
     ['history', 'Role History', 'Role history', '/settings/role-history'],
   ])('finds %s, lists %s and goes to its page (R7, R17)', async (typed, item, title, path) => {
     const user = userEvent.setup();
@@ -143,10 +160,10 @@ describe('the palette shortcut (R8, KTD7)', () => {
 });
 
 describe('the palette and the mobile panel never stack (KTD7)', () => {
-  it('closes the open panel before Ctrl+K opens the palette, and Escape then returns focus to the toggle', async () => {
+  it('closes the open panel before Ctrl+K opens the palette, and Escape then returns focus to the menu button', async () => {
     const user = userEvent.setup();
-    const { toggle } = await renderMobileShell('/');
-    await user.click(toggle);
+    const { menuButton } = await renderMobileShell('/');
+    await user.click(menuButton);
     await screen.findByRole('dialog', { name: 'Navigation' });
     await user.keyboard('{Control>}k{/Control}');
     const palette = await screen.findByRole('dialog', { name: 'Search' });
@@ -156,32 +173,7 @@ describe('the palette and the mobile panel never stack (KTD7)', () => {
 
     await user.keyboard('{Escape}');
     await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument());
-    await waitFor(() => expect(toggle).toHaveFocus());
-  });
-
-  it('does not open the panel over the open palette with Ctrl+B', async () => {
-    const user = userEvent.setup();
-    await renderMobileShell('/');
-    await user.keyboard('{Control>}k{/Control}');
-    await screen.findByRole('dialog', { name: 'Search' });
-    await user.keyboard('{Control>}b{/Control}');
-    expect(screen.queryByRole('dialog', { name: 'Navigation' })).not.toBeInTheDocument();
-    expect(screen.getByRole('dialog', { name: 'Search' })).toBeInTheDocument();
-  });
-
-  it('ignores Ctrl+B while the palette is queued behind a closing mobile panel (line 77)', async () => {
-    const user = userEvent.setup();
-    const { toggle } = await renderMobileShell('/');
-    await user.click(toggle);
-    await screen.findByRole('dialog', { name: 'Navigation' });
-
-    act(() => {
-      document.dispatchEvent(new KeyboardEvent('keydown', { key: 'k', ctrlKey: true, bubbles: true }));
-      document.dispatchEvent(new KeyboardEvent('keydown', { key: 'b', ctrlKey: true, bubbles: true }));
-    });
-
-    expect(await screen.findByRole('dialog', { name: 'Search' })).toBeInTheDocument();
-    expect(screen.queryByRole('dialog', { name: 'Navigation' })).not.toBeInTheDocument();
+    await waitFor(() => expect(menuButton).toHaveFocus());
   });
 
   it('ignores unknown menu action keys without closing or navigating (line 42)', async () => {
@@ -205,6 +197,7 @@ describe('the palette and the mobile panel never stack (KTD7)', () => {
       MenuItem: ({ children }: { children: ReactNode }) => <div>{children}</div>,
       useFilter: () => ({ contains: () => true }),
     }));
+    vi.doMock('./use-shell-state', () => ({ useShellState: () => ({ status: 'pending' }) }));
     const { CommandPalette } = await import('./command-palette');
     const onOpenChange = vi.fn<(isOpen: boolean) => void>();
     render(<CommandPalette isOpen={true} onOpenChange={onOpenChange} />);
@@ -213,6 +206,7 @@ describe('the palette and the mobile panel never stack (KTD7)', () => {
     expect(navigate).not.toHaveBeenCalled();
     vi.doUnmock('@tanstack/react-router');
     vi.doUnmock('react-aria-components');
+    vi.doUnmock('./use-shell-state');
     vi.resetModules();
   });
 });

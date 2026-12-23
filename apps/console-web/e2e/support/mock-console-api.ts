@@ -6,17 +6,52 @@ export const admin = { id: '0b6f8d0e-5c43-4a8e-9a43-2f1a3d9e7c11', name: 'Ada Lo
 
 const unauthorized = { status: 401, json: { statusCode: 401, message: 'Unauthorized' } };
 
+export interface MockMyWorkspaces {
+  isPlatformAdmin: boolean;
+  workspaces: { id: string; name: string; role: string; viaPlatform: boolean; memberRole: string }[];
+}
+
+const PLATFORM_ADMIN: MockMyWorkspaces = { isPlatformAdmin: true, workspaces: [] };
+
+const EMPTY_DASHBOARD = {
+  workspaces: { active: 0, archived: 0 },
+  consoleUsers: 1,
+  portalUsers: 4,
+  recentRoleChanges: [],
+};
+
+async function emptyWorkspaceList(route: Route): Promise<void> {
+  if (route.request().method() !== 'GET') return route.fallback();
+  const limit = Number(new URL(route.request().url()).searchParams.get('limit') ?? 20);
+  return route.fulfill({ json: { items: [], total: 0, limit, offset: 0 } });
+}
+
 /**
  * Fakes console-api's /api/auth/me in the browser, so the mocked specs need no API or Keycloak, and the signed-in
- * shell's flag list (no flags on) so it never reaches for a console-api that isn't there. A spec routing
- * `/api/v1/shared/flags` itself afterwards takes precedence.
+ * shell's flag list (no flags on) and workspaces, so it never reaches for a console-api that isn't there. A platform
+ * admin lands on Platform › Dashboard, so the dashboard and the workspace list answer empty too. A spec routing any
+ * of these itself afterwards takes precedence.
  */
-export async function mockSession(page: Page, signedIn: () => boolean): Promise<void> {
+export async function mockSession(
+  page: Page,
+  signedIn: () => boolean,
+  myWorkspaces: MockMyWorkspaces = PLATFORM_ADMIN,
+): Promise<void> {
   await page.route('**/api/auth/me', (route) =>
     signedIn() ? route.fulfill({ json: admin }) : route.fulfill(unauthorized),
   );
   await page.route('**/api/v1/shared/flags', (route) =>
     signedIn() ? route.fulfill({ json: {} }) : route.fulfill(unauthorized),
+  );
+  await page.route('**/api/v1/console/me/workspaces', (route) =>
+    signedIn() ? route.fulfill({ json: myWorkspaces }) : route.fulfill(unauthorized),
+  );
+  await page.route('**/api/v1/console/dashboard', (route) =>
+    signedIn() ? route.fulfill({ json: EMPTY_DASHBOARD }) : route.fulfill(unauthorized),
+  );
+  await page.route(
+    (url) => url.pathname === '/api/v1/console/workspaces',
+    (route) => (signedIn() ? emptyWorkspaceList(route) : route.fulfill(unauthorized)),
   );
 }
 
@@ -27,7 +62,7 @@ export async function mockRegistry(page: Page): Promise<void> {
   await page.route('**/api/v1/console/service-clients/history**', (route) =>
     route.fulfill({
       json: {
-        events: [
+        items: [
           {
             id: 1,
             clientId: 'billing-1',
@@ -36,7 +71,8 @@ export async function mockRegistry(page: Page): Promise<void> {
             createdAt: at,
           },
         ],
-        nextBefore: null,
+        older: null,
+        newer: null,
       },
     }),
   );

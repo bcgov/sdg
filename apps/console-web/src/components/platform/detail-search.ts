@@ -1,0 +1,34 @@
+import { tableParamKeys, type TableConfig } from '@repo/design-system/components/data-table';
+
+import { stringParams, type StringSearch } from '../feature-flags/table-search';
+import { MEMBERS_CONFIG } from '../workspace/use-members';
+
+export const DETAIL_TABS = ['overview', 'members', 'activity'] as const;
+export type DetailTab = (typeof DETAIL_TABS)[number];
+const TAB_KEY = 'tab';
+
+/** The members table is the workspace Members page's (`MEMBERS_CONFIG`), read only; its params carry `m.`. */
+export const MEMBERS_PREFIX = 'm';
+
+/** Activity pages through core-api's opaque cursors. Params carry `a.`. */
+export const ACTIVITY_CONFIG: TableConfig = { mode: 'cursor', isCursor: (raw) => /^[\w-]{1,200}$/.test(raw) };
+export const ACTIVITY_PREFIX = 'a';
+
+const DETAIL_KEYS = [
+  TAB_KEY,
+  ...tableParamKeys(MEMBERS_CONFIG, MEMBERS_PREFIX),
+  ...tableParamKeys(ACTIVITY_CONFIG, ACTIVITY_PREFIX),
+];
+
+/** A detail page's own params: its tab, its members' `m.` and its Activity's `a.`. */
+export const detailParams = (search: Readonly<Record<string, unknown>>) => stringParams(search, DETAIL_KEYS);
+
+export function detailTab(search: StringSearch): DetailTab {
+  return DETAIL_TABS.find((tab) => tab !== 'overview' && tab === search[TAB_KEY]) ?? 'overview';
+}
+
+/** `search` showing `tab`: the overview leaves the param out. */
+export function withTab(search: StringSearch, tab: DetailTab): Record<string, string> {
+  const { [TAB_KEY]: _replaced, ...rest } = stringParams(search);
+  return tab === 'overview' ? rest : { ...rest, [TAB_KEY]: tab };
+}

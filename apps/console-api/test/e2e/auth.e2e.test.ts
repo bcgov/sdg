@@ -80,6 +80,18 @@ describe('console-api sign-in (F2, R7, R14)', () => {
       expect((await agent.get('/api/auth/me')).status).toBe(401);
     });
 
+    it.each(['self-service-not-enabled', 'console-closed', 'console-admin-required'])(
+      "Should carry core-api's reason %s to /not-authorized (KTD15)",
+      async (reason) => {
+        t.coreApi.respond = json(403, { statusCode: 403, error: 'Forbidden', message: 'Refused', reason });
+        const endSession = vi.spyOn(t.oidc, 'endSession').mockResolvedValue();
+        const { res } = await callback();
+        expect(res.headers['location']).toBe(`${NOT_AUTHORIZED}?reason=${reason}`);
+        expect(endSession).toHaveBeenCalledOnce();
+        expect(await liveSessions()).toBe(0);
+      },
+    );
+
     it('Should still send the browser to /not-authorized when Keycloak cannot end the session, logging why', async () => {
       t.coreApi.respond = refused;
       vi.spyOn(t.oidc, 'endSession').mockRejectedValue(

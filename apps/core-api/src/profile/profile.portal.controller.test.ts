@@ -3,6 +3,7 @@ import { identities, principals } from '@repo/database';
 import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { createTestApp, type TestApp } from '../testing/app.js';
+import { deletePrincipals } from '../testing/database.js';
 
 const PROFILE = '/api/v1/portal/profile';
 
@@ -32,7 +33,7 @@ describe('GET /api/v1/portal/profile (R17, KTD1, KTD3, KTD8)', () => {
 
   beforeEach(async () => {
     t.idp.reset();
-    await t.database.db.delete(principals);
+    await deletePrincipals(t.database.db);
   });
 
   it('Should answer the resident’s live profile, normalized, from userinfo', async () => {

@@ -32,6 +32,36 @@ describe('not-authorized page (R9)', () => {
     );
   });
 
+  it('asks a staff member the console is not enabled for to contact a console admin (R10, AE2)', async () => {
+    renderAt('/not-authorized?reason=self-service-not-enabled');
+    const main = await screen.findByRole('main');
+    expect(await within(main).findByRole('heading', { level: 1, name: TITLE })).toBeInTheDocument();
+    expect(main).toHaveTextContent('Your account doesn’t have access to SDG Console yet.');
+    expect(main).toHaveTextContent('Contact a console admin to ask for access, then sign in again.');
+    expect(main).not.toHaveTextContent('Ask an admin to grant you access');
+    expect(main.textContent).not.toMatch(/self.?service|flag/i);
+  });
+
+  it('says the console is not open to staff right now when it is closed (R10, AE1)', async () => {
+    renderAt('/not-authorized?reason=console-closed');
+    const main = await screen.findByRole('main');
+    expect(
+      await within(main).findByRole('heading', { level: 1, name: 'SDG Console isn’t open right now' }),
+    ).toBeInTheDocument();
+    expect(main).toHaveTextContent('SDG Console isn’t open to staff right now.');
+    expect(main).toHaveTextContent('Try again later.');
+    expect(main.textContent).not.toMatch(/self.?service|flag/i);
+    expect(within(main).getByRole('button', { name: 'Sign out' })).toBeInTheDocument();
+  });
+
+  it.each(['console-admin-required', 'something-new'])('shows the no-access message for reason %s', async (reason) => {
+    renderAt(`/not-authorized?reason=${reason}`);
+    const main = await screen.findByRole('main');
+    expect(await within(main).findByRole('heading', { level: 1, name: TITLE })).toBeInTheDocument();
+    expect(main).toHaveTextContent('Your account doesn’t currently have access to SDG Console.');
+    expect(main).toHaveTextContent('Ask an admin to grant you access, then sign in again.');
+  });
+
   it("signs out through console-api's logout, which returns Keycloak's logout URL when a session exists", async () => {
     const navigate = vi.fn<(url: string) => void>();
     const realLogout = api.logout;

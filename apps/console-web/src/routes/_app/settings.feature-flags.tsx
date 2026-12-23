@@ -5,7 +5,11 @@ import { FeatureFlagsPage } from '../../components/feature-flags/feature-flags-p
 import { listParams, type StringSearch } from '../../components/feature-flags/table-search';
 
 export const Route = createFileRoute('/_app/settings/feature-flags')({
-  staticData: { title: 'Feature flags' },
+  staticData: {
+    title: 'Feature flags',
+    description: 'Turn features on or off for the portal and the console, and choose who gets them.',
+    parents: [{ label: 'Settings', to: '/settings' }],
+  },
   // The list's search, filters, sort and page as plain strings (KTD8), and `deleted`: the flag just deleted from its
   // own page, which the list confirms. A flag's page (the `$key` child) carries the list's params too (KTD10).
   validateSearch: (search: Record<string, unknown>): StringSearch => {

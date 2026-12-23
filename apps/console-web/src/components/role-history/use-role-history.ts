@@ -1,4 +1,4 @@
-import { keepPreviousData, useQuery } from '@tanstack/react-query';
+import { keepPreviousData, queryOptions, useQuery } from '@tanstack/react-query';
 
 import { fetchPerson, type PersonListQuery } from '../../api/people';
 import { listRoleHistory, type RoleHistoryQuery } from '../../api/role-history';
@@ -21,6 +21,9 @@ export function useRoleHistory(query: RoleHistoryQuery) {
   });
 }
 
+export const personQueryOptions = (principalId: string) =>
+  queryOptions({ queryKey: roleKeys.person(principalId), queryFn: () => fetchPerson(principalId) });
+
 export function usePerson(principalId: string) {
-  return useQuery({ queryKey: roleKeys.person(principalId), queryFn: () => fetchPerson(principalId) });
+  return useQuery(personQueryOptions(principalId));
 }

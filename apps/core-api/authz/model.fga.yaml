@@ -12,6 +12,37 @@ tuples:
   - user: user:other-console-admin
     relation: admin
     object: console:other
+  - user: user:staff
+    relation: staff
+    object: console:sdg
+  # Every workspace is linked to the console when it is created; archiving adds archived for every user.
+  - user: console:sdg
+    relation: platform
+    object: workspace:open
+  - user: console:sdg
+    relation: platform
+    object: workspace:other
+  - user: console:sdg
+    relation: platform
+    object: workspace:archived
+  - user: user:ws-admin
+    relation: admin
+    object: workspace:open
+  - user: user:ws-editor
+    relation: editor
+    object: workspace:open
+  - user: user:ws-viewer
+    relation: viewer
+    object: workspace:open
+  - user: user:archived-admin
+    relation: admin
+    object: workspace:archived
+  - user: user:archived-viewer
+    relation: viewer
+    object: workspace:archived
+  - user: user:*
+    relation: archived
+    object: workspace:archived
 tests:
   - name: Console admin can access the console and nothing else
     check:
@@ -62,3 +93,95 @@ tests:
         assertions:
           admin: false
           can_access: false
+  - name: Console staff can enter the console but not access it
+    check:
+      - user: user:staff
+        object: console:sdg
+        assertions:
+          staff: true
+          admin: false
+          can_enter: true
+          can_access: false
+      - user: user:console-admin
+        object: console:sdg
+        assertions:
+          can_enter: true
+      - user: user:nobody
+        object: console:sdg
+        assertions:
+          can_enter: false
+  - name: A console admin with no tuple on a workspace acts as its admin
+    check:
+      - user: user:console-admin
+        object: workspace:open
+        assertions:
+          admin: true
+          editor: true
+          viewer: true
+          can_view: true
+          can_manage: true
+          can_view_archived: true
+  - name: Workspace roles inherit downwards, and only admin can manage
+    check:
+      - user: user:ws-viewer
+        object: workspace:open
+        assertions:
+          viewer: true
+          editor: false
+          admin: false
+          can_view: true
+          can_manage: false
+          can_view_archived: false
+      - user: user:ws-editor
+        object: workspace:open
+        assertions:
+          viewer: true
+          editor: true
+          admin: false
+          can_view: true
+          can_manage: false
+      - user: user:ws-admin
+        object: workspace:open
+        assertions:
+          viewer: true
+          editor: true
+          admin: true
+          can_view: true
+          can_manage: true
+          can_view_archived: false
+  - name: A role in one workspace grants nothing in another, and staff hold nothing on a workspace
+    check:
+      - user: user:ws-admin
+        object: workspace:other
+        assertions:
+          viewer: false
+          admin: false
+          can_view: false
+          can_manage: false
+      - user: user:staff
+        object: workspace:open
+        assertions:
+          can_view: false
+          can_manage: false
+  - name: Archiving refuses members and leaves the console admin only can_view_archived
+    check:
+      - user: user:archived-viewer
+        object: workspace:archived
+        assertions:
+          viewer: true
+          can_view: false
+          can_manage: false
+      - user: user:archived-admin
+        object: workspace:archived
+        assertions:
+          admin: true
+          can_view: false
+          can_manage: false
+          can_view_archived: false
+      - user: user:console-admin
+        object: workspace:archived
+        assertions:
+          admin: true
+          can_view: false
+          can_manage: false
+          can_view_archived: true

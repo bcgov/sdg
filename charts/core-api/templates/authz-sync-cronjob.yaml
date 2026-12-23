@@ -1,0 +1,87 @@
+{{- if .Values.authzSync.enabled }}
+{{- /*
+Two CronJobs, one pod shape. authz-sync (every 5 minutes): settles stale history and pushes pending role and workspace
+changes (dist/authz-reconcile.js --repair --pending-only), which bounds how long a failed removal keeps old access.
+authz-drift (hourly): the full repair, which also reads every tuple of every role from OpenFGA and fixes drift. Both
+take each change's advisory lock, so they can overlap safely. Their own pods, not core-api's, so their labels
+(core-api.authzSyncLabels) keep core-api's Service, PDB and NetworkPolicy off them, and the openfga and postgres
+charts admit both by core-api-authz-sync. One run of each at a time; a failed run is retried by the next schedule.
+*/}}
+{{- $jobs := list
+  (dict "suffix" "authz-sync" "job" "pending" "values" .Values.authzSync.pending "args" (list "--repair" "--pending-only"))
+  (dict "suffix" "authz-drift" "job" "drift" "values" .Values.authzSync.drift "args" (list "--repair")) }}
+{{- range $spec := $jobs }}
+{{- $job := $spec.values }}
+{{- with $ }}
+---
+apiVersion: batch/v1
+kind: CronJob
+metadata:
+  name: {{ include "common.fullname" . }}-{{ $spec.suffix }}
+  labels:
+    {{- include "core-api.authzSyncLabels" . | nindent 4 }}
+    sdg.gov.bc.ca/authz-sync-job: {{ $spec.job }}
+spec:
+  schedule: {{ $job.schedule | quote }}
+  concurrencyPolicy: Forbid
+  startingDeadlineSeconds: {{ $job.startingDeadlineSeconds }}
+  successfulJobsHistoryLimit: {{ .Values.authzSync.successfulJobsHistoryLimit }}
+  failedJobsHistoryLimit: {{ .Values.authzSync.failedJobsHistoryLimit }}
+  jobTemplate:
+    spec:
+      backoffLimit: 0
+      activeDeadlineSeconds: {{ $job.activeDeadlineSeconds }}
+      template:
+        metadata:
+          labels:
+            {{- include "core-api.authzSyncLabels" . | nindent 12 }}
+            sdg.gov.bc.ca/authz-sync-job: {{ $spec.job }}
+          annotations:
+            {{- include "core-api.vaultAnnotations" (dict "context" . "containers" "authz-sync") | nindent 12 }}
+        spec:
+          # As core-api's pod: only the init-only Vault agent gets a token (the vault-token volume).
+          serviceAccountName: {{ .Values.vault.serviceAccountName | required "vault.serviceAccountName is required" }}
+          automountServiceAccountToken: false
+          restartPolicy: Never
+          securityContext:
+            {{- include "common.podSecurityContext" . | nindent 12 }}
+          containers:
+            - name: authz-sync
+              image: {{ include "common.image" (dict "image" .Values.image "context" $) }}
+              imagePullPolicy: {{ .Values.image.pullPolicy }}
+              # Exits 1 when OpenFGA or Postgres is unreachable or the removal threshold trips: the Job fails.
+              command: [node, --env-file=/vault/secrets/core-api.env, dist/authz-reconcile.js, {{ join ", " $spec.args }}]
+              envFrom:
+                - configMapRef:
+                    name: {{ include "common.fullname" . }}
+              env:
+                {{- include "common.databaseUrlEnv" . | nindent 16 }}
+              securityContext:
+                {{- include "common.containerSecurityContext" . | nindent 16 }}
+              resources:
+                {{- toYaml $job.resources | nindent 16 }}
+              {{- with include "common.postgresCaMount" . }}
+              volumeMounts:
+                {{- . | nindent 16 }}
+              {{- end }}
+          volumes:
+            - name: vault-token
+              projected:
+                sources:
+                  - serviceAccountToken:
+                      path: token
+                      expirationSeconds: 600
+            {{- with include "common.postgresCaVolume" . }}
+            {{- . | nindent 12 }}
+            {{- end }}
+          {{- with .Values.nodeSelector }}
+          nodeSelector:
+            {{- toYaml . | nindent 12 }}
+          {{- end }}
+          {{- with .Values.tolerations }}
+          tolerations:
+            {{- toYaml . | nindent 12 }}
+          {{- end }}
+{{- end }}
+{{- end }}
+{{- end }}

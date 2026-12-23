@@ -50,7 +50,7 @@ export const peopleSearchResultSchema = z.object({
 });
 export type PeopleSearchResult = z.infer<typeof peopleSearchResultSchema>;
 
-/** The roles a person holds now, from OpenFGA, or `unavailable` when it could not answer (KTD13). */
+/** The roles a person holds now, from OpenFGA, or `unavailable` when it could not answer. */
 export const personRolesSchema = z.discriminatedUnion('status', [
   z.object({ status: z.literal('ok'), held: z.array(roleNameSchema) }),
   z.object({ status: z.literal('unavailable') }),
@@ -58,7 +58,7 @@ export const personRolesSchema = z.discriminatedUnion('status', [
 export type PersonRoles = z.infer<typeof personRolesSchema>;
 
 /**
- * GET /api/v1/console/people/:principalId (R18): details, the latest sign-in through each app (null if never), and the
+ * GET /api/v1/console/people/:principalId: details, the latest sign-in through each app (null if never), and the
  * roles held now. Their history is `GET /api/v1/console/role-history?principalId=`.
  */
 export const personDetailSchema = z.object({

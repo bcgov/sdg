@@ -57,7 +57,7 @@ describe('Authentication and audiences (R8, R9)', () => {
     const token = await t.idp.consoleToken(['admin'], { sub: 'idir-no-role' });
     const signIn = await t.http().post('/internal/principals/login').set('Authorization', `Bearer ${token}`);
     expect(signIn.status).toBe(403);
-    expect(signIn.body.reason).toBe('console-admin-required');
+    expect(signIn.body.reason).toBe('console-closed');
     expect(await t.app.get(PrincipalsService).findByIdentity(t.idp.issuer, 'idir-no-role')).toBeDefined();
     expect((await get('/api/v1/console/probe', token)).status).toBe(403);
   });

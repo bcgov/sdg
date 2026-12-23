@@ -3,86 +3,64 @@ import { createContext, type ReactNode, useCallback, useContext, useEffect, useM
 /** Below 768px the sidebar is the slide-over panel: the same breakpoint as the portal header's narrow layout. */
 export const MOBILE_QUERY = '(max-width: 767.98px)';
 
-/** Where the desktop sidebar's expanded/collapsed choice is kept, so it survives a reload (R12). */
-export const SIDEBAR_STORAGE_KEY = 'console.sidebar';
-
-type StoredState = 'expanded' | 'collapsed';
+/** From 1024px the sidebar is full width; between the two it is the icon rail. */
+export const WIDE_QUERY = '(min-width: 1024px)';
 
 interface SidebarState {
-  /** The desktop sidebar is full width (true) or an icon rail (false). */
+  /** The sidebar shows its labels: full width on a wide screen and in the mobile panel, not on the icon rail. */
   readonly expanded: boolean;
   /** The screen is narrower than 768px, so the sidebar is the mobile panel. */
   readonly isMobile: boolean;
-  /** The mobile panel is open; always false on a wide screen. */
+  /** The mobile panel is open; always false on a wider screen. */
   readonly mobileOpen: boolean;
   readonly setMobileOpen: (open: boolean) => void;
-  /** Switches the desktop sidebar between expanded and the rail, or opens and closes the mobile panel when narrow. */
-  readonly toggleSidebar: () => void;
 }
 
 const SidebarContext = createContext<SidebarState | null>(null);
 
-/** Starts expanded unless "collapsed" was stored; a blocked store (private mode, policy) counts as nothing stored. */
-function readExpanded(): boolean {
-  try {
-    return localStorage.getItem(SIDEBAR_STORAGE_KEY) !== 'collapsed';
-  } catch (error) {
-    console.warn('console-web: could not read the sidebar state', error);
-    return true;
-  }
-}
-
-function storeExpanded(expanded: boolean): void {
-  const value: StoredState = expanded ? 'expanded' : 'collapsed';
-  try {
-    localStorage.setItem(SIDEBAR_STORAGE_KEY, value);
-  } catch (error) {
-    console.warn('console-web: could not store the sidebar state', error);
-  }
-}
-
-/**
- * Whether the screen is below the breakpoint. Crossing it either way closes the mobile panel (`onCross`), so an open
- * panel never lingers over the desktop sidebar or reappears on the next narrowing.
- */
-function useIsMobile(onCross: () => void): boolean {
-  const [isMobile, setIsMobile] = useState(() => window.matchMedia(MOBILE_QUERY).matches);
+/** Whether the query matches; `onCross`, which must be stable, runs whenever that changes. */
+function useMediaQuery(query: string, onCross?: () => void): boolean {
+  const [matches, setMatches] = useState(() => window.matchMedia(query).matches);
   useEffect(() => {
-    const list = window.matchMedia(MOBILE_QUERY);
+    const list = window.matchMedia(query);
     const onChange = (event: MediaQueryListEvent) => {
-      setIsMobile(event.matches);
-      onCross();
+      setMatches(event.matches);
+      onCross?.();
     };
     list.addEventListener('change', onChange);
     return () => list.removeEventListener('change', onChange);
-  }, [onCross]);
-  return isMobile;
+  }, [query, onCross]);
+  return matches;
 }
 
-/** The app shell's sidebar state (KTD6): the shell, the top-bar toggle and the sidebar read it from here. */
+/** The app shell's sidebar state (KTD6). The screen's width alone decides between full width, icon rail and panel. */
 export function SidebarProvider({ children }: Readonly<{ children: ReactNode }>) {
-  const [expanded, setExpanded] = useState(readExpanded);
-  useEffect(() => storeExpanded(expanded), [expanded]);
   const [mobileOpen, setMobileOpen] = useState(false);
+  // Widening closes the panel, so it doesn't linger over the sidebar or reappear on the next narrowing.
   const closeMobile = useCallback(() => setMobileOpen(false), []);
-  const isMobile = useIsMobile(closeMobile);
-  // The panel's toggle leaves the stored desktop choice alone.
-  const toggleSidebar = useCallback(
-    () => (isMobile ? setMobileOpen((open) => !open) : setExpanded((current) => !current)),
-    [isMobile],
-  );
-  const value = useMemo(
-    () => ({ expanded, isMobile, mobileOpen, setMobileOpen, toggleSidebar }),
-    [expanded, isMobile, mobileOpen, toggleSidebar],
-  );
+  const isMobile = useMediaQuery(MOBILE_QUERY, closeMobile);
+  const isWide = useMediaQuery(WIDE_QUERY);
+  const expanded = isWide || isMobile;
+  const value = useMemo(() => ({ expanded, isMobile, mobileOpen, setMobileOpen }), [expanded, isMobile, mobileOpen]);
   return <SidebarContext value={value}>{children}</SidebarContext>;
 }
 
-/** Shows the sidebar content expanded whatever the desktop choice is: the mobile panel is never the icon rail. */
-export function ExpandedSidebar({ children }: Readonly<{ children: ReactNode }>) {
-  const state = useSidebar();
-  const value = useMemo(() => ({ ...state, expanded: true }), [state]);
-  return <SidebarContext value={value}>{children}</SidebarContext>;
+/**
+ * Where the sidebar's own popovers (the workspace switcher) portal to: inside the mobile panel's dialog while the panel
+ * holds the sidebar, so the panel's focus containment and hide-outside, from bcgov's react-aria copy, count the popover
+ * as inside it; undefined, the document body.
+ */
+const OverlayContainerContext = createContext<Element | undefined>(undefined);
+
+export function OverlayContainerProvider({
+  container,
+  children,
+}: Readonly<{ container: Element | undefined; children: ReactNode }>) {
+  return <OverlayContainerContext value={container}>{children}</OverlayContainerContext>;
+}
+
+export function useOverlayContainer(): Element | undefined {
+  return useContext(OverlayContainerContext);
 }
 
 export function useSidebar(): SidebarState {

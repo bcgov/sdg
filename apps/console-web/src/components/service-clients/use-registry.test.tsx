@@ -9,7 +9,7 @@ import {
   registryKeys,
   useAddServiceClient,
   useRefreshRegistry,
-  useRegistryHistory,
+  useClientHistory,
   useRemoveServiceClient,
   useServiceClients,
   useSetServiceClientEnabled,
@@ -68,10 +68,14 @@ describe('use-registry hooks', () => {
     const { result: refreshHook } = renderHook(() => useRefreshRegistry(), { wrapper });
     act(() => refreshHook.current());
 
-    // History pagination (nextBefore !== null and nextBefore === null on line 32)
-    const { result: historyHook } = renderHook(() => useRegistryHistory(), { wrapper });
+    const { result: historyHook } = renderHook(() => useClientHistory({ clientId: 'mike', limit: 20 }), { wrapper });
     await waitFor(() => expect(historyHook.current.isSuccess).toBe(true));
-    expect(historyHook.current.hasNextPage).toBe(false);
+    expect(historyHook.current.data?.items.map((event) => event.action)).toEqual([
+      'removed',
+      'enabled',
+      'disabled',
+      'added',
+    ]);
   });
 
   it('validates service-clients API response shapes and history cursor (lines 56, 69, 76)', async () => {
@@ -86,8 +90,12 @@ describe('use-registry hooks', () => {
       };
       const validClient = serviceClient('alpha');
 
-      fetchMock.mockResolvedValueOnce(Response.json({ events: [validEvent], nextBefore: 42 }));
-      await expect(fetchHistory(42)).resolves.toEqual({ events: [validEvent], nextBefore: 42 });
+      fetchMock.mockResolvedValueOnce(Response.json({ items: [validEvent], older: 42, newer: null }));
+      await expect(fetchHistory({ clientId: 'alpha', limit: 20, before: '43' })).resolves.toEqual({
+        items: [validEvent],
+        older: 42,
+        newer: null,
+      });
 
       const invalidResponses: [() => Promise<unknown>, unknown][] = [
         [() => listServiceClients(), null],
@@ -99,11 +107,11 @@ describe('use-registry hooks', () => {
           ],
         ),
         [() => setServiceClientEnabled('alpha', true), 'bad'],
-        [() => fetchHistory(), null],
-        [() => fetchHistory(), { events: 'bad', nextBefore: null }],
-        [() => fetchHistory(), { events: [validEvent], nextBefore: 'bad' }],
-        [() => fetchHistory(), { events: [null], nextBefore: null }],
-        [() => fetchHistory(), { events: [{ actor: null }], nextBefore: null }],
+        [() => fetchHistory({ clientId: 'alpha', limit: 20 }), null],
+        [() => fetchHistory({ clientId: 'alpha', limit: 20 }), { items: 'bad', older: null, newer: null }],
+        [() => fetchHistory({ clientId: 'alpha', limit: 20 }), { items: [validEvent], older: 'bad', newer: null }],
+        [() => fetchHistory({ clientId: 'alpha', limit: 20 }), { items: [null], older: null, newer: null }],
+        [() => fetchHistory({ clientId: 'alpha', limit: 20 }), { items: [{ actor: null }], older: null, newer: null }],
         ...[
           { id: '1' },
           { clientId: 123 },
@@ -112,60 +120,8 @@ describe('use-registry hooks', () => {
           { actor: { principalId: '1', name: 123 } },
           { createdAt: 123 },
         ].map((override): [() => Promise<unknown>, unknown] => [
-          () => fetchHistory(),
-          { events: [{ ...validEvent, ...override }], nextBefore: null },
-        ]),
-      ];
-
-      for (const [, body] of invalidResponses) fetchMock.mockResolvedValueOnce(Response.json(body));
-      await Promise.all(
-        invalidResponses.map(([call]) => expect(call()).rejects.toThrow('console-api request failed (unexpected)')),
-      );
-    } finally {
-      fetchMock.mockRestore();
-    }
-  });
-
-  it('validates service-clients API response shapes and history cursor (lines 56, 69, 76)', async () => {
-    const fetchMock = vi.spyOn(globalThis, 'fetch');
-    try {
-      const validEvent = {
-        id: 1,
-        clientId: 'alpha',
-        action: 'added',
-        actor: { principalId: '1', name: 'Ada' },
-        createdAt: '2026-11-10T00:00:00Z',
-      };
-      const validClient = serviceClient('alpha');
-
-      fetchMock.mockResolvedValueOnce(Response.json({ events: [validEvent], nextBefore: 42 }));
-      await expect(fetchHistory(42)).resolves.toEqual({ events: [validEvent], nextBefore: 42 });
-
-      const invalidResponses: [() => Promise<unknown>, unknown][] = [
-        [() => listServiceClients(), null],
-        [() => listServiceClients(), [null]],
-        ...[{ clientId: 123 }, { displayName: 123 }, { enabled: 'yes' }, { createdAt: 123 }, { updatedAt: 123 }].map(
-          (override): [() => Promise<unknown>, unknown] => [
-            () => addServiceClient({ clientId: 'alpha', displayName: 'Alpha' }),
-            { ...validClient, ...override },
-          ],
-        ),
-        [() => setServiceClientEnabled('alpha', true), 'bad'],
-        [() => fetchHistory(), null],
-        [() => fetchHistory(), { events: 'bad', nextBefore: null }],
-        [() => fetchHistory(), { events: [validEvent], nextBefore: 'bad' }],
-        [() => fetchHistory(), { events: [null], nextBefore: null }],
-        [() => fetchHistory(), { events: [{ actor: null }], nextBefore: null }],
-        ...[
-          { id: '1' },
-          { clientId: 123 },
-          { action: 'unknown' },
-          { actor: { principalId: 123, name: 'Ada' } },
-          { actor: { principalId: '1', name: 123 } },
-          { createdAt: 123 },
-        ].map((override): [() => Promise<unknown>, unknown] => [
-          () => fetchHistory(),
-          { events: [{ ...validEvent, ...override }], nextBefore: null },
+          () => fetchHistory({ clientId: 'alpha', limit: 20 }),
+          { items: [{ ...validEvent, ...override }], older: null, newer: null },
         ]),
       ];
 

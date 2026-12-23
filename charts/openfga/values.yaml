@@ -1,4 +1,4 @@
-# openfga: the authorization service (KTD1). core-api is its only caller (R3): its NetworkPolicy admits core-api alone,
+# openfga: the authorization service. core-api is its only caller: its NetworkPolicy admits core-api alone,
 # and every API call needs the preshared key, from Vault. Its data lives in the openfga database of the release's PGO
 # cluster, under the openfga login (charts/postgres users). Built here rather than from the upstream chart, which needs
 # RBAC the deploy account can't create and has no NetworkPolicy.
@@ -70,7 +70,7 @@ database:
   # The PGO PostgresCluster these pods may connect to. Empty: <release>-postgres.
   clusterName: '{{ .Release.Name }}-postgres'
 
-# The preshared key (KTD6), from the Vault KV v2 secret core-api reads too. The Vault Agent init container renders
+# The preshared key, from the Vault KV v2 secret core-api reads too. The Vault Agent init container renders
 # /etc/openfga/config.yaml (OpenFGA's first config search path) with authn.preshared.keys: the secret's
 # OPENFGA_PRESHARED_KEY and, while a rotation is under way, OPENFGA_PRESHARED_KEY_PREVIOUS. Only the agent gets a
 # service account token. Values must not contain newlines.

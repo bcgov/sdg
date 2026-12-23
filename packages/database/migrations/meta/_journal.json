@@ -29,6 +29,20 @@
       "when": 1797897287141,
       "tag": "0003_role_assignments",
       "breakpoints": true
+    },
+    {
+      "idx": 4,
+      "version": "7",
+      "when": 1797973890270,
+      "tag": "0004_roles_and_workspaces",
+      "breakpoints": true
+    },
+    {
+      "idx": 5,
+      "version": "7",
+      "when": 1797980821850,
+      "tag": "0005_role_events_activity",
+      "breakpoints": true
     }
   ]
 }

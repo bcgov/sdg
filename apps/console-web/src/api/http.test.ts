@@ -110,6 +110,30 @@ describe('apiRequest', () => {
       expect(await failure(refusal)).toMatchObject({ kind: 'not-authorized', reason: 'console-admin-required' });
     });
 
+    it.each(['self-service-not-enabled', 'console-closed'])(
+      "reads core-api's 403 %s as not authorized, with its reason (KTD12)",
+      async (reason) => {
+        const refusal = Response.json(
+          { statusCode: 403, error: 'Forbidden', message: 'The console is not open', reason },
+          { status: 403 },
+        );
+        expect(await failure(refusal)).toMatchObject({ kind: 'not-authorized', reason });
+      },
+    );
+
+    it("reads core-api's 403 platform-admin-required as forbidden, shown in place (R11)", async () => {
+      const refusal = Response.json(
+        {
+          statusCode: 403,
+          error: 'Forbidden',
+          message: 'Platform admin is required',
+          reason: 'platform-admin-required',
+        },
+        { status: 403 },
+      );
+      expect(await failure(refusal)).toMatchObject({ kind: 'forbidden', reason: 'platform-admin-required' });
+    });
+
     it("reads core-api's 403 self-revoke as forbidden, with its reason (KTD10)", async () => {
       const refusal = Response.json(
         { statusCode: 403, error: 'Forbidden', message: 'You cannot revoke your own admin', reason: 'self-revoke' },

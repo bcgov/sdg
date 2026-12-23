@@ -4,8 +4,8 @@ import { test } from '@repo/playwright-config';
 import { mockSession } from './support/mock-console-api';
 
 /** The not-authorized card: no app shell around it, and a way out with a different account. */
-async function expectNotAuthorizedCard(page: Page) {
-  await expect(page).toHaveURL(/\/not-authorized$/);
+async function expectNotAuthorizedCard(page: Page, url: RegExp = /\/not-authorized$/) {
+  await expect(page).toHaveURL(url);
   const main = page.getByRole('main');
   await expect(main.getByRole('heading', { level: 1 })).toHaveText('You don’t have access to SDG Console');
   await expect(main).toContainText('Ask an admin to grant you access, then sign in again.');
@@ -42,7 +42,7 @@ test.describe('console-web not-authorized page', () => {
       }),
     );
     await page.goto('/settings/service-accounts');
-    await expectNotAuthorizedCard(page);
+    await expectNotAuthorizedCard(page, /\/not-authorized\?reason=console-admin-required$/);
   });
 
   test("signs out through console-api's logout and ends on the sign-in card", async ({ page }) => {

@@ -23,8 +23,9 @@ export const BFF_APP_OPTIONS = { rawBody: true } as const;
 /**
  * Where to send the browser when core-api refuses a sign-in (403). It runs after the pending session is ended (a
  * session that was already signed in is kept) and before the redirect, so it can also end the Keycloak session (console-api's not-authorized path).
+ * `reason` is core-api's refusal reason (e.g. `console-closed`), undefined when its 403 named none (KTD15).
  */
-export type LoginRefusal = (login: CallbackResult) => Promise<string>;
+export type LoginRefusal = (login: CallbackResult, reason: string | undefined) => Promise<string>;
 
 export interface BffModuleOptions {
   /** The BFF's public base URL (APP_URL, no trailing slash): its origin, callback URL and error redirects. */

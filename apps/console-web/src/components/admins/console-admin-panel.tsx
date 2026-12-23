@@ -25,7 +25,7 @@ function statusOf(person: PersonDetail): { text: string; action: ChangeAction | 
 }
 
 /**
- * A person's console admin (R7, R8): whether they hold it and the one change to make, each with a reason in a dialog.
+ * A person's console admin: whether they hold it and the one change to make, each with a reason in a dialog.
  * Only someone who has signed in to the console can be granted it. A confirmed change shows here; the page's roles
  * and history refetch (`useAdminChange`).
  */

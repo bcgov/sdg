@@ -1,5 +1,5 @@
 import { Logger } from '@nestjs/common';
-import { identities, principals, roleAssignmentEvents } from '@repo/database';
+import { identities, principalRoles, principals, roleAssignmentEvents } from '@repo/database';
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { createTestDatabase, type TestDatabase } from '../testing/database.js';
@@ -15,7 +15,7 @@ const ADA_ACTOR: RoleActor = { kind: 'principal', principalId: ADA, name: 'Ada A
 const SYSTEM: RoleActor = { kind: 'system' };
 const STALE = () => new Date(Date.now() - 60_000);
 
-// Stale pending rows (older than 30 s) are settled from what OpenFGA holds before a new change decides (KTD8).
+// Stale pending rows (older than 30 s) are settled from what OpenFGA holds before a new change decides.
 describe('RoleAssignmentsService settling stale rows', () => {
   let database: TestDatabase;
   let fga: FakeAuthzClient;
@@ -47,23 +47,40 @@ describe('RoleAssignmentsService settling stale rows', () => {
 
   afterEach(async () => {
     vi.restoreAllMocks();
-    await database.db.delete(roleAssignmentEvents);
+    await Promise.all([database.db.delete(roleAssignmentEvents), database.db.delete(principalRoles)]);
   });
 
-  it('Should mark the row failed but answer unavailable when the write never reached OpenFGA', async () => {
+  it('Should mark the history failed and answer pending when the write never reached OpenFGA', async () => {
+    fga.add(roleTuple('console-admin', ADA));
     vi.spyOn(fga, 'write').mockResolvedValueOnce('unavailable');
 
     const result = await service.grant({ role: 'console-admin', principalId: BOB, actor: ADA_ACTOR, reason: 'x' });
 
-    expect(result).toEqual({ outcome: 'unavailable' });
+    expect(result).toMatchObject({ outcome: 'pending', event: { status: 'unconfirmed' } });
     expect(await rows()).toMatchObject([{ status: 'failed', settledAt: expect.any(Date) }]);
   });
+
+  it.each(['grant', 'revoke'] as const)(
+    'Should leave a %s’s history pending and answer pending when the write times out and a re-read shows no change',
+    async (action) => {
+      vi.spyOn(Logger.prototype, 'error').mockImplementation(() => undefined);
+      fga.add(roleTuple('console-admin', ADA));
+      if (action === 'revoke') fga.add(roleTuple('console-admin', BOB));
+      fga.queueWrites('lost');
+
+      const result = await service[action]({ role: 'console-admin', principalId: BOB, actor: ADA_ACTOR, reason: 'x' });
+
+      expect(result).toMatchObject({ outcome: 'pending', event: { action, status: 'unconfirmed' } });
+      expect(await rows()).toMatchObject([{ action, status: 'pending', settledAt: null }]);
+      expect(fga.has(roleTuple('console-admin', BOB))).toBe(action === 'revoke');
+    },
+  );
 
   it('Should record a grant whose unconfirmed write commits late as applied, not failed', async () => {
     vi.spyOn(Logger.prototype, 'error').mockImplementation(() => undefined);
     fga.queueWrites('lost');
-    expect(await service.grant({ role: 'portal-user', principalId: RESIDENT, actor: SYSTEM })).toEqual({
-      outcome: 'unavailable',
+    expect(await service.grant({ role: 'portal-user', principalId: RESIDENT, actor: SYSTEM })).toMatchObject({
+      outcome: 'pending',
     });
     expect(await rows()).toMatchObject([{ status: 'pending' }]);
 

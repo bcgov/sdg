@@ -11,6 +11,7 @@ import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 
 import type { Database } from '../database/database.module.js';
 import { createTestApp, type TestApp } from '../testing/app.js';
+import { deletePrincipals } from '../testing/database.js';
 import { FeatureFlagsService } from './feature-flags.service.js';
 import type { FlagCache } from './flag-cache.service.js';
 
@@ -56,7 +57,7 @@ describe('Console flag routes /api/v1/console/feature-flags and /feature-flag-hi
     await Promise.all([
       t.database.db.delete(featureFlags),
       t.database.db.delete(featureFlagEvents),
-      t.database.db.delete(principals),
+      deletePrincipals(t.database.db),
     ]);
     ({ token, principalId: adminId } = await t.signInConsoleAdmin());
   });

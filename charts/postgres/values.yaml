@@ -111,7 +111,7 @@ backups:
 networkPolicy:
   enabled: true
   # app.kubernetes.io/name of the pods (same release) allowed to connect on 5432.
-  clients: [core-api, portal-api, console-api, openfga]
+  clients: [core-api, core-api-authz-sync, portal-api, console-api, openfga]
   # Egress (charts/README.md, Network policies). An empty value keeps the OpenShift default from charts/common; setting
   # it, or global.networkPolicy.<key> for the whole release, replaces that default.
   # Namespace selector of the cluster DNS pods. Empty: openshift-dns (ports 5353 and 53).

@@ -1,14 +1,15 @@
-import type {
-  AuthzClient,
-  CallOptions,
-  CheckResult,
-  ReadResult,
-  TupleChanges,
-  TupleFilter,
-  TupleKey,
-  WriteResult,
+import {
+  tupleKey,
+  type AuthzClient,
+  type CallOptions,
+  type CheckResult,
+  type ReadResult,
+  type TupleChanges,
+  type TupleFilter,
+  type TupleKey,
+  type WriteResult,
 } from '../openfga.client.js';
-import { ACCESS_RELATION, ROLE_NAMES, ROLES } from '../roles.js';
+import { modelCheck } from './fake-model.js';
 
 /**
  * How the next write answers: `refused` changes nothing; `lost` times out without landing; `landed` lands but answers
@@ -22,14 +23,6 @@ export interface FakeAuthzCall {
   options?: CallOptions;
 }
 
-const keyOf = ({ user, relation, object }: TupleKey): string => `${object}#${relation}@${user}`;
-
-/** The role relation `can_access` derives from on an object, as the model defines it (KTD4). */
-function grantingRelation(object: string): string | undefined {
-  return ROLE_NAMES.map((name) => ROLES[name]).find((role) => `${role.objectType}:${role.objectId}` === object)
-    ?.relation;
-}
-
 function matches(tuple: TupleKey, { object, relation, user }: TupleFilter): boolean {
   const objectMatches = object.endsWith(':') ? tuple.object.startsWith(object) : tuple.object === object;
   return (
@@ -38,8 +31,8 @@ function matches(tuple: TupleKey, { object, relation, user }: TupleFilter): bool
 }
 
 /**
- * An in-memory `AuthzClient` for tests (KTD15): holds tuples, evaluates `can_access` from the role relations, and can
- * be made unavailable or given scripted write and read failures. Records every call.
+ * An in-memory `AuthzClient` for tests: holds tuples, evaluates the model's derived relations from them
+ * (`fake-model.ts`), and can be made unavailable or given scripted write and read failures. Records every call.
  */
 export class FakeAuthzClient implements AuthzClient {
   /** When false, every call answers unavailable (`unknown` for writes) and changes nothing. */
@@ -48,14 +41,19 @@ export class FakeAuthzClient implements AuthzClient {
   private readonly tuples = new Map<string, TupleKey>();
   private readonly writeBehaviours: FakeWriteBehaviour[] = [];
   private failingReads = 0;
+  private readonly holds = modelCheck(
+    (tuple) => this.has(tuple),
+    (object, relation) =>
+      [...this.tuples.values()].filter((t) => t.object === object && t.relation === relation).map((t) => t.user),
+  );
 
   /** Seeds a tuple without a call being recorded. */
   add(tuple: TupleKey): void {
-    this.tuples.set(keyOf(tuple), tuple);
+    this.tuples.set(tupleKey(tuple), tuple);
   }
 
   has(tuple: TupleKey): boolean {
-    return this.tuples.has(keyOf(tuple));
+    return this.tuples.has(tupleKey(tuple));
   }
 
   /** The next writes answer as given, in order. */
@@ -71,9 +69,7 @@ export class FakeAuthzClient implements AuthzClient {
   check(tuple: TupleKey, options?: CallOptions): Promise<CheckResult> {
     this.calls.push({ operation: 'check', argument: tuple, options });
     if (!this.available) return Promise.resolve('unavailable');
-    const relation = tuple.relation === ACCESS_RELATION ? grantingRelation(tuple.object) : tuple.relation;
-    const held = relation !== undefined && this.has({ ...tuple, relation });
-    return Promise.resolve(held ? 'allowed' : 'denied');
+    return Promise.resolve(this.holds(tuple) ? 'allowed' : 'denied');
   }
 
   read(filter: TupleFilter, options?: CallOptions): Promise<ReadResult> {
@@ -92,7 +88,7 @@ export class FakeAuthzClient implements AuthzClient {
     if (behaviour === 'refused') return Promise.resolve('refused');
     if (behaviour === 'lost') return Promise.resolve('unknown');
     for (const tuple of changes.writes ?? []) this.add(tuple);
-    for (const tuple of changes.deletes ?? []) this.tuples.delete(keyOf(tuple));
+    for (const tuple of changes.deletes ?? []) this.tuples.delete(tupleKey(tuple));
     return Promise.resolve(behaviour === 'landed' ? 'unknown' : 'applied');
   }
 }

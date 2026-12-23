@@ -1,40 +1,24 @@
+.page {
+  display: flex;
+  flex-direction: column;
+  gap: var(--layout-margin-large);
+  margin-block-start: var(--layout-margin-medium);
+}
+
 .section {
-  margin-block: var(--layout-margin-xlarge);
+  margin-block: var(--layout-margin-large);
 }
 
-/* Focus lands on the list's section after a removal (script only, never Tab); it needs no ring. */
-.section:focus {
+.history {
+  display: flex;
+  flex-direction: column;
+  gap: var(--layout-margin-small);
+  min-width: 0;
+}
+
+/* Focus lands on the history after a removal (script only, never Tab); it needs no ring. */
+.history:focus {
   outline: none;
-}
-
-.tableWrapper {
-  overflow-x: auto;
-}
-
-.table {
-  width: 100%;
-  border-collapse: collapse;
-  font: var(--typography-regular-body);
-  color: var(--typography-color-primary);
-}
-
-.table caption {
-  text-align: start;
-  font: var(--typography-regular-small-body);
-  color: var(--typography-color-secondary);
-  padding-block-end: var(--layout-padding-small);
-}
-
-.table th,
-.table td {
-  text-align: start;
-  vertical-align: middle;
-  padding: var(--layout-padding-small);
-  border-block-end: var(--layout-border-width-small) solid var(--surface-color-border-default);
-}
-
-.table th {
-  font: var(--typography-bold-body);
 }
 
 .actions {
@@ -47,7 +31,6 @@
   display: flex;
   flex-direction: column;
   gap: var(--layout-margin-medium);
-  max-width: 40rem;
 }
 
 /* A polite live region (implicit role status) that holds the latest confirmed change. */

@@ -24,7 +24,7 @@ import {
   ApiUnauthorizedResponse,
 } from '@nestjs/swagger';
 
-import { ConsoleGuard } from '../auth/audience.guards.js';
+import { PlatformGuard } from '../auth/audience.guards.js';
 import type { Caller } from '../auth/caller.js';
 import { CurrentCaller } from '../auth/current-caller.decorator.js';
 import { PrincipalsService } from '../principals/principals.service.js';
@@ -53,7 +53,7 @@ const clientIdParam = { schema: clientIdSchema };
 @ApiUnauthorizedResponse({ description: 'Missing or invalid token' })
 @ApiForbiddenResponse({ description: 'Not an administrator, or one who has never signed in' })
 @Controller({ path: 'console/service-clients', version: '1' })
-@UseGuards(ConsoleGuard)
+@UseGuards(PlatformGuard)
 export class RegistryConsoleController {
   private readonly registry: RegistryService;
   private readonly principals: PrincipalsService;
@@ -73,8 +73,11 @@ export class RegistryConsoleController {
   }
 
   @Get('history')
-  @ApiOkResponse({ description: 'Every registry change, newest first', standardSchema: historyPageSchema })
-  @ApiBadRequestResponse({ description: 'limit outside 1–200 or a malformed cursor' })
+  @ApiOkResponse({
+    description: 'Registry changes, newest first, optionally for one client id',
+    standardSchema: historyPageSchema,
+  })
+  @ApiBadRequestResponse({ description: 'limit outside 1–100, a malformed cursor or client id, or before with after' })
   history(@Query({ schema: historyQuerySchema }) query: HistoryQuery): Promise<HistoryPage> {
     return this.registry.history(query);
   }

@@ -4,6 +4,7 @@ import type { BuildColumns, HasDefault, IsPrimaryKey, NotNull } from 'drizzle-or
 import type {
   PgBigInt53BuilderInitial,
   PgBooleanBuilderInitial,
+  PgIntegerBuilderInitial,
   PgColumnBuilderBase,
   PgJsonbBuilderInitial,
   PgSmallIntBuilderInitial,
@@ -18,6 +19,7 @@ export type BigIntColumn = PgBigInt53BuilderInitial<''>;
 export type TextColumn = PgTextBuilderInitial<'', [string, ...string[]]>;
 export type SmallIntColumn = PgSmallIntBuilderInitial<''>;
 export type BooleanColumn = PgBooleanBuilderInitial<''>;
+export type IntegerColumn = PgIntegerBuilderInitial<''>;
 export type JsonbColumn = PgJsonbBuilderInitial<''>;
 export type TimestamptzColumn = PgTimestampBuilderInitial<''>;
 

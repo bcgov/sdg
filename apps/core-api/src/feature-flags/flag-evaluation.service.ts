@@ -9,7 +9,10 @@ import { FlagCache } from './flag-cache.service.js';
 import { isEnabled, type Flags, type Overrides } from './is-enabled.js';
 
 /** The app a caller is using: no token or a portal token means portal, a console token means console (KTD1). */
-type FlagApp = 'portal' | 'console';
+export type FlagApp = 'portal' | 'console';
+
+/** Whether a flag is on for one person: `off` for everyone, or on but `not-enabled` for them. */
+export type FlagState = 'off' | 'not-enabled' | 'enabled';
 
 const audiencesOf = (app: FlagApp) => [app, 'both'] as const;
 
@@ -51,6 +54,17 @@ export class FlagEvaluationService {
     }
     const overrides = await this.overridesOf(principal.id);
     return new Set([...flags.keys()].filter((key) => isEnabled(key, principal.id, flags, overrides)));
+  }
+
+  /**
+   * One flag for one principal of `app`: `off` when it is switched off, missing or not for the app; otherwise
+   * `enabled` or `not-enabled` by override, then rollout (`isEnabled`). The console gate reads `self_service`.
+   */
+  async stateFor(key: string, app: FlagApp, principalId: string): Promise<FlagState> {
+    const flags = await this.flagsFor(app);
+    if (!flags.get(key)?.enabled) return 'off';
+    const overrides = await this.overridesOf(principalId);
+    return isEnabled(key, principalId, flags, overrides) ? 'enabled' : 'not-enabled';
   }
 
   /** R4: the portal and both-audience flags that are on at 100%. */

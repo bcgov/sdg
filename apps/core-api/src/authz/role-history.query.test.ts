@@ -33,6 +33,8 @@ describe('readRoleHistory', () => {
         row({ status: 'failed' }),
         row({ action: 'revoke', status: 'pending' }),
         row({ actorKind: 'bootstrap', actorName: 'oper', reason: 'first admin' }),
+        // From before the tables, when `failed` meant nothing changed: migration 0005 marked it abandoned.
+        row({ action: 'revoke', status: 'abandoned' }),
       ])
       .returning({ id: roleAssignmentEvents.id });
     ids = inserted.map(({ id }) => id);
@@ -40,9 +42,9 @@ describe('readRoleHistory', () => {
 
   afterAll(() => database.close());
 
-  const shown = () => [ids[4], ids[3], ids[1], ids[0]];
+  const shown = () => [ids[4], ids[3], ids[2], ids[1], ids[0]];
 
-  it('Should list applied and pending rows newest first, without failed ones, with the subject’s current name', async () => {
+  it('Should list every row newest first, saved changes not yet in OpenFGA included, with the subject’s current name', async () => {
     const page = await readRoleHistory(database.db, { limit: 20 });
 
     expect(page.items.map(({ id }) => id)).toEqual(shown());
@@ -56,7 +58,13 @@ describe('readRoleHistory', () => {
       subject: { principalId: ADA, name: 'Ada Admin' },
     });
     expect(page.items[1]).toMatchObject({ action: 'revoke', status: 'unconfirmed' });
-    expect(page.items[2]).toMatchObject({ role: 'portal-user', subject: { principalId: GONE, name: null } });
+    // `failed` means saved but not yet in OpenFGA, so it shows, as unconfirmed.
+    expect(page.items[2]).toMatchObject({ action: 'grant', status: 'unconfirmed' });
+    expect(page.items[3]).toMatchObject({
+      role: 'portal-user',
+      workspace: null,
+      subject: { principalId: GONE, name: null },
+    });
   });
 
   it('Should page with before and after', async () => {
@@ -65,12 +73,26 @@ describe('readRoleHistory', () => {
     expect(first).toMatchObject({ older: ids[3], newer: null });
 
     const second = await readRoleHistory(database.db, { limit: 2, before: first.older ?? 0 });
-    expect(second.items.map(({ id }) => id)).toEqual(shown().slice(2));
-    expect(second).toMatchObject({ older: null, newer: ids[1] });
+    expect(second.items.map(({ id }) => id)).toEqual(shown().slice(2, 4));
+    expect(second).toMatchObject({ older: ids[1], newer: ids[2] });
+
+    const last = await readRoleHistory(database.db, { limit: 2, before: second.older ?? 0 });
+    expect(last.items.map(({ id }) => id)).toEqual([ids[0]]);
+    expect(last).toMatchObject({ older: null, newer: ids[0] });
 
     const back = await readRoleHistory(database.db, { limit: 1, after: second.newer ?? 0 });
     expect(back.items.map(({ id }) => id)).toEqual([ids[3]]);
     expect(back).toMatchObject({ older: ids[3], newer: ids[3] });
+  });
+
+  it('Should hide abandoned rows from every page and from the older and newer links', async () => {
+    const newest = await readRoleHistory(database.db, { limit: 1, after: ids[3] ?? 0 });
+    expect(newest.items.map(({ id }) => id)).toEqual([ids[4]]);
+    expect(newest).toMatchObject({ older: ids[4], newer: null });
+
+    const before = await readRoleHistory(database.db, { limit: 20, principalId: ADA, before: ids[5] ?? 0 });
+    expect(before.items.map(({ id }) => id)).toEqual([ids[4], ids[3], ids[2], ids[0]]);
+    expect(before).toMatchObject({ older: null, newer: null });
   });
 
   it('Should filter by principalId', async () => {

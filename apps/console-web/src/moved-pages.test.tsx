@@ -13,7 +13,7 @@ describe('old page URLs, shipped before the pages moved', () => {
     ['/admins?q=ada&page=2', '/users?q=ada&page=2', 'Users'],
     ['/service-clients', '/settings/service-accounts', 'Service accounts'],
     ['/feature-flags?audience=console&sort=key', '/settings/feature-flags?audience=console&sort=key', 'Feature flags'],
-    ['/feature-flags/hello_world?tab=history', '/settings/feature-flags/hello_world?tab=history', 'Feature flag'],
+    ['/feature-flags/hello_world?tab=history', '/settings/feature-flags/hello_world?tab=history', 'hello_world'],
     ['/role-history?h.pageSize=10', '/settings/role-history?h.pageSize=10', 'Role history'],
   ])('send %s to %s, keeping the query string', async (from, to, title) => {
     fakeConsoleApi();

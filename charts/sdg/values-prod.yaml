@@ -19,7 +19,7 @@ postgres:
     min_wal_size: 32MB
     wal_keep_size: 32MB
 
-# OpenFGA highly available (R1): every check goes through it, so a node drain must leave one pod. Each replica's pool
+# OpenFGA highly available: every check goes through it, so a node drain must leave one pod. Each replica's pool
 # is openfga.datastore.maxOpenConns (10), well inside Postgres's max_connections.
 openfga:
   replicaCount: 2

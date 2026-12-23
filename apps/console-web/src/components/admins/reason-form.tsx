@@ -7,7 +7,7 @@ import { type Notice, NoticeAlert } from '../service-clients/notice';
 
 import styles from '../feature-flags/feature-flags.module.css';
 
-/** core-api's limit on a grant's or revoke's reason (R7). */
+/** core-api's limit on a grant's or revoke's reason. */
 export const REASON_MAX = 500;
 
 interface ReasonFormProps {
@@ -23,7 +23,7 @@ interface ReasonFormProps {
 }
 
 /**
- * The reason every grant and revoke needs (R7): required, not blank, at most 500 characters. Submit is disabled while
+ * The reason every grant and revoke needs: required, not blank, at most 500 characters. Submit is disabled while
  * a change is in flight.
  */
 export function ReasonForm(props: Readonly<ReasonFormProps>) {

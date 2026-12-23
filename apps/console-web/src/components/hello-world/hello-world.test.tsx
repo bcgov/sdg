@@ -7,6 +7,7 @@ import {
   nestError,
   type FakeConsoleApi,
 } from '../../test-support/fake-console-api';
+import { fakePlatformWorkspaces } from '../../test-support/fake-platform-workspaces';
 import { renderAt } from '../../test-support/render';
 
 const FLAGS = '/api/v1/shared/flags';
@@ -18,8 +19,9 @@ afterEach(() => {
 
 /** Renders the dashboard and waits for its own content, so the flags request has gone out. */
 async function renderDashboard(api: FakeConsoleApi) {
-  const rendered = renderAt('/');
-  expect(await screen.findByText('There is nothing on the dashboard yet.')).toBeInTheDocument();
+  fakePlatformWorkspaces({ consoleApi: api });
+  const rendered = renderAt('/dashboard');
+  expect(await screen.findByRole('heading', { level: 2, name: 'Latest role changes' })).toBeInTheDocument();
   await waitFor(() => expect(api.callsTo('GET', FLAGS)).toHaveLength(1));
   return rendered;
 }
@@ -32,7 +34,7 @@ async function expectPlainDashboard(router: ReturnType<typeof renderAt>['router'
   await settle();
   expect(screen.queryByText('Hello, world!')).toBeNull();
   expect(screen.queryByRole('alert')).toBeNull();
-  expect(router.state.location.pathname).toBe('/');
+  expect(router.state.location.pathname).toBe('/dashboard');
   expect(screen.getByRole('heading', { level: 1, name: 'Dashboard' })).toBeInTheDocument();
 }
 

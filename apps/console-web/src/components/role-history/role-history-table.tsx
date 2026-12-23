@@ -12,15 +12,8 @@ import { apiErrorKind } from '../../api/http';
 import type { RoleEvent } from '../../api/role-history';
 import { dateTime } from '../feature-flags/labels';
 import { tableStatus } from '../feature-flags/use-feature-flags';
-import {
-  actionLabel,
-  actorLabel,
-  ROLE_HISTORY_CONFIG,
-  ROLE_HISTORY_PREFIX,
-  roleHistoryQuery,
-  roleLabel,
-  subjectLabel,
-} from './role-history-format';
+import { ROLE_HISTORY_CONFIG, ROLE_HISTORY_PREFIX, roleHistoryQuery } from './role-history-format';
+import { actionLabel, actorLabel, roleWithWorkspace, subjectLabel } from './role-labels';
 import { useRoleHistory } from './use-role-history';
 
 const column = dataTableColumnHelper<RoleEvent>();
@@ -32,7 +25,7 @@ const COLUMNS = [
     cell: (info) => <time dateTime={info.getValue()}>{dateTime.format(new Date(info.getValue()))}</time>,
   }),
   column.accessor(subjectLabel, { id: 'person', header: 'Person' }),
-  column.accessor(roleLabel, { id: 'role', header: 'Role' }),
+  column.accessor(roleWithWorkspace, { id: 'role', header: 'Role' }),
   column.accessor(actionLabel, { id: 'action', header: 'Action' }),
   column.accessor(actorLabel, { id: 'by', header: 'By' }),
   column.accessor((event) => event.reason ?? '', { id: 'reason', header: 'Reason' }),
@@ -46,7 +39,7 @@ const cursorOf = (id: number | null | undefined) => (id === null || id === undef
 
 interface RoleHistoryTableProps {
   caption: string;
-  /** Only this person's events (R18); every event when omitted (R17). */
+  /** Only this person's events; every event when omitted. */
   principalId?: string;
   /** The page URL's search params as plain strings, and the way to write them. */
   search: DataTableSearch;
@@ -54,7 +47,7 @@ interface RoleHistoryTableProps {
   empty: string;
 }
 
-/** Each row links to its person's page (R18). */
+/** Each row links to its person's page. */
 function usePersonHref() {
   const router = useRouter();
   return useCallback(
@@ -65,7 +58,7 @@ function usePersonHref() {
 }
 
 /**
- * Grants and revokes, newest first, in a cursor-mode DataTable whose params carry the `h.` prefix (R17, R18). A change
+ * Grants and revokes, newest first, in a cursor-mode DataTable whose params carry the `h.` prefix. A change
  * core-api hasn't confirmed in OpenFGA yet says "unconfirmed". Off a person's own page, rows link to the person.
  */
 export function RoleHistoryTable({

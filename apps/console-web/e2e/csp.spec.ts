@@ -68,10 +68,10 @@ test.describe('console-web under the edge CSP', () => {
     await mockSession(page, () => true);
     await page.goto('/');
     await expect(page.getByRole('navigation', { name: 'Main' })).toBeVisible();
-    const toggle = page.getByRole('button', { name: 'Collapse sidebar' });
-    await expect(toggle).toHaveCSS('align-items', 'center');
+    const search = page.getByRole('button', { name: 'Search' });
+    await expect(search).toHaveCSS('align-items', 'center');
     // FontAwesome's own stylesheet, imported instead of the <style> autoAddCss would inject.
-    await expect(toggle.locator('svg')).toHaveCSS('overflow', 'visible');
+    await expect(search.locator('svg')).toHaveCSS('overflow', 'visible');
     await expectWithinCsp(page);
   });
 
@@ -102,8 +102,8 @@ test.describe('console-web under the edge CSP', () => {
 
   test('opens the remove dialog without CSP violations', async ({ page }) => {
     await mockRegistry(page);
-    await page.goto('/settings/service-accounts');
-    const remove = page.getByRole('button', { name: 'Remove billing-1' });
+    await page.goto('/settings/service-accounts/billing-1');
+    const remove = page.getByRole('button', { name: 'Remove' });
     await openAndClose(page, () => remove.click(), page.getByRole('alertdialog', { name: 'Remove billing-1?' }));
     await expect(remove).toBeFocused();
   });

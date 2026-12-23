@@ -51,7 +51,7 @@ describe('signed-out visitors are sent to the sign-in card (R1, KTD4)', () => {
 
 describe('signed-in pages (R9, R10, R15, KTD5)', () => {
   it.each([
-    ['/', 'Dashboard'],
+    ['/dashboard', 'Dashboard'],
     ['/settings/service-accounts', 'Service accounts'],
     ['/settings/feature-flags', 'Feature flags'],
     ['/settings/role-history', 'Role history'],

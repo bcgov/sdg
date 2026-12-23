@@ -4,16 +4,21 @@ import { getTableConfig, IndexedColumn, type Index, type PgColumn } from 'drizzl
 import { describe, expect, expectTypeOf, it } from 'vitest';
 
 import {
+  authzCutover,
   FEATURE_FLAG_AUDIENCES,
   FEATURE_FLAG_EVENT_ACTIONS,
   featureFlagEvents,
   featureFlagOverrides,
   featureFlags,
   identities,
+  principalRoles,
   principals,
   SERVICE_CLIENT_ACTIONS,
   serviceClientEvents,
   serviceClients,
+  workspaceEvents,
+  workspaceMembers,
+  workspaces,
   type FeatureFlag,
   type FeatureFlagEvent,
   type FeatureFlagOverride,
@@ -36,7 +41,7 @@ const indexColumns = (index: Index | undefined): string[] =>
   });
 
 describe('database schema', () => {
-  it('Should put every table, the feature-flag tables included, in the core schema', () => {
+  it('Should put every table, the feature-flag, role and workspace tables included, in the core schema', () => {
     const tables = [
       principals,
       identities,
@@ -45,6 +50,11 @@ describe('database schema', () => {
       featureFlags,
       featureFlagOverrides,
       featureFlagEvents,
+      principalRoles,
+      workspaces,
+      workspaceMembers,
+      workspaceEvents,
+      authzCutover,
     ];
     expect(tables.map((table) => `${getTableConfig(table).schema}.${getTableConfig(table).name}`)).toEqual([
       'core.principals',
@@ -54,6 +64,9 @@ describe('database schema', () => {
       'core.feature_flags',
       'core.feature_flag_overrides',
       'core.feature_flag_events',
+      ...['principal_roles', 'workspaces', 'workspace_members', 'workspace_events', 'authz_cutover'].map(
+        (name) => `core.${name}`,
+      ),
     ]);
   });
 

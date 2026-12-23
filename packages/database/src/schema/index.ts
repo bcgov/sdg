@@ -1,8 +1,14 @@
+export * from './authz-cutover.js';
 export * from './feature-flag-events.js';
 export * from './feature-flags.js';
 export * from './identities.js';
 export * from './openfga-store.js';
+export * from './principal-roles.js';
 export * from './principals.js';
 export * from './role-assignment-events.js';
+export { ROLE_STATES, SYNC_STATES, type RoleState, type SyncState } from './role-sync.js';
 export * from './service-client-events.js';
 export * from './service-clients.js';
+export * from './workspace-events.js';
+export * from './workspace-members.js';
+export * from './workspaces.js';

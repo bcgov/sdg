@@ -1,11 +1,11 @@
 import { Dialog } from '@repo/design-system/components/dialog';
 import { Modal } from '@repo/design-system/components/modal';
 import { useLocation } from '@tanstack/react-router';
-import { type ReactNode, useCallback, useEffect, useRef } from 'react';
+import { type ReactNode, useCallback, useEffect, useRef, useState } from 'react';
 
 import { SHELL_OVERLAY_PROPS } from './shell-overlay';
 import { Sidebar } from './sidebar';
-import { ExpandedSidebar, useSidebar } from './sidebar-context';
+import { OverlayContainerProvider, useSidebar } from './sidebar-context';
 
 import styles from './mobile-panel.module.css';
 
@@ -26,13 +26,20 @@ interface PanelContentProps {
   readonly account: ReactNode;
 }
 
-/** The shared sidebar, always expanded. It unmounts only once the panel has finished closing, which `onClosed` reports. */
+/**
+ * The shared sidebar. It unmounts only once the panel has finished closing, which `onClosed` reports.
+ * The switcher's popover portals into the panel's own container, so the panel counts it as inside.
+ */
 function PanelContent({ onSearch, onClosed, account }: PanelContentProps) {
   useEffect(() => onClosed, [onClosed]);
+  const [container, setContainer] = useState<HTMLDivElement | null>(null);
   return (
-    <ExpandedSidebar>
-      <Sidebar onSearch={onSearch} account={account} />
-    </ExpandedSidebar>
+    <>
+      <OverlayContainerProvider container={container ?? undefined}>
+        <Sidebar onSearch={onSearch} account={account} />
+      </OverlayContainerProvider>
+      <div ref={setContainer} />
+    </>
   );
 }
 
@@ -46,9 +53,9 @@ interface MobilePanelProps {
 }
 
 /**
- * The sidebar below 768px (R13): a slide-over panel opened from the top-bar toggle. It is the bcgov Modal and Dialog
+ * The sidebar below 768px (R13): a slide-over panel opened from the top bar's menu button. It is the bcgov Modal and Dialog
  * (KTD3), so it shares a react-aria copy with the NavLinks, Tooltips and account menu inside it. It closes on
- * navigation, Escape, a press outside it, or the toggle.
+ * navigation, Escape or a press outside it.
  */
 export function MobilePanel({ onSearch, onClosed, account }: MobilePanelProps) {
   const { mobileOpen, setMobileOpen } = useSidebar();

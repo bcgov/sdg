@@ -1,7 +1,7 @@
 import { Button } from '@repo/design-system/components/button';
 import { Form } from '@repo/design-system/components/form';
 import { TextField } from '@repo/design-system/components/text-field';
-import { type SyntheticEvent, useCallback, useState } from 'react';
+import { type SyntheticEvent, useCallback, useEffect, useState } from 'react';
 
 import { ApiError, apiErrorKind } from '../../api/http';
 import type { NewServiceClient, ServiceClient } from '../../api/service-clients';
@@ -66,10 +66,7 @@ function useAddClientForm(onAdded: (client: ServiceClient) => void) {
     (input: NewServiceClient) => {
       const attempt = () =>
         mutate(input, {
-          onSuccess: (client) => {
-            setValues(EMPTY_CLIENT);
-            onAdded(client);
-          },
+          onSuccess: onAdded,
           onError: (error) => {
             const failure = addFailure(error, input, attempt);
             setErrors(failure.fields);
@@ -104,11 +101,14 @@ function useAddClientForm(onAdded: (client: ServiceClient) => void) {
 
 interface AddClientFormProps {
   onAdded: (client: ServiceClient) => void;
+  onPendingChange: (isPending: boolean) => void;
+  onCancel: () => void;
 }
 
 /** Registers a Keycloak client id. A refused add keeps what was typed and says why next to the field. */
-export function AddClientForm({ onAdded }: Readonly<AddClientFormProps>) {
+export function AddClientForm({ onAdded, onPendingChange, onCancel }: Readonly<AddClientFormProps>) {
   const { values, errors, notice, isPending, submit, change, dismiss } = useAddClientForm(onAdded);
+  useEffect(() => onPendingChange(isPending), [isPending, onPendingChange]);
   const changeClientId = useCallback((value: string) => change('clientId', value), [change]);
   const changeDisplayName = useCallback((value: string) => change('displayName', value), [change]);
 
@@ -133,9 +133,12 @@ export function AddClientForm({ onAdded }: Readonly<AddClientFormProps>) {
         errorMessage={errors.displayName}
       />
       {notice && <NoticeAlert notice={notice} onDismiss={dismiss} />}
-      <div>
+      <div className={styles.actions}>
         <Button type="submit" isPending={isPending}>
           Add service account
+        </Button>
+        <Button variant="secondary" isDisabled={isPending} onPress={onCancel}>
+          Cancel
         </Button>
       </div>
     </Form>

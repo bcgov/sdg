@@ -87,8 +87,8 @@ function roleHelpers(app: NestExpressApplication, idp: TestIdp, http: () => supe
 
 /**
  * The real AppModule and HTTP conventions, with Postgres swapped for PGlite (real migrations), Keycloak for the
- * `@repo/auth` fake IdP plus a userinfo endpoint (`startTestIdp`), and OpenFGA for the in-memory `FakeAuthzClient`
- * (KTD15), which starts with no roles: sign callers in with `signInConsoleAdmin` / `signInResident`.
+ * `@repo/auth` fake IdP plus a userinfo endpoint (`startTestIdp`), and OpenFGA for the in-memory `FakeAuthzClient`,
+ * which starts with no roles: sign callers in with `signInConsoleAdmin` / `signInResident`.
  */
 export async function createTestApp(options: TestAppOptions = {}): Promise<TestApp> {
   const idp = await startTestIdp();

@@ -1,18 +1,31 @@
-import { Text } from '@repo/design-system/components/text';
-import { createFileRoute } from '@tanstack/react-router';
+import { useQuery } from '@tanstack/react-query';
+import { createFileRoute, useNavigate } from '@tanstack/react-router';
+import { useEffect, useMemo } from 'react';
 
-import { HelloWorld } from '../../components/hello-world';
+import { myWorkspacesQueryOptions } from '../../api/workspaces';
+import { loadFailureNotice, NoticeAlert } from '../../components/service-clients/notice';
+import { landingFor, readLastWorkspace } from '../../landing';
 
+/** `/` resolves the landing once `console/me/workspaces` has answered; it has no page of its own. */
 export const Route = createFileRoute('/_app/')({
-  staticData: { title: 'Dashboard' },
-  component: DashboardPage,
+  component: Landing,
 });
 
-function DashboardPage() {
-  return (
-    <>
-      <Text elementType="p">There is nothing on the dashboard yet.</Text>
-      <HelloWorld />
-    </>
+function Landing() {
+  const { data, error, refetch } = useQuery(myWorkspacesQueryOptions);
+  const navigate = useNavigate();
+  const landing = useMemo(() => (data ? landingFor(data, readLastWorkspace()) : null), [data]);
+  useEffect(() => {
+    if (landing?.kind === 'workspace') {
+      void navigate({ to: '/w/$workspaceId/overview', params: { workspaceId: landing.workspaceId }, replace: true });
+    } else if (landing) {
+      void navigate({ to: landing.kind === 'dashboard' ? '/dashboard' : '/no-workspace', replace: true });
+    }
+  }, [landing, navigate]);
+  // Never the "ask to be added" page on a failure: an in-place retry.
+  const notice = useMemo(
+    () => (error ? loadFailureNotice(error, 'Your workspaces', () => void refetch()) : null),
+    [error, refetch],
   );
+  return notice ? <NoticeAlert notice={notice} /> : null;
 }

@@ -42,7 +42,7 @@
   border: none;
   background: transparent;
   color: var(--typography-color-primary);
-  font: var(--typography-regular-body);
+  font: var(--typography-regular-small-body);
 }
 
 .input::placeholder {
@@ -79,7 +79,7 @@
   padding: var(--layout-padding-small);
   border-radius: var(--layout-border-radius-small);
   color: var(--typography-color-primary);
-  font: var(--typography-regular-body);
+  font: var(--typography-regular-small-body);
   cursor: pointer;
   outline: none;
 }
@@ -104,5 +104,5 @@
   margin: 0;
   padding: var(--layout-padding-small);
   color: var(--typography-color-secondary);
-  font: var(--typography-regular-body);
+  font: var(--typography-regular-small-body);
 }

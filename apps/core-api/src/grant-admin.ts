@@ -10,7 +10,7 @@ import {
 } from './commands/grant-admin.command.js';
 import type { Database } from './database/database.module.js';
 
-// Grants an environment's first console admin (R10, KTD14): `node dist/grant-admin.js --help`. Runs core-api's own
+// Grants an environment's first console admin: `node dist/grant-admin.js --help`. Runs core-api's own
 // history-first grant in the slim command context; prints no settings or secrets. Exit codes are runGrantAdmin's.
 
 const PREFIX = 'core-api grant-admin';

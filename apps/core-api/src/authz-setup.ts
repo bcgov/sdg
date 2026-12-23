@@ -5,7 +5,7 @@ import { runAuthzSetup } from './authz/setup.js';
 import { errorMessage, exitOnUnhandledRejection } from './commands/entrypoint.js';
 import { validateAuthzSetupEnv } from './config/env.js';
 
-// Leaves one OpenFGA store holding the bundled model and records its ids in core.openfga_store (KTD3). Runs before
+// Leaves one OpenFGA store holding the bundled model and records its ids in core.openfga_store. Runs before
 // core-api starts: compose's authz-setup service, the chart's initContainer. Exits non-zero on any failure.
 
 const PREFIX = 'core-api authz-setup';

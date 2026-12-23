@@ -9,7 +9,7 @@ import { ROLE_HISTORY_CONFIG, ROLE_HISTORY_PREFIX } from '../../components/role-
 const HISTORY_KEYS = tableParamKeys(ROLE_HISTORY_CONFIG, ROLE_HISTORY_PREFIX);
 
 export const Route = createFileRoute('/_app/people/$principalId')({
-  staticData: { title: 'Person' },
+  staticData: { title: 'Person', isDetail: true, parents: [{ label: 'Users', to: '/users' }] },
   // The person's history's `h.` cursor and page size, as plain strings.
   validateSearch: (search: Record<string, unknown>): StringSearch => stringParams(search, HISTORY_KEYS),
   component: PersonRoute,

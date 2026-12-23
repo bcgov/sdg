@@ -5,19 +5,22 @@
   min-width: 0;
 }
 
-/* Scrolls sideways rather than wrapping when the tabs don't fit. */
+/*
+ * Scrolls sideways rather than wrapping when the tabs don't fit. The rule under the tabs is a shadow, which the tabs'
+ * own underlines cover: a border would need them to overflow it by a pixel, and `overflow-x: auto` then scrolls that
+ * pixel vertically.
+ */
 .tabList {
   display: flex;
   gap: var(--layout-margin-large);
   overflow-x: auto;
-  border-bottom: var(--layout-border-width-small) solid var(--surface-color-border-default);
+  box-shadow: inset 0 calc(-1 * var(--layout-border-width-small)) var(--surface-color-border-default);
 }
 
 .tab {
   display: inline-flex;
   gap: var(--layout-margin-small);
   align-items: center;
-  margin-block-end: calc(-1 * var(--layout-border-width-small));
   padding: var(--layout-padding-small) var(--layout-padding-xsmall);
   border-bottom: var(--layout-border-width-large) solid transparent;
   color: var(--typography-color-secondary);

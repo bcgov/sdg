@@ -1,5 +1,8 @@
+import { readFileSync } from 'node:fs';
+import { join } from 'node:path';
+
 import { PGlite } from '@electric-sql/pglite';
-import { sql } from 'drizzle-orm';
+import { asc, sql } from 'drizzle-orm';
 import { drizzle, type PgliteDatabase } from 'drizzle-orm/pglite';
 import { migrate } from 'drizzle-orm/pglite/migrator';
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
@@ -20,6 +23,17 @@ const checkViolation = (constraint: string): { cause: { code: string; constraint
   cause: { code: '23514', constraint },
 });
 
+/** 0005's statement that marks the rows from before it, exactly as the migration runs it. */
+function abandonStatement(): string {
+  const migration = readFileSync(join(migrationsFolder, '0005_role_events_activity.sql'), 'utf8');
+  const update = migration
+    .split('--> statement-breakpoint')
+    .map((statement) => statement.trim())
+    .find((statement) => statement.includes('UPDATE "core"."role_assignment_events"'));
+  if (!update) throw new Error('0005_role_events_activity.sql has no role_assignment_events update');
+  return update;
+}
+
 describe('role assignment migrations', () => {
   let client: PGlite;
   let db: PgliteDatabase<typeof schema>;
@@ -39,6 +53,18 @@ describe('role assignment migrations', () => {
           values (${principalId}, 'admin', 'console', 'sdg', ${action}, ${status}, ${actorKind}, ${actorPrincipalId})`,
     );
   }
+
+  /** A console-admin grant by the system with this status, for Drizzle inserts. */
+  const row = (status: 'applied' | 'failed' | 'pending') =>
+    ({
+      subjectPrincipalId: principalId,
+      relation: 'admin',
+      objectType: 'console',
+      objectId: 'sdg',
+      action: 'grant',
+      status,
+      actorKind: 'system',
+    }) as const;
 
   beforeAll(async () => {
     client = new PGlite();
@@ -98,6 +124,32 @@ describe('role assignment migrations', () => {
     ]);
     expect(events[0]?.createdAt).toBeInstanceOf(Date);
     expect(events[0]?.settledAt).toBeNull();
+  });
+
+  it('Should accept every status the schema names, abandoned included', async () => {
+    await Promise.all(['pending', 'applied', 'failed', 'abandoned'].map((status) => insertEvent({ status })));
+    expect(await db.$count(roleAssignmentEvents)).toBe(4);
+  });
+
+  it('Should mark the failed rows from before 0005 abandoned and leave every other row as it was', async () => {
+    await db.insert(roleAssignmentEvents).values([row('applied'), row('failed'), row('pending'), row('failed')]);
+    await db.execute(sql.raw(abandonStatement()));
+    const rows = await db
+      .select({ status: roleAssignmentEvents.status, settledAt: roleAssignmentEvents.settledAt })
+      .from(roleAssignmentEvents)
+      .orderBy(asc(roleAssignmentEvents.id));
+    expect(rows.map(({ status }) => status)).toEqual(['applied', 'abandoned', 'pending', 'abandoned']);
+    expect(rows.every(({ settledAt }) => settledAt === null)).toBe(true);
+  });
+
+  it('Should index an object’s history by time, so Workspace Activity reads only that workspace’s rows', async () => {
+    const result = await db.execute<{ indexdef: string }>(
+      sql`select indexdef from pg_indexes
+          where schemaname = 'core' and indexname = 'role_assignment_events_object_created_at_idx'`,
+    );
+    expect(result.rows.map(({ indexdef }) => indexdef)).toEqual([
+      'CREATE INDEX role_assignment_events_object_created_at_idx ON core.role_assignment_events USING btree (object_type, object_id, created_at, id)',
+    ]);
   });
 
   it('Should hold at most one OpenFGA store row (R14)', async () => {

@@ -122,9 +122,19 @@ describe('AuthController', () => {
       expect(res.headers['location']).toBe(`${APP_URL}/not-authorized`);
       expect(onLoginRefused).toHaveBeenCalledWith(
         expect.objectContaining({ tokens: expect.objectContaining({ refreshToken: 'refresh-token' }) }),
+        undefined,
       );
       expect(await liveSessions()).toBe(0);
       expect((await agent.get('/api/auth/me')).status).toBe(401);
+    });
+
+    it("hands core-api's 403 reason to the refusal hook (KTD15)", async () => {
+      coreApi.respond = json(403, { statusCode: 403, message: 'Closed', reason: 'console-closed' });
+      await completeCallback(t.http());
+      expect(onLoginRefused).toHaveBeenCalledWith(
+        expect.objectContaining({ tokens: expect.anything() }),
+        'console-closed',
+      );
     });
 
     it('falls back to authError=access_denied if the refusal hook throws or is omitted', async () => {

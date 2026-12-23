@@ -38,7 +38,7 @@ describe('the Settings page', () => {
     await user.click(await within(main).findByRole('link', { name: 'Role History' }));
     expect(await screen.findByRole('heading', { level: 1, name: 'Role history' })).toBeInTheDocument();
     expect(router.state.location.pathname).toBe('/settings/role-history');
-    const secondary = screen.getByRole('navigation', { name: 'Secondary' });
-    expect(within(secondary).getByRole('link', { name: 'Settings' })).toHaveAttribute('aria-current', 'page');
+    const mainNav = screen.getByRole('navigation', { name: 'Main' });
+    expect(within(mainNav).getByRole('link', { name: 'Settings' })).toHaveAttribute('aria-current', 'page');
   });
 });

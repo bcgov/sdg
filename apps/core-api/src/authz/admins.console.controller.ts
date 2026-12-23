@@ -29,11 +29,11 @@ import {
   ApiTags,
   ApiUnauthorizedResponse,
 } from '@nestjs/swagger';
-import { z } from 'zod';
 
-import { ConsoleGuard } from '../auth/audience.guards.js';
+import { PlatformGuard } from '../auth/audience.guards.js';
 import type { Caller } from '../auth/caller.js';
 import { CurrentCaller } from '../auth/current-caller.decorator.js';
+import { idParam } from '../common/id-schema.js';
 import { InjectDatabase, type Database } from '../database/database.module.js';
 import { PrincipalsService } from '../principals/principals.service.js';
 import { listAdmins } from './admins.query.js';
@@ -50,9 +50,9 @@ import {
 import { RoleAssignmentsService, type RoleActor, type RoleChangeResult } from './role-assignments.service.js';
 import { AUTHZ_UNAVAILABLE_MESSAGE } from './roles.js';
 
-const principalIdParam = { schema: z.uuid() };
+const principalIdParam = idParam;
 
-/** A refusal in Nest's error shape plus the machine-readable `reason` console-web reads (KTD10). */
+/** A refusal in Nest's error shape plus the machine-readable `reason` console-web reads. */
 function refusal(statusCode: 403 | 409 | 500, reason: string, message: string): HttpException {
   if (statusCode === 403) return new ForbiddenException({ statusCode, error: 'Forbidden', message, reason });
   if (statusCode === 409) return new ConflictException({ statusCode, error: 'Conflict', message, reason });
@@ -61,25 +61,28 @@ function refusal(statusCode: 403 | 409 | 500, reason: string, message: string): 
 
 type Unchanging = Exclude<RoleChangeResult, { outcome: 'changed' } | { outcome: 'unchanged' }>;
 
-/** The exception a grant or revoke that changed nothing and wasn't a no-op answers with (KTD10). */
+/** The exception a grant or revoke that changed nothing and wasn't a no-op answers with. */
 function refusalOf(result: Unchanging): HttpException {
   switch (result.outcome) {
     case 'refused':
       if (result.reason === 'self-revoke') return refusal(403, result.reason, 'You cannot revoke your own admin');
       if (result.reason === 'last-admin') return refusal(403, result.reason, 'The last admin cannot be revoked');
+      if (result.reason === 'actor-role-required') {
+        return refusal(403, result.reason, 'You no longer hold console admin, so you cannot change admins');
+      }
       return refusal(409, result.reason, 'Only a person who has signed in to the console can be granted admin');
     case 'in-progress':
       return refusal(409, 'change-in-progress', 'Another change to console admin is in progress; try again');
     case 'not-found':
       return new NotFoundException('No such principal');
     case 'failed':
-      return refusal(500, 'role-change-failed', 'OpenFGA refused the change; nothing changed');
-    default: // 'unavailable'
+      return refusal(500, 'role-change-failed', 'OpenFGA refused the change; it is saved and waits to be applied');
+    default: // 'pending' (saved, not yet in OpenFGA) or 'unavailable'
       return new ServiceUnavailableException(AUTHZ_UNAVAILABLE_MESSAGE);
   }
 }
 
-/** A grant or revoke's result as this API answers it (KTD10). */
+/** A grant or revoke's result as this API answers it. */
 export function answer(result: RoleChangeResult): RoleChangeResponse {
   if (result.outcome === 'changed') return { changed: true, event: result.event };
   if (result.outcome === 'unchanged') return { changed: false };
@@ -87,7 +90,7 @@ export function answer(result: RoleChangeResult): RoleChangeResponse {
 }
 
 /**
- * Console admin management (R7, R8, KTD10, KTD13): list the admins, grant and revoke with a reason. Each change records
+ * Console admin management: list the admins, grant and revoke with a reason. Each change records
  * the calling admin's principal and a snapshot of their name.
  */
 @ApiTags('console')
@@ -95,11 +98,11 @@ export function answer(result: RoleChangeResult): RoleChangeResponse {
 @ApiUnauthorizedResponse({ description: 'Missing or invalid token' })
 @ApiForbiddenResponse({
   description:
-    'Not an administrator (reason `console-admin-required`), or a refused revoke (`self-revoke`, `last-admin`)',
+    'Not an administrator (reason `console-admin-required`), a refused revoke (`self-revoke`, `last-admin`), or an admin whose own removal is pending (`actor-role-required`)',
 })
 @ApiServiceUnavailableResponse({ description: 'OpenFGA could not answer, or the change is unconfirmed' })
 @Controller({ path: 'console/admins', version: '1' })
-@UseGuards(ConsoleGuard)
+@UseGuards(PlatformGuard)
 export class AdminsConsoleController {
   private readonly roles: RoleAssignmentsService;
   private readonly principals: PrincipalsService;
@@ -167,7 +170,7 @@ export class AdminsConsoleController {
     );
   }
 
-  /** The calling admin with a snapshot of their name. ConsoleGuard has already found their principal. */
+  /** The calling admin with a snapshot of their name. PlatformGuard has already found their principal. */
   private async actorOf(caller: Caller): Promise<RoleActor> {
     const principal = await this.principals.findByIdentity(caller.user.issuer, caller.user.subject);
     if (principal === undefined) throw new ForbiddenException('Sign in before changing console admins');

@@ -2,6 +2,7 @@ import { identities, principals } from '@repo/database';
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 
 import { createTestApp, type SignedIn, type TestApp } from '../testing/app.js';
+import { deletePrincipals } from '../testing/database.js';
 
 const PEOPLE = '/api/v1/console/people';
 
@@ -35,7 +36,7 @@ describe('GET /api/v1/console/people (the Users page)', () => {
   const names = async (query: string) => (await itemsOf(query)).map((item) => item.displayName);
   const reads = () => t.authz.calls.filter((call) => call.operation === 'read').length;
 
-  /** A principal with one identity carrying the given sign-in markers (KTD5). */
+  /** A principal with one identity carrying the given sign-in markers. */
   const seed = async ({ name, email = null, portalAt, consoleAt }: Seed): Promise<string> => {
     seq += 1;
     const subject = `people-list-${seq}`;
@@ -62,7 +63,7 @@ describe('GET /api/v1/console/people (the Users page)', () => {
 
   beforeEach(async () => {
     t.idp.reset();
-    await t.database.db.delete(principals);
+    await deletePrincipals(t.database.db);
     t.idp.profiles['idir-me'] = { name: 'Zed Admin', email: 'zed@example.com' };
     me = await t.signInConsoleAdmin({ sub: 'idir-me' });
   });

@@ -4,7 +4,7 @@ import { FontAwesomeIcon } from '@repo/design-system/icons';
 import { createLink } from '@tanstack/react-router';
 import type { ReactElement } from 'react';
 
-import type { NavItem } from './nav-items';
+import { hrefOf, type NavItem } from './nav-items';
 import { useSidebar } from './sidebar-context';
 
 import styles from './sidebar.module.css';
@@ -29,11 +29,14 @@ export function RailTooltip({ label, children }: RailTooltipProps) {
   );
 }
 
+/** Platform pages take no path params; one shared object keeps the link's props stable. */
+const NO_PARAMS = {};
+
 function SidebarNavItem({ item }: Readonly<{ item: NavItem }>) {
   return (
     <li>
       <RailTooltip label={item.label}>
-        <SidebarLink to={item.to} className={styles.item}>
+        <SidebarLink to={item.to} params={'params' in item ? item.params : NO_PARAMS} className={styles.item}>
           <FontAwesomeIcon icon={item.icon} className={styles.icon} />
           <span className={styles.label}>{item.label}</span>
         </SidebarLink>
@@ -45,16 +48,23 @@ function SidebarNavItem({ item }: Readonly<{ item: NavItem }>) {
 interface SidebarNavProps {
   /** The navigation landmark's name, e.g. "Main". */
   readonly label: string;
+  /** A visible section label above the items, e.g. "Platform"; hidden on the icon rail. */
+  readonly heading?: string;
   readonly items: readonly NavItem[];
 }
 
 /** A labelled navigation landmark listing sidebar destinations (R9, R10, R18). */
-export function SidebarNav({ label, items }: SidebarNavProps) {
+export function SidebarNav({ label, heading, items }: SidebarNavProps) {
   return (
     <nav aria-label={label} className={styles.nav}>
+      {heading ? (
+        <p className={`${styles.heading} ${styles.label}`} aria-hidden="true">
+          {heading}
+        </p>
+      ) : null}
       <ul className={styles.list}>
         {items.map((item) => (
-          <SidebarNavItem key={item.to} item={item} />
+          <SidebarNavItem key={hrefOf(item)} item={item} />
         ))}
       </ul>
     </nav>

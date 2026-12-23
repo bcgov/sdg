@@ -48,12 +48,50 @@ authzSetup:
     limits:
       memory: 256Mi
 
+# The repair CronJob: dist/authz-reconcile.js --repair in the core-api image pushes pending role changes to
+# OpenFGA and fixes drift. On in every environment, PRs included, so the path is exercised.
+authzSync:
+  # Both CronJobs (authz-sync and authz-drift) and their NetworkPolicy.
+  enabled: true
+  successfulJobsHistoryLimit: 1
+  failedJobsHistoryLimit: 3
+  # authz-sync: pushes pending role and workspace changes (--repair --pending-only). Every 5 minutes bounds how long a
+  # failed removal keeps old access while OpenFGA is up.
+  pending:
+    # UTC cron.
+    schedule: '*/5 * * * *'
+    # A run still going after this is killed; the next schedule retries.
+    activeDeadlineSeconds: 240
+    # A run missed by more than this (e.g. a controller outage) is skipped rather than started late.
+    startingDeadlineSeconds: 120
+    resources:
+      requests:
+        cpu: 10m
+        memory: 64Mi
+      limits:
+        memory: 256Mi
+  # authz-drift: the full repair (--repair), which also reads every role's tuples from OpenFGA, one per resident for
+  # portal user, and fixes drift (manual OpenFGA edits, a store restore). Hourly, off the 5-minute marks.
+  drift:
+    schedule: '17 * * * *'
+    # 50 minutes. Measured (SDG-809): 1M portal-user tuples read in 14 s, about 12 minutes at the slowest page seen.
+    activeDeadlineSeconds: 3000
+    startingDeadlineSeconds: 600
+    # It holds every tuple and row in memory, and Node caps its heap at about half the limit. Measured peaks:
+    # 485MB at 500k residents (512Mi ran out of heap), 883MB at 1M (needs 1536Mi). 1Gi fits about 600k.
+    resources:
+      requests:
+        cpu: 10m
+        memory: 64Mi
+      limits:
+        memory: 1Gi
+
 logLevel: info
 
 # The release's OpenFGA (charts/openfga), core-api's only authority on roles.
 openfgaApiUrl: 'http://{{ .Release.Name }}-openfga:8080'
 
-# OpenFGA's preshared key (KTD6), OPENFGA_PRESHARED_KEY in the Vault KV v2 secret the openfga chart reads too.
+# OpenFGA's preshared key, OPENFGA_PRESHARED_KEY in the Vault KV v2 secret the openfga chart reads too.
 vault:
   # Required, e.g. abc123-nonprod
   role: ''

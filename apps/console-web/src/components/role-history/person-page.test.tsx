@@ -32,7 +32,7 @@ describe('a person’s page when loading fails', () => {
     expect(alert).toHaveTextContent("This person couldn't be loaded. Try again in a moment.");
     await userEvent.click(within(alert).getByRole('button', { name: /Try again/ }));
 
-    expect(await screen.findByRole('heading', { level: 2, name: 'Grace Hopper' })).toBeInTheDocument();
+    expect(await screen.findByRole('heading', { level: 1, name: 'Grace Hopper' })).toBeInTheDocument();
     expect(router.state.location.pathname).toBe(`/people/${GRACE.principalId}`);
     expect(api.callsTo('GET', PERSON_PATH)).toHaveLength(2);
   });
@@ -46,7 +46,7 @@ describe('a person’s page when loading fails', () => {
     expect(alert).toHaveTextContent('Not authorized');
     expect(alert).toHaveTextContent("you aren't authorized to see it");
     expect(within(alert).queryByRole('button')).toBeNull();
-    expect(screen.queryByRole('heading', { level: 2, name: 'Grace Hopper' })).toBeNull();
+    expect(screen.queryByRole('heading', { level: 1, name: 'Grace Hopper' })).toBeNull();
   });
 });
 

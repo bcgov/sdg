@@ -3,7 +3,7 @@ import { and, asc, eq, isNotNull, max, sql } from 'drizzle-orm';
 
 import type { Database } from '../database/database.module.js';
 
-/** A principal who has signed in to the console at least once (R6): the only kind console admin can go to (R7). */
+/** A principal who has signed in to the console at least once: the only kind console admin can go to. */
 export interface ConsolePrincipal {
   id: string;
   name: string;

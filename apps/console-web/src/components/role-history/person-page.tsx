@@ -8,9 +8,10 @@ import { apiErrorKind } from '../../api/http';
 import type { PersonDetail, PersonRoles } from '../../api/people';
 import { ConsoleAdminPanel } from '../admins/console-admin-panel';
 import { dateTime } from '../feature-flags/labels';
+import { DetailHeading } from '../page-header';
 import { loadFailureNotice, type Notice, NoticeAlert } from '../service-clients/notice';
-import { ROLE_LABELS } from './role-history-format';
 import { RoleHistoryTable } from './role-history-table';
+import { roleNameLabel } from './role-labels';
 import { usePerson } from './use-role-history';
 
 import flagStyles from '../feature-flags/feature-flags.module.css';
@@ -21,9 +22,7 @@ const when = (at: string | null) => (at ? <time dateTime={at}>{dateTime.format(n
 function Details({ person }: Readonly<{ person: PersonDetail }>) {
   return (
     <section className={flagStyles.panel} aria-labelledby="person-heading">
-      <Heading level={2} id="person-heading">
-        {person.displayName}
-      </Heading>
+      <DetailHeading id="person-heading">{person.displayName}</DetailHeading>
       <dl className={styles.details}>
         <dt>Email</dt>
         <dd>{person.email ?? 'No email'}</dd>
@@ -38,7 +37,7 @@ function Details({ person }: Readonly<{ person: PersonDetail }>) {
   );
 }
 
-/** The roles held now, or a retryable notice when OpenFGA couldn't answer (KTD13). */
+/** The roles held now, or a retryable notice when OpenFGA couldn't answer. */
 function Roles({ roles, onRetry }: Readonly<{ roles: PersonRoles; onRetry: () => void }>) {
   const unavailable = useMemo<Notice>(
     () => ({
@@ -59,7 +58,7 @@ function Roles({ roles, onRetry }: Readonly<{ roles: PersonRoles; onRetry: () =>
       {roles.status === 'ok' && roles.held.length > 0 && (
         <ul className={styles.roles}>
           {roles.held.map((role) => (
-            <li key={role}>{ROLE_LABELS[role]}</li>
+            <li key={role}>{roleNameLabel(role)}</li>
           ))}
         </ul>
       )}
@@ -73,7 +72,7 @@ interface PersonPageProps {
   onSearchChange: DataTableSearchChange;
 }
 
-/** A person's details, the roles they hold now, their console admin to grant or revoke, and their role history (R18). */
+/** A person's details, the roles they hold now, their console admin to grant or revoke, and their role history. */
 export function PersonPage({ principalId, search, onSearchChange }: Readonly<PersonPageProps>) {
   const { data: person, error, isPending, refetch } = usePerson(principalId);
   const retry = useCallback(() => void refetch(), [refetch]);

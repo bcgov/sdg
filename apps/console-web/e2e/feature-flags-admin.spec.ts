@@ -37,7 +37,7 @@ test('creates a console flag, overrides it for a person found by search, then de
   const key = `e2e_${Date.now()}`;
   const name = await adminName(page);
   await page.goto('/settings/feature-flags');
-  await expect(page.getByRole('banner').getByRole('heading', { level: 1, name: 'Feature flags' })).toBeVisible();
+  await expect(page.getByRole('main').getByRole('heading', { level: 1, name: 'Feature flags' })).toBeVisible();
 
   await page.getByRole('button', { name: 'Create feature flag' }).click();
   const dialog = page.getByRole('dialog', { name: 'Create a feature flag' });

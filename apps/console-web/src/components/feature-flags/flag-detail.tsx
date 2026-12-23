@@ -2,18 +2,17 @@ import { Heading } from '@repo/design-system/components/heading';
 import { InlineAlert } from '@repo/design-system/components/inline-alert';
 import { Text } from '@repo/design-system/components/text';
 import { useNavigate, useSearch } from '@tanstack/react-router';
-import { type ReactNode, useCallback, useMemo, useState } from 'react';
+import { type ReactNode, useCallback, useState } from 'react';
 
 import type { FlagDetail } from '../../api/feature-flags';
 import { apiErrorKind } from '../../api/http';
-import { Link } from '../link';
 import { loadFailureNotice, NoticeAlert } from '../service-clients/notice';
 import { DeleteDialog } from './delete-dialog';
 import { EditFlagDialog } from './edit-flag-dialog';
 import { FlagHeader } from './flag-header';
 import { FlagTabs } from './flag-tabs';
 import { HistoryTable } from './history-table';
-import { flagTab, type FlagTab, listParams, withTab } from './table-search';
+import { flagTab, type FlagTab, withTab } from './table-search';
 import { type DetailActions, useDetailActions } from './use-detail-actions';
 import { useFlagDetail } from './use-feature-flags';
 
@@ -103,7 +102,7 @@ function useFlagTab() {
     (next: FlagTab) => void navigate({ search: withTab(search, next), resetScroll: false }),
     [navigate, search],
   );
-  return { search, tab, showTab };
+  return { tab, showTab };
 }
 
 /**
@@ -113,15 +112,10 @@ function useFlagTab() {
 export function FlagDetailPage({ flagKey }: Readonly<{ flagKey: string }>) {
   const actions = useDetailActions(flagKey);
   const { status, notice, dismiss } = actions;
-  const { search, tab, showTab } = useFlagTab();
-  // Back to the list view this flag was opened from (KTD10).
-  const listSearch = useMemo(() => listParams(search), [search]);
+  const { tab, showTab } = useFlagTab();
 
   return (
     <>
-      <Link to="/settings/feature-flags" search={listSearch}>
-        All feature flags
-      </Link>
       <div className={styles.notices}>
         <output className={styles.status} aria-label="Feature flag updates">
           {status && <InlineAlert variant="success" description={status} />}

@@ -88,15 +88,20 @@ describe('database migrations', () => {
       );
       expect(tables.rows).toEqual([
         { table_schema: 'core', table_name: '__drizzle_migrations' },
+        { table_schema: 'core', table_name: 'authz_cutover' },
         { table_schema: 'core', table_name: 'feature_flag_events' },
         { table_schema: 'core', table_name: 'feature_flag_overrides' },
         { table_schema: 'core', table_name: 'feature_flags' },
         { table_schema: 'core', table_name: 'identities' },
         { table_schema: 'core', table_name: 'openfga_store' },
+        { table_schema: 'core', table_name: 'principal_roles' },
         { table_schema: 'core', table_name: 'principals' },
         { table_schema: 'core', table_name: 'role_assignment_events' },
         { table_schema: 'core', table_name: 'service_client_events' },
         { table_schema: 'core', table_name: 'service_clients' },
+        { table_schema: 'core', table_name: 'workspace_events' },
+        { table_schema: 'core', table_name: 'workspace_members' },
+        { table_schema: 'core', table_name: 'workspaces' },
       ]);
     });
 
@@ -107,6 +112,8 @@ describe('database migrations', () => {
         '0001_service_registry',
         '0002_feature_flags',
         '0003_role_assignments',
+        '0004_roles_and_workspaces',
+        '0005_role_events_activity',
       ]);
       expect(await appliedCount()).toBe(readJournal().entries.length);
     });

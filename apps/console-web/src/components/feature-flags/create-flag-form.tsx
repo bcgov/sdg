@@ -124,12 +124,12 @@ export function CreateFlagForm({ onCreated, onPendingChange, onCancel }: Readonl
       />
       <FlagFields values={values} errors={errors} onChange={change} />
       {notice && <NoticeAlert notice={notice} onDismiss={dismiss} />}
-      <div className={styles.actions}>
-        <Button type="submit" isPending={isPending}>
-          Create feature flag
-        </Button>
+      <div className={`${styles.actions} ${styles.endActions}`}>
         <Button variant="secondary" isDisabled={isPending} onPress={onCancel}>
           Cancel
+        </Button>
+        <Button type="submit" isPending={isPending}>
+          Create feature flag
         </Button>
       </div>
     </Form>

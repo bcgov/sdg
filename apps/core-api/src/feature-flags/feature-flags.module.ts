@@ -14,5 +14,6 @@ import { FlagEvaluationService } from './flag-evaluation.service.js';
   imports: [PrincipalsModule],
   controllers: [FeatureFlagsSharedController, FeatureFlagsConsoleController, FeatureFlagOverridesConsoleController],
   providers: [FlagCache, FlagEvaluationService, FeatureFlagsService, FeatureFlagOverridesService],
+  exports: [FlagEvaluationService],
 })
 export class FeatureFlagsModule {}

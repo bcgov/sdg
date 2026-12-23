@@ -133,7 +133,7 @@ describe('the feature flag list on the DataTable (R15–R18)', () => {
     first!.focus();
     await userEvent.keyboard('{Enter}');
 
-    expect(await screen.findByRole('heading', { level: 2, name: 'flag_21' })).toBeInTheDocument();
+    expect(await screen.findByRole('heading', { level: 1, name: 'flag_21' })).toBeInTheDocument();
     expect(router.state.location.pathname).toBe('/settings/feature-flags/flag_21');
     expect(router.state.location.search).toEqual({ enabled: 'false', page: '2' });
   });

@@ -22,7 +22,7 @@ spec:
         {{- with include "common.scrapeAnnotations" (dict "context" . "port" 3000) }}
         {{- . | nindent 8 }}
         {{- end }}
-        {{- include "core-api.vaultAnnotations" . | nindent 8 }}
+        {{- include "core-api.vaultAnnotations" (dict "context" . "containers" "authz-setup,core-api") | nindent 8 }}
     spec:
       # Its one secret is OpenFGA's preshared key, which the Vault agent renders to /vault/secrets/core-api.env before
       # any other init container runs. The Vault role trusts this service account, but no container gets its token:
@@ -47,7 +47,7 @@ spec:
             {{- . | nindent 12 }}
           {{- end }}
         # Creates or reuses core-api's OpenFGA store and writes the authorization model when it changed, keeping the ids
-        # in the core schema (KTD3); a non-zero exit keeps core-api from starting.
+        # in the core schema; a non-zero exit keeps core-api from starting.
         - name: authz-setup
           image: {{ include "common.image" (dict "image" .Values.image "context" $) }}
           imagePullPolicy: {{ .Values.image.pullPolicy }}

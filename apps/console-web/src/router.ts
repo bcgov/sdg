@@ -2,6 +2,7 @@ import { parseSearch, stringifySearch } from '@repo/design-system/router-search'
 import type { QueryClient } from '@tanstack/react-query';
 import { createRouter, type RouterHistory } from '@tanstack/react-router';
 
+import type { PageNavItem } from './components/app-shell/nav-items';
 import { routeTree } from './routeTree.gen';
 
 export interface RouterContext {
@@ -34,7 +35,13 @@ declare module '@tanstack/react-router' {
     router: ReturnType<typeof createAppRouter>;
   }
   interface StaticDataRouteOption {
-    /** The page's title: the app shell shows it as the page's `h1`. */
+    /** The page's title: its `h1`, and the last crumb of the top bar's breadcrumb. */
     title?: string;
+    /** One line under the title on what the page is for. */
+    description?: string;
+    /** The page is about one thing, whose name it shows itself as the `h1` (`DetailHeading`). */
+    isDetail?: boolean;
+    /** The crumbs between Platform or the workspace and the page, outermost first. */
+    parents?: readonly { readonly label: string; readonly to: PageNavItem['to'] }[];
   }
 }
