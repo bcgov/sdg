@@ -3,7 +3,9 @@
   display: flex;
   flex-direction: column;
   gap: var(--layout-margin-large);
-  padding-block: var(--layout-padding-large);
+  padding-block-start: var(--layout-padding-large);
+  /* The space above the footer. No padding token is that large, so it uses the margin scale. */
+  padding-block-end: var(--layout-margin-huge);
 }
 
 /* The page's gaps own the spacing between blocks, so its children drop their own margins. */

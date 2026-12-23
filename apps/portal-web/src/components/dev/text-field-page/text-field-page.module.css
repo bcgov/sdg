@@ -4,8 +4,28 @@
   gap: var(--layout-margin-medium);
 }
 
+/* The States groups, one per size, spaced further apart than the fields inside them. */
+.groups {
+  display: flex;
+  flex-direction: column;
+  gap: var(--layout-margin-xlarge);
+}
+
+/* Keeps the examples at a typical form width rather than the page's. 300px has no token. */
+.fields {
+  max-width: 18.75rem;
+}
+
 /* A text field only stretches to its container's width in a flex column. */
 .example {
   display: flex;
   flex-direction: column;
+  gap: var(--layout-margin-small);
+}
+
+/* Names each States group, in small bold text rather than a heading, so it sits close to its fields. */
+.groupLabel {
+  margin: var(--layout-margin-none);
+  color: var(--typography-color-secondary);
+  font: var(--typography-bold-small-body);
 }

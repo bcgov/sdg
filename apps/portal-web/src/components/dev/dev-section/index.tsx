@@ -4,7 +4,7 @@ import type { JSX, ReactNode } from 'react';
 import styles from './dev-section.module.css';
 
 export interface DevSectionProps {
-  /** The heading's id: the "On this page" nav links to it. */
+  /** The heading's id, so a link can jump to the section. */
   id: string;
   title: string;
   /** One plain-text line under the heading. For richer text, start the children with a paragraph instead. */

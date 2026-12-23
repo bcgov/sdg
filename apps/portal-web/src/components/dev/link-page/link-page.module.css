@@ -1,0 +1,29 @@
+.rows {
+  display: flex;
+  flex-direction: column;
+  gap: var(--layout-margin-medium);
+}
+
+/* A plain flex row, not ButtonGroup: ButtonGroup stretches every item to the tallest one's height. */
+.row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--layout-margin-small);
+}
+
+/* Surrounding text at each link size, so the icon's alignment can be compared with the text. */
+.small {
+  margin: var(--layout-margin-none);
+  font: var(--typography-regular-small-body);
+}
+
+.medium {
+  margin: var(--layout-margin-none);
+  font: var(--typography-regular-body);
+}
+
+.large {
+  margin: var(--layout-margin-none);
+  font: var(--typography-regular-large-body);
+}

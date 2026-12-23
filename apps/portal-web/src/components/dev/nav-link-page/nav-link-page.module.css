@@ -1,0 +1,15 @@
+.nav {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--layout-margin-small);
+}
+
+/* A sidebar-style vertical list. */
+.list {
+  display: flex;
+  flex-direction: column;
+  gap: var(--layout-margin-xsmall);
+  margin: var(--layout-margin-none);
+  padding: var(--layout-padding-none);
+  list-style: none;
+}

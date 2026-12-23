@@ -1,0 +1,6 @@
+/* Two columns where there's room for them; the 20rem minimum has no token. */
+.doDont {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(20rem, 100%), 1fr));
+  gap: var(--layout-margin-large);
+}

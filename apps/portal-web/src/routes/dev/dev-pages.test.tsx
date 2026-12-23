@@ -5,7 +5,7 @@ import userEvent from '@testing-library/user-event';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
 import { App } from '../../app';
-import { DEV_PAGES } from '../../components/dev/dev-pages';
+import { DEV_PAGE_GROUPS, DEV_PAGES } from '../../components/dev/dev-pages';
 import { createAppRouter } from '../../router';
 
 vi.mock('../../components/devtools', () => ({ Devtools: () => null }));
@@ -31,8 +31,11 @@ describe('/dev pages', () => {
       within(within(main).getByRole('region', { name: group }))
         .getAllByRole('link')
         .map((link) => link.getAttribute('href'));
+    expect(listed('Foundations')).toEqual(DEV_PAGES.filter((p) => p.kind === 'foundation').map((p) => p.to));
     expect(listed('Extended components')).toEqual(DEV_PAGES.filter((p) => p.kind === 'extended').map((p) => p.to));
     expect(listed('Custom components')).toEqual(DEV_PAGES.filter((p) => p.kind === 'custom').map((p) => p.to));
+    expect(listed('BCDS components')).toEqual(DEV_PAGES.filter((p) => p.kind === 'bcds').map((p) => p.to));
+    expect(listed('Patterns')).toEqual(DEV_PAGES.filter((p) => p.kind === 'pattern').map((p) => p.to));
   });
 
   it.each(DEV_PAGES.map((page) => [page.to, page.title]))('renders %s with its title', async (path, title) => {
@@ -40,19 +43,38 @@ describe('/dev pages', () => {
     const main = await screen.findByRole('main');
 
     expect(await within(main).findByRole('heading', { level: 1, name: title })).toBeInTheDocument();
-    expect(within(main).getByRole('navigation', { name: 'On this page' })).toBeInTheDocument();
   });
 
-  it('lists the pages alphabetically in the Dev pages menu, after the overview', async () => {
+  it('groups the Dev pages menu as the index is, after the overview', async () => {
     const user = userEvent.setup();
     renderAt('/dev/button');
     await screen.findByRole('heading', { level: 1, name: 'Button' });
 
     await user.click(screen.getByRole('button', { name: 'Dev pages' }));
-    const items = (await screen.findAllByRole('menuitem')).map((item) => item.textContent);
+    const menu = await screen.findByRole('menu', { name: 'Dev pages' });
+    const items = within(menu)
+      .getAllByRole('menuitem')
+      .map((item) => item.textContent);
 
-    const titles = DEV_PAGES.map((page) => page.title).toSorted((a, b) => a.localeCompare(b));
-    expect(items).toEqual(['All dev pages', ...titles]);
+    expect(items).toEqual(['All dev pages', ...DEV_PAGE_GROUPS.map((group) => group.title)]);
+  });
+
+  it("lists a group's pages alphabetically in its submenu", async () => {
+    const user = userEvent.setup();
+    renderAt('/dev/button');
+    await screen.findByRole('heading', { level: 1, name: 'Button' });
+
+    await user.click(screen.getByRole('button', { name: 'Dev pages' }));
+    await user.click(await screen.findByRole('menuitem', { name: 'Custom components' }));
+    const submenu = await screen.findByRole('menu', { name: 'Custom components' });
+    const items = within(submenu)
+      .getAllByRole('menuitem')
+      .map((item) => item.textContent);
+
+    const titles = DEV_PAGES.filter((page) => page.kind === 'custom')
+      .map((page) => page.title)
+      .toSorted((a, b) => a.localeCompare(b));
+    expect(items).toEqual(titles);
   });
 
   it('moves between pages from the Dev pages menu', async () => {
@@ -61,10 +83,29 @@ describe('/dev pages', () => {
     await screen.findByRole('heading', { level: 1, name: 'Button' });
 
     await user.click(screen.getByRole('button', { name: 'Dev pages' }));
+    await user.click(await screen.findByRole('menuitem', { name: 'Custom components' }));
     await user.click(await screen.findByRole('menuitem', { name: 'Card' }));
 
     expect(await screen.findByRole('heading', { level: 1, name: 'Card' })).toBeInTheDocument();
     expect(router.state.location.pathname).toBe('/dev/card');
+  });
+
+  it('shows where a page sits in breadcrumbs that link back to the index and its group', async () => {
+    renderAt('/dev/card');
+    await screen.findByRole('heading', { level: 1, name: 'Card' });
+
+    const links = within(screen.getByRole('navigation', { name: 'Breadcrumb' })).getAllByRole('link');
+    expect(links.map((link) => [link.textContent, link.getAttribute('href')])).toEqual([
+      ['Dev pages', '/dev'],
+      ['Custom components', '/dev#custom'],
+    ]);
+  });
+
+  it('has no breadcrumbs on the index', async () => {
+    renderAt('/dev');
+    await screen.findByRole('heading', { level: 1, name: 'Dev helpers' });
+
+    expect(screen.queryByRole('navigation', { name: 'Breadcrumb' })).not.toBeInTheDocument();
   });
 
   it('is not found outside vite dev', async () => {

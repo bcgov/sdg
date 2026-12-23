@@ -4,8 +4,11 @@
   background-color: var(--surface-color-background-white);
 }
 
+/* A light grey panel, as on the designers' component pages, so white components stand out from it. */
 .preview {
   padding: var(--layout-padding-large) var(--layout-padding-medium);
+  border-radius: var(--layout-border-radius-medium) var(--layout-border-radius-medium) 0 0;
+  background-color: var(--surface-color-background-light-gray);
 }
 
 .toolbar {

@@ -1,0 +1,31 @@
+.keyboard {
+  border-collapse: collapse;
+}
+
+.keyboard th,
+.keyboard td {
+  padding: var(--layout-padding-small);
+  border-bottom: var(--layout-border-width-small) solid var(--surface-color-border-default);
+  text-align: left;
+  vertical-align: top;
+}
+
+.keyboard thead th {
+  border-bottom-color: var(--surface-color-border-dark);
+}
+
+.keyboard tbody th {
+  font-weight: var(--typography-font-weights-regular);
+  white-space: nowrap;
+}
+
+/* A key cap, like the designers' keyboard tables. */
+.key {
+  display: inline-block;
+  padding: var(--layout-padding-hair) var(--layout-padding-xsmall);
+  border: var(--layout-border-width-small) solid var(--surface-color-border-default);
+  border-bottom-width: var(--layout-border-width-medium);
+  border-radius: var(--layout-border-radius-small);
+  background-color: var(--surface-color-background-light-gray);
+  font: inherit;
+}

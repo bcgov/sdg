@@ -1,10 +1,10 @@
 import { Button } from '@repo/design-system/components/button';
-import { faAngleLeft, faAngleRight, FontAwesomeIcon } from '@repo/design-system/icons';
+import { faCaretLeft, faCaretRight, FontAwesomeIcon } from '@repo/design-system/icons';
 
 import styles from './services-page.module.css';
 
-const PREVIOUS_ICON = <FontAwesomeIcon icon={faAngleLeft} aria-hidden="true" />;
-const NEXT_ICON = <FontAwesomeIcon icon={faAngleRight} aria-hidden="true" />;
+const PREVIOUS_ICON = <FontAwesomeIcon icon={faCaretLeft} aria-hidden="true" />;
+const NEXT_ICON = <FontAwesomeIcon icon={faCaretRight} aria-hidden="true" />;
 
 interface ServicesPaginationProps {
   /** How many page buttons to show; page 1 is always the current one. */

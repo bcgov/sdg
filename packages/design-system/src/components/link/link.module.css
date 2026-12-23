@@ -1,0 +1,13 @@
+/* Everything else comes from the upstream .bcds-react-aria-Button classes, written for <button>, which has no underline. */
+.button {
+  text-decoration: none;
+}
+
+/*
+ * Upstream aligns the icon's wrapper to `text-bottom`, the bottom of the font's descenders, which sits it a few px
+ * below the text. Its inline-flex display also cancels Font Awesome's own -0.125em nudge on the svg. Put that nudge
+ * on the wrapper instead, so the icon lines up with the text as Font Awesome intends.
+ */
+.withIcon > :global(.bcds-react-aria-Link--Icon) {
+  vertical-align: -0.125em;
+}

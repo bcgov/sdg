@@ -1,9 +1,9 @@
 import { Button } from '@repo/design-system/components/button';
-import { Heading } from '@repo/design-system/components/heading';
 import { TextField, type TextFieldProps } from '@repo/design-system/components/text-field';
 import { faMagnifyingGlass, faXmark, FontAwesomeIcon } from '@repo/design-system/icons';
 import { useCallback, useMemo, useState, type JSX } from 'react';
 
+import { AccessibilityNotes } from '../accessibility-notes';
 import { CodeBlock } from '../code-block';
 import { DevPageLayout } from '../dev-page-layout';
 import { devPage, importCode } from '../dev-pages';
@@ -26,15 +26,6 @@ const apiRows = [
     'Adds xsmall (24px, label text) and large (48px) to the upstream sizes.',
   ],
 ] as const satisfies readonly PropRow[];
-
-const sections = [
-  { id: 'full-example', title: 'Full example' },
-  { id: 'usage', title: 'Usage' },
-  { id: 'sizes', title: 'Sizes' },
-  { id: 'icons', title: 'Icons' },
-  { id: 'states', title: 'States' },
-  { id: 'api', title: 'API' },
-] as const;
 
 const label = (text: string): string => text.charAt(0).toUpperCase() + text.slice(1);
 
@@ -63,7 +54,7 @@ function SearchField({ size }: Readonly<{ size: NonNullable<TextFieldProps['size
   return (
     <TextField
       size={size}
-      aria-label={`${label(size)} search`}
+      label={label(size)}
       iconLeft={SEARCH_ICON}
       iconRight={clearButton}
       value={value}
@@ -88,18 +79,20 @@ function StateExamples({ size }: Readonly<{ size: NonNullable<TextFieldProps['si
 
 export function TextFieldPage(): JSX.Element {
   return (
-    <DevPageLayout title={page.title} description={page.description} sections={sections}>
+    <DevPageLayout title={page.title} description={page.description} figmaUrl={page.figmaUrl}>
       <DevSection id="full-example" title="Full example">
         <ExamplePreview label="Full example" code={extractExample(source, 'full-example')}>
-          {/* #region full-example */}
-          <TextField
-            label="Email address"
-            description="We'll send your confirmation here."
-            type="email"
-            size="large"
-            isRequired
-          />
-          {/* #endregion full-example */}
+          <div className={styles['fields']}>
+            {/* #region full-example */}
+            <TextField
+              label="Email address"
+              description="We'll send your confirmation here."
+              type="email"
+              size="large"
+              isRequired
+            />
+            {/* #endregion full-example */}
+          </div>
         </ExamplePreview>
       </DevSection>
 
@@ -113,7 +106,7 @@ export function TextFieldPage(): JSX.Element {
         description="xsmall and large are this repo's additions; small and medium are the upstream field, untouched."
       >
         <ExamplePreview label="Sizes" code={extractExample(source, 'sizes')}>
-          <div className={styles['rows']}>
+          <div className={`${styles['rows']} ${styles['fields']}`}>
             {/* #region sizes */}
             {sizes.map((size) => (
               <TextField key={size} label={label(size)} size={size} defaultValue="Example text" />
@@ -129,14 +122,9 @@ export function TextFieldPage(): JSX.Element {
         description="iconLeft and iconRight at each size. In an xsmall field, icons drop to 14px and icon buttons to 16px so they stay inside the border."
       >
         <ExamplePreview label="Icons" code={extractExample(source, 'icons')}>
-          <div className={styles['rows']}>
+          <div className={`${styles['rows']} ${styles['fields']}`}>
             {sizes.map((size) => (
-              <section key={size} className={styles['example']} aria-labelledby={`text-field-${size}-heading`}>
-                <Heading level={3} id={`text-field-${size}-heading`}>
-                  {label(size)}
-                </Heading>
-                <SearchField size={size} />
-              </section>
+              <SearchField key={size} size={size} />
             ))}
           </div>
         </ExamplePreview>
@@ -144,18 +132,70 @@ export function TextFieldPage(): JSX.Element {
 
       <DevSection id="states" title="States" description="Required, invalid, disabled and read-only at each size.">
         <ExamplePreview label="States" code={extractExample(source, 'states')}>
-          <div className={styles['rows']}>
+          <div className={`${styles['groups']} ${styles['fields']}`}>
             {sizes.map((size) => (
               <section key={size} className={styles['example']} aria-labelledby={`text-field-${size}-states-heading`}>
-                <Heading level={3} id={`text-field-${size}-states-heading`}>
+                <p id={`text-field-${size}-states-heading`} className={styles['groupLabel']}>
                   {label(size)}
-                </Heading>
+                </p>
                 <StateExamples size={size} />
               </section>
             ))}
           </div>
         </ExamplePreview>
       </DevSection>
+
+      <AccessibilityNotes
+        done={
+          <>
+            <li>
+              The label, description and error message are linked to the input, so screen readers read them all when the
+              field is focused.
+            </li>
+            <li>
+              <code>isRequired</code> adds &quot;(required)&quot; to the label in words, so it&apos;s part of the
+              field&apos;s name. <code>isInvalid</code> adds an error icon and shows <code>errorMessage</code> as text,
+              so neither relies on colour alone. Both are exposed to screen readers.
+            </li>
+            <li>
+              The field gets the BCDS focus ring, and colours come from BCDS tokens that meet contrast requirements.
+            </li>
+          </>
+        }
+        whenYouUse={
+          <>
+            <li>
+              Give every field a visible <code>label</code>. Use <code>aria-label</code> instead only when something
+              visible next to the field already labels it, as with a search box beside its button. Without a visible
+              label, a required field shows no &quot;(required)&quot;.
+            </li>
+            <li>
+              Don&apos;t use the placeholder as a label or for instructions: it disappears when someone types. Put hints
+              in <code>description</code>.
+            </li>
+            <li>
+              Write error messages that say how to fix the problem (&quot;Enter an email address like
+              name@example.com&quot;), not just &quot;Invalid&quot;.
+            </li>
+            <li>
+              Set <code>type</code> and <code>autoComplete</code> where they apply (<code>email</code>, <code>tel</code>
+              , <code>name</code>), so browsers and assistive tools can fill them in.
+            </li>
+            <li>
+              Hide icons (<code>aria-hidden=&quot;true&quot;</code>). An icon button inside the field, such as clear,
+              needs an <code>aria-label</code>.
+            </li>
+            <li>
+              <strong>Known limitation:</strong> in an xsmall field, an icon button shrinks to 16px, below the 24px WCAG
+              minimum target size. Avoid icon buttons in xsmall fields, or use small or larger.
+            </li>
+            <li>
+              Prefer <code>isReadOnly</code> to <code>isDisabled</code> for a value people need to read or copy: a
+              disabled field can&apos;t be focused, and its text has lower contrast.
+            </li>
+          </>
+        }
+      />
 
       <DevSection
         id="api"

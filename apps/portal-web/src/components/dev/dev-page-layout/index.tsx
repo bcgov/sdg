@@ -1,45 +1,56 @@
 import { Heading } from '@repo/design-system/components/heading';
+import { Link } from '@repo/design-system/components/link';
 import type { JSX, ReactNode } from 'react';
 
-import { DevPageNav, type DevNavItem } from '../dev-page-nav';
+import { DevBreadcrumbs, useCurrentDevPageGroup } from '../dev-breadcrumbs';
+import type { DevPage } from '../dev-pages';
 import { DevPagesMenu } from '../dev-pages-menu';
+import { WorkInProgress } from '../work-in-progress';
 
 import styles from './dev-page-layout.module.css';
 
 export interface DevPageLayoutProps {
   title: string;
   description?: string;
-  /** The page's `DevSection`s, in order, for the "On this page" nav. Without any, there's no nav column. */
-  sections?: readonly DevNavItem[];
+  /** The designers' Figma page for the component, linked under the description. */
+  figmaUrl?: string;
+  /** A page still marked `placeholder` gets a "Work in progress" alert above its sections. */
+  status?: DevPage['status'];
   children: ReactNode;
 }
 
-const noSections: readonly DevNavItem[] = [];
-
-/** A dev page: a header with the title and the pages menu, then the "On this page" nav beside the sections. */
+/**
+ * A dev page: a header with breadcrumbs (on the index, a "Developer reference" label instead), the title and the pages
+ * menu, then the sections at full width.
+ */
 export function DevPageLayout({
   title,
   description,
-  sections = noSections,
+  figmaUrl,
+  status,
   children,
 }: Readonly<DevPageLayoutProps>): JSX.Element {
+  const group = useCurrentDevPageGroup();
   return (
     <div className={styles['page']}>
       <header className={styles['header']}>
         <div className={styles['intro']}>
-          <p className={styles['eyebrow']}>Developer reference</p>
+          {group ? <DevBreadcrumbs group={group} /> : <p className={styles['eyebrow']}>Developer reference</p>}
           <Heading level={1}>{title}</Heading>
           {description && <p className={styles['description']}>{description}</p>}
+          {figmaUrl && (
+            <p>
+              <Link href={figmaUrl}>Design reference in Figma</Link>
+            </p>
+          )}
         </div>
         <DevPagesMenu />
       </header>
-      <div className={styles['body']} data-has-nav={sections.length > 0 || undefined}>
-        {sections.length > 0 && (
-          <div className={styles['aside']}>
-            <DevPageNav items={sections} />
-          </div>
+      <div className={styles['content']}>
+        {status === 'placeholder' && (
+          <WorkInProgress description="This page isn't finished. Its examples and guidance may be incomplete or change." />
         )}
-        <div className={styles['content']}>{children}</div>
+        {children}
       </div>
     </div>
   );

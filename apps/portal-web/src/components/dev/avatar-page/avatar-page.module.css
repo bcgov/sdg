@@ -1,0 +1,13 @@
+.row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--layout-margin-large);
+  align-items: center;
+}
+
+/* An avatar beside a visible name, as in console-web's account menu. */
+.identity {
+  display: inline-flex;
+  gap: var(--layout-margin-small);
+  align-items: center;
+}

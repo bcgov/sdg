@@ -18,14 +18,30 @@ import { Route as ServicesRouteImport } from './routes/services'
 import { Route as AuthenticatedSettingsRouteImport } from './routes/_authenticated/settings'
 import { Route as DevIndexRouteImport } from './routes/dev/index'
 import { Route as DevAvatarRouteImport } from './routes/dev/avatar'
+import { Route as DevBadgeRouteImport } from './routes/dev/badge'
 import { Route as DevButtonRouteImport } from './routes/dev/button'
 import { Route as DevCardRouteImport } from './routes/dev/card'
+import { Route as DevColourRouteImport } from './routes/dev/colour'
 import { Route as DevDataTableRouteImport } from './routes/dev/data-table'
+import { Route as DevDetailPageRouteImport } from './routes/dev/detail-page'
 import { Route as DevDetailsRouteImport } from './routes/dev/details'
+import { Route as DevDialogRouteImport } from './routes/dev/dialog'
+import { Route as DevFormPageRouteImport } from './routes/dev/form-page'
+import { Route as DevIconRouteImport } from './routes/dev/icon'
+import { Route as DevLayoutRouteImport } from './routes/dev/layout'
+import { Route as DevLinkRouteImport } from './routes/dev/link'
+import { Route as DevListPageRouteImport } from './routes/dev/list-page'
 import { Route as DevNavLinkRouteImport } from './routes/dev/nav-link'
+import { Route as DevPaginationRouteImport } from './routes/dev/pagination'
+import { Route as DevRadioRouteImport } from './routes/dev/radio'
 import { Route as DevSectionRouteImport } from './routes/dev/section'
+import { Route as DevSelectRouteImport } from './routes/dev/select'
+import { Route as DevSupplementaryBlockRouteImport } from './routes/dev/supplementary-block'
 import { Route as DevTabsRouteImport } from './routes/dev/tabs'
+import { Route as DevTagRouteImport } from './routes/dev/tag'
 import { Route as DevTextFieldRouteImport } from './routes/dev/text-field'
+import { Route as DevTooltipRouteImport } from './routes/dev/tooltip'
+import { Route as DevTypographyRouteImport } from './routes/dev/typography'
 import { Route as AuthenticatedServicesBookmarksRouteImport } from './routes/_authenticated/services.bookmarks'
 
 const IndexRoute = IndexRouteImport.update({
@@ -72,6 +88,11 @@ const DevAvatarRoute = DevAvatarRouteImport.update({
   path: '/avatar',
   getParentRoute: () => DevRouteRoute,
 } as any)
+const DevBadgeRoute = DevBadgeRouteImport.update({
+  id: '/badge',
+  path: '/badge',
+  getParentRoute: () => DevRouteRoute,
+} as any)
 const DevButtonRoute = DevButtonRouteImport.update({
   id: '/button',
   path: '/button',
@@ -82,9 +103,19 @@ const DevCardRoute = DevCardRouteImport.update({
   path: '/card',
   getParentRoute: () => DevRouteRoute,
 } as any)
+const DevColourRoute = DevColourRouteImport.update({
+  id: '/colour',
+  path: '/colour',
+  getParentRoute: () => DevRouteRoute,
+} as any)
 const DevDataTableRoute = DevDataTableRouteImport.update({
   id: '/data-table',
   path: '/data-table',
+  getParentRoute: () => DevRouteRoute,
+} as any)
+const DevDetailPageRoute = DevDetailPageRouteImport.update({
+  id: '/detail-page',
+  path: '/detail-page',
   getParentRoute: () => DevRouteRoute,
 } as any)
 const DevDetailsRoute = DevDetailsRouteImport.update({
@@ -92,9 +123,49 @@ const DevDetailsRoute = DevDetailsRouteImport.update({
   path: '/details',
   getParentRoute: () => DevRouteRoute,
 } as any)
+const DevDialogRoute = DevDialogRouteImport.update({
+  id: '/dialog',
+  path: '/dialog',
+  getParentRoute: () => DevRouteRoute,
+} as any)
+const DevFormPageRoute = DevFormPageRouteImport.update({
+  id: '/form-page',
+  path: '/form-page',
+  getParentRoute: () => DevRouteRoute,
+} as any)
+const DevIconRoute = DevIconRouteImport.update({
+  id: '/icon',
+  path: '/icon',
+  getParentRoute: () => DevRouteRoute,
+} as any)
+const DevLayoutRoute = DevLayoutRouteImport.update({
+  id: '/layout',
+  path: '/layout',
+  getParentRoute: () => DevRouteRoute,
+} as any)
+const DevLinkRoute = DevLinkRouteImport.update({
+  id: '/link',
+  path: '/link',
+  getParentRoute: () => DevRouteRoute,
+} as any)
+const DevListPageRoute = DevListPageRouteImport.update({
+  id: '/list-page',
+  path: '/list-page',
+  getParentRoute: () => DevRouteRoute,
+} as any)
 const DevNavLinkRoute = DevNavLinkRouteImport.update({
   id: '/nav-link',
   path: '/nav-link',
+  getParentRoute: () => DevRouteRoute,
+} as any)
+const DevPaginationRoute = DevPaginationRouteImport.update({
+  id: '/pagination',
+  path: '/pagination',
+  getParentRoute: () => DevRouteRoute,
+} as any)
+const DevRadioRoute = DevRadioRouteImport.update({
+  id: '/radio',
+  path: '/radio',
   getParentRoute: () => DevRouteRoute,
 } as any)
 const DevSectionRoute = DevSectionRouteImport.update({
@@ -102,14 +173,39 @@ const DevSectionRoute = DevSectionRouteImport.update({
   path: '/section',
   getParentRoute: () => DevRouteRoute,
 } as any)
+const DevSelectRoute = DevSelectRouteImport.update({
+  id: '/select',
+  path: '/select',
+  getParentRoute: () => DevRouteRoute,
+} as any)
+const DevSupplementaryBlockRoute = DevSupplementaryBlockRouteImport.update({
+  id: '/supplementary-block',
+  path: '/supplementary-block',
+  getParentRoute: () => DevRouteRoute,
+} as any)
 const DevTabsRoute = DevTabsRouteImport.update({
   id: '/tabs',
   path: '/tabs',
   getParentRoute: () => DevRouteRoute,
 } as any)
+const DevTagRoute = DevTagRouteImport.update({
+  id: '/tag',
+  path: '/tag',
+  getParentRoute: () => DevRouteRoute,
+} as any)
 const DevTextFieldRoute = DevTextFieldRouteImport.update({
   id: '/text-field',
   path: '/text-field',
+  getParentRoute: () => DevRouteRoute,
+} as any)
+const DevTooltipRoute = DevTooltipRouteImport.update({
+  id: '/tooltip',
+  path: '/tooltip',
+  getParentRoute: () => DevRouteRoute,
+} as any)
+const DevTypographyRoute = DevTypographyRouteImport.update({
+  id: '/typography',
+  path: '/typography',
   getParentRoute: () => DevRouteRoute,
 } as any)
 const AuthenticatedServicesBookmarksRoute =
@@ -127,14 +223,30 @@ export interface FileRoutesByFullPath {
   '/services': typeof ServicesRoute
   '/settings': typeof AuthenticatedSettingsRoute
   '/dev/avatar': typeof DevAvatarRoute
+  '/dev/badge': typeof DevBadgeRoute
   '/dev/button': typeof DevButtonRoute
   '/dev/card': typeof DevCardRoute
+  '/dev/colour': typeof DevColourRoute
   '/dev/data-table': typeof DevDataTableRoute
+  '/dev/detail-page': typeof DevDetailPageRoute
   '/dev/details': typeof DevDetailsRoute
+  '/dev/dialog': typeof DevDialogRoute
+  '/dev/form-page': typeof DevFormPageRoute
+  '/dev/icon': typeof DevIconRoute
+  '/dev/layout': typeof DevLayoutRoute
+  '/dev/link': typeof DevLinkRoute
+  '/dev/list-page': typeof DevListPageRoute
   '/dev/nav-link': typeof DevNavLinkRoute
+  '/dev/pagination': typeof DevPaginationRoute
+  '/dev/radio': typeof DevRadioRoute
   '/dev/section': typeof DevSectionRoute
+  '/dev/select': typeof DevSelectRoute
+  '/dev/supplementary-block': typeof DevSupplementaryBlockRoute
   '/dev/tabs': typeof DevTabsRoute
+  '/dev/tag': typeof DevTagRoute
   '/dev/text-field': typeof DevTextFieldRoute
+  '/dev/tooltip': typeof DevTooltipRoute
+  '/dev/typography': typeof DevTypographyRoute
   '/dev/': typeof DevIndexRoute
   '/services/bookmarks': typeof AuthenticatedServicesBookmarksRoute
 }
@@ -145,14 +257,30 @@ export interface FileRoutesByTo {
   '/services': typeof ServicesRoute
   '/settings': typeof AuthenticatedSettingsRoute
   '/dev/avatar': typeof DevAvatarRoute
+  '/dev/badge': typeof DevBadgeRoute
   '/dev/button': typeof DevButtonRoute
   '/dev/card': typeof DevCardRoute
+  '/dev/colour': typeof DevColourRoute
   '/dev/data-table': typeof DevDataTableRoute
+  '/dev/detail-page': typeof DevDetailPageRoute
   '/dev/details': typeof DevDetailsRoute
+  '/dev/dialog': typeof DevDialogRoute
+  '/dev/form-page': typeof DevFormPageRoute
+  '/dev/icon': typeof DevIconRoute
+  '/dev/layout': typeof DevLayoutRoute
+  '/dev/link': typeof DevLinkRoute
+  '/dev/list-page': typeof DevListPageRoute
   '/dev/nav-link': typeof DevNavLinkRoute
+  '/dev/pagination': typeof DevPaginationRoute
+  '/dev/radio': typeof DevRadioRoute
   '/dev/section': typeof DevSectionRoute
+  '/dev/select': typeof DevSelectRoute
+  '/dev/supplementary-block': typeof DevSupplementaryBlockRoute
   '/dev/tabs': typeof DevTabsRoute
+  '/dev/tag': typeof DevTagRoute
   '/dev/text-field': typeof DevTextFieldRoute
+  '/dev/tooltip': typeof DevTooltipRoute
+  '/dev/typography': typeof DevTypographyRoute
   '/dev': typeof DevIndexRoute
   '/services/bookmarks': typeof AuthenticatedServicesBookmarksRoute
 }
@@ -166,14 +294,30 @@ export interface FileRoutesById {
   '/services': typeof ServicesRoute
   '/_authenticated/settings': typeof AuthenticatedSettingsRoute
   '/dev/avatar': typeof DevAvatarRoute
+  '/dev/badge': typeof DevBadgeRoute
   '/dev/button': typeof DevButtonRoute
   '/dev/card': typeof DevCardRoute
+  '/dev/colour': typeof DevColourRoute
   '/dev/data-table': typeof DevDataTableRoute
+  '/dev/detail-page': typeof DevDetailPageRoute
   '/dev/details': typeof DevDetailsRoute
+  '/dev/dialog': typeof DevDialogRoute
+  '/dev/form-page': typeof DevFormPageRoute
+  '/dev/icon': typeof DevIconRoute
+  '/dev/layout': typeof DevLayoutRoute
+  '/dev/link': typeof DevLinkRoute
+  '/dev/list-page': typeof DevListPageRoute
   '/dev/nav-link': typeof DevNavLinkRoute
+  '/dev/pagination': typeof DevPaginationRoute
+  '/dev/radio': typeof DevRadioRoute
   '/dev/section': typeof DevSectionRoute
+  '/dev/select': typeof DevSelectRoute
+  '/dev/supplementary-block': typeof DevSupplementaryBlockRoute
   '/dev/tabs': typeof DevTabsRoute
+  '/dev/tag': typeof DevTagRoute
   '/dev/text-field': typeof DevTextFieldRoute
+  '/dev/tooltip': typeof DevTooltipRoute
+  '/dev/typography': typeof DevTypographyRoute
   '/dev/': typeof DevIndexRoute
   '/_authenticated/services/bookmarks': typeof AuthenticatedServicesBookmarksRoute
 }
@@ -187,14 +331,30 @@ export interface FileRouteTypes {
     | '/services'
     | '/settings'
     | '/dev/avatar'
+    | '/dev/badge'
     | '/dev/button'
     | '/dev/card'
+    | '/dev/colour'
     | '/dev/data-table'
+    | '/dev/detail-page'
     | '/dev/details'
+    | '/dev/dialog'
+    | '/dev/form-page'
+    | '/dev/icon'
+    | '/dev/layout'
+    | '/dev/link'
+    | '/dev/list-page'
     | '/dev/nav-link'
+    | '/dev/pagination'
+    | '/dev/radio'
     | '/dev/section'
+    | '/dev/select'
+    | '/dev/supplementary-block'
     | '/dev/tabs'
+    | '/dev/tag'
     | '/dev/text-field'
+    | '/dev/tooltip'
+    | '/dev/typography'
     | '/dev/'
     | '/services/bookmarks'
   fileRoutesByTo: FileRoutesByTo
@@ -205,14 +365,30 @@ export interface FileRouteTypes {
     | '/services'
     | '/settings'
     | '/dev/avatar'
+    | '/dev/badge'
     | '/dev/button'
     | '/dev/card'
+    | '/dev/colour'
     | '/dev/data-table'
+    | '/dev/detail-page'
     | '/dev/details'
+    | '/dev/dialog'
+    | '/dev/form-page'
+    | '/dev/icon'
+    | '/dev/layout'
+    | '/dev/link'
+    | '/dev/list-page'
     | '/dev/nav-link'
+    | '/dev/pagination'
+    | '/dev/radio'
     | '/dev/section'
+    | '/dev/select'
+    | '/dev/supplementary-block'
     | '/dev/tabs'
+    | '/dev/tag'
     | '/dev/text-field'
+    | '/dev/tooltip'
+    | '/dev/typography'
     | '/dev'
     | '/services/bookmarks'
   id:
@@ -225,14 +401,30 @@ export interface FileRouteTypes {
     | '/services'
     | '/_authenticated/settings'
     | '/dev/avatar'
+    | '/dev/badge'
     | '/dev/button'
     | '/dev/card'
+    | '/dev/colour'
     | '/dev/data-table'
+    | '/dev/detail-page'
     | '/dev/details'
+    | '/dev/dialog'
+    | '/dev/form-page'
+    | '/dev/icon'
+    | '/dev/layout'
+    | '/dev/link'
+    | '/dev/list-page'
     | '/dev/nav-link'
+    | '/dev/pagination'
+    | '/dev/radio'
     | '/dev/section'
+    | '/dev/select'
+    | '/dev/supplementary-block'
     | '/dev/tabs'
+    | '/dev/tag'
     | '/dev/text-field'
+    | '/dev/tooltip'
+    | '/dev/typography'
     | '/dev/'
     | '/_authenticated/services/bookmarks'
   fileRoutesById: FileRoutesById
@@ -311,6 +503,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof DevAvatarRouteImport
       parentRoute: typeof DevRouteRoute
     }
+    '/dev/badge': {
+      id: '/dev/badge'
+      path: '/badge'
+      fullPath: '/dev/badge'
+      preLoaderRoute: typeof DevBadgeRouteImport
+      parentRoute: typeof DevRouteRoute
+    }
     '/dev/button': {
       id: '/dev/button'
       path: '/button'
@@ -325,11 +524,25 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof DevCardRouteImport
       parentRoute: typeof DevRouteRoute
     }
+    '/dev/colour': {
+      id: '/dev/colour'
+      path: '/colour'
+      fullPath: '/dev/colour'
+      preLoaderRoute: typeof DevColourRouteImport
+      parentRoute: typeof DevRouteRoute
+    }
     '/dev/data-table': {
       id: '/dev/data-table'
       path: '/data-table'
       fullPath: '/dev/data-table'
       preLoaderRoute: typeof DevDataTableRouteImport
+      parentRoute: typeof DevRouteRoute
+    }
+    '/dev/detail-page': {
+      id: '/dev/detail-page'
+      path: '/detail-page'
+      fullPath: '/dev/detail-page'
+      preLoaderRoute: typeof DevDetailPageRouteImport
       parentRoute: typeof DevRouteRoute
     }
     '/dev/details': {
@@ -339,11 +552,67 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof DevDetailsRouteImport
       parentRoute: typeof DevRouteRoute
     }
+    '/dev/dialog': {
+      id: '/dev/dialog'
+      path: '/dialog'
+      fullPath: '/dev/dialog'
+      preLoaderRoute: typeof DevDialogRouteImport
+      parentRoute: typeof DevRouteRoute
+    }
+    '/dev/form-page': {
+      id: '/dev/form-page'
+      path: '/form-page'
+      fullPath: '/dev/form-page'
+      preLoaderRoute: typeof DevFormPageRouteImport
+      parentRoute: typeof DevRouteRoute
+    }
+    '/dev/icon': {
+      id: '/dev/icon'
+      path: '/icon'
+      fullPath: '/dev/icon'
+      preLoaderRoute: typeof DevIconRouteImport
+      parentRoute: typeof DevRouteRoute
+    }
+    '/dev/layout': {
+      id: '/dev/layout'
+      path: '/layout'
+      fullPath: '/dev/layout'
+      preLoaderRoute: typeof DevLayoutRouteImport
+      parentRoute: typeof DevRouteRoute
+    }
+    '/dev/link': {
+      id: '/dev/link'
+      path: '/link'
+      fullPath: '/dev/link'
+      preLoaderRoute: typeof DevLinkRouteImport
+      parentRoute: typeof DevRouteRoute
+    }
+    '/dev/list-page': {
+      id: '/dev/list-page'
+      path: '/list-page'
+      fullPath: '/dev/list-page'
+      preLoaderRoute: typeof DevListPageRouteImport
+      parentRoute: typeof DevRouteRoute
+    }
     '/dev/nav-link': {
       id: '/dev/nav-link'
       path: '/nav-link'
       fullPath: '/dev/nav-link'
       preLoaderRoute: typeof DevNavLinkRouteImport
+      parentRoute: typeof DevRouteRoute
+    }
+    '/dev/pagination': {
+      id: '/dev/pagination'
+      path: '/pagination'
+      fullPath: '/dev/pagination'
+      preLoaderRoute: typeof DevPaginationRouteImport
+      parentRoute: typeof DevRouteRoute
+    }
+    '/dev/radio': {
+      id: '/dev/radio'
+      path: '/radio'
+      fullPath: '/dev/radio'
+      preLoaderRoute: typeof DevRadioRouteImport
       parentRoute: typeof DevRouteRoute
     }
     '/dev/section': {
@@ -353,6 +622,20 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof DevSectionRouteImport
       parentRoute: typeof DevRouteRoute
     }
+    '/dev/select': {
+      id: '/dev/select'
+      path: '/select'
+      fullPath: '/dev/select'
+      preLoaderRoute: typeof DevSelectRouteImport
+      parentRoute: typeof DevRouteRoute
+    }
+    '/dev/supplementary-block': {
+      id: '/dev/supplementary-block'
+      path: '/supplementary-block'
+      fullPath: '/dev/supplementary-block'
+      preLoaderRoute: typeof DevSupplementaryBlockRouteImport
+      parentRoute: typeof DevRouteRoute
+    }
     '/dev/tabs': {
       id: '/dev/tabs'
       path: '/tabs'
@@ -360,11 +643,32 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof DevTabsRouteImport
       parentRoute: typeof DevRouteRoute
     }
+    '/dev/tag': {
+      id: '/dev/tag'
+      path: '/tag'
+      fullPath: '/dev/tag'
+      preLoaderRoute: typeof DevTagRouteImport
+      parentRoute: typeof DevRouteRoute
+    }
     '/dev/text-field': {
       id: '/dev/text-field'
       path: '/text-field'
       fullPath: '/dev/text-field'
       preLoaderRoute: typeof DevTextFieldRouteImport
+      parentRoute: typeof DevRouteRoute
+    }
+    '/dev/tooltip': {
+      id: '/dev/tooltip'
+      path: '/tooltip'
+      fullPath: '/dev/tooltip'
+      preLoaderRoute: typeof DevTooltipRouteImport
+      parentRoute: typeof DevRouteRoute
+    }
+    '/dev/typography': {
+      id: '/dev/typography'
+      path: '/typography'
+      fullPath: '/dev/typography'
+      preLoaderRoute: typeof DevTypographyRouteImport
       parentRoute: typeof DevRouteRoute
     }
     '/_authenticated/services/bookmarks': {
@@ -379,27 +683,59 @@ declare module '@tanstack/react-router' {
 
 interface DevRouteRouteChildren {
   DevAvatarRoute: typeof DevAvatarRoute
+  DevBadgeRoute: typeof DevBadgeRoute
   DevButtonRoute: typeof DevButtonRoute
   DevCardRoute: typeof DevCardRoute
+  DevColourRoute: typeof DevColourRoute
   DevDataTableRoute: typeof DevDataTableRoute
+  DevDetailPageRoute: typeof DevDetailPageRoute
   DevDetailsRoute: typeof DevDetailsRoute
+  DevDialogRoute: typeof DevDialogRoute
+  DevFormPageRoute: typeof DevFormPageRoute
+  DevIconRoute: typeof DevIconRoute
+  DevLayoutRoute: typeof DevLayoutRoute
+  DevLinkRoute: typeof DevLinkRoute
+  DevListPageRoute: typeof DevListPageRoute
   DevNavLinkRoute: typeof DevNavLinkRoute
+  DevPaginationRoute: typeof DevPaginationRoute
+  DevRadioRoute: typeof DevRadioRoute
   DevSectionRoute: typeof DevSectionRoute
+  DevSelectRoute: typeof DevSelectRoute
+  DevSupplementaryBlockRoute: typeof DevSupplementaryBlockRoute
   DevTabsRoute: typeof DevTabsRoute
+  DevTagRoute: typeof DevTagRoute
   DevTextFieldRoute: typeof DevTextFieldRoute
+  DevTooltipRoute: typeof DevTooltipRoute
+  DevTypographyRoute: typeof DevTypographyRoute
   DevIndexRoute: typeof DevIndexRoute
 }
 
 const DevRouteRouteChildren: DevRouteRouteChildren = {
   DevAvatarRoute: DevAvatarRoute,
+  DevBadgeRoute: DevBadgeRoute,
   DevButtonRoute: DevButtonRoute,
   DevCardRoute: DevCardRoute,
+  DevColourRoute: DevColourRoute,
   DevDataTableRoute: DevDataTableRoute,
+  DevDetailPageRoute: DevDetailPageRoute,
   DevDetailsRoute: DevDetailsRoute,
+  DevDialogRoute: DevDialogRoute,
+  DevFormPageRoute: DevFormPageRoute,
+  DevIconRoute: DevIconRoute,
+  DevLayoutRoute: DevLayoutRoute,
+  DevLinkRoute: DevLinkRoute,
+  DevListPageRoute: DevListPageRoute,
   DevNavLinkRoute: DevNavLinkRoute,
+  DevPaginationRoute: DevPaginationRoute,
+  DevRadioRoute: DevRadioRoute,
   DevSectionRoute: DevSectionRoute,
+  DevSelectRoute: DevSelectRoute,
+  DevSupplementaryBlockRoute: DevSupplementaryBlockRoute,
   DevTabsRoute: DevTabsRoute,
+  DevTagRoute: DevTagRoute,
   DevTextFieldRoute: DevTextFieldRoute,
+  DevTooltipRoute: DevTooltipRoute,
+  DevTypographyRoute: DevTypographyRoute,
   DevIndexRoute: DevIndexRoute,
 }
 

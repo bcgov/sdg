@@ -3,7 +3,7 @@ import { createFileRoute } from '@tanstack/react-router';
 import type { JSX } from 'react';
 
 import { DevPageLayout } from '../../components/dev/dev-page-layout';
-import { DEV_PAGES, type DevPage } from '../../components/dev/dev-pages';
+import { DEV_PAGE_GROUPS, type DevPage } from '../../components/dev/dev-pages';
 import { DevSection } from '../../components/dev/dev-section';
 import { Link } from '../../components/link';
 
@@ -11,26 +11,6 @@ import { Link } from '../../components/link';
 export const Route = createFileRoute('/dev/')({
   component: DevIndexPage,
 });
-
-const groups = [
-  {
-    id: 'extended',
-    title: 'Extended components',
-    description: 'BCDS components with behaviour added here.',
-    pages: DEV_PAGES.filter((page) => page.kind === 'extended'),
-  },
-  {
-    id: 'custom',
-    title: 'Custom components',
-    description: "Components BCDS doesn't have.",
-    pages: DEV_PAGES.filter((page) => page.kind === 'custom'),
-  },
-] as const;
-
-const sections = [
-  { id: 'how-we-build', title: 'How we build components' },
-  ...groups.map(({ id, title }) => ({ id, title })),
-];
 
 function HowWeBuild(): JSX.Element {
   return (
@@ -43,9 +23,9 @@ function HowWeBuild(): JSX.Element {
 
       <Heading level={3}>Extending a BCDS component</Heading>
       <p>
-        An extended component wraps the BCDS one under the same name and adds only what's missing, such as the{' '}
-        <code>warning</code> variant on Button. Every other prop passes straight through, so it behaves like the
-        original. We never edit or patch the BCDS package itself.
+        An extended component wraps the BCDS one under the same name and adds only what's missing, such as the extra
+        sizes on TextField. Every other prop passes straight through, so it behaves like the original. We never edit or
+        patch the BCDS package itself.
       </p>
 
       <Heading level={3}>Building a new component</Heading>
@@ -82,7 +62,7 @@ function PageList({ pages }: Readonly<{ pages: readonly DevPage[] }>): JSX.Eleme
       {pages.map((page) => (
         <li key={page.to}>
           <Link to={page.to}>{page.title}</Link>
-          {page.status === 'placeholder' && ' (placeholder)'}: {page.description}
+          {page.status === 'placeholder' && ' (work in progress)'}: {page.description}
         </li>
       ))}
     </ul>
@@ -93,11 +73,10 @@ function DevIndexPage(): JSX.Element {
   return (
     <DevPageLayout
       title="Dev helpers"
-      description="A page for each design-system component that isn't used as BCDS ships it. BCDS components used as designed are documented by BCDS."
-      sections={sections}
+      description="A page for each design-system component we extend or build, and for each BCDS component the project uses, with how to use it here."
     >
       <HowWeBuild />
-      {groups.map(({ id, title, description, pages }) => (
+      {DEV_PAGE_GROUPS.map(({ id, title, description, pages }) => (
         <DevSection key={id} id={id} title={title} description={description}>
           <PageList pages={pages} />
         </DevSection>

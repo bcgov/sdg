@@ -132,7 +132,9 @@ describe('build output', () => {
     expect(readFileSync(join(outDir, 'components/nav-link/index.d.ts'), 'utf8')).toMatch(/NavLinkProps/);
     expect(readFileSync(join(outDir, 'components/data-table/index.d.ts'), 'utf8')).toMatch(/DataTableProps/);
     expect(readFileSync(join(outDir, 'components/button/index.d.ts'), 'utf8')).toMatch(/ButtonProps/);
+    expect(readFileSync(join(outDir, 'components/link/index.d.ts'), 'utf8')).toMatch(/LinkProps/);
     expect(readFileSync(join(outDir, 'components/card/index.d.ts'), 'utf8')).toMatch(/CardProps/);
+    expect(readFileSync(join(outDir, 'components/badge/index.d.ts'), 'utf8')).toMatch(/BadgeProps/);
   });
 
   it('emits Props type aliases in the component declarations', () => {

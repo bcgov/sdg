@@ -1,0 +1,38 @@
+/* The block usually sits in a side column, so the examples are shown at about that width. No token fits, so it's set here. */
+.grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(18rem, 1fr));
+  gap: var(--layout-margin-large);
+  align-items: start;
+}
+
+.narrow {
+  max-width: 24rem;
+}
+
+/*
+ * "With cards": three cards across, fewer as the space narrows. The minimum leaves the text room beside the column
+ * layout's badge; no token fits, so it's set here.
+ */
+.cards {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(16rem, 1fr));
+  gap: var(--layout-margin-medium);
+  margin: var(--layout-margin-none);
+  padding: var(--layout-padding-none);
+  list-style: none;
+}
+
+.entries {
+  margin: var(--layout-margin-none);
+  padding: var(--layout-padding-none);
+  list-style: none;
+}
+
+/* Each number: its optional label stacked over the link. */
+.entry {
+  display: flex;
+  flex-direction: column;
+  padding-block: var(--layout-margin-small);
+  overflow-wrap: anywhere;
+}

@@ -11,7 +11,7 @@
   flex-direction: column;
   gap: var(--layout-margin-large);
   min-width: 0;
-  padding-block: var(--layout-margin-large);
+  padding-block: var(--layout-margin-large) var(--layout-margin-huge); /* the end is the space above the footer */
 }
 
 .header {
@@ -80,12 +80,12 @@
   background-color: var(--surface-color-background-light-gray);
 }
 
-/* The pagination row under a rule: the controls, then the results count 32px along. */
+/* The pagination row under a rule: the controls, then the results count 16px along. */
 .pagination {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
-  gap: var(--layout-margin-xlarge);
+  gap: var(--layout-margin-medium);
   padding-block: calc(var(--layout-margin-small) + var(--layout-margin-medium)) var(--layout-margin-medium);
   border-block-start: var(--layout-border-width-small) solid var(--surface-color-border-default);
 }
@@ -96,17 +96,24 @@
   gap: var(--layout-margin-small);
 }
 
+/*
+ * The current page: bold, light blue with a dark 1px inset outline, at the same 4px radius as the tertiary hover. The
+ * outline is an inset shadow, so it takes no space and the button keeps its size; it also leaves `outline` free for
+ * the focus ring. Selected by aria-current so the style follows what screen readers are told. No border token is
+ * #2d2d2d, so it uses the primary text colour. `button` lifts it above BCDS's `.tertiary` background; its hover still
+ * applies.
+ */
+.pages button[aria-current='page'] {
+  border-radius: var(--layout-border-radius-medium);
+  background-color: var(--surface-color-background-light-blue);
+  box-shadow: inset 0 0 0 var(--layout-border-width-small) var(--typography-color-primary);
+  font-weight: var(--typography-font-weights-bold);
+}
+
 .count {
   margin: 0;
   color: var(--typography-color-primary);
   font: var(--typography-regular-body);
-}
-
-/* A button-styled link reads as a button, so no underline in any state. */
-.helpActions > a,
-.helpActions > a:hover,
-.helpActions > a:focus-visible {
-  text-decoration: none;
 }
 
 @media (max-width: 768px) {

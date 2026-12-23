@@ -5,11 +5,14 @@
   min-width: 0;
 }
 
-/* Scrolls sideways rather than wrapping when the tabs don't fit. */
+/*
+ * Scrolls sideways rather than wrapping when the tabs don't fit. overflow-y is hidden because the tabs overlap the
+ * border by its width, which would otherwise add a vertical scrollbar.
+ */
 .tabList {
   display: flex;
-  gap: var(--layout-margin-large);
   overflow-x: auto;
+  overflow-y: hidden;
   border-bottom: var(--layout-border-width-small) solid var(--surface-color-border-default);
 }
 
@@ -17,25 +20,25 @@
   display: inline-flex;
   gap: var(--layout-margin-small);
   align-items: center;
+  /* The designers' 40px; there's no size token for it. */
+  min-height: 2.5rem;
   margin-block-end: calc(-1 * var(--layout-border-width-small));
-  padding: var(--layout-padding-small) var(--layout-padding-xsmall);
+  padding: var(--layout-padding-small) var(--layout-padding-medium);
   border-bottom: var(--layout-border-width-large) solid transparent;
-  color: var(--typography-color-secondary);
+  color: var(--typography-color-primary);
   font: var(--typography-regular-body);
   white-space: nowrap;
   cursor: pointer;
   outline: none;
 }
 
-/* A paler gold than the selected tab's, previewing the selection. */
+/* A paler gold than the selected tab's, previewing the selection. The text colour doesn't change with the state. */
 .tab[data-hovered] {
-  color: var(--typography-color-primary);
   border-bottom-color: var(--theme-gold-50);
 }
 
-/* B.C. blue text over a B.C. Primary Gold indicator. */
+/* A B.C. Primary Gold indicator. */
 .tab[data-selected] {
-  color: var(--surface-color-primary-default);
   border-bottom-color: var(--theme-primary-gold);
 }
 

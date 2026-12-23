@@ -1,11 +1,7 @@
 import { createFileRoute } from '@tanstack/react-router';
 
-import { PlaceholderPage } from '../../components/dev/placeholder-page';
+import { CardPage } from '../../components/dev/card-page';
 
 export const Route = createFileRoute('/dev/card')({
   component: CardPage,
 });
-
-function CardPage() {
-  return <PlaceholderPage to="/dev/card" />;
-}

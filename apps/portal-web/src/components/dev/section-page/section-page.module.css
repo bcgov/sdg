@@ -1,0 +1,20 @@
+.rows {
+  display: flex;
+  flex-direction: column;
+  gap: var(--layout-margin-xlarge);
+}
+
+.tight {
+  display: flex;
+  flex-direction: column;
+  gap: var(--layout-margin-small);
+}
+
+.tight > * {
+  margin: var(--layout-margin-none);
+}
+
+.band {
+  padding: var(--layout-padding-large);
+  background-color: var(--surface-color-background-light-gray);
+}

@@ -1,0 +1,70 @@
+/* The token tables, styled like the API table (PropTable). Scroll inside the page rather than widening it. */
+.scroller {
+  overflow-x: auto;
+}
+
+.scroller + .scroller {
+  margin-top: var(--layout-margin-large);
+}
+
+.table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: var(--typography-font-size-small-body);
+}
+
+.caption {
+  margin-bottom: var(--layout-margin-small);
+  color: var(--typography-color-secondary);
+  text-align: left;
+}
+
+.table th,
+.table td {
+  padding: var(--layout-padding-small);
+  border-bottom: var(--layout-border-width-small) solid var(--surface-color-border-default);
+  text-align: left;
+  vertical-align: middle;
+}
+
+.table thead th {
+  border-bottom-color: var(--surface-color-border-dark);
+  font-weight: var(--typography-font-weights-bold);
+}
+
+.table tbody th {
+  font-weight: var(--typography-font-weights-regular);
+}
+
+/* Code font, no design token for one. */
+.table code {
+  font-family: ui-monospace, 'SFMono-Regular', Menlo, Consolas, monospace;
+}
+
+/* Samples: the token is applied inline (the React style prop), so each sample is drawn with its own token. */
+.width {
+  display: block;
+  height: var(--layout-margin-medium);
+  background-color: var(--surface-color-primary-default);
+}
+
+.border {
+  display: block;
+  width: var(--layout-margin-huge);
+  border-top-style: solid;
+  border-top-color: var(--surface-color-primary-default);
+}
+
+.radius {
+  display: block;
+  width: var(--layout-margin-xxxlarge);
+  height: var(--layout-margin-xxxlarge);
+  border: var(--layout-border-width-medium) solid var(--surface-color-primary-default);
+  background-color: var(--surface-color-background-light-blue);
+}
+
+.decision {
+  padding: var(--layout-padding-small) var(--layout-padding-medium);
+  border-left: var(--layout-border-width-large) solid var(--theme-primary-gold);
+  background-color: var(--surface-color-background-light-gray);
+}

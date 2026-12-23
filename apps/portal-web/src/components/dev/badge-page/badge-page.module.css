@@ -1,0 +1,27 @@
+.rows {
+  display: flex;
+  flex-direction: column;
+  gap: var(--layout-margin-medium);
+}
+
+.row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--layout-margin-small);
+}
+
+.list {
+  display: flex;
+  flex-direction: column;
+  gap: var(--layout-margin-small);
+  margin: var(--layout-margin-none);
+  padding: var(--layout-padding-none);
+  list-style: none;
+}
+
+.list > li {
+  display: flex;
+  align-items: center;
+  gap: var(--layout-margin-medium);
+}

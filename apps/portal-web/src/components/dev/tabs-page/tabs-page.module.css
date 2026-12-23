@@ -1,0 +1,10 @@
+.rows {
+  display: flex;
+  flex-direction: column;
+  gap: var(--layout-margin-xlarge);
+}
+
+/* Narrow enough that the tab list has to scroll. The width has no token, so it's set here. */
+.narrow {
+  max-width: 24rem;
+}

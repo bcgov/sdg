@@ -1,0 +1,18 @@
+.breadcrumbs {
+  font-size: var(--typography-font-size-small-body);
+}
+
+.list {
+  display: flex;
+  flex-wrap: wrap;
+  margin: var(--layout-margin-none);
+  padding: var(--layout-padding-none);
+  list-style: none;
+}
+
+/* A slash between items, with empty alt text so screen readers don't read it out; the list already says the order. */
+.item + .item::before {
+  margin-inline: var(--layout-margin-small);
+  color: var(--typography-color-secondary);
+  content: '/' / '';
+}

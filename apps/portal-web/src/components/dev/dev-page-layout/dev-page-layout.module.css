@@ -3,7 +3,9 @@
   display: flex;
   flex-direction: column;
   gap: var(--layout-margin-xlarge);
-  padding-block: var(--layout-padding-large);
+  padding-block-start: var(--layout-padding-large);
+  /* The space above the footer. No padding token is that large, so it uses the margin scale. */
+  padding-block-end: var(--layout-margin-huge);
 }
 
 /* B.C. gold rule under the header, as on the earlier site's dev pages. */
@@ -17,9 +19,15 @@
   border-bottom: var(--layout-border-width-medium) solid var(--theme-primary-gold);
 }
 
+/*
+ * Takes the space the menu leaves and wraps its text, so a long description doesn't push the menu onto the next line.
+ * The menu only wraps below once the intro would be narrower than 20rem (no token for this width).
+ */
 .intro {
   display: flex;
+  flex: 1 1 0;
   flex-direction: column;
+  min-width: min(20rem, 100%);
   gap: var(--layout-margin-xsmall);
 }
 
@@ -37,28 +45,9 @@
   color: var(--typography-color-secondary);
 }
 
-.body {
-  display: grid;
-  gap: var(--layout-margin-xlarge);
-}
-
 .content {
   display: flex;
   flex-direction: column;
   gap: var(--layout-margin-xxlarge);
   min-width: 0;
-}
-
-/* Narrow: the nav sits above the content. Wide: in a column beside it. The main element is the container. */
-@container (min-width: 900px) {
-  .body[data-has-nav] {
-    grid-template-columns: 12rem minmax(0, 1fr);
-  }
-
-  /* Stays in view beside the content while it scrolls. */
-  .aside {
-    position: sticky;
-    top: var(--layout-margin-large);
-    align-self: start;
-  }
 }

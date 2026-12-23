@@ -1,10 +1,11 @@
 .card {
-  /* Anchors the title link's ::after, which covers the card to make all of it clickable. */
   position: relative;
   display: flex;
   flex-direction: column;
   gap: var(--layout-margin-medium);
   box-sizing: border-box;
+  /* Fills a wrapper that a grid or flex row stretches (e.g. an <li>), so buttons still line up. No effect when the parent's height is auto. */
+  height: 100%;
   padding: var(--layout-padding-medium);
   border: var(--layout-border-width-small) solid var(--surface-color-border-default);
   border-radius: var(--layout-border-radius-medium);
@@ -12,10 +13,40 @@
   color: var(--typography-color-primary);
 }
 
-.column {
+/* Transparent rather than removed, so the card's size doesn't change. */
+.borderless {
+  border-color: transparent;
+}
+
+.horizontal {
   flex-direction: row;
-  align-items: flex-start;
   width: 100%;
+}
+
+/* The content stretches to the card's height so the buttons can sit at the bottom; the badge stays at the top. */
+.horizontal .badge {
+  align-self: flex-start;
+}
+
+/*
+ * A 4px by 40px gold accent laid over the border (hence the negative offset), level with the padding: down the left
+ * edge of a vertical card, across the top of a horizontal one.
+ */
+.highlighted::before {
+  position: absolute;
+  top: var(--layout-padding-medium);
+  left: calc(-1 * var(--layout-border-width-small));
+  width: var(--layout-border-width-large);
+  height: var(--layout-margin-xxlarge);
+  background-color: var(--theme-primary-gold);
+  content: '';
+}
+
+.horizontal.highlighted::before {
+  top: calc(-1 * var(--layout-border-width-small));
+  left: var(--layout-padding-medium);
+  width: var(--layout-margin-xxlarge);
+  height: var(--layout-border-width-large);
 }
 
 .centered {
@@ -23,11 +54,10 @@
   text-align: center;
 }
 
-.icon {
-  display: inline-flex;
-  flex-shrink: 0;
-  color: var(--icons-color-primary);
-  font-size: var(--icons-size-xlarge);
+/* Holds the Badge, which sets its own size and colour. */
+.badge {
+  display: flex;
+  flex: none;
 }
 
 .content {
@@ -38,59 +68,163 @@
   min-width: 0;
 }
 
-/* The upstream Heading keeps its own classes, so reset browser margins from here. */
+/* Resets browser margins on the description and any body content. */
 .content > * {
   margin: var(--layout-margin-none);
+}
+
+.title {
+  color: var(--typography-color-primary);
+}
+
+/*
+ * Title sizes use BCDS's bold type tokens, which also set the weight (700) and line height. They apply whatever the
+ * title's element, so a heading looks the same as a paragraph.
+ */
+.medium {
+  font: var(--typography-bold-body);
+}
+
+.large {
+  font: var(--typography-bold-h5);
 }
 
 .description {
   color: var(--typography-color-secondary);
 }
 
+/* A clamped description, with the info button (when the text is cut off) at the end of its last line. */
+.descriptionRow {
+  display: flex;
+  gap: var(--layout-margin-xsmall);
+  align-items: flex-end;
+}
+
+.descriptionRow > p {
+  flex: 1;
+  margin: var(--layout-margin-none);
+}
+
+/* Three lines, then an ellipsis. The text is still all in the page, for screen readers and copying. */
+.clamped {
+  display: -webkit-box;
+  overflow: hidden;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 3;
+  line-clamp: 3;
+}
+
+/*
+ * At least 24px square, the WCAG minimum target size (no token for it). Styled like the title link. The icon is 1em,
+ * so the font size sets it: 16px, as for an icon inline in text. Without it, the browser's 13.33px button text applies.
+ */
+.infoButton {
+  display: inline-grid;
+  font-size: var(--icons-size-small);
+  flex: none;
+  place-items: center;
+  min-width: 24px;
+  min-height: 24px;
+  padding: var(--layout-padding-none);
+  border: none;
+  border-radius: var(--layout-border-radius-small);
+  background: none;
+  color: var(--typography-color-link);
+  cursor: pointer;
+}
+
+.infoButton[data-hovered] {
+  color: var(--surface-color-border-active);
+}
+
+.infoButton[data-focus-visible] {
+  outline: solid var(--layout-border-width-medium) var(--surface-color-border-active);
+  outline-offset: var(--layout-margin-hair);
+}
+
+/* The popover with the full description. Its maximum width has no token, so it's set here. */
+.popover {
+  max-width: min(20rem, calc(100vw - 2 * var(--layout-margin-medium)));
+  border: var(--layout-border-width-small) solid var(--surface-color-border-default);
+  border-radius: var(--layout-border-radius-medium);
+  background: var(--surface-color-background-white);
+  box-shadow: var(--surface-shadow-medium);
+  color: var(--typography-color-primary);
+  font: var(--typography-regular-body);
+}
+
+.popoverDialog {
+  padding: var(--layout-padding-medium);
+  outline: none;
+}
+
+.popoverDialog > p {
+  margin: var(--layout-margin-none);
+}
+
+/* Fills the card's width, keeping the image's own proportions. */
+.image {
+  display: block;
+  width: 100%;
+  height: auto;
+  border-radius: var(--layout-border-radius-medium);
+}
+
+/*
+ * Pushed to the bottom, so buttons line up across cards of different heights in a grid row. The padding keeps the
+ * extra space above them when the card has no room to spare.
+ */
 .buttons {
   display: flex;
   flex-wrap: wrap;
   gap: var(--layout-margin-small);
-  margin-top: var(--layout-margin-small);
+  margin-top: auto;
+  padding-top: var(--layout-margin-small);
 }
 
 .centered .buttons {
   justify-content: center;
 }
 
-/* Interactive content sits above the title link's overlay so it stays clickable on its own. */
-.buttons,
-.body :is(a, button, input, select, textarea, [tabindex]) {
-  position: relative;
-  z-index: 1;
-}
-
+/*
+ * The card's class replaces the upstream Link's classes, so this restates its look: link colour, underline, hover
+ * colour and focus ring. The font is inherited, so the title keeps its size and weight.
+ */
 .titleLink {
-  color: inherit;
-  text-decoration: none;
+  color: var(--typography-color-link);
+  text-decoration: underline;
+  text-underline-offset: var(--layout-padding-hair);
   cursor: pointer;
 }
 
-.titleLink::after {
-  content: '';
-  position: absolute;
-  inset: 0;
+.titleLink[data-hovered] {
+  color: var(--surface-color-border-active);
 }
 
-.titleLink:focus-visible {
-  outline: none;
-}
-
-.card:has(.titleLink:hover) {
-  border-color: var(--surface-color-border-medium);
-}
-
-.card:has(.titleLink:hover) .titleLink {
-  text-decoration: underline;
-  text-underline-offset: var(--layout-margin-hair);
-}
-
-.card:has(.titleLink:focus-visible) {
-  outline: var(--layout-border-width-medium) solid var(--surface-color-border-active);
+.titleLink[data-focus-visible] {
+  outline: solid var(--layout-border-width-medium) var(--surface-color-border-active);
   outline-offset: var(--layout-margin-hair);
+  border-radius: var(--layout-border-radius-small);
+}
+
+/* Keeps the title's last word with the chevron, so the chevron never wraps onto a line by itself. */
+.noWrap {
+  white-space: nowrap;
+}
+
+/* Not underlined: text-decoration doesn't reach an inline-block. */
+.chevron {
+  display: inline-block;
+  margin-left: var(--layout-margin-small);
+  transition: transform 200ms linear;
+}
+
+.titleLink[data-hovered] .chevron {
+  transform: translateX(var(--layout-margin-xsmall));
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .chevron {
+    transition: none;
+  }
 }

@@ -1,0 +1,32 @@
+.rows {
+  display: flex;
+  flex-direction: column;
+  gap: var(--layout-margin-large);
+}
+
+/* A comparison table for the "Compared with DataTable" section. */
+.table {
+  width: 100%;
+  border-collapse: collapse;
+}
+
+.table th,
+.table td {
+  padding: var(--layout-padding-small);
+  border: var(--layout-border-width-small) solid var(--surface-color-border-default);
+  text-align: start;
+  vertical-align: top;
+}
+
+.table thead th {
+  background-color: var(--surface-color-background-light-gray);
+}
+
+.visuallyHidden {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}

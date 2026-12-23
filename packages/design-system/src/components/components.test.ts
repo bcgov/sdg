@@ -10,6 +10,7 @@ const subpaths: Record<string, Record<string, unknown>> = Object.fromEntries(
 // Components built in this package rather than re-exported from upstream.
 const custom: Record<string, string[]> = {
   avatar: ['Avatar', 'getInitials'],
+  badge: ['Badge'],
   card: ['Card'],
   'data-table': ['DataTable', 'dataTableColumnHelper', 'readTableState', 'tableParamKeys', 'writeTableState'],
   details: ['Details'],
@@ -21,7 +22,7 @@ const wrapped: Record<string, Record<string, unknown>> = Object.fromEntries(
   Object.entries(subpaths).filter(([subpath]) => !(subpath in custom)),
 );
 // Wrapped subpaths that extend the upstream component (same name, own implementation) instead of re-exporting it.
-const extended = new Set(['button', 'text-field']);
+const extended = new Set(['link', 'text-field']);
 
 // The expected subpath table: one entry per wrapped component subpath.
 const expected: Record<string, string[]> = {

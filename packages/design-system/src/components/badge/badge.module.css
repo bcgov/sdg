@@ -1,0 +1,56 @@
+/* Every badge takes the design's 40px space. There's no 40px size token, so it's set here (as BCDS's 40px icon button does). */
+.badge {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  box-sizing: border-box;
+  width: 40px;
+  height: 40px;
+}
+
+/* The design's icon frame. */
+.medium {
+  --icon-frame: var(--icons-size-medium);
+}
+
+.xlarge {
+  --icon-frame: var(--icons-size-xlarge);
+}
+
+/*
+ * A Font Awesome glyph at 80% of the frame (16px in a 20px frame), which matches the design's icons once Font
+ * Awesome's own inset is allowed for. Block display drops its baseline nudge, which would push it off centre.
+ */
+.glyph {
+  display: block;
+  font-size: calc(var(--icon-frame) * 0.8);
+}
+
+/* An SVG or image logo has no inset, so it fills the frame. */
+.badge > :is(svg, img):not(.glyph) {
+  display: block;
+  width: var(--icon-frame);
+  height: var(--icon-frame);
+}
+
+/* Variants: glyph colour and background. */
+.secondary {
+  color: var(--icons-color-secondary);
+}
+
+.link {
+  color: var(--icons-color-link);
+}
+
+.lightBlue {
+  border-radius: var(--layout-border-radius-circular);
+  background-color: var(--surface-color-background-light-blue);
+  color: var(--icons-color-link);
+}
+
+.blue {
+  border-radius: var(--layout-border-radius-circular);
+  background-color: var(--theme-blue-90);
+  color: var(--icons-color-primary-invert);
+}

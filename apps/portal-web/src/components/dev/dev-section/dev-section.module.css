@@ -5,12 +5,22 @@
 }
 
 /*
- * Styled from here because a className on the BCDS heading would replace its own classes.
- * Clear of the top of the viewport when the nav jumps here.
+ * Styled from here because a className on the BCDS heading would replace its own classes. The short gold bar above it
+ * is the one the Section component draws, as on the designers' component pages. Clear of the top of the viewport when
+ * a link jumps here.
  */
 .section > h2 {
   margin: var(--layout-margin-none);
   scroll-margin-top: var(--layout-margin-large);
+}
+
+.section > h2::before {
+  display: block;
+  width: 36px;
+  height: var(--layout-border-width-large);
+  margin-bottom: var(--layout-margin-small);
+  background-color: var(--theme-primary-gold);
+  content: '';
 }
 
 /* The section's gap spaces its paragraphs and lists, the description included. */

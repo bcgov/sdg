@@ -1,0 +1,4 @@
+/* A select fills its container; keep the example to a field's usual width. No token for it. */
+.field {
+  max-width: 24rem;
+}

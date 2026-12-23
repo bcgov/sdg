@@ -10,14 +10,12 @@ export interface PlaceholderPageProps {
   to: DevPagePath;
 }
 
-const sections = [{ id: 'usage', title: 'Usage' }] as const;
-
 /** A dev page that's listed but not built yet: the component's description and how to import it. */
 export function PlaceholderPage({ to }: Readonly<PlaceholderPageProps>): JSX.Element {
   const page = devPage(to);
 
   return (
-    <DevPageLayout title={page.title} description={page.description} sections={sections}>
+    <DevPageLayout title={page.title} description={page.description}>
       <InlineAlert
         variant="info"
         title="Page to come"

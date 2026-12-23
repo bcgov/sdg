@@ -5,7 +5,8 @@
   display: flex;
   flex-direction: column;
   gap: var(--layout-margin-xlarge);
-  padding-block-end: var(--layout-padding-large);
+  /* The space above the footer. No padding token is that large, so it uses the margin scale. */
+  padding-block-end: var(--layout-margin-huge);
 }
 
 .page > * {
@@ -82,13 +83,6 @@
 .actions {
   display: flex;
   justify-content: center;
-}
-
-/* A button-styled link reads as a button, so no underline in any state. */
-.actions > a,
-.actions > a:hover,
-.actions > a:focus-visible {
-  text-decoration: none;
 }
 
 /* Medium widths (769–1024px) fit two placeholder cards a row; narrow ones, one. */

@@ -44,9 +44,10 @@ describe('PageLayout', () => {
     expect(screen.getByRole('heading', { level: 1 }).nextElementSibling).toBe(screen.getByRole('separator'));
   });
 
-  it('pads the page 24px above and below, since the root container pads only the sides', () => {
+  it('pads the page 24px above and 56px below, since the root container pads only the sides', () => {
     const page = /\n\.page \{(?<body>[^}]*)\}/u.exec(stylesheet)?.groups?.['body'];
-    expect(page).toContain('padding-block: var(--layout-padding-large);');
+    expect(page).toContain('padding-block-start: var(--layout-padding-large);');
+    expect(page).toContain('padding-block-end: var(--layout-margin-huge);');
   });
 
   it('sets the title in 28px bold', () => {
