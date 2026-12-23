@@ -4,13 +4,13 @@ import { test } from '@repo/playwright-config';
 import { HOUSING, mockHousingMembers, PRIYA } from './support/mock-workspace-members';
 
 test.describe('a workspace’s pages', () => {
-  test('shows the Overview with the member count and the services empty state (R27)', async ({ page }) => {
+  test('shows the Overview with the member count and how many services wait for review (R27)', async ({ page }) => {
     await mockHousingMembers(page, 'viewer', [{ ...PRIYA, role: 'admin', pending: null }]);
     await page.goto(`/w/${HOUSING.id}/overview`);
     const details = page.getByRole('article', { name: HOUSING.name });
     await expect(details).toContainText('Rent supplements and housing help');
     await expect(details).toContainText('2 members');
-    await expect(page.getByRole('article', { name: 'Services' })).toContainText('Services are coming');
+    await expect(page.getByRole('article', { name: 'Services' })).toContainText('No services are waiting for review.');
   });
 
   test('lets an admin add Pat as an editor through the dialog (R20)', async ({ page }) => {

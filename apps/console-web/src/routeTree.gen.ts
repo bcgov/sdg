@@ -39,7 +39,11 @@ import { Route as AppSettingsServiceAccountsClientIdRouteImport } from './routes
 import { Route as AppWWorkspaceIdHelpRouteImport } from './routes/_app/w.$workspaceId.help'
 import { Route as AppWWorkspaceIdMembersRouteImport } from './routes/_app/w.$workspaceId.members'
 import { Route as AppWWorkspaceIdOverviewRouteImport } from './routes/_app/w.$workspaceId.overview'
+import { Route as AppWWorkspaceIdServicesRouteImport } from './routes/_app/w.$workspaceId.services'
 import { Route as AppWWorkspaceIdSettingsRouteImport } from './routes/_app/w.$workspaceId.settings'
+import { Route as AppWWorkspaceIdServicesServiceIdRouteImport } from './routes/_app/w.$workspaceId.services_.$serviceId'
+import { Route as AppWWorkspaceIdServicesServiceIdEditRouteImport } from './routes/_app/w.$workspaceId.services_.$serviceId_.edit'
+import { Route as AppWWorkspaceIdServicesServiceIdVersionsVersionIdRouteImport } from './routes/_app/w.$workspaceId.services_.$serviceId_.versions.$versionId'
 
 const AppRoute = AppRouteImport.update({
   id: '/_app',
@@ -195,11 +199,34 @@ const AppWWorkspaceIdOverviewRoute = AppWWorkspaceIdOverviewRouteImport.update({
   path: '/overview',
   getParentRoute: () => AppWWorkspaceIdRoute,
 } as any)
+const AppWWorkspaceIdServicesRoute = AppWWorkspaceIdServicesRouteImport.update({
+  id: '/services',
+  path: '/services',
+  getParentRoute: () => AppWWorkspaceIdRoute,
+} as any)
 const AppWWorkspaceIdSettingsRoute = AppWWorkspaceIdSettingsRouteImport.update({
   id: '/settings',
   path: '/settings',
   getParentRoute: () => AppWWorkspaceIdRoute,
 } as any)
+const AppWWorkspaceIdServicesServiceIdRoute =
+  AppWWorkspaceIdServicesServiceIdRouteImport.update({
+    id: '/services_/$serviceId',
+    path: '/services/$serviceId',
+    getParentRoute: () => AppWWorkspaceIdRoute,
+  } as any)
+const AppWWorkspaceIdServicesServiceIdEditRoute =
+  AppWWorkspaceIdServicesServiceIdEditRouteImport.update({
+    id: '/services_/$serviceId_/edit',
+    path: '/services/$serviceId/edit',
+    getParentRoute: () => AppWWorkspaceIdRoute,
+  } as any)
+const AppWWorkspaceIdServicesServiceIdVersionsVersionIdRoute =
+  AppWWorkspaceIdServicesServiceIdVersionsVersionIdRouteImport.update({
+    id: '/services_/$serviceId_/versions/$versionId',
+    path: '/services/$serviceId/versions/$versionId',
+    getParentRoute: () => AppWWorkspaceIdRoute,
+  } as any)
 
 export interface FileRoutesByFullPath {
   '/': typeof AppIndexRoute
@@ -231,7 +258,11 @@ export interface FileRoutesByFullPath {
   '/w/$workspaceId/help': typeof AppWWorkspaceIdHelpRoute
   '/w/$workspaceId/members': typeof AppWWorkspaceIdMembersRoute
   '/w/$workspaceId/overview': typeof AppWWorkspaceIdOverviewRoute
+  '/w/$workspaceId/services': typeof AppWWorkspaceIdServicesRoute
   '/w/$workspaceId/settings': typeof AppWWorkspaceIdSettingsRoute
+  '/w/$workspaceId/services/$serviceId': typeof AppWWorkspaceIdServicesServiceIdRoute
+  '/w/$workspaceId/services/$serviceId/edit': typeof AppWWorkspaceIdServicesServiceIdEditRoute
+  '/w/$workspaceId/services/$serviceId/versions/$versionId': typeof AppWWorkspaceIdServicesServiceIdVersionsVersionIdRoute
 }
 export interface FileRoutesByTo {
   '/admins': typeof AdminsRoute
@@ -263,7 +294,11 @@ export interface FileRoutesByTo {
   '/w/$workspaceId/help': typeof AppWWorkspaceIdHelpRoute
   '/w/$workspaceId/members': typeof AppWWorkspaceIdMembersRoute
   '/w/$workspaceId/overview': typeof AppWWorkspaceIdOverviewRoute
+  '/w/$workspaceId/services': typeof AppWWorkspaceIdServicesRoute
   '/w/$workspaceId/settings': typeof AppWWorkspaceIdSettingsRoute
+  '/w/$workspaceId/services/$serviceId': typeof AppWWorkspaceIdServicesServiceIdRoute
+  '/w/$workspaceId/services/$serviceId/edit': typeof AppWWorkspaceIdServicesServiceIdEditRoute
+  '/w/$workspaceId/services/$serviceId/versions/$versionId': typeof AppWWorkspaceIdServicesServiceIdVersionsVersionIdRoute
 }
 export interface FileRoutesById {
   __root__: typeof rootRouteImport
@@ -297,7 +332,11 @@ export interface FileRoutesById {
   '/_app/w/$workspaceId/help': typeof AppWWorkspaceIdHelpRoute
   '/_app/w/$workspaceId/members': typeof AppWWorkspaceIdMembersRoute
   '/_app/w/$workspaceId/overview': typeof AppWWorkspaceIdOverviewRoute
+  '/_app/w/$workspaceId/services': typeof AppWWorkspaceIdServicesRoute
   '/_app/w/$workspaceId/settings': typeof AppWWorkspaceIdSettingsRoute
+  '/_app/w/$workspaceId/services_/$serviceId': typeof AppWWorkspaceIdServicesServiceIdRoute
+  '/_app/w/$workspaceId/services_/$serviceId_/edit': typeof AppWWorkspaceIdServicesServiceIdEditRoute
+  '/_app/w/$workspaceId/services_/$serviceId_/versions/$versionId': typeof AppWWorkspaceIdServicesServiceIdVersionsVersionIdRoute
 }
 export interface FileRouteTypes {
   fileRoutesByFullPath: FileRoutesByFullPath
@@ -331,7 +370,11 @@ export interface FileRouteTypes {
     | '/w/$workspaceId/help'
     | '/w/$workspaceId/members'
     | '/w/$workspaceId/overview'
+    | '/w/$workspaceId/services'
     | '/w/$workspaceId/settings'
+    | '/w/$workspaceId/services/$serviceId'
+    | '/w/$workspaceId/services/$serviceId/edit'
+    | '/w/$workspaceId/services/$serviceId/versions/$versionId'
   fileRoutesByTo: FileRoutesByTo
   to:
     | '/admins'
@@ -363,7 +406,11 @@ export interface FileRouteTypes {
     | '/w/$workspaceId/help'
     | '/w/$workspaceId/members'
     | '/w/$workspaceId/overview'
+    | '/w/$workspaceId/services'
     | '/w/$workspaceId/settings'
+    | '/w/$workspaceId/services/$serviceId'
+    | '/w/$workspaceId/services/$serviceId/edit'
+    | '/w/$workspaceId/services/$serviceId/versions/$versionId'
   id:
     | '__root__'
     | '/_app'
@@ -396,7 +443,11 @@ export interface FileRouteTypes {
     | '/_app/w/$workspaceId/help'
     | '/_app/w/$workspaceId/members'
     | '/_app/w/$workspaceId/overview'
+    | '/_app/w/$workspaceId/services'
     | '/_app/w/$workspaceId/settings'
+    | '/_app/w/$workspaceId/services_/$serviceId'
+    | '/_app/w/$workspaceId/services_/$serviceId_/edit'
+    | '/_app/w/$workspaceId/services_/$serviceId_/versions/$versionId'
   fileRoutesById: FileRoutesById
 }
 export interface RootRouteChildren {
@@ -621,11 +672,39 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AppWWorkspaceIdOverviewRouteImport
       parentRoute: typeof AppWWorkspaceIdRoute
     }
+    '/_app/w/$workspaceId/services': {
+      id: '/_app/w/$workspaceId/services'
+      path: '/services'
+      fullPath: '/w/$workspaceId/services'
+      preLoaderRoute: typeof AppWWorkspaceIdServicesRouteImport
+      parentRoute: typeof AppWWorkspaceIdRoute
+    }
     '/_app/w/$workspaceId/settings': {
       id: '/_app/w/$workspaceId/settings'
       path: '/settings'
       fullPath: '/w/$workspaceId/settings'
       preLoaderRoute: typeof AppWWorkspaceIdSettingsRouteImport
+      parentRoute: typeof AppWWorkspaceIdRoute
+    }
+    '/_app/w/$workspaceId/services_/$serviceId': {
+      id: '/_app/w/$workspaceId/services_/$serviceId'
+      path: '/services/$serviceId'
+      fullPath: '/w/$workspaceId/services/$serviceId'
+      preLoaderRoute: typeof AppWWorkspaceIdServicesServiceIdRouteImport
+      parentRoute: typeof AppWWorkspaceIdRoute
+    }
+    '/_app/w/$workspaceId/services_/$serviceId_/edit': {
+      id: '/_app/w/$workspaceId/services_/$serviceId_/edit'
+      path: '/services/$serviceId/edit'
+      fullPath: '/w/$workspaceId/services/$serviceId/edit'
+      preLoaderRoute: typeof AppWWorkspaceIdServicesServiceIdEditRouteImport
+      parentRoute: typeof AppWWorkspaceIdRoute
+    }
+    '/_app/w/$workspaceId/services_/$serviceId_/versions/$versionId': {
+      id: '/_app/w/$workspaceId/services_/$serviceId_/versions/$versionId'
+      path: '/services/$serviceId/versions/$versionId'
+      fullPath: '/w/$workspaceId/services/$serviceId/versions/$versionId'
+      preLoaderRoute: typeof AppWWorkspaceIdServicesServiceIdVersionsVersionIdRouteImport
       parentRoute: typeof AppWWorkspaceIdRoute
     }
   }
@@ -687,14 +766,24 @@ interface AppWWorkspaceIdRouteChildren {
   AppWWorkspaceIdHelpRoute: typeof AppWWorkspaceIdHelpRoute
   AppWWorkspaceIdMembersRoute: typeof AppWWorkspaceIdMembersRoute
   AppWWorkspaceIdOverviewRoute: typeof AppWWorkspaceIdOverviewRoute
+  AppWWorkspaceIdServicesRoute: typeof AppWWorkspaceIdServicesRoute
   AppWWorkspaceIdSettingsRoute: typeof AppWWorkspaceIdSettingsRoute
+  AppWWorkspaceIdServicesServiceIdRoute: typeof AppWWorkspaceIdServicesServiceIdRoute
+  AppWWorkspaceIdServicesServiceIdEditRoute: typeof AppWWorkspaceIdServicesServiceIdEditRoute
+  AppWWorkspaceIdServicesServiceIdVersionsVersionIdRoute: typeof AppWWorkspaceIdServicesServiceIdVersionsVersionIdRoute
 }
 
 const AppWWorkspaceIdRouteChildren: AppWWorkspaceIdRouteChildren = {
   AppWWorkspaceIdHelpRoute: AppWWorkspaceIdHelpRoute,
   AppWWorkspaceIdMembersRoute: AppWWorkspaceIdMembersRoute,
   AppWWorkspaceIdOverviewRoute: AppWWorkspaceIdOverviewRoute,
+  AppWWorkspaceIdServicesRoute: AppWWorkspaceIdServicesRoute,
   AppWWorkspaceIdSettingsRoute: AppWWorkspaceIdSettingsRoute,
+  AppWWorkspaceIdServicesServiceIdRoute: AppWWorkspaceIdServicesServiceIdRoute,
+  AppWWorkspaceIdServicesServiceIdEditRoute:
+    AppWWorkspaceIdServicesServiceIdEditRoute,
+  AppWWorkspaceIdServicesServiceIdVersionsVersionIdRoute:
+    AppWWorkspaceIdServicesServiceIdVersionsVersionIdRoute,
 }
 
 const AppWWorkspaceIdRouteWithChildren = AppWWorkspaceIdRoute._addFileChildren(

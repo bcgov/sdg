@@ -17,6 +17,8 @@ export interface WorkspaceAccess {
   readonly canEdit: boolean;
   /** Adds, changes and removes members and edits Settings: an admin, unless the workspace is archived (read-only). */
   readonly canManage: boolean;
+  /** Moves the workspace's services to another one: a platform admin, unless the workspace is archived (read-only). */
+  readonly canMove: boolean;
 }
 
 /**
@@ -36,5 +38,6 @@ export function useWorkspaceAccess(workspaceId: string): WorkspaceAccess | null 
     member,
     canEdit: (role === 'admin' || role === 'editor') && !workspace.readOnly,
     canManage: role === 'admin' && !workspace.readOnly,
+    canMove: shell.mine.isPlatformAdmin && !workspace.readOnly,
   };
 }

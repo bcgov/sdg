@@ -2,6 +2,7 @@ import {
   faBuildingColumns,
   faCircleQuestion,
   faClockRotateLeft,
+  faFileLines,
   faFlag,
   faGauge,
   faGear,
@@ -34,6 +35,7 @@ export interface WorkspaceNavItem {
   readonly label: string;
   readonly to:
     | '/w/$workspaceId/overview'
+    | '/w/$workspaceId/services'
     | '/w/$workspaceId/members'
     | '/w/$workspaceId/settings'
     | '/w/$workspaceId/help';
@@ -95,13 +97,14 @@ export const SETTINGS_NAV: readonly SettingsItem[] = [
 ];
 
 /**
- * A workspace's navigation: Overview and Members for every member, and Settings only for those who can manage
+ * A workspace's navigation: Overview, Services and Members for every member, and Settings only for those who can manage
  * it. An archived workspace opened read-only has no Settings.
  */
 export function workspaceNav(workspaceId: string, canManage: boolean): readonly WorkspaceNavItem[] {
   const params = { workspaceId };
   const items: WorkspaceNavItem[] = [
     { label: 'Overview', to: '/w/$workspaceId/overview', params, icon: faTableCellsLarge },
+    { label: 'Services', to: '/w/$workspaceId/services', params, icon: faFileLines },
     { label: 'Members', to: '/w/$workspaceId/members', params, icon: faUsers },
   ];
   if (canManage) items.push({ label: 'Settings', to: '/w/$workspaceId/settings', params, icon: faGear });

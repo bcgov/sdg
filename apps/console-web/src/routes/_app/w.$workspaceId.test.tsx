@@ -96,14 +96,18 @@ describe('the landing at / (KTD19)', () => {
 });
 
 describe('an archived workspace opened by a platform admin (AE4, KTD13)', () => {
-  it('shows the "Archived, read only" banner with Restore, Overview and Members, and no Settings', async () => {
+  it('shows the "Archived, read only" banner with Restore, Overview, Services and Members, and no Settings', async () => {
     const api = openArchived();
     const { sidebar } = await renderShell(`/w/${PARKS.id}/overview`, api);
     const banner = await screen.findByText('Archived, read only');
     expect(banner).toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'Restore' })).toBeInTheDocument();
     await waitFor(() =>
-      expect(linkNames(within(sidebar).getByRole('navigation', { name: 'Main' }))).toEqual(['Overview', 'Members']),
+      expect(linkNames(within(sidebar).getByRole('navigation', { name: 'Main' }))).toEqual([
+        'Overview',
+        'Services',
+        'Members',
+      ]),
     );
     expect(localStorage.getItem(LAST_WORKSPACE_KEY)).toBeNull();
   });
@@ -117,6 +121,7 @@ describe('an archived workspace opened by a platform admin (AE4, KTD13)', () => 
     expect(api.callsTo('POST', `/api/v1/console/workspaces/${PARKS.id}/restore`)).toHaveLength(1);
     expect(linkNames(within(sidebar).getByRole('navigation', { name: 'Main' }))).toEqual([
       'Overview',
+      'Services',
       'Members',
       'Settings',
     ]);

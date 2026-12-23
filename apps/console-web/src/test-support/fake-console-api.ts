@@ -4,9 +4,11 @@ import type { CodeLists } from '../api/code-lists';
 import type { Member } from '../api/members';
 import type { Organization } from '../api/organizations';
 import type { ServiceClient, ServiceClientAction, ServiceClientEvent } from '../api/service-clients';
+import type { ConsoleService, ServiceEvent, ServiceVersion } from '../api/services';
 import type { MyWorkspaces, Workspace } from '../api/workspaces';
 import { type FakePerson, membersRoute, type MemberState, workspaceEditRoute } from './fake-members';
 import { CODE_LISTS_FIXTURE, type OrganizationState, organizationsRoute } from './fake-organizations';
+import { servicesRoute, type ServiceState } from './fake-services';
 import { workspaceRoute, type WorkspaceState } from './fake-workspaces';
 
 export const ADMIN = { id: '0b6f8d0e-5c43-4a8e-9a43-2f1a3d9e7c11', name: 'Ada Lovelace', email: 'ada@gov.bc.ca' };
@@ -55,7 +57,10 @@ type InitFields =
   | 'workspaces'
   | 'members'
   | 'people'
-  | 'organizations';
+  | 'organizations'
+  | 'services'
+  | 'serviceEvents'
+  | 'earlierVersions';
 
 /**
  * An in-memory console-api behind a stubbed `fetch`: the session, the registry and its history behave like
@@ -65,9 +70,10 @@ type InitFields =
  * `myWorkspaces` is what `console/me/workspaces` answers (by default a platform admin with no workspace, who lands on
  * Platform › Dashboard), and `workspaces` what each workspace read answers (fake-workspaces.ts). `members` are each
  * workspace's members, `people` whom the add dialog finds, and `syncFails` keeps changes pending (fake-members.ts).
- * `organizations` and `codeLists` answer the organization routes and the B.C. lists (fake-organizations.ts).
+ * `organizations` and `codeLists` answer the organization routes and the B.C. lists (fake-organizations.ts), and
+ * `services`, `serviceEvents` and `earlierVersions` the workspace service routes (fake-services.ts).
  */
-export class FakeConsoleApi implements WorkspaceState, MemberState, OrganizationState {
+export class FakeConsoleApi implements WorkspaceState, MemberState, OrganizationState, ServiceState {
   signedIn: boolean;
   clients: ServiceClient[];
   events: ServiceClientEvent[];
@@ -77,6 +83,9 @@ export class FakeConsoleApi implements WorkspaceState, MemberState, Organization
   members: Record<string, Member[]>;
   people: FakePerson[];
   organizations: Organization[];
+  services: ConsoleService[];
+  serviceEvents: Record<string, ServiceEvent[]>;
+  earlierVersions: Record<string, ServiceVersion[]>;
   codeLists: CodeLists = CODE_LISTS_FIXTURE;
   syncFails = false;
   readonly callerId = ADMIN.id;
@@ -95,6 +104,9 @@ export class FakeConsoleApi implements WorkspaceState, MemberState, Organization
     members = {},
     people = [],
     organizations = [],
+    services = [],
+    serviceEvents = {},
+    earlierVersions = {},
   }: Partial<Pick<FakeConsoleApi, InitFields>> = {}) {
     this.signedIn = signedIn;
     this.clients = [...clients];
@@ -105,6 +117,9 @@ export class FakeConsoleApi implements WorkspaceState, MemberState, Organization
     this.members = { ...members };
     this.people = [...people];
     this.organizations = [...organizations];
+    this.services = [...services];
+    this.serviceEvents = { ...serviceEvents };
+    this.earlierVersions = { ...earlierVersions };
     vi.stubGlobal('fetch', this.fetch);
   }
 
@@ -143,6 +158,8 @@ export class FakeConsoleApi implements WorkspaceState, MemberState, Organization
     if (shared) return shared;
     const organization = organizationsRoute(this, method, url, body);
     if (organization) return organization;
+    const service = servicesRoute(this, method, url, body);
+    if (service) return service;
     const workspace =
       membersRoute(this, method, url, body) ??
       workspaceEditRoute(this, method, url.pathname, body) ??

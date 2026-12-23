@@ -5,7 +5,9 @@ import { Route as HelpRoute } from '../../routes/_app/w.$workspaceId.help';
 import { fakeConsoleApi } from '../../test-support/fake-console-api';
 import { organization } from '../../test-support/fake-organizations';
 import { GRANTS, HOUSING, mine, workspaceRead } from '../../test-support/fake-workspaces';
+import { emptyContent, service, version } from '../../test-support/service-fixtures';
 import { renderShell } from '../../test-support/shell';
+import { housingServices, servicesPath } from '../../test-support/workspace-pages';
 
 const crumbs = () =>
   within(screen.getByRole('navigation', { name: 'Breadcrumb' }))
@@ -42,6 +44,16 @@ describe('the breadcrumb', () => {
     const parks = organization('org-1', 'BC Parks');
     await renderShell('/organizations/org-1', fakeConsoleApi({ organizations: [parks] }));
     await waitFor(() => expect(crumbs()).toEqual(['Platform', 'Organizations', 'BC Parks']));
+  });
+
+  it('leads from a service to its workspace’s Services', async () => {
+    const api = housingServices('viewer', [
+      service('svc-1', HOUSING.id, { open: version('v-1', emptyContent('Rent help')) }),
+    ]);
+    await renderShell(`${servicesPath}/svc-1`, api);
+    await waitFor(() => expect(crumbs()).toEqual([HOUSING.name, 'Services', 'Rent help']));
+    const nav = within(screen.getByRole('navigation', { name: 'Breadcrumb' }));
+    expect(nav.getByRole('link', { name: 'Services' })).toHaveAttribute('href', servicesPath);
   });
 
   it('links each parent, none of them marked current, and not the page itself', async () => {

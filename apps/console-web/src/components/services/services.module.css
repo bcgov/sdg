@@ -1,0 +1,112 @@
+.badgeInfo {
+  border-color: var(--support-border-color-info);
+  background: var(--support-surface-color-info);
+}
+
+/* An alert's own content, laid out as bcgov's title and description are. */
+.alert {
+  display: flex;
+  flex-direction: column;
+  gap: var(--layout-margin-small);
+  color: var(--typography-color-primary);
+}
+
+.alert p,
+.alert ul {
+  margin: 0;
+}
+
+.alertTitle {
+  font: var(--typography-bold-body);
+}
+
+.guide {
+  display: flex;
+  flex-direction: column;
+  gap: var(--layout-margin-large);
+  padding-block-start: var(--layout-padding-medium);
+}
+
+.guideHeader {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--layout-margin-small) var(--layout-margin-medium);
+  align-items: center;
+  justify-content: space-between;
+}
+
+/* Keeps the choice as wide as its options, where bcgov's group fills its container. */
+.versions {
+  flex: none;
+}
+
+.saved {
+  margin: 0;
+  color: var(--typography-color-secondary);
+  font: var(--typography-regular-small-body);
+}
+
+/* Each section's name beside its content, or above it where there isn't the room. */
+.sections {
+  display: grid;
+  grid-template-columns: 14rem minmax(0, 1fr);
+  margin: 0;
+}
+
+.sections dt,
+.sections dd {
+  margin: 0;
+  padding-block: var(--layout-padding-medium);
+  border-block-start: var(--layout-border-width-small) solid var(--surface-color-border-default);
+  color: var(--typography-color-primary);
+  font: var(--typography-regular-body);
+  overflow-wrap: anywhere;
+}
+
+.sections dt {
+  padding-inline-end: var(--layout-padding-medium);
+  font: var(--typography-bold-body);
+}
+
+@media (width < 48rem) {
+  .sections {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .sections dt {
+    padding-block-end: 0;
+  }
+
+  .sections dd {
+    padding-block-start: var(--layout-padding-small);
+    border-block-start: 0;
+  }
+}
+
+.missing {
+  color: var(--typography-color-danger);
+}
+
+.entries {
+  display: flex;
+  flex-direction: column;
+  gap: var(--layout-margin-medium);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+/* One entry's lines, its name first. */
+.entry {
+  display: flex;
+  flex-direction: column;
+  gap: var(--layout-margin-xsmall);
+  align-items: flex-start;
+}
+
+.entryName {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--layout-margin-small);
+  align-items: center;
+}

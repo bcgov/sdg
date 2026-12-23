@@ -34,6 +34,10 @@ declare module '@tanstack/react-router' {
   interface Register {
     router: ReturnType<typeof createAppRouter>;
   }
+  interface HistoryState {
+    /** What was just done to a service that is no longer there to say so, for its workspace's Services page. */
+    servicesDone?: string;
+  }
   interface StaticDataRouteOption {
     /** The page's title: its `h1`, and the last crumb of the top bar's breadcrumb. */
     title?: string;

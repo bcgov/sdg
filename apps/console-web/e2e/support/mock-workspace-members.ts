@@ -43,6 +43,9 @@ function answer(route: Route, members: MockMember[]): Promise<void> {
   const body: unknown = request.postDataJSON();
   const get = (name: string): unknown => (typeof body === 'object' && body !== null ? Reflect.get(body, name) : null);
   if (pathname === WORKSPACE) return route.fulfill({ json: read(members) });
+  if (pathname === `${WORKSPACE}/services`) {
+    return route.fulfill({ json: { items: [], total: 0, limit: 20, offset: 0 } });
+  }
   if (pathname === `${WORKSPACE}/members/people`) {
     const query = String(get('query')).toLowerCase();
     const results = [ADA, PRIYA, PAT]

@@ -23,18 +23,22 @@ describe('the shell navigation (KTD20)', () => {
     ]);
   });
 
-  it('in a workspace lists its Overview and Members, and Settings only for those who can manage it (R27)', () => {
+  it('in a workspace lists its Overview, Services and Members, and Settings only for those who can manage it (R27)', () => {
     const viewer = navFor({ mode: 'workspace', workspaceId: WORKSPACE, canManage: false });
     expect(viewer.mainLabel).toBe('Workspace');
-    expect(labels(viewer.main)).toEqual(['Overview', 'Members']);
-    expect(viewer.main.map(hrefOf)).toEqual([`/w/${WORKSPACE}/overview`, `/w/${WORKSPACE}/members`]);
-    expect(labels(viewer.palette)).toEqual(['Overview', 'Members', 'Get help']);
+    expect(labels(viewer.main)).toEqual(['Overview', 'Services', 'Members']);
+    expect(viewer.main.map(hrefOf)).toEqual([
+      `/w/${WORKSPACE}/overview`,
+      `/w/${WORKSPACE}/services`,
+      `/w/${WORKSPACE}/members`,
+    ]);
+    expect(labels(viewer.palette)).toEqual(['Overview', 'Services', 'Members', 'Get help']);
     expect(viewer.secondary.map(hrefOf)).toEqual([`/w/${WORKSPACE}/help`]);
     expect(navFor({ mode: 'platform' }).secondary.map(hrefOf)).toEqual(['/help']);
 
     const admin = navFor({ mode: 'workspace', workspaceId: WORKSPACE, canManage: true });
-    expect(labels(admin.main)).toEqual(['Overview', 'Members', 'Settings']);
-    expect(hrefOf(admin.main[2]!)).toBe(`/w/${WORKSPACE}/settings`);
+    expect(labels(admin.main)).toEqual(['Overview', 'Services', 'Members', 'Settings']);
+    expect(hrefOf(admin.main[3]!)).toBe(`/w/${WORKSPACE}/settings`);
   });
 
   it('never lists a Platform page outside Platform mode (R11)', () => {

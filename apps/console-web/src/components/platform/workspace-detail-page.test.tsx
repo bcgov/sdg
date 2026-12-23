@@ -6,6 +6,7 @@ import { person } from '../../test-support/fake-feature-flags-api';
 import { fakePlatformWorkspaces, workspaceRoleEvent } from '../../test-support/fake-platform-workspaces';
 import { GRANTS, HOUSING, minePlatform, PARKS, workspaceRead } from '../../test-support/fake-workspaces';
 import { renderAt } from '../../test-support/render';
+import { readyContent, service, version } from '../../test-support/service-fixtures';
 import { PENDING_REFETCH_MS } from '../workspace/use-members';
 
 const PRIYA = person('Priya Patel', 'console-user');
@@ -64,6 +65,28 @@ describe('the platform workspace detail (R26, KTD21)', () => {
     expect(within(actions).getByRole('button', { name: 'Archive' })).toBeInTheDocument();
     expect(within(actions).queryByRole('button', { name: 'Restore' })).toBeNull();
     expect(await screen.findByText(`Restored ${PARKS.name}.`)).toBeInTheDocument();
+  });
+
+  it('names the published services that block archiving, each a link, and archives once they are gone (R25, AE6)', async () => {
+    const user = userEvent.setup();
+    const content = readyContent('Rent help');
+    const live = service('svc-rent', HOUSING.id, { published: version('v-1', content, { state: 'published' }) });
+    const draft = service('svc-draft', HOUSING.id, { open: version('v-2', readyContent('Home repairs')) });
+    const api = fakePlatformWorkspaces({ workspaces: [workspaceRead(HOUSING)] });
+    api.consoleApi.services = [live, draft];
+    renderAt(`/workspaces/${HOUSING.id}`);
+    await user.click(await screen.findByRole('button', { name: 'Archive' }));
+    const dialog = await screen.findByRole('alertdialog', { name: `Archive ${HOUSING.name}?` });
+    await user.click(within(dialog).getByRole('button', { name: 'Archive' }));
+    const blocker = await within(dialog).findByRole('link', { name: 'Rent help' });
+    expect(blocker).toHaveAttribute('href', `/w/${HOUSING.id}/services/svc-rent`);
+    expect(within(dialog).getAllByRole('link')).toHaveLength(1);
+    expect(within(dialog).getByRole('alert')).toHaveTextContent('Unpublish or move');
+
+    api.consoleApi.services = [draft];
+    await user.click(within(dialog).getByRole('button', { name: 'Archive' }));
+    expect(await screen.findByText(`Archived ${HOUSING.name}.`)).toBeInTheDocument();
+    expect(screen.queryByRole('alertdialog')).toBeNull();
   });
 
   it('shows "Archive pending" after an archive whose push failed, until the workspace is synced (R4)', async () => {

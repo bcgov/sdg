@@ -54,7 +54,7 @@ describe('the command palette (R8, R14)', () => {
     const { router, sidebar } = await renderShell(`/w/${GRANTS.id}/overview`, api);
     await within(sidebar).findByRole('navigation', { name: 'Main' });
     const dialog = await openFromSearch(user, sidebar);
-    expect(itemNames(dialog)).toEqual(['Overview', 'Members', 'Get help']);
+    expect(itemNames(dialog)).toEqual(['Overview', 'Services', 'Members', 'Get help']);
     await user.keyboard('memb{ArrowDown}{Enter}');
     await waitFor(() => expect(router.state.location.pathname).toBe(`/w/${GRANTS.id}/members`));
   });
