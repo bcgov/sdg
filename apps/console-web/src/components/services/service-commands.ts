@@ -13,9 +13,9 @@ import type { Notice } from '../service-clients/notice';
 
 /** What someone can do to a service. Those on the open version name it as they read it (`at`). */
 export type ServiceCommand =
-  | { readonly kind: 'submit' | 'withdraw' | 'publish' | 'discard'; readonly at: VersionRef }
+  | { readonly kind: 'submit' | 'withdraw' | 'publish' | 'discard' | 'delete'; readonly at: VersionRef }
   | { readonly kind: 'return'; readonly at: VersionRef; readonly comment: string }
-  | { readonly kind: 'start' | 'unpublish' | 'republish' | 'delete' }
+  | { readonly kind: 'start' | 'unpublish' | 'republish' }
   | { readonly kind: 'move'; readonly to: { readonly id: string; readonly name: string } };
 export type CommandKind = ServiceCommand['kind'];
 
@@ -42,7 +42,7 @@ export async function sendCommand(
     case 'move':
       return post('move', { workspaceId: command.to.id });
     case 'delete':
-      await deleteService(workspaceId, serviceId);
+      await deleteService(workspaceId, serviceId, command.at);
       return null;
     default:
       return post(command.kind);

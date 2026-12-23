@@ -228,6 +228,18 @@ describe('drafts, deleting and moving (R19, R23, R26)', () => {
     expect(api.services).toEqual([]);
   });
 
+  it('does not delete a draft that changed after the page was read (R34)', async () => {
+    const user = userEvent.setup();
+    const api = housingServices('editor', [never]);
+    renderAt(AT);
+    await screen.findByRole('region', { name: 'Rent grants' });
+    const changed = { ...never, open: { ...never.open!, revision: never.open!.revision + 1 } };
+    api.services = [changed];
+    await confirm(user, 'Delete', 'Delete Rent grants?');
+    expect(await screen.findByText('Someone changed Rent grants')).toBeInTheDocument();
+    expect(api.services).toEqual([changed]);
+  });
+
   it('moves to another active workspace, the only ones offered (R26)', async () => {
     const user = userEvent.setup();
     const api = housingServices('platform', [liveWithDraft]);

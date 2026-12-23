@@ -151,7 +151,9 @@ describe('import-services', () => {
 
   it('Should not bring back a deleted draft (KTD15)', async () => {
     await run('--workspace', PLATFORM, ...BY);
-    await new ServiceDraftsService(database.db).delete(PLATFORM, WILD, ADA);
+    const drafts = new ServiceDraftsService(database.db);
+    const { id: versionId, revision } = (await drafts.detail(PLATFORM, WILD)).open!;
+    await drafts.delete(PLATFORM, WILD, { versionId, revision }, ADA);
     out = [];
 
     expect(await run('--workspace', PLATFORM, ...BY)).toBe(0);

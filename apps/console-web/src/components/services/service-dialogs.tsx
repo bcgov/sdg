@@ -55,7 +55,7 @@ const isConfirming = (asking: Asking | null): asking is Confirming => asking !==
 
 /** The command a confirmation sends, or null for one on a draft that wasn't there. */
 function commandOf({ kind, at }: Confirming): ServiceCommand | null {
-  if (kind === 'unpublish' || kind === 'delete') return { kind };
+  if (kind === 'unpublish') return { kind };
   return at && { kind, at };
 }
 

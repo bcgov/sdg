@@ -1,6 +1,6 @@
 import type { LocalizedText } from '../api/localized';
 import type { ServiceContentInput } from '../api/service-content';
-import type { ConsoleService, ServiceEvent, ServiceEventKind, ServiceVersion } from '../api/services';
+import type { ConsoleService, ServiceEvent, ServiceEventKind, ServiceVersion, VersionRef } from '../api/services';
 import type { Workspace } from '../api/workspaces';
 import type { OrganizationState } from './fake-organizations';
 import { saveDraft } from './fake-service-drafts';
@@ -150,8 +150,10 @@ function takeStep(state: ServiceState, found: ConsoleService, name: string, body
   return save(state, service(id, workspaceId, { open: draft, published, status: found.status }), 201);
 }
 
-function remove(state: ServiceState, found: ConsoleService): Response {
+function remove(state: ServiceState, found: ConsoleService, { versionId, revision }: VersionRef): Response {
   if (!found.deletable) return serviceRefusal(409, 'service-was-published');
+  const { open } = found;
+  if (!open || open.id !== versionId || open.revision !== revision) return serviceRefusal(409, 'draft-changed');
   state.services = state.services.filter(({ id }) => id !== found.id);
   return new Response(null, { status: 204 });
 }
@@ -166,11 +168,10 @@ export function servicesRoute(state: ServiceState, method: string, url: URL, bod
   if (!serviceId) return method === 'POST' ? create(state, workspaceId, fields) : list(state, workspaceId, query);
   const found = state.services.find((item) => item.id === serviceId && item.workspaceId === workspaceId);
   if (!found) return notFound();
-  if (method === 'DELETE' && action === 'draft') {
+  if (method === 'DELETE') {
     const at = { versionId: query.get('versionId') ?? '', revision: Number(query.get('revision')) };
-    return openStep(state, found, 'discard', at);
+    return action === 'draft' ? openStep(state, found, 'discard', at) : remove(state, found, at);
   }
-  if (method === 'DELETE') return remove(state, found);
   if (method === 'PUT' && action === 'draft') return saveDraft(state, found, fields);
   if (method === 'POST' && action) return takeStep(state, found, action, fields);
   if (action === 'history') return history(state, serviceId, query);

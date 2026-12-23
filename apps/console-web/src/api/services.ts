@@ -220,8 +220,10 @@ export async function fetchServiceHistory(workspaceId: string, serviceId: string
   return expectShape(await apiRequest(path), isHistoryPage);
 }
 
-export async function deleteService(workspaceId: string, serviceId: string): Promise<void> {
-  await apiRequest(servicePath(workspaceId, serviceId), { method: 'DELETE' });
+export async function deleteService(workspaceId: string, serviceId: string, at: VersionRef): Promise<void> {
+  const { versionId, revision } = at;
+  const path = `${servicePath(workspaceId, serviceId)}?${queryString({ versionId, revision })}`;
+  await apiRequest(path, { method: 'DELETE' });
 }
 
 /** Replaces the draft's whole content; the answer's `open` has the revision the next save names. */

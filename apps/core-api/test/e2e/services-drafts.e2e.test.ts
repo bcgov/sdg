@@ -50,7 +50,10 @@ describe('Service drafts', () => {
     send(t, 'PUT', path(service, '/draft'), editor.token, { ...openVersion(service), content: { name: { en: name } } });
   const discard = (service: ConsoleService, { versionId, revision } = openVersion(service)) =>
     send(t, 'DELETE', path(service, `/draft?versionId=${versionId}&revision=${revision}`), editor.token);
-  const remove = (service: ConsoleService) => send(t, 'DELETE', path(service), editor.token);
+  const remove = (service: ConsoleService) => {
+    const { id, revision } = (service.open ?? service.published)!;
+    return send(t, 'DELETE', path(service, `?versionId=${id}&revision=${revision}`), editor.token);
+  };
   const start = (service: ConsoleService) => send(t, 'POST', path(service, '/draft'), editor.token);
   const create = (name: string) => createService(t, editor.token, parks, name);
   /** A service whose first version, holding every section, is published. */
@@ -114,6 +117,16 @@ describe('Service drafts', () => {
       ['created', 'Abandoned', ...byEditor(), service.open?.id],
       ['deleted', 'Abandoned', ...byEditor(), null],
     ]);
+  });
+
+  it('Should refuse to delete a draft someone has saved since the caller read it (R34)', async () => {
+    const opened = await create('Shared');
+    const saved = await save(opened, 'Shared, and finished');
+    const stale = await remove(opened);
+    expect([stale.status, stale.body.reason]).toEqual([409, 'draft-changed']);
+    expect((await read(opened)).open).toEqual(saved.body.open);
+    const unnamed = await send(t, 'DELETE', path(opened), editor.token);
+    expect(unnamed.status).toBe(400);
   });
 
   it('Should refuse to delete a service that was published, live or not (R23, AE5)', async () => {

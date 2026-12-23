@@ -106,13 +106,15 @@ export class ServicesConsoleController {
   @UseGuards(WorkspaceEditGuard)
   @HttpCode(204)
   @ApiNoContentResponse({ description: 'Deleted; its history is kept' })
-  @ApiConflictResponse({ description: '`service-was-published`' })
+  @ApiBadRequestResponse({ description: 'A missing or malformed version id or revision' })
+  @ApiConflictResponse({ description: '`service-was-published` or `draft-changed`' })
   async delete(
     @CurrentCaller() caller: Caller,
     @Param('workspaceId', workspaceIdParam) workspaceId: string,
     @Param('serviceId', serviceIdParam) serviceId: string,
+    @Query({ schema: openVersionQuerySchema }) at: OpenVersion,
   ): Promise<void> {
-    await this.drafts.delete(workspaceId, serviceId, await actorOf(this.principals, caller));
+    await this.drafts.delete(workspaceId, serviceId, at, await actorOf(this.principals, caller));
   }
 
   @Post(':serviceId/draft')

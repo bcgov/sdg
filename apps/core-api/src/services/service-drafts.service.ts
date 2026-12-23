@@ -13,6 +13,7 @@ import {
   findOpenVersion,
   noSuchService,
   requireDraft,
+  requireOpenVersion,
 } from './service-changes.js';
 import { checkReferences } from './service-content-rules.js';
 import { insertParts, readVersions, replaceParts } from './service-content.js';
@@ -95,14 +96,13 @@ export class ServiceDraftsService {
     });
   }
 
-  /** Deletes a service that was never published, with its versions; its history stays (R23). */
-  delete(workspaceId: string, serviceId: string, actor: WorkspaceActor): Promise<void> {
+  /** Deletes a service that was never published, as the caller read it, with its versions; its history stays (R23). */
+  delete(workspaceId: string, serviceId: string, at: OpenVersion, actor: WorkspaceActor): Promise<void> {
     return changeInWorkspace(this.db, workspaceId, async (tx) => {
       const service = await findService(tx, workspaceId, serviceId);
       if (!service) throw noSuchService();
       if (service.firstPublishedAt !== null) throw conflict('service-was-published');
-      const open = await findOpenVersion(tx, serviceId);
-      if (!open) throw new Error(`The service ${serviceId} was never published and has no open version`);
+      const open = await requireOpenVersion(tx, serviceId, at);
       await tx.delete(services).where(eq(services.id, serviceId));
       await recordServiceEvent(tx, 'deleted', { serviceId, versionId: null, name: open.version.name }, actor);
     });

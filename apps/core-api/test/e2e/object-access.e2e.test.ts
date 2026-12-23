@@ -203,7 +203,7 @@ describe('Object-level authorization: a workspace admin acts only on their own w
       await send(t, 'POST', `${throughOwn}/publish`, priya.token, { versionId, revision }),
       await send(t, 'POST', `${throughOwn}/republish`, priya.token),
       await send(t, 'POST', `${throughOwn}/unpublish`, priya.token),
-      await send(t, 'DELETE', throughOwn, priya.token),
+      await send(t, 'DELETE', `${throughOwn}?versionId=${versionId}&revision=${revision}`, priya.token),
     ];
     expect(responses.map((res) => [res.status, res.body])).toEqual(
       responses.map(() => [404, { statusCode: 404, error: 'Not Found', message: 'No such service' }]),
