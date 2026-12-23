@@ -2,7 +2,7 @@ import { AxeBuilder } from '@axe-core/playwright';
 import { expect, type Locator } from '@playwright/test';
 import { test } from '@repo/playwright-config';
 
-import { SERVICES, mockServices } from '../../mock-services';
+import { cardLinks, SERVICES, mockServices } from '../../mock-services';
 import { AXE_TAGS, expectTabOrder, serviceBcContactLinks } from '../../setup/utils-accessibility';
 import { BREAKPOINTS, ZOOM_LEVELS } from '../../setup/utils-layout';
 
@@ -20,9 +20,7 @@ test.describe('Home Page Accessibility Testing', () => {
     await page.goto(clientURL);
     main = page.getByRole('main');
 
-    const featuredServiceControls = FEATURED_SERVICES.map(({ name }) =>
-      main.getByRole('link', { name: name.en, exact: true }),
-    );
+    const featuredServiceControls = cardLinks(main, FEATURED_SERVICES);
 
     searchToolsControls = [
       main.getByRole('textbox', { name: 'Search for services' }),
