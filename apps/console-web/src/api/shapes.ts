@@ -36,6 +36,19 @@ export function expectShape<T>(body: unknown, guard: (value: unknown) => value i
   return body;
 }
 
+/** The most a numbered list answers at once. */
+export const MAX_PAGE = 100;
+
+/** Every item of a numbered list, over as many pages of `MAX_PAGE` as that takes. */
+export async function fetchAllPages<T>(
+  page: (offset: number) => Promise<{ readonly items: readonly T[]; readonly total: number }>,
+): Promise<readonly T[]> {
+  const first = await page(0);
+  const more = Math.max(0, Math.ceil(first.total / MAX_PAGE) - 1);
+  const rest = await Promise.all(Array.from({ length: more }, (_, index) => page((index + 1) * MAX_PAGE)));
+  return [first, ...rest].flatMap(({ items }) => items);
+}
+
 /** The query string of the fields that are set, in the order given. */
 export function queryString(fields: Readonly<Record<string, string | number | undefined>>): string {
   const entries = Object.entries(fields).flatMap(([name, value]) =>

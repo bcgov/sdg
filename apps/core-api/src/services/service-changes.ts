@@ -7,7 +7,7 @@ import { workspaceLockKey } from '../authz/sync-workspace.js';
 import type { Database } from '../database/database.module.js';
 import { refuse } from '../workspaces/workspace.guard.js';
 import { readVersions, type StoredVersion } from './service-content.js';
-import { findService, readConsoleService } from './service-views.js';
+import { findService, OPEN_STATES, readConsoleService } from './service-views.js';
 import type { ConsoleService, OpenVersion } from './services.schemas.js';
 
 /** The 409 reasons of a refused change to a service. */
@@ -85,7 +85,7 @@ export function changeService(
 export async function findOpenVersion(tx: Transaction, serviceId: string): Promise<StoredVersion | undefined> {
   const [open] = await readVersions(
     tx,
-    and(eq(serviceVersions.serviceId, serviceId), inArray(serviceVersions.state, ['draft', 'in_review'])),
+    and(eq(serviceVersions.serviceId, serviceId), inArray(serviceVersions.state, OPEN_STATES)),
   );
   return open;
 }

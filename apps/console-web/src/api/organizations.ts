@@ -2,12 +2,18 @@ import { queryOptions } from '@tanstack/react-query';
 
 import { apiRequest } from './http';
 import { type Coded, isCoded, isLocalizedText, isNullableLocalizedText, type LocalizedText } from './localized';
-import { expectShape, isNullableString, isNumberedPage, isObject, isString, queryString } from './shapes';
+import {
+  expectShape,
+  fetchAllPages,
+  MAX_PAGE,
+  isNullableString,
+  isNumberedPage,
+  isObject,
+  isString,
+  queryString,
+} from './shapes';
 
 export const ORGANIZATIONS_PATH = '/api/v1/console/organizations';
-/** The most a numbered list answers at once. */
-const MAX_PAGE = 100;
-
 export interface ContactPoint {
   readonly telephone: string | null;
   readonly email: string | null;
@@ -98,13 +104,10 @@ export async function listOrganizations(query: OrganizationListQuery): Promise<O
 }
 
 /** Every organization that can be chosen (none retired), by name, over as many pages as that takes. */
-export async function fetchCurrentOrganizations(): Promise<readonly Organization[]> {
+export function fetchCurrentOrganizations(): Promise<readonly Organization[]> {
   const page = (offset: number) =>
     listOrganizations({ limit: MAX_PAGE, offset, retired: 'false', sort: 'name', order: 'asc' });
-  const first = await page(0);
-  const more = Math.max(0, Math.ceil(first.total / MAX_PAGE) - 1);
-  const rest = await Promise.all(Array.from({ length: more }, (_, index) => page((index + 1) * MAX_PAGE)));
-  return [first, ...rest].flatMap(({ items }) => items);
+  return fetchAllPages(page);
 }
 
 export async function fetchOrganization(id: string): Promise<Organization> {

@@ -1,32 +1,21 @@
-import { Button } from '@repo/design-system/components/button';
-import { InlineAlert } from '@repo/design-system/components/inline-alert';
 import { useQuery } from '@tanstack/react-query';
-import { useCallback, useMemo } from 'react';
+import { useCallback } from 'react';
 
 import { ApiError } from '../../api/http';
 import { serviceGuideQueryOptions } from '../../api/service-guide';
 import { NotFound } from '../not-found';
 import { PageLayout } from '../page-layout';
+import { RetryAlert } from '../services-state';
 import { Guide } from './guide';
 
 import styles from './service-guide.module.css';
 
 function GuideError({ onRetry }: Readonly<{ onRetry: () => void }>) {
-  const retryButton = useMemo(
-    () => (
-      <Button variant="secondary" size="small" onPress={onRetry}>
-        Try again
-      </Button>
-    ),
-    [onRetry],
-  );
   return (
-    <InlineAlert
-      variant="danger"
-      role="alert"
+    <RetryAlert
       title="Could not load this service"
       description="This service couldn't be loaded right now. Try again in a moment."
-      buttons={retryButton}
+      onRetry={onRetry}
     />
   );
 }

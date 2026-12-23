@@ -9,6 +9,9 @@ import type { ConsoleService, DisplayState, OpenState, Person, ServiceVersionVie
 
 type Reader = Pick<Database, 'select'>;
 
+/** The states of a version that is still being worked on; a service has at most one. */
+export const OPEN_STATES = ['draft', 'in_review'] as const;
+
 /** How an open version shows: a return leaves a comment on the draft until it is submitted again (R16, R21). */
 export function openStateOf(open: Pick<ServiceVersion, 'state' | 'returnComment'> | null): OpenState | null {
   if (open === null) return null;
@@ -57,7 +60,7 @@ export async function readConsoleService(db: Reader, service: Service): Promise<
     and(eq(serviceVersions.serviceId, service.id), ne(serviceVersions.state, 'superseded')),
   );
   const published = versions.find(({ version }) => version.id === service.publishedVersionId);
-  const open = versions.find(({ version }) => version.state === 'draft' || version.state === 'in_review');
+  const open = versions.find(({ version }) => OPEN_STATES.some((state) => state === version.state));
   return {
     id: service.id,
     workspaceId: service.workspaceId,

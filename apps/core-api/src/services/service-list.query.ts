@@ -2,7 +2,7 @@ import { principals, services, serviceVersions } from '@repo/database';
 import { and, asc, desc, eq, ilike, inArray, isNotNull, isNull, sql, type SQL } from 'drizzle-orm';
 import { alias } from 'drizzle-orm/pg-core';
 
-import { clampOffset, containsPattern } from '../common/list-query.js';
+import { containsPattern, readNumberedPage } from '../common/list-query.js';
 import type { Database } from '../database/database.module.js';
 import { displayStateOf, openStateOf, personOf } from './service-views.js';
 import type { DisplayState, ServiceListQuery, ServicePage } from './services.schemas.js';
@@ -84,13 +84,11 @@ async function countServices(db: Database, workspaceId: string, query: ServiceLi
 }
 
 /** A page of the workspace's services (R21). */
-export async function listServices(db: Database, workspaceId: string, query: ServiceListQuery): Promise<ServicePage> {
-  const { limit } = query;
-  let offset = query.offset;
-  let page = await selectPage(db, workspaceId, query, offset);
-  if (page.items.length === 0 && offset > 0) {
-    offset = clampOffset(offset, limit, await countServices(db, workspaceId, query));
-    page = await selectPage(db, workspaceId, query, offset);
-  }
-  return { ...page, limit, offset };
+export function listServices(db: Database, workspaceId: string, query: ServiceListQuery): Promise<ServicePage> {
+  return readNumberedPage({
+    limit: query.limit,
+    offset: query.offset,
+    select: (offset) => selectPage(db, workspaceId, query, offset),
+    count: () => countServices(db, workspaceId, query),
+  });
 }

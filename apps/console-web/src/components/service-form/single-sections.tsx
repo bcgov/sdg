@@ -75,7 +75,8 @@ export function CheckboxSection({ id, list, hint }: Readonly<CheckboxSectionProp
       edits.set(id, { [id]: options.map((option) => option.id).filter((option) => chosen.includes(option)) }),
     [edits, id, options],
   );
-  const value = useMemo(() => [...values[id]], [values, id]);
+  const current = values[id];
+  const value = useMemo(() => [...current], [current]);
   return (
     <Section id={id} hint={hint}>
       <div className={styles.checkboxes}>

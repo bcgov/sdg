@@ -4,7 +4,7 @@ import { alias } from 'drizzle-orm/pg-core';
 
 import { toCoded } from '../code-lists/code-list.js';
 import { CODE_LISTS } from '../code-lists/code-lists.js';
-import { clampOffset, containsPattern } from '../common/list-query.js';
+import { containsPattern, readNumberedPage } from '../common/list-query.js';
 import type { Database } from '../database/database.module.js';
 import type { OrganizationListQuery, OrganizationPage, OrganizationView } from './organizations.schemas.js';
 
@@ -87,13 +87,11 @@ async function selectPage(db: Database, query: OrganizationListQuery, offset: nu
   return { items: rows.map(({ row, parentName }) => toView(row, parentName)), total: rows[0]?.total ?? 0 };
 }
 
-export async function listOrganizations(db: Database, query: OrganizationListQuery): Promise<OrganizationPage> {
-  const { limit } = query;
-  let offset = query.offset;
-  let page = await selectPage(db, query, offset);
-  if (page.items.length === 0 && offset > 0) {
-    offset = clampOffset(offset, limit, await db.$count(organizations, matching(query)));
-    page = await selectPage(db, query, offset);
-  }
-  return { ...page, limit, offset };
+export function listOrganizations(db: Database, query: OrganizationListQuery): Promise<OrganizationPage> {
+  return readNumberedPage({
+    limit: query.limit,
+    offset: query.offset,
+    select: (offset) => selectPage(db, query, offset),
+    count: () => db.$count(organizations, matching(query)),
+  });
 }

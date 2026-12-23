@@ -87,9 +87,11 @@ export function useServiceDraft({ service, draft, nameOf, onRefused }: DraftOpti
   const change = useCallback(
     (update: (current: FormValues) => FormValues, isCorrected: (id: string) => boolean) => {
       setValues(update);
-      setOutcome(({ errors, failure }) => {
-        const kept = Object.entries(errors).filter(([id]) => !isCorrected(id));
-        return { errors: Object.fromEntries(kept), failure, saved: null };
+      setOutcome((current) => {
+        const errors = Object.entries(current.errors);
+        const kept = errors.filter(([id]) => !isCorrected(id));
+        if (kept.length === errors.length && current.saved === null) return current;
+        return { ...current, errors: Object.fromEntries(kept), saved: null };
       });
     },
     [setValues],

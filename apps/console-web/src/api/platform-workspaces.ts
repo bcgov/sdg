@@ -2,6 +2,8 @@ import { apiRequest } from './http';
 import { isRoleEvent, type RoleEvent } from './role-history';
 import {
   expectShape,
+  fetchAllPages,
+  MAX_PAGE,
   isCount,
   isNullableString,
   isNumberedPage,
@@ -145,17 +147,11 @@ export async function listWorkspaces({ limit, offset, q, status, sort, order }: 
   return expectShape(await apiRequest(`${WORKSPACES_PATH}?${search}`), isWorkspacePage);
 }
 
-/** The most a numbered list answers at once. */
-const MAX_PAGE = 100;
-
 /** Every active workspace, by name, over as many pages as that takes. */
-export async function fetchActiveWorkspaces(): Promise<readonly Workspace[]> {
+export function fetchActiveWorkspaces(): Promise<readonly Workspace[]> {
   const page = (offset: number) =>
     listWorkspaces({ limit: MAX_PAGE, offset, status: 'active', sort: 'name', order: 'asc' });
-  const first = await page(0);
-  const more = Math.max(0, Math.ceil(first.total / MAX_PAGE) - 1);
-  const rest = await Promise.all(Array.from({ length: more }, (_, index) => page((index + 1) * MAX_PAGE)));
-  return [first, ...rest].flatMap(({ items }) => items);
+  return fetchAllPages(page);
 }
 
 export async function createWorkspace(body: NewWorkspace): Promise<CreatedWorkspace> {

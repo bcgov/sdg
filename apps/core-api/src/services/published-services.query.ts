@@ -1,7 +1,7 @@
 import { services, serviceVersions } from '@repo/database';
 import { and, asc, desc, eq, ilike, inArray, or, sql } from 'drizzle-orm';
 
-import { clampOffset, containsPattern } from '../common/list-query.js';
+import { containsPattern, readNumberedPage } from '../common/list-query.js';
 import type { Database } from '../database/database.module.js';
 import { toServiceGuide } from './public-service.mapper.js';
 import { readVersions } from './service-content.js';
@@ -49,15 +49,13 @@ async function countPublished(db: Database, query: PublicServiceQuery): Promise<
 }
 
 /** A page of the services on the portal (R29). */
-export async function listPublishedServices(db: Database, query: PublicServiceQuery): Promise<PublicServicePage> {
-  const { limit } = query;
-  let offset = query.offset;
-  let page = await selectPage(db, query, offset);
-  if (page.items.length === 0 && offset > 0) {
-    offset = clampOffset(offset, limit, await countPublished(db, query));
-    page = await selectPage(db, query, offset);
-  }
-  return { ...page, limit, offset };
+export function listPublishedServices(db: Database, query: PublicServiceQuery): Promise<PublicServicePage> {
+  return readNumberedPage({
+    limit: query.limit,
+    offset: query.offset,
+    select: (offset) => selectPage(db, query, offset),
+    count: () => countPublished(db, query),
+  });
 }
 
 /** A service's guide while it is on the portal, or undefined (R27, R30). */
