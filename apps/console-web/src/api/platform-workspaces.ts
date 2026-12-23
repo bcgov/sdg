@@ -149,9 +149,9 @@ export async function listWorkspaces({ limit, offset, q, status, sort, order }: 
 
 /** Every active workspace, by name, over as many pages as that takes. */
 export function fetchActiveWorkspaces(): Promise<readonly Workspace[]> {
-  const page = (offset: number) =>
-    listWorkspaces({ limit: MAX_PAGE, offset, status: 'active', sort: 'name', order: 'asc' });
-  return fetchAllPages(page);
+  return fetchAllPages((offset) =>
+    listWorkspaces({ limit: MAX_PAGE, offset, status: 'active', sort: 'name', order: 'asc' }),
+  );
 }
 
 export async function createWorkspace(body: NewWorkspace): Promise<CreatedWorkspace> {

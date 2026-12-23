@@ -105,9 +105,9 @@ export async function listOrganizations(query: OrganizationListQuery): Promise<O
 
 /** Every organization that can be chosen (none retired), by name, over as many pages as that takes. */
 export function fetchCurrentOrganizations(): Promise<readonly Organization[]> {
-  const page = (offset: number) =>
-    listOrganizations({ limit: MAX_PAGE, offset, retired: 'false', sort: 'name', order: 'asc' });
-  return fetchAllPages(page);
+  return fetchAllPages((offset) =>
+    listOrganizations({ limit: MAX_PAGE, offset, retired: 'false', sort: 'name', order: 'asc' }),
+  );
 }
 
 export async function fetchOrganization(id: string): Promise<Organization> {

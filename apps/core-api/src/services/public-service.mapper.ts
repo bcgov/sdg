@@ -13,6 +13,29 @@ export const CONCEPT_LISTS: Readonly<Record<ServiceConceptProperty, CodeList>> =
   isGroupedBy: CODE_LISTS.events,
 };
 
+type StoredParts = StoredVersion['parts'];
+
+const toOrganization = ({ organizationId, name, homepage, retired }: StoredParts['organizations'][number]) => ({
+  id: organizationId,
+  prefLabel: name,
+  homepage,
+  retired,
+});
+
+const toChannel = ({ type, description, openingHours, accessUrl }: StoredParts['channels'][number]) => ({
+  type: toCoded(CODE_LISTS.accessTypes, type),
+  description,
+  openingHours,
+  sdg: { accessURL: accessUrl },
+});
+
+const toContactPoint = ({ telephone, email, contactPage, openingHours }: StoredParts['contacts'][number]) => ({
+  hasTelephone: telephone,
+  hasEmail: email,
+  contactPage,
+  openingHours,
+});
+
 /** A stored version's content under the names of CPSV-AP's PublicService, with SDG's additions under `sdg` (KTD7). */
 export function toServiceContent({ version, parts }: Pick<StoredVersion, 'version' | 'parts'>): ServiceContent {
   const concepts = (property: ServiceConceptProperty) =>
@@ -20,21 +43,11 @@ export function toServiceContent({ version, parts }: Pick<StoredVersion, 'versio
   return {
     name: version.name,
     description: version.description,
-    hasCompetentAuthority: parts.organizations.map(({ organizationId, name, homepage, retired }) => ({
-      id: organizationId,
-      prefLabel: name,
-      homepage,
-      retired,
-    })),
+    hasCompetentAuthority: parts.organizations.map(toOrganization),
     addressee: concepts('addressee'),
     spatial: concepts('spatial'),
     isGroupedBy: concepts('isGroupedBy'),
-    hasChannel: parts.channels.map(({ type, description, openingHours, accessUrl }) => ({
-      type: toCoded(CODE_LISTS.accessTypes, type),
-      description,
-      openingHours,
-      sdg: { accessURL: accessUrl },
-    })),
+    hasChannel: parts.channels.map(toChannel),
     holdsRequirement: parts.requirements.map(({ type, description }) => ({
       type: toCoded(CODE_LISTS.eligibilityTypes, type),
       description,
@@ -51,12 +64,7 @@ export function toServiceContent({ version, parts }: Pick<StoredVersion, 'versio
       name,
       description,
     })),
-    contactPoint: parts.contacts.map(({ telephone, email, contactPage, openingHours }) => ({
-      hasTelephone: telephone,
-      hasEmail: email,
-      contactPage,
-      openingHours,
-    })),
+    contactPoint: parts.contacts.map(toContactPoint),
     hasLegalResource: parts.legalResources,
     relatedService: parts.related.map(({ relatedServiceId, name, available }) => ({
       id: relatedServiceId,

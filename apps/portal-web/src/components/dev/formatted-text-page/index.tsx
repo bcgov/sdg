@@ -28,25 +28,10 @@ const sections = [
   { id: 'api', title: 'API' },
 ] as const;
 
-export function FormattedTextPage(): JSX.Element {
+/** One example of each thing the text can do. */
+function FormattingSections(): JSX.Element {
   return (
-    <DevPageLayout title={page.title} description={page.description} sections={sections}>
-      <DevSection id="full-example" title="Full example">
-        <ExamplePreview label="Full example" code={extractExample(source, 'full-example')}>
-          {/* #region full-example */}
-          <FormattedText
-            text={
-              'You can apply online or in person.\n\nBring these with you:\n\n- your birth certificate\n- photo ID\n- proof of address'
-            }
-          />
-          {/* #endregion full-example */}
-        </ExamplePreview>
-      </DevSection>
-
-      <DevSection id="usage" title="Usage">
-        <CodeBlock label="Usage" code={importCode(page)} />
-      </DevSection>
-
+    <>
       <DevSection
         id="paragraphs"
         title="Paragraphs and line breaks"
@@ -94,6 +79,30 @@ export function FormattedTextPage(): JSX.Element {
           {/* #endregion blank */}
         </ExamplePreview>
       </DevSection>
+    </>
+  );
+}
+
+export function FormattedTextPage(): JSX.Element {
+  return (
+    <DevPageLayout title={page.title} description={page.description} sections={sections}>
+      <DevSection id="full-example" title="Full example">
+        <ExamplePreview label="Full example" code={extractExample(source, 'full-example')}>
+          {/* #region full-example */}
+          <FormattedText
+            text={
+              'You can apply online or in person.\n\nBring these with you:\n\n- your birth certificate\n- photo ID\n- proof of address'
+            }
+          />
+          {/* #endregion full-example */}
+        </ExamplePreview>
+      </DevSection>
+
+      <DevSection id="usage" title="Usage">
+        <CodeBlock label="Usage" code={importCode(page)} />
+      </DevSection>
+
+      <FormattingSections />
 
       <DevSection id="api" title="API">
         <PropTable caption="FormattedText props" rows={apiRows} />

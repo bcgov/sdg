@@ -47,18 +47,13 @@ interface RepeatableRowsProps {
 }
 
 /**
- * A section's rows with buttons to add and remove them. Focus follows: into a new row, and after a removal to the row
- * that took its place, or to Add when there is none (the button pressed is gone).
+ * Focus after a change to the rows: into a new row, and after a removal to the row that took its place, or to Add when
+ * there is none (the button pressed is gone).
  */
-export function RepeatableRows({ section, addLabel, children }: Readonly<RepeatableRowsProps>) {
-  const { values, edits, announce } = useForm();
-  const rows: readonly FormRow[] = values[section];
+function useRowFocus() {
   const list = useRef<HTMLUListElement>(null);
   const addButton = useRef<HTMLDivElement>(null);
   const [focusNext, setFocusNext] = useState<{ readonly position: number; readonly isNew: boolean } | null>(null);
-  const name = ROW_NAMES[section];
-  const isFull = rows.length >= ROWS_MAX;
-
   useEffect(() => {
     if (!focusNext) return;
     const { position, isNew } = focusNext;
@@ -68,11 +63,22 @@ export function RepeatableRows({ section, addLabel, children }: Readonly<Repeata
     else focusInside(addButton.current);
   }, [focusNext]);
 
+  return { list, addButton, setFocusNext };
+}
+
+/** A section's rows with buttons to add and remove them. Focus follows. */
+export function RepeatableRows({ section, addLabel, children }: Readonly<RepeatableRowsProps>) {
+  const { values, edits, announce } = useForm();
+  const rows: readonly FormRow[] = values[section];
+  const { list, addButton, setFocusNext } = useRowFocus();
+  const name = ROW_NAMES[section];
+  const isFull = rows.length >= ROWS_MAX;
+
   const add = useCallback(() => {
     setFocusNext({ position: rows.length, isNew: true });
     edits.addRow(section);
     announce(`${name} ${rows.length + 1} added.`);
-  }, [announce, edits, name, rows.length, section]);
+  }, [announce, edits, name, rows.length, section, setFocusNext]);
   const remove = useCallback(
     (position: number) => {
       const row = rows[position];
@@ -81,7 +87,7 @@ export function RepeatableRows({ section, addLabel, children }: Readonly<Repeata
       edits.removeRow(section, row.key);
       announce(`${name} ${position + 1} removed. ${rows.length - 1} left.`);
     },
-    [announce, edits, name, rows, section],
+    [announce, edits, name, rows, section, setFocusNext],
   );
 
   return (
