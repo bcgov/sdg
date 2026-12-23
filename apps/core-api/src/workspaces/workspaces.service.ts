@@ -7,6 +7,7 @@ import type { AuthzClient } from '../authz/openfga.client.js';
 import { RoleAssignmentsService, type RoleChangeResult } from '../authz/role-assignments.service.js';
 import { lockRoleChange, type Transaction } from '../authz/role-locks.js';
 import { pushWorkspace, workspaceLockKey } from '../authz/sync-workspace.js';
+import { isUniqueViolation } from '../common/unique-violation.js';
 import { InjectDatabase, type Database } from '../database/database.module.js';
 import { editChanges, recordWorkspaceEvents, type WorkspaceActor } from './workspace-events.js';
 import { listWorkspaces, readView } from './workspace-views.js';
@@ -39,25 +40,14 @@ export type CreateResult =
   | { outcome: 'created'; workspace: WorkspaceView; grant: RoleChangeResult }
   | { outcome: 'refused'; grant: RoleChangeResult };
 
-const UNIQUE_VIOLATION = '23505';
 const NAME_INDEX = 'workspaces_name_lower_key';
-
-/** Whether the error, or one in its cause chain, is the unique violation of the workspace name index. */
-function isNameTaken(error: unknown): boolean {
-  for (let current = error; current instanceof Object; current = 'cause' in current ? current.cause : undefined) {
-    if ('code' in current && current.code === UNIQUE_VIOLATION) {
-      return !('constraint' in current) || current.constraint === NAME_INDEX;
-    }
-  }
-  return false;
-}
 
 /** Runs a write, answering a taken name as a 409 with a `name` field error. */
 async function namedWrite<T>(write: () => Promise<T>): Promise<T> {
   try {
     return await write();
   } catch (error) {
-    if (isNameTaken(error)) throw nameTaken();
+    if (isUniqueViolation(error, NAME_INDEX)) throw nameTaken();
     throw error;
   }
 }

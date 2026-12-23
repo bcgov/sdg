@@ -214,6 +214,13 @@ and path, in the same order.
 | `POST /api/v1/console/workspaces/:workspaceId/members/leave`          | WorkspaceView   | Console BFF             | 401  |  403   |       403       |   403   |  403  |    403    |  ✅   | 403 |  403   |   403   |    ✅     |    ✅     |    ✅    |      403       |     403      |
 | `GET /api/v1/console/dashboard`                                       | Platform        | Console BFF             | 401  |  403   |       403       |   403   |  403  |    403    |  ✅   | 403 |  403   |   403   |    403    |    403    |   403    |      403       |     403      |
 | `GET /api/v1/console/me/workspaces`                                   | Console         | Console BFF             | 401  |  403   |       403       |   403   |  ✅   |    403    |  ✅   | 403 |  403   |   ✅    |    ✅     |    ✅     |    ✅    |       ✅       |     403      |
+| `GET /api/v1/console/code-lists`                                      | Console         | Console BFF             | 401  |  403   |       403       |   403   |  ✅   |    403    |  ✅   | 403 |  403   |   ✅    |    ✅     |    ✅     |    ✅    |       ✅       |     403      |
+| `GET /api/v1/console/organizations`                                   | Console         | Console BFF             | 401  |  403   |       403       |   403   |  ✅   |    403    |  ✅   | 403 |  403   |   ✅    |    ✅     |    ✅     |    ✅    |       ✅       |     403      |
+| `POST /api/v1/console/organizations`                                  | Platform        | Console BFF             | 401  |  403   |       403       |   403   |  403  |    403    |  ✅   | 403 |  403   |   403   |    403    |    403    |   403    |      403       |     403      |
+| `GET /api/v1/console/organizations/:organizationId`                   | Console         | Console BFF             | 401  |  403   |       403       |   403   |  ✅   |    403    |  ✅   | 403 |  403   |   ✅    |    ✅     |    ✅     |    ✅    |       ✅       |     403      |
+| `PATCH /api/v1/console/organizations/:organizationId`                 | Platform        | Console BFF             | 401  |  403   |       403       |   403   |  403  |    403    |  ✅   | 403 |  403   |   403   |    403    |    403    |   403    |      403       |     403      |
+| `POST /api/v1/console/organizations/:organizationId/retire`           | Platform        | Console BFF             | 401  |  403   |       403       |   403   |  403  |    403    |  ✅   | 403 |  403   |   403   |    403    |    403    |   403    |      403       |     403      |
+| `POST /api/v1/console/organizations/:organizationId/restore`          | Platform        | Console BFF             | 401  |  403   |       403       |   403   |  403  |    403    |  ✅   | 403 |  403   |   403   |    403    |    403    |   403    |      403       |     403      |
 | `GET /api/v1/console/service-clients`                                 | Platform        | Console BFF             | 401  |  403   |       403       |   403   |  403  |    403    |  ✅   | 403 |  403   |   403   |    403    |    403    |   403    |      403       |     403      |
 | `POST /api/v1/console/service-clients`                                | Platform        | Console BFF             | 401  |  403   |       403       |   403   |  403  |    403    |  ✅   | 403 |  403   |   403   |    403    |    403    |   403    |      403       |     403      |
 | `GET /api/v1/console/service-clients/history`                         | Platform        | Console BFF             | 401  |  403   |       403       |   403   |  403  |    403    |  ✅   | 403 |  403   |   403   |    403    |    403    |   403    |      403       |     403      |
@@ -238,8 +245,9 @@ search returns only people who have signed in to the console, never residents. C
 workspace, and read an archived one read-only. Workspace and principal ids are lowercased as they are parsed, so an
 id in another case names the same lock, rows and tuples. The other routes that take an object id (`:key`, `:principalId`,
 `:clientId`, and `:workspaceId` behind `Platform`) are console-admin routes, where console admins manage every object
-by design. Resident-facing routes (`/api/v1/portal/*`, `/api/v1/shared/*`) take no object id: each answers for the
-caller's own principal, found from the token.
+by design. Organizations (`:organizationId`) are shared by every workspace: all console staff read them, to name them on
+services, and only console admins change them. Resident-facing routes (`/api/v1/portal/*`, `/api/v1/shared/*`) take no
+object id: each answers for the caller's own principal, found from the token.
 
 ### The BFFs (portal and console hosts)
 
