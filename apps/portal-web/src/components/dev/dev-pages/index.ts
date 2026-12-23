@@ -58,6 +58,15 @@ export const DEV_PAGES: readonly DevPage[] = [
     'DataTable, dataTableColumnHelper',
   ),
   placeholder('details', 'Details', 'A description list laid out as label, value and extra columns.', 'Details'),
+  {
+    to: '/dev/formatted-text',
+    title: 'Formatted text',
+    kind: 'custom',
+    status: 'ready',
+    description: 'Longer plain text shown as paragraphs and bulleted lists.',
+    importPath: `${COMPONENTS_PATH}/formatted-text`,
+    importNames: 'FormattedText',
+  },
   placeholder('nav-link', 'Nav link', 'A navigation item: plain text that underlines on hover.', 'NavLink'),
   placeholder(
     'section',

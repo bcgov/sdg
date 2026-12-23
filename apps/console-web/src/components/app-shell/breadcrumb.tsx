@@ -1,6 +1,6 @@
-import { useLocation, useMatches } from '@tanstack/react-router';
+import { useLocation, useMatches, useParams } from '@tanstack/react-router';
 
-import { hrefOf, type NavTarget } from './nav-items';
+import { hrefOf, type NavTarget, parentTarget } from './nav-items';
 import { SidebarLink } from './sidebar-nav';
 import { usePageTitle } from './use-page-title';
 import { useShellState } from './use-shell-state';
@@ -22,7 +22,7 @@ function useRootCrumb(): NavTarget | null {
   return { label: current?.name ?? 'Workspace', to: '/w/$workspaceId/overview', params };
 }
 
-function ParentCrumb({ crumb }: Readonly<{ crumb: NavTarget }>) {
+function CrumbLink({ crumb }: Readonly<{ crumb: NavTarget }>) {
   const pathname = useLocation({ select: (location) => location.pathname });
   return (
     <li className={styles.crumb}>
@@ -49,13 +49,15 @@ function ParentCrumb({ crumb }: Readonly<{ crumb: NavTarget }>) {
 export function Breadcrumb() {
   const root = useRootCrumb();
   const pageParents = useMatches({ select: (matches) => matches.at(-1)?.staticData.parents });
+  const { workspaceId } = useParams({ strict: false });
   const title = usePageTitle();
-  const parents = [...(root ? [root] : []), ...(pageParents ?? [])];
+  const declared = (pageParents ?? []).map((parent) => parentTarget(parent, workspaceId));
+  const parents = [root, ...declared].filter((crumb) => crumb !== null);
   return (
     <nav aria-label="Breadcrumb" className={styles.breadcrumb}>
       <ol className={styles.crumbs}>
         {parents.map((crumb) => (
-          <ParentCrumb key={hrefOf(crumb)} crumb={crumb} />
+          <CrumbLink key={hrefOf(crumb)} crumb={crumb} />
         ))}
         <li className={styles.current} aria-current="page">
           {title}

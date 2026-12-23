@@ -45,6 +45,15 @@ export type NavItem = PageNavItem | WorkspaceNavItem;
 /** Where an item goes, without its icon: all a link such as a breadcrumb's needs. */
 export type NavTarget = Omit<PageNavItem, 'icon'> | Omit<WorkspaceNavItem, 'icon'>;
 
+/**
+ * A crumb a route declares above its page (`staticData.parents`). One inside a workspace names only the path: the
+ * breadcrumb fills in the workspace the page is in.
+ */
+export interface ParentCrumb {
+  readonly label: string;
+  readonly to: NavItem['to'];
+}
+
 /** A page under Settings, which the Settings page lists with its description. */
 export interface SettingsItem extends PageNavItem {
   readonly description: string;
@@ -140,4 +149,12 @@ export function navFor(state: NavMode): ShellNav {
 /** The item's path with its workspace filled in: unique among the items shown, so it keys lists and the palette. */
 export function hrefOf(item: NavTarget): string {
   return 'params' in item ? item.to.replace('$workspaceId', item.params.workspaceId) : item.to;
+}
+
+const isWorkspacePath = (to: NavItem['to']): to is WorkspaceNavItem['to'] => to.startsWith('/w/$workspaceId/');
+
+/** Where a declared parent crumb goes; null for one inside a workspace on a page that is in none. */
+export function parentTarget({ label, to }: ParentCrumb, workspaceId: string | undefined): NavTarget | null {
+  if (!isWorkspacePath(to)) return { label, to };
+  return workspaceId === undefined ? null : { label, to, params: { workspaceId } };
 }

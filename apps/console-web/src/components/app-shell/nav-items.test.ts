@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 
-import { hrefOf, navFor } from './nav-items';
+import { hrefOf, navFor, parentTarget } from './nav-items';
 
 const WORKSPACE = '7f6d3c1e-2a4b-4c8d-9e0f-1a2b3c4d5e6f';
 const labels = (items: readonly { label: string }[]) => items.map((item) => item.label);
@@ -52,5 +52,13 @@ describe('the shell navigation (KTD20)', () => {
       secondary: [expect.objectContaining({ to: '/help' })],
       palette: [expect.objectContaining({ label: 'Get help' })],
     });
+  });
+
+  it('fills a parent crumb inside a workspace with the page’s own, and drops it on a page in none', () => {
+    const members = { label: 'Members', to: '/w/$workspaceId/members' } as const;
+    const target = parentTarget(members, WORKSPACE);
+    expect(target && hrefOf(target)).toBe(`/w/${WORKSPACE}/members`);
+    expect(parentTarget(members, undefined)).toBeNull();
+    expect(parentTarget({ label: 'Users', to: '/users' }, undefined)).toEqual({ label: 'Users', to: '/users' });
   });
 });

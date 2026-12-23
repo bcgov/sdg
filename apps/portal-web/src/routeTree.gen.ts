@@ -22,6 +22,7 @@ import { Route as DevButtonRouteImport } from './routes/dev/button'
 import { Route as DevCardRouteImport } from './routes/dev/card'
 import { Route as DevDataTableRouteImport } from './routes/dev/data-table'
 import { Route as DevDetailsRouteImport } from './routes/dev/details'
+import { Route as DevFormattedTextRouteImport } from './routes/dev/formatted-text'
 import { Route as DevNavLinkRouteImport } from './routes/dev/nav-link'
 import { Route as DevSectionRouteImport } from './routes/dev/section'
 import { Route as DevStatRouteImport } from './routes/dev/stat'
@@ -93,6 +94,11 @@ const DevDetailsRoute = DevDetailsRouteImport.update({
   path: '/details',
   getParentRoute: () => DevRouteRoute,
 } as any)
+const DevFormattedTextRoute = DevFormattedTextRouteImport.update({
+  id: '/formatted-text',
+  path: '/formatted-text',
+  getParentRoute: () => DevRouteRoute,
+} as any)
 const DevNavLinkRoute = DevNavLinkRouteImport.update({
   id: '/nav-link',
   path: '/nav-link',
@@ -137,6 +143,7 @@ export interface FileRoutesByFullPath {
   '/dev/card': typeof DevCardRoute
   '/dev/data-table': typeof DevDataTableRoute
   '/dev/details': typeof DevDetailsRoute
+  '/dev/formatted-text': typeof DevFormattedTextRoute
   '/dev/nav-link': typeof DevNavLinkRoute
   '/dev/section': typeof DevSectionRoute
   '/dev/stat': typeof DevStatRoute
@@ -156,6 +163,7 @@ export interface FileRoutesByTo {
   '/dev/card': typeof DevCardRoute
   '/dev/data-table': typeof DevDataTableRoute
   '/dev/details': typeof DevDetailsRoute
+  '/dev/formatted-text': typeof DevFormattedTextRoute
   '/dev/nav-link': typeof DevNavLinkRoute
   '/dev/section': typeof DevSectionRoute
   '/dev/stat': typeof DevStatRoute
@@ -178,6 +186,7 @@ export interface FileRoutesById {
   '/dev/card': typeof DevCardRoute
   '/dev/data-table': typeof DevDataTableRoute
   '/dev/details': typeof DevDetailsRoute
+  '/dev/formatted-text': typeof DevFormattedTextRoute
   '/dev/nav-link': typeof DevNavLinkRoute
   '/dev/section': typeof DevSectionRoute
   '/dev/stat': typeof DevStatRoute
@@ -200,6 +209,7 @@ export interface FileRouteTypes {
     | '/dev/card'
     | '/dev/data-table'
     | '/dev/details'
+    | '/dev/formatted-text'
     | '/dev/nav-link'
     | '/dev/section'
     | '/dev/stat'
@@ -219,6 +229,7 @@ export interface FileRouteTypes {
     | '/dev/card'
     | '/dev/data-table'
     | '/dev/details'
+    | '/dev/formatted-text'
     | '/dev/nav-link'
     | '/dev/section'
     | '/dev/stat'
@@ -240,6 +251,7 @@ export interface FileRouteTypes {
     | '/dev/card'
     | '/dev/data-table'
     | '/dev/details'
+    | '/dev/formatted-text'
     | '/dev/nav-link'
     | '/dev/section'
     | '/dev/stat'
@@ -351,6 +363,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof DevDetailsRouteImport
       parentRoute: typeof DevRouteRoute
     }
+    '/dev/formatted-text': {
+      id: '/dev/formatted-text'
+      path: '/formatted-text'
+      fullPath: '/dev/formatted-text'
+      preLoaderRoute: typeof DevFormattedTextRouteImport
+      parentRoute: typeof DevRouteRoute
+    }
     '/dev/nav-link': {
       id: '/dev/nav-link'
       path: '/nav-link'
@@ -402,6 +421,7 @@ interface DevRouteRouteChildren {
   DevCardRoute: typeof DevCardRoute
   DevDataTableRoute: typeof DevDataTableRoute
   DevDetailsRoute: typeof DevDetailsRoute
+  DevFormattedTextRoute: typeof DevFormattedTextRoute
   DevNavLinkRoute: typeof DevNavLinkRoute
   DevSectionRoute: typeof DevSectionRoute
   DevStatRoute: typeof DevStatRoute
@@ -416,6 +436,7 @@ const DevRouteRouteChildren: DevRouteRouteChildren = {
   DevCardRoute: DevCardRoute,
   DevDataTableRoute: DevDataTableRoute,
   DevDetailsRoute: DevDetailsRoute,
+  DevFormattedTextRoute: DevFormattedTextRoute,
   DevNavLinkRoute: DevNavLinkRoute,
   DevSectionRoute: DevSectionRoute,
   DevStatRoute: DevStatRoute,
