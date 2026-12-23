@@ -135,6 +135,41 @@ describe('import-services', () => {
     });
   });
 
+  it('Should publish the complete services with --publish, and leave the rest as drafts (R8)', async () => {
+    expect(await run('--workspace', PLATFORM, ...BY, '--publish')).toBe(0);
+
+    const [versions, stored] = await Promise.all([
+      readVersions(database.db, undefined),
+      database.db.select().from(services),
+    ]);
+    const published = versions.filter(({ version }) => version.state === 'published');
+    const drafts = versions.filter(({ version }) => version.state === 'draft');
+    expect([published.length, drafts.length]).toEqual([21, 8]);
+    expect(published.every((version) => missingProperties(version).length === 0)).toBe(true);
+    expect(drafts.every((version) => missingProperties(version).length > 0)).toBe(true);
+    const { version } = await versionOf(WILD);
+    expect(stored.find(({ id }) => id === WILD)).toMatchObject({
+      status: 'published',
+      publishedVersionId: version.id,
+      firstPublishedAt: version.publishedAt,
+    });
+    const history = (await events()).filter(({ serviceId }) => serviceId === WILD);
+    expect(history.map(({ kind, actorKind, actorName }) => [kind, actorKind, actorName])).toEqual([
+      ['imported', 'bootstrap', 'jdoe'],
+      ['published', 'bootstrap', 'jdoe'],
+    ]);
+    expect(out).toContain(`published\t${WILD}\tWILD`);
+    expect(out.at(-1)).toBe('Created 8 drafts, published 21, skipped 0.');
+  });
+
+  it('Should not publish drafts an earlier run created', async () => {
+    await run('--workspace', PLATFORM, ...BY);
+
+    expect(await run('--workspace', PLATFORM, ...BY, '--publish')).toBe(0);
+    expect(out.at(-1)).toBe('Created 0 drafts, published 0, skipped 29.');
+    expect(await database.db.$count(services, eq(services.status, 'published'))).toBe(0);
+  });
+
   it('Should create nothing on a second run, and say so (KTD15)', async () => {
     await run('--workspace', PLATFORM, ...BY);
     out = [];

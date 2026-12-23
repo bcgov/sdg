@@ -1,7 +1,8 @@
 # Importing the portal's first services
 
 Operator runbook for bringing the 29 services the portal used to list from a fixed file into the console, once per
-environment. They arrive as drafts, so residents see none of them until someone completes and publishes each one.
+environment. In PROD they arrive as drafts, so residents see none of them until someone checks and publishes each one. In
+TEST the import also publishes the complete ones, so there is something to try.
 Background: [architecture](../architecture.md#services), [access-control](../access-control.md).
 
 The import and every publishing step below are done by a person. Automated agents only edit this runbook.
@@ -31,6 +32,11 @@ oc exec -n <plate>-<env> deploy/<release>-core-api -c core-api -- \
   --workspace <workspace id> --operator <your IDIR username> --reason "<ticket>: import the portal's services"
 ```
 
+**In TEST, add `--publish`.** It also publishes every service that has all it needs, 21 of the 29. The other eight stay
+drafts until someone answers what is missing. Don't use it in PROD: nobody at the responsible organizations has checked
+the content. Decide before the first run, because a later run skips every service that is already there and publishes
+none of them.
+
 On the local stack:
 
 ```bash
@@ -38,7 +44,8 @@ podman compose exec -T core-api sh -c 'cd apps/core-api && exec node dist/import
   --workspace <workspace id> --operator "$USER" --reason 'local development'
 ```
 
-It prints one line per service and ends `Created 29 drafts, skipped 0.` All 29 are created together or not at all.
+It prints one line per service and ends `Created 29 drafts, skipped 0.` With `--publish` it ends
+`Created 8 drafts, published 21, skipped 0.` All 29 are created together or not at all.
 
 | Exit code | Meaning                                                                                   |
 | :-------- | :---------------------------------------------------------------------------------------- |
@@ -50,6 +57,8 @@ Running it again is safe. It skips any service that exists or has any history, i
 deleted never comes back.
 
 ## 3. Hand the services over
+
+In TEST this is optional: the published services can be edited and published again like any other.
 
 Each draft was filled in from official web pages in December 2026, and nobody at the responsible organizations has checked
 it. [services-import-sources](services-import-sources.md) lists, for each service, the pages its content came from, its

@@ -43,7 +43,11 @@ async function publishedName(tx: Transaction, { id, publishedVersionId }: Servic
 }
 
 /** Freezes the open version as the one residents read, in place of the one before it (KTD1). */
-async function publishVersion(tx: Transaction, service: Service, versionId: string): Promise<void> {
+export async function publishVersion(
+  tx: Transaction,
+  service: Pick<Service, 'id' | 'publishedVersionId' | 'firstPublishedAt'>,
+  versionId: string,
+): Promise<void> {
   const publishedAt = new Date();
   // First, because a service can have only one version in `published`.
   if (service.publishedVersionId !== null) {
