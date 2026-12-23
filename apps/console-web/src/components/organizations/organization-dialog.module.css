@@ -1,0 +1,9 @@
+/* The form's select labels match its text fields', which create-workspace.module.css sets. */
+.fields :global(.bcds-react-aria-Select) :global(.bcds-react-aria-Select--Label) {
+  font: var(--typography-bold-small-body);
+}
+
+/* Outside the scrolling fields, so a failure shows wherever the form is scrolled to. */
+.notice {
+  padding: 0 var(--layout-padding-large) var(--layout-padding-medium);
+}

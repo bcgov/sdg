@@ -107,6 +107,7 @@ describe('the workspace switcher (R23, R24)', () => {
       'Dashboard',
       'Users',
       'Workspaces',
+      'Organizations',
       'Settings',
     ]);
 

@@ -20,6 +20,10 @@ async function failure(response: Response | Error): Promise<ApiError> {
   return error;
 }
 
+const refusedFields = async (fields: unknown) =>
+  (await failure(Response.json({ statusCode: 409, message: 'why', reason: 'name-taken', fields }, { status: 409 })))
+    .fields;
+
 describe('apiRequest', () => {
   describe('requests', () => {
     it('sends same-origin GETs that accept JSON and resolves the parsed body', async () => {
@@ -178,6 +182,12 @@ describe('apiRequest', () => {
       const error = await failure(Response.json({ statusCode: 400, message: 'why', reason, missing }, { status: 400 }));
       expect(error).toMatchObject({ kind: 'invalid', reason, missing });
       expect(error.services).toBeUndefined();
+    });
+
+    it("exposes a refusal's message for each field it names", async () => {
+      expect(await refusedFields({ prefLabel: 'Taken' })).toEqual({ prefLabel: 'Taken' });
+      expect(await refusedFields({ prefLabel: 1 })).toBeUndefined();
+      expect(await refusedFields(null)).toBeUndefined();
     });
 
     it.each([

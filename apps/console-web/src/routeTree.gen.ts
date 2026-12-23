@@ -22,9 +22,11 @@ import { Route as AppAccountSettingsRouteImport } from './routes/_app/account-se
 import { Route as AppDashboardRouteImport } from './routes/_app/dashboard'
 import { Route as AppHelpRouteImport } from './routes/_app/help'
 import { Route as AppNoWorkspaceRouteImport } from './routes/_app/no-workspace'
+import { Route as AppOrganizationsRouteImport } from './routes/_app/organizations'
 import { Route as AppUsersRouteImport } from './routes/_app/users'
 import { Route as AppWorkspacesRouteImport } from './routes/_app/workspaces'
 import { Route as FeatureFlagsKeyRouteImport } from './routes/feature-flags.$key'
+import { Route as AppOrganizationsOrganizationIdRouteImport } from './routes/_app/organizations.$organizationId'
 import { Route as AppPeoplePrincipalIdRouteImport } from './routes/_app/people.$principalId'
 import { Route as AppSettingsIndexRouteImport } from './routes/_app/settings.index'
 import { Route as AppSettingsFeatureFlagsRouteImport } from './routes/_app/settings.feature-flags'
@@ -103,6 +105,11 @@ const AppNoWorkspaceRoute = AppNoWorkspaceRouteImport.update({
   path: '/no-workspace',
   getParentRoute: () => AppRoute,
 } as any)
+const AppOrganizationsRoute = AppOrganizationsRouteImport.update({
+  id: '/organizations',
+  path: '/organizations',
+  getParentRoute: () => AppRoute,
+} as any)
 const AppUsersRoute = AppUsersRouteImport.update({
   id: '/users',
   path: '/users',
@@ -118,6 +125,12 @@ const FeatureFlagsKeyRoute = FeatureFlagsKeyRouteImport.update({
   path: '/$key',
   getParentRoute: () => FeatureFlagsRoute,
 } as any)
+const AppOrganizationsOrganizationIdRoute =
+  AppOrganizationsOrganizationIdRouteImport.update({
+    id: '/$organizationId',
+    path: '/$organizationId',
+    getParentRoute: () => AppOrganizationsRoute,
+  } as any)
 const AppPeoplePrincipalIdRoute = AppPeoplePrincipalIdRouteImport.update({
   id: '/people/$principalId',
   path: '/people/$principalId',
@@ -201,9 +214,11 @@ export interface FileRoutesByFullPath {
   '/dashboard': typeof AppDashboardRoute
   '/help': typeof AppHelpRoute
   '/no-workspace': typeof AppNoWorkspaceRoute
+  '/organizations': typeof AppOrganizationsRouteWithChildren
   '/users': typeof AppUsersRoute
   '/workspaces': typeof AppWorkspacesRouteWithChildren
   '/feature-flags/$key': typeof FeatureFlagsKeyRoute
+  '/organizations/$organizationId': typeof AppOrganizationsOrganizationIdRoute
   '/people/$principalId': typeof AppPeoplePrincipalIdRoute
   '/settings/feature-flags': typeof AppSettingsFeatureFlagsRouteWithChildren
   '/settings/role-history': typeof AppSettingsRoleHistoryRoute
@@ -230,10 +245,12 @@ export interface FileRoutesByTo {
   '/dashboard': typeof AppDashboardRoute
   '/help': typeof AppHelpRoute
   '/no-workspace': typeof AppNoWorkspaceRoute
+  '/organizations': typeof AppOrganizationsRouteWithChildren
   '/users': typeof AppUsersRoute
   '/workspaces': typeof AppWorkspacesRouteWithChildren
   '/feature-flags/$key': typeof FeatureFlagsKeyRoute
   '/': typeof AppIndexRoute
+  '/organizations/$organizationId': typeof AppOrganizationsOrganizationIdRoute
   '/people/$principalId': typeof AppPeoplePrincipalIdRoute
   '/settings/feature-flags': typeof AppSettingsFeatureFlagsRouteWithChildren
   '/settings/role-history': typeof AppSettingsRoleHistoryRoute
@@ -262,10 +279,12 @@ export interface FileRoutesById {
   '/_app/dashboard': typeof AppDashboardRoute
   '/_app/help': typeof AppHelpRoute
   '/_app/no-workspace': typeof AppNoWorkspaceRoute
+  '/_app/organizations': typeof AppOrganizationsRouteWithChildren
   '/_app/users': typeof AppUsersRoute
   '/_app/workspaces': typeof AppWorkspacesRouteWithChildren
   '/feature-flags/$key': typeof FeatureFlagsKeyRoute
   '/_app/': typeof AppIndexRoute
+  '/_app/organizations/$organizationId': typeof AppOrganizationsOrganizationIdRoute
   '/_app/people/$principalId': typeof AppPeoplePrincipalIdRoute
   '/_app/settings/feature-flags': typeof AppSettingsFeatureFlagsRouteWithChildren
   '/_app/settings/role-history': typeof AppSettingsRoleHistoryRoute
@@ -295,9 +314,11 @@ export interface FileRouteTypes {
     | '/dashboard'
     | '/help'
     | '/no-workspace'
+    | '/organizations'
     | '/users'
     | '/workspaces'
     | '/feature-flags/$key'
+    | '/organizations/$organizationId'
     | '/people/$principalId'
     | '/settings/feature-flags'
     | '/settings/role-history'
@@ -324,10 +345,12 @@ export interface FileRouteTypes {
     | '/dashboard'
     | '/help'
     | '/no-workspace'
+    | '/organizations'
     | '/users'
     | '/workspaces'
     | '/feature-flags/$key'
     | '/'
+    | '/organizations/$organizationId'
     | '/people/$principalId'
     | '/settings/feature-flags'
     | '/settings/role-history'
@@ -355,10 +378,12 @@ export interface FileRouteTypes {
     | '/_app/dashboard'
     | '/_app/help'
     | '/_app/no-workspace'
+    | '/_app/organizations'
     | '/_app/users'
     | '/_app/workspaces'
     | '/feature-flags/$key'
     | '/_app/'
+    | '/_app/organizations/$organizationId'
     | '/_app/people/$principalId'
     | '/_app/settings/feature-flags'
     | '/_app/settings/role-history'
@@ -477,6 +502,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AppNoWorkspaceRouteImport
       parentRoute: typeof AppRoute
     }
+    '/_app/organizations': {
+      id: '/_app/organizations'
+      path: '/organizations'
+      fullPath: '/organizations'
+      preLoaderRoute: typeof AppOrganizationsRouteImport
+      parentRoute: typeof AppRoute
+    }
     '/_app/users': {
       id: '/_app/users'
       path: '/users'
@@ -497,6 +529,13 @@ declare module '@tanstack/react-router' {
       fullPath: '/feature-flags/$key'
       preLoaderRoute: typeof FeatureFlagsKeyRouteImport
       parentRoute: typeof FeatureFlagsRoute
+    }
+    '/_app/organizations/$organizationId': {
+      id: '/_app/organizations/$organizationId'
+      path: '/$organizationId'
+      fullPath: '/organizations/$organizationId'
+      preLoaderRoute: typeof AppOrganizationsOrganizationIdRouteImport
+      parentRoute: typeof AppOrganizationsRoute
     }
     '/_app/people/$principalId': {
       id: '/_app/people/$principalId'
@@ -592,6 +631,17 @@ declare module '@tanstack/react-router' {
   }
 }
 
+interface AppOrganizationsRouteChildren {
+  AppOrganizationsOrganizationIdRoute: typeof AppOrganizationsOrganizationIdRoute
+}
+
+const AppOrganizationsRouteChildren: AppOrganizationsRouteChildren = {
+  AppOrganizationsOrganizationIdRoute: AppOrganizationsOrganizationIdRoute,
+}
+
+const AppOrganizationsRouteWithChildren =
+  AppOrganizationsRoute._addFileChildren(AppOrganizationsRouteChildren)
+
 interface AppWorkspacesRouteChildren {
   AppWorkspacesWorkspaceIdRoute: typeof AppWorkspacesWorkspaceIdRoute
 }
@@ -657,6 +707,7 @@ interface AppRouteChildren {
   AppDashboardRoute: typeof AppDashboardRoute
   AppHelpRoute: typeof AppHelpRoute
   AppNoWorkspaceRoute: typeof AppNoWorkspaceRoute
+  AppOrganizationsRoute: typeof AppOrganizationsRouteWithChildren
   AppUsersRoute: typeof AppUsersRoute
   AppWorkspacesRoute: typeof AppWorkspacesRouteWithChildren
   AppIndexRoute: typeof AppIndexRoute
@@ -674,6 +725,7 @@ const AppRouteChildren: AppRouteChildren = {
   AppDashboardRoute: AppDashboardRoute,
   AppHelpRoute: AppHelpRoute,
   AppNoWorkspaceRoute: AppNoWorkspaceRoute,
+  AppOrganizationsRoute: AppOrganizationsRouteWithChildren,
   AppUsersRoute: AppUsersRoute,
   AppWorkspacesRoute: AppWorkspacesRouteWithChildren,
   AppIndexRoute: AppIndexRoute,

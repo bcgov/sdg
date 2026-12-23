@@ -3,6 +3,7 @@ import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 
 import { Route as HelpRoute } from '../../routes/_app/w.$workspaceId.help';
 import { fakeConsoleApi } from '../../test-support/fake-console-api';
+import { organization } from '../../test-support/fake-organizations';
 import { GRANTS, HOUSING, mine, workspaceRead } from '../../test-support/fake-workspaces';
 import { renderShell } from '../../test-support/shell';
 
@@ -35,6 +36,12 @@ describe('the breadcrumb', () => {
   it('ends with the name of the workspace a Platform detail page shows', async () => {
     await renderShell(`/workspaces/${HOUSING.id}`, fakeConsoleApi({ workspaces: [workspaceRead(HOUSING)] }));
     await waitFor(() => expect(crumbs()).toEqual(['Platform', 'Workspaces', HOUSING.name]));
+  });
+
+  it('ends with the name of the organization a Platform detail page shows', async () => {
+    const parks = organization('org-1', 'BC Parks');
+    await renderShell('/organizations/org-1', fakeConsoleApi({ organizations: [parks] }));
+    await waitFor(() => expect(crumbs()).toEqual(['Platform', 'Organizations', 'BC Parks']));
   });
 
   it('links each parent, none of them marked current, and not the page itself', async () => {

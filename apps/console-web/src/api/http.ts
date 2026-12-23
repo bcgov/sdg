@@ -9,7 +9,7 @@
  * - `blocked`: a 403 from the BFF's origin guard or the edge's WAF: nothing an administrator can fix but a reload.
  * - `not-found`, `conflict`, `invalid`: 404, 409 and 400, with the server's message.
  * Any refusal keeps core-api's machine-readable `reason` (e.g. `last-admin`, `change-in-progress`) when it has one,
- * and what it names as wrong: `missing` properties or blocking `services`.
+ * and what it names as wrong: `missing` properties, blocking `services`, or a message for each of its `fields`.
  */
 export type ApiErrorKind =
   | 'session-ended'
@@ -33,6 +33,7 @@ interface ApiErrorDetails {
   readonly reason?: string;
   readonly missing?: readonly string[];
   readonly services?: readonly RefusedService[];
+  readonly fields?: Readonly<Record<string, string>>;
 }
 
 export class ApiError extends Error {
@@ -46,12 +47,14 @@ export class ApiError extends Error {
   readonly missing: readonly string[] | undefined;
   /** The services behind a 409 `workspace-has-published-services`; undefined when the body has no such list. */
   readonly services: readonly RefusedService[] | undefined;
+  /** The refused fields with a message each, e.g. a 409 `name-taken`; undefined when the body names none. */
+  readonly fields: Readonly<Record<string, string>> | undefined;
 
   constructor(
     kind: ApiErrorKind,
     status: number | undefined,
     reasons: readonly string[] = [],
-    { cause, reason, missing, services }: ApiErrorDetails = {},
+    { cause, reason, missing, services, fields }: ApiErrorDetails = {},
   ) {
     const detail = status === undefined ? kind : `${kind}, ${status}`;
     super(`console-api request failed (${detail})`, { cause });
@@ -62,6 +65,7 @@ export class ApiError extends Error {
     this.reason = reason;
     this.missing = missing;
     this.services = services;
+    this.fields = fields;
   }
 }
 
@@ -110,6 +114,15 @@ function servicesOf(body: unknown): RefusedService[] | undefined {
   if (typeof body !== 'object' || body === null || !('services' in body)) return undefined;
   const { services } = body;
   return Array.isArray(services) && services.every(isRefusedService) ? services : undefined;
+}
+
+const isFieldMessages = (value: unknown): value is Record<string, string> =>
+  typeof value === 'object' && value !== null && Object.values(value).every((message) => typeof message === 'string');
+
+/** A refusal's `fields`; undefined unless every one has a message. */
+function fieldsOf(body: unknown): Record<string, string> | undefined {
+  if (typeof body !== 'object' || body === null || !('fields' in body)) return undefined;
+  return isFieldMessages(body.fields) ? body.fields : undefined;
 }
 
 /** The 403 reason that means the caller holds no console role at all. */
@@ -178,6 +191,7 @@ export async function apiRequest(path: string, { method = 'GET', body }: ApiRequ
     reason: reasonOf(parsed),
     missing: missingOf(parsed),
     services: servicesOf(parsed),
+    fields: fieldsOf(parsed),
   });
 }
 

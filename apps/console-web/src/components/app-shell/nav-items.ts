@@ -1,4 +1,5 @@
 import {
+  faBuildingColumns,
   faCircleQuestion,
   faClockRotateLeft,
   faFlag,
@@ -19,6 +20,7 @@ export interface PageNavItem {
     | '/dashboard'
     | '/users'
     | '/workspaces'
+    | '/organizations'
     | '/settings'
     | '/settings/service-accounts'
     | '/settings/feature-flags'
@@ -63,6 +65,7 @@ export const PLATFORM_NAV: readonly PageNavItem[] = [
   { label: 'Dashboard', to: '/dashboard', icon: faGauge },
   { label: 'Users', to: '/users', icon: faUserShield },
   { label: 'Workspaces', to: '/workspaces', icon: faLayerGroup },
+  { label: 'Organizations', to: '/organizations', icon: faBuildingColumns },
   { label: 'Settings', to: '/settings', icon: faGear },
 ];
 
