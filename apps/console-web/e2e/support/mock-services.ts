@@ -62,7 +62,13 @@ const FULL = {
   hasInputType: [{ type: coded('tax', 'Notice of assessment'), description: null, sdg: { customName: null } }],
   processingTime: 'P28D',
   contactPoint: [
-    { hasTelephone: '604-433-2218', hasEmail: 'rent@example.gov.bc.ca', contactPage: null, openingHours: null },
+    {
+      hasTelephone: '604-433-2218',
+      hasEmail: 'rent@example.gov.bc.ca',
+      contactPage: null,
+      openingHours: null,
+      sdg: { purpose: null },
+    },
   ],
   sdg: { answers: { holdsRequirement: 'listed', hasInputType: 'listed', hasCost: 'none' } },
 };

@@ -47,6 +47,7 @@ export async function largestContent(t: TestApp, token: string, workspaceId: str
       hasEmail: email,
       contactPage: url,
       openingHours: text(500),
+      sdg: { purpose: text(90) },
     }),
     hasLegalResource: rows({ name: text(150), url }),
     relatedService: await eachRow(async (index) => {

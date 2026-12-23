@@ -106,10 +106,23 @@ export function OutputsSection() {
   );
 }
 
+/** Optional while there is one contact; several each need it, to tell them apart. */
+function ContactPurpose() {
+  const { values } = useForm();
+  return (
+    <LineField
+      field="purpose"
+      description="For example, Billing questions"
+      isOptional={values.contactPoint.length < 2}
+    />
+  );
+}
+
 export function ContactsSection() {
   return (
     <Section id="contactPoint" hint="Who can help. Give a phone number, an email address or a contact page.">
       <RepeatableRows section="contactPoint" addLabel="Add a contact">
+        <ContactPurpose />
         <LineField field="hasTelephone" type="tel" />
         <LineField field="hasEmail" />
         <LineField field="contactPage" type="url" description={HTTPS_HINT} />

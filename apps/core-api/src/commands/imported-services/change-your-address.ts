@@ -112,12 +112,18 @@ export const changeYourAddress: ImportedService = {
     contactPoint: [
       {
         hasTelephone: '604-775-0011',
-        openingHours: { en: 'Vancouver. Monday to Friday, 8 a.m. to 5 p.m. Pacific time.' },
+        openingHours: { en: 'Monday to Friday, 8 a.m. to 5 p.m. Pacific time.' },
+        sdg: {
+          purpose: { en: 'Help with this service, Vancouver' },
+        },
       },
       {
         hasTelephone: '1-866-775-0011',
         openingHours: {
-          en: 'Elsewhere in B.C. Monday to Friday, 8 a.m. to 5 p.m. Pacific time. Help with the website starts at 7:30 a.m. Closed on statutory holidays.',
+          en: 'Monday to Friday, 8 a.m. to 5 p.m. Pacific time. Help with the website starts at 7:30 a.m. Closed on statutory holidays.',
+        },
+        sdg: {
+          purpose: { en: 'Help with this service, elsewhere in B.C.' },
         },
       },
     ],

@@ -129,6 +129,7 @@ describe('database migrations', () => {
         '0004_roles_and_workspaces',
         '0005_role_events_activity',
         '0006_services_and_organizations',
+        '0007_service_contact_purpose',
       ]);
       expect(await appliedCount()).toBe(readJournal().entries.length);
     });

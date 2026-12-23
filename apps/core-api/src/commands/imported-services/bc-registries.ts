@@ -148,16 +148,24 @@ export const bcRegistries: ImportedService = {
         contactPage:
           'https://www2.gov.bc.ca/gov/content/governments/organizational-structure/ministries-organizations/ministries/citizens-services/bc-registries-online-services',
         openingHours: { en: 'Monday to Friday, 9:00 am to 4:00 pm' },
+        sdg: {
+          purpose: { en: 'General help, toll-free' },
+        },
       },
       {
         hasTelephone: '250-387-7848',
         openingHours: { en: 'Monday to Friday, 9:00 am to 4:00 pm' },
+        sdg: {
+          purpose: { en: 'General help, Victoria' },
+        },
       },
       {
         hasTelephone: '1-877-370-1033',
         contactPage:
           'https://www2.gov.bc.ca/gov/content/employment-business/business/managing-a-business/permits-licences/news-updates/modernization-updates/using-the-business-registry',
-        openingHours: { en: 'For help with logging in and setting up an account.' },
+        sdg: {
+          purpose: { en: 'Logging in and setting up an account' },
+        },
       },
     ],
     hasLegalResource: [

@@ -112,17 +112,26 @@ export const pgtReferrals: ImportedService = {
         hasTelephone: '604-660-4507',
         hasEmail: 'AIS-PDS@trustee.bc.ca',
         contactPage: 'https://www.trustee.bc.ca/contact-us',
+        sdg: {
+          purpose: { en: 'Concerns about an adult, or care facility admission: local number' },
+        },
       },
       {
         hasTelephone: '1-877-511-4111',
         hasEmail: 'AIS-PDS@trustee.bc.ca',
         contactPage: 'https://www.trustee.bc.ca/contact-us',
+        sdg: {
+          purpose: { en: 'Concerns about an adult, or care facility admission: toll-free' },
+        },
       },
       {
         hasTelephone: '604-660-4444',
         hasEmail: 'estates@trustee.bc.ca',
         contactPage: 'https://www.trustee.bc.ca/contact-us',
         openingHours: { en: 'Monday to Friday, 8:30 a.m. to 4:30 p.m.' },
+        sdg: {
+          purpose: { en: "Referring a deceased person's estate" },
+        },
       },
     ],
     hasLegalResource: [

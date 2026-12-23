@@ -93,27 +93,32 @@ export const accessmyhealth: ImportedService = {
       {
         hasEmail: 'accessmyhealthsupport@phsa.ca',
         contactPage: 'https://www.accessmyhealth.ca/support',
-        openingHours: {
-          en: 'Help with using the portal: Monday to Friday, 8 am to 4 pm. Closed on statutory holidays.',
+        openingHours: { en: 'Monday to Friday, 8 am to 4 pm. Closed on statutory holidays.' },
+        sdg: {
+          purpose: { en: 'Help with using AccessMyHealth' },
         },
       },
       {
         hasEmail: 'accessmyhealthROI@vch.ca',
         contactPage: 'https://www.accessmyhealth.ca/proxy',
-        openingHours: { en: "For requests to view another person's record, or to remove that access." },
+        sdg: {
+          purpose: { en: "Seeing another person's record, or removing that access" },
+        },
       },
       {
         hasTelephone: '1-888-356-2741',
         contactPage: 'https://id.gov.bc.ca/static/help/contact-us.html',
-        openingHours: {
-          en: 'For help with your BC Services Card account: Monday to Friday, 7:30 am to 5 pm Pacific Time. Closed on statutory holidays. Toll-free in Canada and the USA.',
+        openingHours: { en: 'Monday to Friday, 7:30 am to 5 pm Pacific Time. Closed on statutory holidays.' },
+        sdg: {
+          purpose: { en: 'Help with your BC Services Card account, toll-free in Canada and the U.S.' },
         },
       },
       {
         hasTelephone: '604-660-2355',
         contactPage: 'https://id.gov.bc.ca/static/help/contact-us.html',
-        openingHours: {
-          en: 'For help with your BC Services Card account: Monday to Friday, 7:30 am to 5 pm Pacific Time. Closed on statutory holidays. For the Lower Mainland, or outside Canada and the USA.',
+        openingHours: { en: 'Monday to Friday, 7:30 am to 5 pm Pacific Time. Closed on statutory holidays.' },
+        sdg: {
+          purpose: { en: 'Help with your BC Services Card account, Lower Mainland or outside Canada and the U.S.' },
         },
       },
     ],

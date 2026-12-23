@@ -79,19 +79,24 @@ export const healthGateway: ImportedService = {
       {
         hasEmail: 'HealthGateway@gov.bc.ca',
         contactPage: 'https://www2.gov.bc.ca/gov/content/health/managing-your-health/health-gateway/guide',
+        sdg: {
+          purpose: { en: 'Help with Health Gateway' },
+        },
       },
       {
         hasTelephone: '1-888-356-2741',
         contactPage: 'https://id.gov.bc.ca/static/help/contact-us.html',
-        openingHours: {
-          en: 'For help with your BC Services Card account: Monday to Friday, 7:30 am to 5 pm Pacific Time. Closed on statutory holidays. Toll-free in Canada and the USA.',
+        openingHours: { en: 'Monday to Friday, 7:30 am to 5 pm Pacific Time. Closed on statutory holidays.' },
+        sdg: {
+          purpose: { en: 'Help with your BC Services Card account, toll-free in Canada and the U.S.' },
         },
       },
       {
         hasTelephone: '604-660-2355',
         contactPage: 'https://id.gov.bc.ca/static/help/contact-us.html',
-        openingHours: {
-          en: 'For help with your BC Services Card account: Monday to Friday, 7:30 am to 5 pm Pacific Time. Closed on statutory holidays. For the Lower Mainland, or outside Canada and the USA.',
+        openingHours: { en: 'Monday to Friday, 7:30 am to 5 pm Pacific Time. Closed on statutory holidays.' },
+        sdg: {
+          purpose: { en: 'Help with your BC Services Card account, Lower Mainland or outside Canada and the U.S.' },
         },
       },
     ],

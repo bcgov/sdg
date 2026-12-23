@@ -96,9 +96,15 @@ export const myBcHousing: ImportedService = {
       {
         hasTelephone: '1-877-757-2577',
         contactPage: 'https://www.bchousing.org/housing-assistance/secondary-suite',
+        sdg: {
+          purpose: { en: 'Program questions, toll-free (select option 3)' },
+        },
       },
       {
         hasTelephone: '604-439-4727',
+        sdg: {
+          purpose: { en: 'Program questions, local number (select option 3)' },
+        },
       },
     ],
     hasLegalResource: [

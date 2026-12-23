@@ -63,6 +63,7 @@ export const ROW_FIELDS: Readonly<Record<RowSection, readonly (readonly [RowFiel
     ['description', 'Details'],
   ],
   contactPoint: [
+    ['purpose', 'What it’s for'],
     ['hasTelephone', 'Phone'],
     ['hasEmail', 'Email'],
     ['contactPage', 'Contact page'],

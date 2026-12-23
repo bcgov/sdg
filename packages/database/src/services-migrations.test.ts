@@ -213,7 +213,7 @@ describe('services migration', () => {
       const { name } = getTableConfig(table);
       const maps = Object.values(getTableColumns(table)).filter((column) => column.columnType === 'PgJsonb');
       const checks = getTableConfig(table).checks.map((check) => check.name);
-      const constrained = checks.filter((check) => /_(name|description|opening_hours)_check$/.test(check));
+      const constrained = checks.filter((check) => /_(name|description|opening_hours|purpose)_check$/.test(check));
       expect(constrained.filter((check) => check !== `${name}_one_name_check`)).toHaveLength(maps.length);
     }
     const update = db.execute(

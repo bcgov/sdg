@@ -92,8 +92,9 @@ export const outputs = ({ produces }: ServiceContent) =>
   ));
 
 export const contacts = (values: readonly ServiceContact[]) =>
-  values.map(({ hasTelephone, hasEmail, contactPage, openingHours }) => (
+  values.map(({ hasTelephone, hasEmail, contactPage, openingHours, sdg }) => (
     <>
+      {sdg.purpose && <strong>{textOf(sdg.purpose)}</strong>}
       {hasTelephone && <span>{hasTelephone}</span>}
       {hasEmail && <span>{hasEmail}</span>}
       {webLink(contactPage)}

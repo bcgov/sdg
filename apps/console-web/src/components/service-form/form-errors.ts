@@ -64,6 +64,14 @@ function rowErrors(section: RowSection, row: FormRow): [string, string | undefin
   return problems.map(([field, message]) => [fieldId(section, row.key, field), message]);
 }
 
+/** Several contacts each say what they are for, so that residents can tell them apart. */
+const purposeErrors = (contacts: FormValues['contactPoint']): [string, string][] =>
+  contacts.length < 2
+    ? []
+    : contacts
+        .filter(({ purpose }) => isBlank(purpose))
+        .map(({ key }) => [fieldId('contactPoint', key, 'purpose'), 'Enter what this contact is for.']);
+
 /** What a save would be refused for, found without asking core-api. It checks web and email addresses itself. */
 export function checkValues(values: FormValues): FormErrors {
   const time = processingTimeOf(values);
@@ -82,6 +90,7 @@ export function checkValues(values: FormValues): FormErrors {
         : undefined,
     ],
     ...FORM_SECTIONS.flatMap(({ id }) => (isRowSection(id) ? rows[id].flatMap((row) => rowErrors(id, row)) : [])),
+    ...purposeErrors(rows.contactPoint),
   ];
   return Object.fromEntries(found.filter((entry): entry is [string, string] => entry[1] !== undefined));
 }

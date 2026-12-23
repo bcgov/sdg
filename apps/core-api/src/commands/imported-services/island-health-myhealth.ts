@@ -110,22 +110,25 @@ export const islandHealthMyhealth: ImportedService = {
       {
         hasTelephone: '1-800-249-1024',
         contactPage: 'https://www.islandhealth.ca/myhealth',
-        openingHours: {
-          en: 'MyHealth Help Desk, for help with signing in or using your account: 24 hours a day, 7 days a week. Toll-free.',
+        openingHours: { en: '24 hours a day, 7 days a week.' },
+        sdg: {
+          purpose: { en: 'MyHealth Help Desk: signing in or using your account, toll-free' },
         },
       },
       {
         hasTelephone: '1-844-844-2219',
         contactPage: 'https://www.islandhealth.ca/myhealth/enroll',
-        openingHours: {
-          en: 'Virtual Enrollment Line, for help with signing up: every day, 8:30 am to 4:30 pm, including statutory holidays.',
+        openingHours: { en: 'Every day, 8:30 am to 4:30 pm, including statutory holidays.' },
+        sdg: {
+          purpose: { en: 'Virtual Enrollment Line: signing up' },
         },
       },
       {
         hasEmail: 'MyHealth@islandhealth.ca',
         contactPage: 'https://www.islandhealth.ca/myhealth',
-        openingHours: {
-          en: 'For questions about your health record: Monday to Friday, 8 am to 4 pm, including statutory holidays.',
+        openingHours: { en: 'Monday to Friday, 8 am to 4 pm, including statutory holidays.' },
+        sdg: {
+          purpose: { en: 'Questions about your health record' },
         },
       },
     ],

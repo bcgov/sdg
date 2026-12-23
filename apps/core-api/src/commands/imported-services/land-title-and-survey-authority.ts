@@ -152,11 +152,17 @@ export const landTitleAndSurveyAuthority: ImportedService = {
         hasTelephone: '1-877-577-5872',
         contactPage: 'https://ltsa.ca/contact-us/online-request/',
         openingHours: { en: 'Monday to Friday, 9:00 am to 4:00 pm. Closed weekends.' },
+        sdg: {
+          purpose: { en: 'General help, toll-free' },
+        },
       },
       {
         hasTelephone: '604-630-9630',
         contactPage: 'https://ltsa.ca/contact-us/',
-        openingHours: { en: 'Greater Vancouver. Monday to Friday, 9:00 am to 4:00 pm. Closed weekends.' },
+        openingHours: { en: 'Monday to Friday, 9:00 am to 4:00 pm. Closed weekends.' },
+        sdg: {
+          purpose: { en: 'General help, Greater Vancouver' },
+        },
       },
     ],
     hasLegalResource: [

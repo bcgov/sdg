@@ -91,4 +91,4 @@ export function durationText(duration: string): string {
 }
 
 const dollars = new Intl.NumberFormat('en-CA', { style: 'currency', currency: 'CAD' });
-export const costText = (amount: number) => dollars.format(amount);
+export const costText = (amount: number) => (amount === 0 ? 'Free' : dollars.format(amount));

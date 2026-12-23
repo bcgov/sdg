@@ -145,23 +145,31 @@ export const icbcOnlineServices: ImportedService = {
       {
         hasTelephone: '604-661-2800',
         contactPage: 'https://www.icbc.com/about-icbc/contact-us',
-        openingHours: {
-          en: 'Insurance questions, Lower Mainland. Monday to Friday, 8 a.m. to 6 p.m. Saturday, 9 a.m. to 5 p.m. Closed Sunday.',
+        openingHours: { en: 'Monday to Friday, 8 a.m. to 6 p.m. Saturday, 9 a.m. to 5 p.m. Closed Sunday.' },
+        sdg: {
+          purpose: { en: 'Insurance questions, Lower Mainland' },
         },
       },
       {
         hasTelephone: '1-800-663-3051',
-        openingHours: {
-          en: 'Insurance questions, elsewhere in B.C., Canada and the U.S. Monday to Friday, 8 a.m. to 6 p.m. Saturday, 9 a.m. to 5 p.m. Closed Sunday.',
+        openingHours: { en: 'Monday to Friday, 8 a.m. to 6 p.m. Saturday, 9 a.m. to 5 p.m. Closed Sunday.' },
+        sdg: {
+          purpose: { en: 'Insurance questions, elsewhere in B.C., Canada and the U.S.' },
         },
       },
       {
         hasTelephone: '604-520-8222',
-        openingHours: { en: 'Claims, Lower Mainland. Every day, 8 a.m. to 8 p.m.' },
+        openingHours: { en: 'Every day, 8 a.m. to 8 p.m.' },
+        sdg: {
+          purpose: { en: 'Claims, Lower Mainland' },
+        },
       },
       {
         hasTelephone: '1-800-910-4222',
-        openingHours: { en: 'Claims, elsewhere in B.C., Canada and the U.S. Every day, 8 a.m. to 8 p.m.' },
+        openingHours: { en: 'Every day, 8 a.m. to 8 p.m.' },
+        sdg: {
+          purpose: { en: 'Claims, elsewhere in B.C., Canada and the U.S.' },
+        },
       },
     ],
     hasLegalResource: [

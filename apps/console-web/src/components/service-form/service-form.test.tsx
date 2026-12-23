@@ -97,6 +97,29 @@ describe('the form for a service (R7, R9, R12)', () => {
     });
   });
 
+  it('Should ask what each contact is for once there are several', async () => {
+    const { user, saves } = await openForm();
+    const contacts = inSection('Contact');
+    const add = () => user.click(contacts.getByRole('button', { name: 'Add a contact' }));
+    const field = (row: number, name: string) =>
+      within(contacts.getByRole('group', { name: `Contact ${row}` })).getByRole('textbox', { name });
+    await add();
+    expect(field(1, 'What it’s for (optional)')).toBeInTheDocument();
+    await user.type(field(1, 'Phone'), '250-555-0100');
+    await add();
+    await user.type(field(1, 'What it’s for'), 'Claims');
+    await user.type(field(2, 'Phone'), '250-555-0199');
+    await save(user);
+    expect(field(2, 'What it’s for')).toHaveAccessibleDescription(/Enter what this contact is for\./);
+    expect(saves()).toHaveLength(0);
+    await user.type(field(2, 'What it’s for'), 'Billing');
+    await save(user);
+    await savedNote();
+    expect(saves()[0]).toMatchObject({
+      content: { contactPoint: [{ sdg: { purpose: { en: 'Claims' } } }, { sdg: { purpose: { en: 'Billing' } } }] },
+    });
+  });
+
   it('Should group organizations by type, and keep a retired one the draft names, marked (R5, AE8)', async () => {
     const retired = { id: 'org-old', prefLabel: { en: 'Ministry of Before' }, homepage: null, retired: true };
     const { user, saves } = await openForm({ ...emptyContent('Rent grants'), hasCompetentAuthority: [retired] });

@@ -109,27 +109,45 @@ export const worksafebc: ImportedService = {
         hasTelephone: '604-276-3135',
         hasEmail: 'ehelp@worksafebc.com',
         contactPage: 'https://www.worksafebc.com/en/contact-us',
-        openingHours: { en: 'Technical support, Lower Mainland. Monday to Friday, 7 a.m. to 6 p.m.' },
+        openingHours: { en: 'Monday to Friday, 7 a.m. to 6 p.m.' },
+        sdg: {
+          purpose: { en: 'Technical support, Lower Mainland' },
+        },
       },
       {
         hasTelephone: '1-888-855-2477',
-        openingHours: { en: 'Technical support, toll-free in Canada. Monday to Friday, 7 a.m. to 6 p.m.' },
+        openingHours: { en: 'Monday to Friday, 7 a.m. to 6 p.m.' },
+        sdg: {
+          purpose: { en: 'Technical support, toll-free in Canada' },
+        },
       },
       {
         hasTelephone: '604-231-8888',
-        openingHours: { en: 'Claims, Lower Mainland. Monday to Friday, 8 a.m. to 6 p.m.' },
+        openingHours: { en: 'Monday to Friday, 8 a.m. to 6 p.m.' },
+        sdg: {
+          purpose: { en: 'Claims, Lower Mainland' },
+        },
       },
       {
         hasTelephone: '1-888-967-5377',
-        openingHours: { en: 'Claims, toll-free in Canada. Monday to Friday, 8 a.m. to 6 p.m.' },
+        openingHours: { en: 'Monday to Friday, 8 a.m. to 6 p.m.' },
+        sdg: {
+          purpose: { en: 'Claims, toll-free in Canada' },
+        },
       },
       {
         hasTelephone: '604-244-6181',
-        openingHours: { en: 'Employer Service Centre, Lower Mainland. Monday to Friday, 8:30 a.m. to 4:30 p.m.' },
+        openingHours: { en: 'Monday to Friday, 8:30 a.m. to 4:30 p.m.' },
+        sdg: {
+          purpose: { en: 'Employer Service Centre, Lower Mainland' },
+        },
       },
       {
         hasTelephone: '1-888-922-2768',
-        openingHours: { en: 'Employer Service Centre, toll-free in Canada. Monday to Friday, 8:30 a.m. to 4:30 p.m.' },
+        openingHours: { en: 'Monday to Friday, 8:30 a.m. to 4:30 p.m.' },
+        sdg: {
+          purpose: { en: 'Employer Service Centre, toll-free in Canada' },
+        },
       },
     ],
     hasLegalResource: [

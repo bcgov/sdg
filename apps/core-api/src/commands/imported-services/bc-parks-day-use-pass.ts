@@ -76,15 +76,24 @@ export const bcParksDayUsePass: ImportedService = {
       {
         hasTelephone: '1-800-689-9025',
         contactPage: 'https://bcparks.ca/contact/',
-        openingHours: { en: '7 am to 7 pm Pacific time. Toll-free from Canada and the U.S.' },
+        openingHours: { en: '7 am to 7 pm Pacific time.' },
+        sdg: {
+          purpose: { en: 'BC Parks call centre, toll-free in Canada and the U.S.' },
+        },
       },
       {
         hasTelephone: '1-519-858-6161',
-        openingHours: { en: '7 am to 7 pm Pacific time. For international callers.' },
+        openingHours: { en: '7 am to 7 pm Pacific time.' },
+        sdg: {
+          purpose: { en: 'BC Parks call centre, international callers' },
+        },
       },
       {
         hasEmail: 'parkinfo@gov.bc.ca',
         openingHours: { en: 'Emails are answered weekdays, 9 am to 5 pm Pacific time.' },
+        sdg: {
+          purpose: { en: 'Email questions' },
+        },
       },
     ],
     hasLegalResource: [

@@ -77,6 +77,11 @@ describe('Service content refused on save (R3, R9, R11, R12, R32)', () => {
       { contactPoint: [{ openingHours: { en: 'Weekdays' } }] },
       'contactPoint.0: Enter a telephone number, an email address or a contact page',
     ],
+    [
+      'several contacts, one without what it is for',
+      { contactPoint: [{ hasTelephone: '1', sdg: { purpose: { en: 'Claims' } } }, { hasTelephone: '2' }] },
+      'contactPoint.1.sdg.purpose: Say what this contact is for, since there is more than one',
+    ],
     ['an audience not in its list', { addressee: ['pirates'] }, 'addressee.0: Choose an entry from the list'],
     ['a region chosen twice', { spatial: ['canada', 'canada'] }, 'spatial: Choose each entry only once'],
     [

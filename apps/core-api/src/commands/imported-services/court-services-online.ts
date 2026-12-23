@@ -123,10 +123,15 @@ export const courtServicesOnline: ImportedService = {
         hasEmail: 'Courts.CSO@gov.bc.ca',
         contactPage: 'https://justice.gov.bc.ca/cso/about/index.do',
         openingHours: { en: 'Monday to Friday, 8:30 am to 4:30 pm. Closed statutory holidays.' },
+        sdg: {
+          purpose: { en: 'Help with Court Services Online' },
+        },
       },
       {
         hasTelephone: '1-800-663-6102',
-        openingHours: { en: 'For people who use a BC Registries and Online Services account. Toll-free in Canada.' },
+        sdg: {
+          purpose: { en: 'Help with a BC Registries and Online Services account, toll-free in Canada' },
+        },
       },
     ],
     hasLegalResource: [

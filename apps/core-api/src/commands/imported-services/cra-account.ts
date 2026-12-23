@@ -103,14 +103,16 @@ export const craAccount: ImportedService = {
       {
         hasTelephone: '1-800-959-8281',
         contactPage: 'https://www.canada.ca/en/revenue-agency/corporate/contact-information.html',
-        openingHours: {
-          en: 'Personal accounts and sign-in help: Monday to Friday, 8 am to 8 pm Eastern Time. Closed on public holidays.',
+        openingHours: { en: 'Monday to Friday, 8 am to 8 pm Eastern Time. Closed on public holidays.' },
+        sdg: {
+          purpose: { en: 'Personal accounts and sign-in help' },
         },
       },
       {
         hasTelephone: '1-800-959-5525',
-        openingHours: {
-          en: 'My Business Account and Represent a Client: Monday to Friday, 8 am to 8 pm Eastern Time. Closed on public holidays.',
+        openingHours: { en: 'Monday to Friday, 8 am to 8 pm Eastern Time. Closed on public holidays.' },
+        sdg: {
+          purpose: { en: 'My Business Account and Represent a Client' },
         },
       },
     ],

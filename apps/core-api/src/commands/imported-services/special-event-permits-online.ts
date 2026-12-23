@@ -151,10 +151,16 @@ export const specialEventPermitsOnline: ImportedService = {
         contactPage:
           'https://www2.gov.bc.ca/gov/content/employment-business/business/liquor-regulation-licensing/liquor-licence-permits/apply-for-liquor-licence-permit/apply-for-liquor-special-event-permit/get-help',
         openingHours: { en: 'Monday to Friday, 9 am to 4 pm Pacific time. Closed weekends and holidays.' },
+        sdg: {
+          purpose: { en: 'Help with your permit application, toll-free' },
+        },
       },
       {
         hasTelephone: '250-952-5787',
-        openingHours: { en: 'Victoria. Monday to Friday, 9 am to 4 pm Pacific time. Closed weekends and holidays.' },
+        openingHours: { en: 'Monday to Friday, 9 am to 4 pm Pacific time. Closed weekends and holidays.' },
+        sdg: {
+          purpose: { en: 'Help with your permit application, Victoria' },
+        },
       },
     ],
     hasLegalResource: [

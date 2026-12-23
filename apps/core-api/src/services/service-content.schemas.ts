@@ -12,6 +12,8 @@ import { DESCRIPTION_MAX, localizedText, localizedTextSchema, NAME_MAX, TEXT_MAX
 export const ROWS_MAX = 15;
 /** Shorter than other text, so that the largest draft in English fits the 100 KB a request body can hold. */
 export const TELEPHONE_MAX = 50;
+/** A contact's purpose is a short heading, for the same reason. */
+const PURPOSE_MAX = 90;
 export const EMAIL_MAX = 254;
 /** `hasCost` is stored as numeric(10, 2). */
 const COST_MAX = 99_999_999.99;
@@ -19,6 +21,7 @@ const COST_MAX = 99_999_999.99;
 const ONE_ANSWER = 'Choose an entry from the list or add a custom name, not both';
 const EMPTY_COST = 'Enter an amount or a description';
 const EMPTY_CONTACT = 'Enter a telephone number, an email address or a contact page';
+const NO_PURPOSE = 'Say what this contact is for, since there is more than one';
 const REPEATED = 'Choose each entry only once';
 const NOT_LISTED = 'Remove the entries, or choose the answer that lists them';
 
@@ -94,9 +97,17 @@ export const serviceContentInputSchema = z
           hasEmail: optional(z.string().trim().max(EMAIL_MAX).pipe(z.email())),
           contactPage: optional(httpsUrl),
           openingHours: text,
+          sdg: z.object({ purpose: optional(localizedText(PURPOSE_MAX)) }).default({ purpose: null }),
         })
         .refine((contact) => contact.hasTelephone ?? contact.hasEmail ?? contact.contactPage, EMPTY_CONTACT),
-    ),
+    ).superRefine((contacts, context) => {
+      if (contacts.length < 2) return;
+      for (const [index, { sdg }] of contacts.entries()) {
+        if (sdg.purpose === null) {
+          context.addIssue({ code: 'custom', path: [index, 'sdg', 'purpose'], message: NO_PURPOSE });
+        }
+      }
+    }),
     hasLegalResource: rows(z.object({ name: nameText, url: optional(httpsUrl) })),
     relatedService: choices(idSchema),
     sdg: z.object({ answers: answers.default(NO_ANSWERS) }).default({ answers: NO_ANSWERS }),
@@ -149,6 +160,7 @@ export const serviceContentSchema = z.object({
       hasEmail: z.string().nullable(),
       contactPage: z.string().nullable(),
       openingHours: localized,
+      sdg: z.object({ purpose: localized }),
     }),
   ),
   hasLegalResource: z.array(z.object({ name: localizedTextSchema, url: z.string().nullable() })),

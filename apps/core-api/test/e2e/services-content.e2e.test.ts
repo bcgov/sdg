@@ -96,6 +96,7 @@ describe('Service content (R7)', () => {
           hasEmail: 'camping@example.ca',
           contactPage: 'https://camping.example.ca/contact',
           openingHours: { en: 'Weekdays, 9 to 5' },
+          sdg: { purpose: { en: 'Booking help' } },
         },
       ],
       hasLegalResource: [

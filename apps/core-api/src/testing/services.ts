@@ -39,6 +39,7 @@ export const fullContent = (organizationId: string): ServiceContentInput => ({
       hasEmail: 'camping@example.ca',
       contactPage: 'https://camping.example.ca/contact',
       openingHours: { en: 'Weekdays, 9 to 5' },
+      sdg: { purpose: { en: 'Booking help' } },
     },
   ],
   hasLegalResource: [

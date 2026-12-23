@@ -47,6 +47,8 @@ export interface ServiceContact {
   readonly hasEmail: string | null;
   readonly contactPage: string | null;
   readonly openingHours: LocalizedText | null;
+  /** What the contact is for; each has one when there are several. */
+  readonly sdg: { readonly purpose: LocalizedText | null };
 }
 
 export interface ServiceLegalResource {
@@ -152,7 +154,9 @@ const isContact = (value: unknown) =>
   isNullableString(value['hasTelephone']) &&
   isNullableString(value['hasEmail']) &&
   isNullableString(value['contactPage']) &&
-  isNullableLocalizedText(value['openingHours']);
+  isNullableLocalizedText(value['openingHours']) &&
+  isObject(value['sdg']) &&
+  isNullableLocalizedText(value['sdg']['purpose']);
 
 const isLegalResource = (value: unknown) =>
   isObject(value) && isLocalizedText(value['name']) && isNullableString(value['url']);

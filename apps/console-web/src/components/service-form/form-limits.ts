@@ -10,6 +10,7 @@ export const ROWS_MAX = 15;
 const FIELD_MAX: Readonly<Partial<Record<RowField, number>>> = {
   name: NAME_MAX,
   customName: NAME_MAX,
+  purpose: 90,
   hasTelephone: 50,
   hasEmail: 254,
 };

@@ -85,20 +85,24 @@ export const myServiceCanadaAccount: ImportedService = {
     contactPoint: [
       {
         hasTelephone: '1-866-279-5238',
-        openingHours: {
-          en: 'Help if your account is locked because of the security code: Monday to Friday, 8:30 am to 4:30 pm local time. Closed on civic holidays.',
+        openingHours: { en: 'Monday to Friday, 8:30 am to 4:30 pm local time. Closed on civic holidays.' },
+        sdg: {
+          purpose: { en: 'Account locked because of the security code' },
         },
       },
       {
         hasTelephone: '1-800-622-6232',
         contactPage: 'https://www.canada.ca/en/contact/contact-1-800-o-canada.html',
-        openingHours: {
-          en: 'General questions (1 800 O-Canada): Monday to Friday, 8 am to 5 pm local time. Closed on statutory holidays.',
+        openingHours: { en: 'Monday to Friday, 8 am to 5 pm local time. Closed on statutory holidays.' },
+        sdg: {
+          purpose: { en: 'General questions (1 800 O-Canada)' },
         },
       },
       {
         hasTelephone: '1-800-926-9105',
-        openingHours: { en: 'TTY for 1 800 O-Canada.' },
+        sdg: {
+          purpose: { en: 'General questions, TTY (1 800 O-Canada)' },
+        },
       },
     ],
     sdg: {

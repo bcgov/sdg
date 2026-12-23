@@ -140,18 +140,24 @@ export const studentaidBc: ImportedService = {
         hasTelephone: '1-800-561-1818',
         hasEmail: 'StudentAidBC@gov.bc.ca',
         contactPage: 'https://studentaidbc.ca/contact-information',
-        openingHours: {
-          en: 'StudentAid BC, toll-free in Canada and the U.S.: Monday to Friday, 9 am to 4 pm Pacific Time.',
+        openingHours: { en: 'Monday to Friday, 9 am to 4 pm Pacific Time.' },
+        sdg: {
+          purpose: { en: 'StudentAid BC, toll-free in Canada and the U.S.' },
         },
       },
       {
         hasTelephone: '+1-778-309-4621',
-        openingHours: { en: 'StudentAid BC, from outside North America: Monday to Friday, 9 am to 4 pm Pacific Time.' },
+        openingHours: { en: 'Monday to Friday, 9 am to 4 pm Pacific Time.' },
+        sdg: {
+          purpose: { en: 'StudentAid BC, outside North America' },
+        },
       },
       {
         hasTelephone: '1-888-815-4514',
         contactPage: 'https://protege-secure.csnpe-nslsc.canada.ca/en/public/contact/contact-us',
-        openingHours: { en: 'National Student Loans Service Centre, for loan payments, balances and repayment.' },
+        sdg: {
+          purpose: { en: 'Loan payments, balances and repayment (National Student Loans Service Centre)' },
+        },
       },
     ],
     sdg: {

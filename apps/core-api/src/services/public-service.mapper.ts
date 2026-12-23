@@ -29,11 +29,12 @@ const toChannel = ({ type, description, openingHours, accessUrl }: StoredParts['
   sdg: { accessURL: accessUrl },
 });
 
-const toContactPoint = ({ telephone, email, contactPage, openingHours }: StoredParts['contacts'][number]) => ({
+const toContactPoint = ({ purpose, telephone, email, contactPage, openingHours }: StoredParts['contacts'][number]) => ({
   hasTelephone: telephone,
   hasEmail: email,
   contactPage,
   openingHours,
+  sdg: { purpose },
 });
 
 /** A stored version's content under the names of CPSV-AP's PublicService, with SDG's additions under `sdg` (KTD7). */
@@ -143,8 +144,9 @@ export function toServiceParts(content: ServiceContentBody): NewServiceParts {
     documents: content.hasInputType.map(({ sdg, ...document }) => ({ ...document, customName: sdg.customName })),
     costs: content.hasCost.map(({ hasValue, description }) => ({ value: hasValue, description })),
     outputs: content.produces,
-    contacts: content.contactPoint.map(({ hasTelephone, hasEmail, ...contact }) => ({
+    contacts: content.contactPoint.map(({ hasTelephone, hasEmail, sdg, ...contact }) => ({
       ...contact,
+      purpose: sdg.purpose,
       telephone: hasTelephone,
       email: hasEmail,
     })),

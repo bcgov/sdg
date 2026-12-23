@@ -22,7 +22,9 @@ const EVERYTHING = {
   hasCost: [{ hasValue: 12.5, description: null }],
   processingTime: 'P28D',
   produces: [{ type: coded('permit'), name: text('Permit'), description: null }],
-  contactPoint: [{ hasTelephone: '250-555-0100', hasEmail: null, contactPage: null, openingHours: null }],
+  contactPoint: [
+    { hasTelephone: '250-555-0100', hasEmail: null, contactPage: null, openingHours: null, sdg: { purpose: null } },
+  ],
   spatial: [coded('kootenay')],
   hasLegalResource: [{ name: text('Act'), url: null }],
   isGroupedBy: [coded('moving')],
@@ -48,7 +50,9 @@ describe('what the form sends (R7)', () => {
       hasCost: [{ hasValue: 12.5, description: null }],
       processingTime: 'P28D',
       produces: [{ type: 'permit', name: { en: 'Permit' }, description: null }],
-      contactPoint: [{ hasTelephone: '250-555-0100', hasEmail: null, contactPage: null, openingHours: null }],
+      contactPoint: [
+        { hasTelephone: '250-555-0100', hasEmail: null, contactPage: null, openingHours: null, sdg: { purpose: null } },
+      ],
       spatial: ['kootenay'],
       hasLegalResource: [{ name: { en: 'Act' }, url: null }],
       isGroupedBy: ['moving'],

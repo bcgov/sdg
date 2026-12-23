@@ -133,6 +133,7 @@ export const serviceVersionOutputs: ServiceVersionOutputsTable = coreSchema.tabl
 export type ServiceVersionContactsTable = PgTableOf<
   'service_version_contacts',
   PartColumns & {
+    purpose: $Type<JsonbColumn, LocalizedText>;
     telephone: TextColumn;
     email: TextColumn;
     contactPage: TextColumn;
@@ -145,6 +146,8 @@ export const serviceVersionContacts: ServiceVersionContactsTable = coreSchema.ta
   'service_version_contacts',
   {
     ...partColumns(),
+    /** What this contact is for, which tells several apart. */
+    purpose: jsonb().$type<LocalizedText>(),
     telephone: text(),
     email: text(),
     contactPage: text(),
@@ -157,6 +160,7 @@ export const serviceVersionContacts: ServiceVersionContactsTable = coreSchema.ta
       sql`num_nonnulls(${table.telephone}, ${table.email}, ${table.contactPage}) > 0`,
     ),
     check('service_version_contacts_opening_hours_check', hasEnglish(table.openingHours)),
+    check('service_version_contacts_purpose_check', hasEnglish(table.purpose)),
   ],
 );
 

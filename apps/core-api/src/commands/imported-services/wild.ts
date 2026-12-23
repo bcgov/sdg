@@ -206,15 +206,24 @@ export const wild: ImportedService = {
         hasEmail: 'FrontCounterBC@gov.bc.ca',
         contactPage:
           'https://www2.gov.bc.ca/gov/content/industry/natural-resource-use/natural-resource-permits/fcbc-locations',
+        sdg: {
+          purpose: { en: 'FrontCounter BC, toll-free' },
+        },
       },
       {
         hasTelephone: '1-778-372-0729',
+        sdg: {
+          purpose: { en: 'FrontCounter BC, outside North America' },
+        },
       },
       {
         hasTelephone: '250-356-5142',
         hasEmail: 'LimitedEntry.Hunting@gov.bc.ca',
         contactPage:
           'https://www2.gov.bc.ca/gov/content/sports-culture/recreation/fishing-hunting/hunting/limited-entry-hunting',
+        sdg: {
+          purpose: { en: 'Limited entry hunting' },
+        },
       },
     ],
     hasLegalResource: [

@@ -38,6 +38,7 @@ export interface OutputRow extends Keyed {
   readonly description: string;
 }
 export interface ContactRow extends Keyed {
+  readonly purpose: string;
   readonly hasTelephone: string;
   readonly hasEmail: string;
   readonly contactPage: string;
@@ -89,7 +90,7 @@ const BLANK: { readonly [Section in RowSection]: Omit<FormRows[Section][number],
   hasInputType: { type: '', customName: '', description: '' },
   hasCost: { amount: '', description: '' },
   produces: { type: '', name: '', description: '' },
-  contactPoint: { hasTelephone: '', hasEmail: '', contactPage: '', openingHours: '' },
+  contactPoint: { purpose: '', hasTelephone: '', hasEmail: '', contactPage: '', openingHours: '' },
   hasLegalResource: { name: '', url: '' },
 };
 
@@ -134,8 +135,9 @@ function rowsOf(content: ServiceContent): FormRows {
       name: textOf(name),
       description: typed(description),
     })),
-    contactPoint: content.contactPoint.map(({ hasTelephone, hasEmail, contactPage, openingHours }) => ({
+    contactPoint: content.contactPoint.map(({ hasTelephone, hasEmail, contactPage, openingHours, sdg }) => ({
       key: newKey(),
+      purpose: typed(sdg.purpose),
       hasTelephone: hasTelephone ?? '',
       hasEmail: hasEmail ?? '',
       contactPage: contactPage ?? '',
@@ -255,11 +257,12 @@ export function toContent(values: FormValues): ServiceContentInput {
       name: name(row.name),
       description: toLocalized(row.description),
     })),
-    contactPoint: rows.contactPoint.map(({ hasTelephone, hasEmail, contactPage, openingHours }) => ({
+    contactPoint: rows.contactPoint.map(({ purpose, hasTelephone, hasEmail, contactPage, openingHours }) => ({
       hasTelephone: orNull(hasTelephone),
       hasEmail: orNull(hasEmail),
       contactPage: orNull(contactPage),
       openingHours: toLocalized(openingHours),
+      sdg: { purpose: toLocalized(purpose) },
     })),
     spatial: values.spatial,
     hasLegalResource: rows.hasLegalResource.map((row) => ({

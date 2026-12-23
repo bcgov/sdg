@@ -23,6 +23,7 @@ const FULL: ServiceContent = {
   holdsRequirement: [{ type: coded('age', 'Age'), description: text('19 or older') }],
   hasCost: [
     { hasValue: 25, description: text('Application fee') },
+    { hasValue: 0, description: text('Renewal') },
     { hasValue: null, description: text('Varies by city') },
   ],
   hasInputType: [
@@ -45,6 +46,7 @@ const FULL: ServiceContent = {
       hasEmail: 'rent@example.ca',
       contactPage: 'https://housing.example.ca/contact',
       openingHours: text('Weekdays'),
+      sdg: { purpose: text('Rent help') },
     },
   ],
   spatial: [coded('kootenay', 'Kootenay')],
@@ -96,14 +98,14 @@ describe('the Guide tab (R7, R9, R14, R27)', () => {
     expect(section(panel, 'Responsible organizations')).toHaveTextContent('BC HousingOld MinistryRetired');
     expect(within(section(panel, 'Description')).getAllByRole('listitem')).toHaveLength(2);
     expect(section(panel, 'Eligibility')).toHaveTextContent('Age19 or older');
-    expect(section(panel, 'Cost')).toHaveTextContent('$25.00Application feeVaries by city');
+    expect(section(panel, 'Cost')).toHaveTextContent('$25.00Application feeFreeRenewalVaries by city');
     expect(section(panel, 'Documents needed')).toHaveTextContent('PassportLandlord letterSigned');
     expect(within(section(panel, 'Ways to access it')).getByRole('link')).toHaveAttribute(
       'href',
       'https://housing.example.ca/apply',
     );
     expect(section(panel, 'Processing time')).toHaveTextContent(/^10 days$/);
-    expect(section(panel, 'Contact')).toHaveTextContent('250-555-0100');
+    expect(section(panel, 'Contact')).toHaveTextContent('Rent help250-555-0100');
     expect(within(section(panel, 'Legislation')).getByRole('link', { name: 'Housing Act' })).toBeInTheDocument();
     expect(section(panel, 'Related services')).toHaveTextContent('Home repairs (not published)');
     expect(within(panel).queryByText('Missing')).toBeNull();

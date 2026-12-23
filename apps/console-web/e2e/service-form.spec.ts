@@ -99,6 +99,8 @@ async function writeSecondHalf(page: Page): Promise<void> {
   await choose(page, /Type$/, 'Permit');
   await fill(page, 'Name', 'Locker permit');
   await press(page, 'Add a contact');
+  await page.keyboard.type('Locker help');
+  await page.keyboard.press('Tab');
   await page.keyboard.type('250-555-0100');
   await press(page, 'Kootenay', 'Space');
   await press(page, 'Add a law');
@@ -142,7 +144,15 @@ test.describe('the service form', () => {
           hasCost: [{ hasValue: 12.5, description: null }],
           processingTime: 'P14D',
           produces: [{ type: 'permit', name: text('Locker permit'), description: null }],
-          contactPoint: [{ hasTelephone: '250-555-0100', hasEmail: null, contactPage: null, openingHours: null }],
+          contactPoint: [
+            {
+              hasTelephone: '250-555-0100',
+              hasEmail: null,
+              contactPage: null,
+              openingHours: null,
+              sdg: { purpose: text('Locker help') },
+            },
+          ],
           spatial: ['kootenay'],
           hasLegalResource: [{ name: text('Bike Act'), url: null }],
           isGroupedBy: ['moving'],

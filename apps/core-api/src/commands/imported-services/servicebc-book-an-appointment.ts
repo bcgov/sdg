@@ -48,11 +48,15 @@ export const servicebcBookAnAppointment: ImportedService = {
         hasTelephone: '1-800-663-7867',
         contactPage: 'https://www2.gov.bc.ca/gov/content/home/get-help-with-government-services',
         openingHours: { en: 'Monday to Friday, 7:30 am to 5 pm Pacific time. Closed on B.C. statutory holidays.' },
+        sdg: {
+          purpose: { en: 'Service BC, toll-free in Canada and the U.S.' },
+        },
       },
       {
         hasTelephone: '1-604-660-2421',
-        openingHours: {
-          en: 'Monday to Friday, 7:30 am to 5 pm Pacific time. Closed on B.C. statutory holidays. For callers outside Canada and the U.S.',
+        openingHours: { en: 'Monday to Friday, 7:30 am to 5 pm Pacific time. Closed on B.C. statutory holidays.' },
+        sdg: {
+          purpose: { en: 'Service BC, outside Canada and the U.S.' },
         },
       },
     ],

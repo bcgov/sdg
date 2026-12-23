@@ -430,7 +430,7 @@ To confirm:
 
 - Cost: no official page read says whether the account is free, so cost is unanswered.
 - EI, CPP, OAS, SIN and other programs each have their own phone line. Only the locked account line and 1 800 O-Canada are listed.
-- The TTY number is on the 1 800 O-Canada page without its own hours, so the hours field only says what the number is for.
+- The TTY number is on the 1 800 O-Canada page without its own hours, so its hours are blank.
 - No law is listed.
 
 Sources:
@@ -645,7 +645,7 @@ To confirm:
 - Cost is "none" because the StudentAid BC scam warning says legitimate programs do not charge fees to apply. No page says it about the application itself.
 - Processing time: the site shows changing dates for the requests it is working on, not one overall time, so this is empty.
 - The home page says new applications from students at all private institutions are on hold. Left out as temporary, but it affects many students, so consider adding it.
-- 1-888-815-4514 is the National Student Loans Service Centre. Its hours could not be read, so the hours field only says what the number is for.
+- 1-888-815-4514 is the National Student Loans Service Centre. Its hours could not be read, so they are blank.
 - The ministry page on gov.bc.ca (updated November 27, 2026) now calls it the Ministry of Post-Secondary Education and Labour. the organization list only has the older name, which is used here.
 - No law is listed: none was confirmed on an official page.
 

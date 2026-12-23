@@ -94,12 +94,18 @@ export const personalFoiRequest: ImportedService = {
         hasTelephone: '1-833-283-8200',
         contactPage:
           'https://www2.gov.bc.ca/gov/content/governments/about-the-bc-government/open-government/open-information/freedom-of-information/personal-information-request',
+        sdg: {
+          purpose: { en: 'Questions about your FOI request, toll-free' },
+        },
       },
       {
         hasTelephone: '250-387-1321',
         hasEmail: 'FOI.Requests@gov.bc.ca',
         contactPage:
           'https://www2.gov.bc.ca/gov/content/governments/about-the-bc-government/open-government/open-information/freedom-of-information/submit-a-personal-freedom-of-information-request',
+        sdg: {
+          purpose: { en: 'Questions about your FOI request, Victoria' },
+        },
       },
     ],
     hasLegalResource: [
