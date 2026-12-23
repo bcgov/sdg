@@ -99,17 +99,22 @@ describe('Add organization (R5, R32)', () => {
     const api = fakeConsoleApi({ organizations: [HEALTH, OLD] });
     renderAt('/organizations');
     const dialog = await openAdd(user);
-    const type = (name: RegExp, text: string) => user.type(within(dialog).getByRole('textbox', { name }), text);
-    await type(/^Name/, ' BC Parks ');
-    await type(/Other names/, 'Parks{Enter}{Enter}Provincial Parks');
+    const field = (name: RegExp) => within(dialog).getByRole('textbox', { name });
+    // Pasted, because typing every key of a form this long takes CI most of the test's time limit.
+    const fill = async (name: RegExp, text: string) => {
+      await user.click(field(name));
+      await user.paste(text);
+    };
+    await fill(/^Name/, ' BC Parks ');
+    await user.type(field(/Other names/), 'Parks{Enter}{Enter}Provincial Parks');
     await choose(user, /Type/, 'Crown corporation', dialog);
     await choose(user, /Region/, 'Kootenay', dialog);
     await choose(user, /Part of/, 'Ministry of Health', dialog);
-    await type(/Description/, 'Looks after parks.');
-    await type(/Home page/, 'https://bcparks.ca');
-    await type(/Phone/, '250-555-0100');
-    await type(/Email/, 'parks@gov.bc.ca');
-    await type(/Contact page/, 'https://bcparks.ca/contact');
+    await fill(/Description/, 'Looks after parks.');
+    await fill(/Home page/, 'https://bcparks.ca');
+    await fill(/Phone/, '250-555-0100');
+    await fill(/Email/, 'parks@gov.bc.ca');
+    await fill(/Contact page/, 'https://bcparks.ca/contact');
     await submit(user, dialog);
 
     await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
