@@ -10,21 +10,17 @@ import type { Database } from '../database/database.module.js';
 import { toContentColumns, toServiceParts } from '../services/public-service.mapper.js';
 import { changeInWorkspace } from '../services/service-changes.js';
 import { insertParts } from '../services/service-content.js';
-import {
-  serviceContentInputSchema,
-  type ServiceContentBody,
-  type ServiceContentInput,
-} from '../services/service-content.schemas.js';
+import { serviceContentInputSchema, type ServiceContentBody } from '../services/service-content.schemas.js';
 import { recordServiceEvent } from '../services/service-events.js';
 import { errorMessage } from './entrypoint.js';
-import { IMPORTED_SERVICES, type ImportedService } from './import-services.data.js';
+import { IMPORTED_SERVICES, type ImportedService } from './imported-services/index.js';
 
 export const USAGE = String.raw`Usage:
   import-services --workspace <workspace id> --operator <IDIR username> --reason <text>
   import-services --help
 
-Imports the ${IMPORTED_SERVICES.length} services the portal used to list into the workspace, as drafts holding their name,
-description and links (R31). Residents see none of them until staff fill in the rest and publish. Each service's
+Imports the ${IMPORTED_SERVICES.length} services the portal used to list into the workspace, as drafts filled in from
+official web pages (R31). Residents see none of them until staff check them and publish. Each service's
 history records actor kind "bootstrap", the operator's IDIR username and the reason. Run it once per environment: a
 service that exists or has any history, in any workspace, is skipped, so running it again never brings back a deleted
 draft.
@@ -105,22 +101,11 @@ export async function runImportServices(argv: readonly string[], deps: ImportSer
   return isContextFree(parsed) ? answerContextFree(parsed, deps) : importAll(parsed, deps);
 }
 
-/** One online channel per link. Two are described, so staff can tell them apart; applying comes first. */
-function channelsOf({ homepage, apply }: ImportedService['links']): ServiceContentInput['hasChannel'] {
-  if (apply === undefined) return [{ type: 'online', sdg: { accessURL: homepage } }];
-  return [
-    { type: 'online', description: { en: 'Apply online' }, sdg: { accessURL: apply } },
-    { type: 'online', description: { en: 'Learn about this service' }, sdg: { accessURL: homepage } },
-  ];
-}
-
 /** The draft's content, checked as a save from the console is, so staff can save it there. */
-const toContent = ({ name, description, links }: ImportedService): ServiceContentBody =>
-  serviceContentInputSchema.parse({
-    name: { en: name },
-    description: { en: description },
-    hasChannel: channelsOf(links),
-  } satisfies ServiceContentInput);
+const toEntry = ({ id, content }: ImportedService) => {
+  const checked = serviceContentInputSchema.parse(content);
+  return { id, name: checked.name.en, content: checked };
+};
 
 /** The ids that have a service or any history, in any workspace (KTD15). */
 async function findKnownIds(tx: Transaction, ids: string[]): Promise<Set<string>> {
@@ -150,11 +135,7 @@ async function createDraft(
 }
 
 async function importAll(request: Import, { db, out, err }: ImportServicesDeps): Promise<number> {
-  const entries = IMPORTED_SERVICES.map((service) => ({
-    id: service.id,
-    name: service.name,
-    content: toContent(service),
-  }));
+  const entries = IMPORTED_SERVICES.map(toEntry);
   let known: Set<string>;
   try {
     known = await changeInWorkspace(db, request.workspaceId, async (tx) => {

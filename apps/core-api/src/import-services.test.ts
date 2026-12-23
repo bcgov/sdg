@@ -1,9 +1,9 @@
-import { serviceEvents, services, serviceVersions, workspaces } from '@repo/database';
+import { organizations, serviceEvents, services, serviceVersions, workspaces } from '@repo/database';
 import { asc, eq, sql } from 'drizzle-orm';
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 
 import { runImportServices, USAGE } from './commands/import-services.command.js';
-import { IMPORTED_SERVICES } from './commands/import-services.data.js';
+import { IMPORTED_SERVICES } from './commands/imported-services/index.js';
 import { missingProperties } from './services/service-completeness.js';
 import { readVersions } from './services/service-content.js';
 import { ServiceDraftsService } from './services/service-drafts.service.js';
@@ -75,51 +75,48 @@ describe('import-services', () => {
     expect(err).toEqual([]);
   });
 
-  it('Should give a service with an apply link two online channels, apply first, told apart (R31)', async () => {
+  it('Should fill each draft in from its imported content (R7, R31)', async () => {
     await run('--workspace', PLATFORM, ...BY);
 
     const { version, parts } = await versionOf(CHANGE_ADDRESS);
     expect(version.name).toEqual({ en: 'Change your address' });
-    expect(version.description).toEqual({
-      en: "Tell us once and we'll update your address with the B.C. programs that have it.",
-    });
-    expect(parts.channels).toEqual([
-      {
-        type: 'online',
-        description: { en: 'Apply online' },
-        openingHours: null,
-        accessUrl: 'https://addresschange.gov.bc.ca/',
-      },
-      {
-        type: 'online',
-        description: { en: 'Learn about this service' },
-        openingHours: null,
-        accessUrl:
-          'https://www2.gov.bc.ca/gov/content/governments/government-id/bc-services-card/your-card/change-personal-information#address',
-      },
-    ]);
+    expect(version.eligibilityAnswer).toBe('listed');
+    expect(version.costAnswer).toBe('none');
+    expect(parts.channels[0]).toMatchObject({ type: 'online', accessUrl: 'https://addresschange.gov.bc.ca/' });
+    expect(parts.concepts).toContainEqual(expect.objectContaining({ property: 'isGroupedBy', code: 'moving' }));
+    const [organization] = parts.organizations;
+    expect(
+      await database.db.select().from(organizations).where(eq(organizations.id, organization!.organizationId)),
+    ).toMatchObject([{ name: { en: "Ministry of Citizens' Services" } }]);
   });
 
-  it('Should leave the answers and the organization of a draft for staff to fill in (R8, R31)', async () => {
+  it('Should leave blank only the answers the sources didn’t give, for staff to fill in (R8, R31)', async () => {
     await run('--workspace', PLATFORM, ...BY);
 
-    const wild = await versionOf(WILD);
-    expect(wild.parts.channels).toEqual([
-      {
+    const drafts = await readVersions(database.db, eq(serviceVersions.state, 'draft'));
+    const unfinished = drafts.flatMap((draft) => {
+      const missing = missingProperties(draft);
+      return missing.length > 0 ? [[draft.version.name.en, missing]] : [];
+    });
+    expect(Object.fromEntries(unfinished)).toEqual({
+      'Canada Revenue Agency - CRA Account': ['hasCost'],
+      'Digital Building Permit': ['hasCost'],
+      'Evacuee Registration and Assistance': ['hasCost'],
+      'Ministry of Education Student Access': ['hasCost'],
+      'My Service Canada Account': ['hasCost'],
+      'Natural Resources Permit Connect Service': ['hasCost'],
+      'ServiceBC - Book an Appointment': ['holdsRequirement', 'hasCost'],
+      WorkSafeBC: ['hasCost'],
+    });
+  });
+
+  it('Should give every service a main link, first among its ways to access it', () => {
+    for (const { content } of IMPORTED_SERVICES) {
+      expect(content.hasChannel?.[0]).toMatchObject({
         type: 'online',
-        description: null,
-        openingHours: null,
-        accessUrl:
-          'https://www2.gov.bc.ca/gov/content/sports-culture/recreation/fishing-hunting/wild-system/wild-login',
-      },
-    ]);
-    expect(missingProperties(wild)).toEqual([
-      'hasCompetentAuthority',
-      'addressee',
-      'holdsRequirement',
-      'hasInputType',
-      'hasCost',
-    ]);
+        sdg: { accessURL: expect.stringMatching(/^https:/) },
+      });
+    }
   });
 
   it('Should record who imported each service and why (R22, KTD6)', async () => {
