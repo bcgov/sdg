@@ -3,7 +3,7 @@ import { Button } from '@repo/design-system/components/button';
 import { Select } from '@repo/design-system/components/select';
 import { TextField } from '@repo/design-system/components/text-field';
 import { faMagnifyingGlass, faXmark, FontAwesomeIcon } from '@repo/design-system/icons';
-import { type KeyboardEvent, type RefObject, useCallback, useId, useMemo, useRef, useState } from 'react';
+import { type ComponentProps, type RefObject, useCallback, useId, useMemo, useRef, useState } from 'react';
 import type { Key } from 'react-aria-components';
 
 import type { PeopleSearchResult, Person } from '../../api/feature-flags';
@@ -122,7 +122,7 @@ interface MemberRowProps {
 }
 
 /** Enter in the search must not submit the form around it. */
-const keepEnter = (event: KeyboardEvent) => {
+const keepEnter: ComponentProps<typeof TextField>['onKeyDown'] = (event) => {
   if (event.key === 'Enter') event.preventDefault();
 };
 
@@ -143,8 +143,7 @@ function PeopleField({ finder, added, change, onAdd, fieldRef }: Readonly<People
   }, [result, added]);
   return (
     <div className={styles.search}>
-      {/* oxlint-disable-next-line jsx-a11y/no-static-element-interactions -- only stops Enter bubbling to the form */}
-      <div ref={fieldRef} className={styles.searchField} onKeyDown={keepEnter}>
+      <div ref={fieldRef} className={styles.searchField}>
         <TextField
           label="Add people"
           type="search"
@@ -153,6 +152,7 @@ function PeopleField({ finder, added, change, onAdd, fieldRef }: Readonly<People
           iconLeft={SEARCH_ICON}
           value={text}
           onChange={setText}
+          onKeyDown={keepEnter}
         />
       </div>
       {isSearching && <p className={styles.hint}>Searching…</p>}

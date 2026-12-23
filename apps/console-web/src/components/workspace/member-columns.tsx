@@ -24,7 +24,8 @@ export interface MemberColumnsContext {
 
 const ROLE_ITEMS = WORKSPACE_ROLES.map((role) => ({ id: role, label: WORKSPACE_ROLE_LABELS[role] }));
 
-const isRole = (key: Key | null): key is WorkspaceRole => WORKSPACE_ROLES.some((role) => role === key);
+const ROLE_KEYS: readonly (Key | null)[] = WORKSPACE_ROLES;
+const isRole = (key: Key | null): key is WorkspaceRole => ROLE_KEYS.includes(key);
 
 /** A row's controls are off for the sole admin, and while the row's removal is pending. */
 function isLocked(member: Member, context: MemberColumnsContext): boolean {

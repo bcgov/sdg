@@ -23,7 +23,7 @@ function useGoToLanding(workspaceId: string) {
   const router = useRouter();
   return useCallback(async () => {
     await queryClient.invalidateQueries({ queryKey: myWorkspacesQueryKey });
-    const mine = await queryClient.fetchQuery(myWorkspacesQueryOptions);
+    const mine = await queryClient.query(myWorkspacesQueryOptions);
     const next: Landing = landingFor(mine, readLastWorkspace(), workspaceId);
     if (next.kind === 'workspace') {
       await router.navigate({ to: '/w/$workspaceId/overview', params: { workspaceId: next.workspaceId } });

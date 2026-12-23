@@ -58,8 +58,10 @@ function listPage(state: MemberState, workspace: Workspace, query: URLSearchPara
   const q = (query.get('q') ?? '').toLowerCase();
   const sort = query.get('sort') ?? 'name';
   const sign = query.get('order') === 'desc' ? -1 : 1;
-  const value = (row: Member) =>
-    sort === 'role' ? String(ROLE_ORDER[row.role]) : sort === 'email' ? (row.email ?? '') : row.displayName;
+  const value = (row: Member) => {
+    if (sort === 'role') return String(ROLE_ORDER[row.role]);
+    return sort === 'email' ? (row.email ?? '') : row.displayName;
+  };
   const rows = (state.members[workspace.id] ?? [])
     .filter((row) => `${row.displayName}\n${row.email ?? ''}`.toLowerCase().includes(q))
     .toSorted((a, b) => sign * value(a).localeCompare(value(b)) || a.principalId.localeCompare(b.principalId));
@@ -135,7 +137,8 @@ function remove(state: MemberState, workspaceId: string, principalId: string): R
   if (!target) return notMember();
   if (isLastAdmin(rows, target)) return lastAdmin();
   const left: Member | null = state.syncFails ? { ...target, pending: 'removal' } : null;
-  const next = rows.flatMap((row) => (row !== target ? [row] : left ? [left] : []));
+  const replacement = left ? [left] : [];
+  const next = rows.flatMap((row) => (row === target ? replacement : [row]));
   writeMembers(state, workspaceId, next);
   return Response.json({ changed: true, member: left });
 }

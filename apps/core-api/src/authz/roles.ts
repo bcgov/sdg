@@ -91,7 +91,8 @@ function resolveObjectId(role: RoleName, objectId: string | undefined): string {
   const fixed: string | null = ROLES[role].objectId;
   if (fixed !== null && (objectId === undefined || objectId === fixed)) return fixed;
   if (fixed === null && objectId) return objectId;
-  throw new Error(`Role ${role} ${fixed === null ? 'needs an object id' : `is on ${fixed} only`}`);
+  const problem = fixed === null ? 'needs an object id' : `is on ${fixed} only`;
+  throw new Error(`Role ${role} ${problem}`);
 }
 
 /** OpenFGA's object: `console:sdg`, `workspace:<workspaceId>`. */

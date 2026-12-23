@@ -11,8 +11,8 @@ import { Link } from '../link';
 /** Why a workspace page was refused: one of core-api's workspace refusals, or no such workspace. */
 export type NoAccessReason = WorkspaceRefusal | 'not-found';
 
-const isWorkspaceRefusal = (reason: string | undefined): reason is WorkspaceRefusal =>
-  WORKSPACE_REFUSALS.some((known) => known === reason);
+const REFUSAL_REASONS: readonly (string | undefined)[] = WORKSPACE_REFUSALS;
+const isWorkspaceRefusal = (reason: string | undefined): reason is WorkspaceRefusal => REFUSAL_REASONS.includes(reason);
 
 /** The in-place reason for a refused workspace call, or null when the refusal isn't about the workspace. */
 export function noAccessReasonOf(error: unknown): NoAccessReason | null {

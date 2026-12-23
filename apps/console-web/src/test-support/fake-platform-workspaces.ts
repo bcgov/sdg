@@ -127,11 +127,11 @@ export class FakePlatformWorkspaces {
   }
 
   private async handle(input: RequestInfo | URL, init: RequestInit | undefined, delegate: typeof fetch) {
-    const href = typeof input === 'string' ? input : input instanceof URL ? input.href : input.url;
-    const url = new URL(href, 'https://console.example.test');
+    const url = new URL(input instanceof Request ? input.url : input, 'https://console.example.test');
     const method = (init?.method ?? 'GET').toUpperCase();
     const body: unknown = typeof init?.body === 'string' ? JSON.parse(init.body) : undefined;
-    const answer = this.consoleApi.signedIn ? this.route(method, url, isBody(body) ? body : {}) : undefined;
+    const fields = isBody(body) ? body : {};
+    const answer = this.consoleApi.signedIn ? this.route(method, url, fields) : undefined;
     if (!answer) return delegate(input, init);
     this.calls.push({ method, path: `${url.pathname}${url.search}`, body });
     const refusal = this.refusals.findIndex((r) => r.method === method && r.path === url.pathname);
@@ -147,13 +147,15 @@ export class FakePlatformWorkspaces {
     if (pathname === WORKSPACES && method === 'GET') return () => this.list(searchParams);
     if (pathname === WORKSPACES && method === 'POST') return () => this.create(body);
     const match = ONE.exec(pathname);
-    if (!match) return undefined;
-    const id = decodeURIComponent(match[1]!);
-    const action = match[2];
+    return match ? this.workspaceRoute(method, decodeURIComponent(match[1]!), match[2], searchParams, body) : undefined;
+  }
+
+  /** As `route`, for one workspace's own path or an action under it. */
+  private workspaceRoute(method: string, id: string, action: string | undefined, query: URLSearchParams, body: Body) {
     if (!action) return method === 'PATCH' ? () => this.edit(id, body) : undefined;
-    if (action === 'activity') return () => this.activityPage(id, searchParams);
+    if (action === 'activity') return () => this.activityPage(id, query);
     if (action === 'members') {
-      return method === 'POST' ? () => this.addMember(body) : () => this.memberPage(id, searchParams);
+      return method === 'POST' ? () => this.addMember(body) : () => this.memberPage(id, query);
     }
     return method === 'POST' ? () => this.setStatus(id, action === 'archive') : undefined;
   }

@@ -34,8 +34,8 @@ export interface HistoryPage {
 export interface HistoryQuery {
   readonly clientId: string;
   readonly limit: number;
-  readonly before?: string | undefined;
-  readonly after?: string | undefined;
+  readonly before?: string;
+  readonly after?: string;
 }
 
 export interface NewServiceClient {

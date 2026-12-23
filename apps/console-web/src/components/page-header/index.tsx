@@ -18,7 +18,7 @@ interface PageHeaderState {
   readonly setActions: (element: HTMLElement | null) => void;
   /** The page shows its own `h1` (`DetailHeading`), so the shell shows none. */
   readonly hasOwnTitle: boolean;
-  readonly setOwnTitle: (hasOwnTitle: boolean) => void;
+  readonly setHasOwnTitle: (hasOwnTitle: boolean) => void;
 }
 
 const PageHeaderContext = createContext<PageHeaderState | null>(null);
@@ -32,15 +32,15 @@ function usePageHeader(): PageHeaderState {
 /** Joins the shell's title row and the page under it, which may fill its actions or take over the `h1`. */
 export function PageHeaderProvider({ children }: Readonly<{ children: ReactNode }>) {
   const [actions, setActions] = useState<HTMLElement | null>(null);
-  const [hasOwnTitle, setOwnTitle] = useState(false);
-  const value = useMemo(() => ({ actions, setActions, hasOwnTitle, setOwnTitle }), [actions, hasOwnTitle]);
+  const [hasOwnTitle, setHasOwnTitle] = useState(false);
+  const value = useMemo(() => ({ actions, setActions, hasOwnTitle, setHasOwnTitle }), [actions, hasOwnTitle]);
   return <PageHeaderContext value={value}>{children}</PageHeaderContext>;
 }
 
 interface PageHeaderProps {
   readonly title: string;
   /** One line on what the page is for. */
-  readonly description?: string | undefined;
+  readonly description?: string;
   /**
    * The page is about one thing, whose name heads its content (`DetailHeading`). Until that has loaded, or when it
    * can't, the title is only read out, so nothing jumps when the heading arrives.
@@ -71,11 +71,11 @@ export function PageActions({ children }: Readonly<{ children: ReactNode }>) {
 
 /** A detail page's name for its subject, as the page's `h1` in place of the shell's. */
 export function DetailHeading(props: Readonly<Omit<ComponentProps<typeof Heading>, 'level'>>) {
-  const { setOwnTitle } = usePageHeader();
+  const { setHasOwnTitle } = usePageHeader();
   // Before paint, so the page never shows two titles or none.
   useLayoutEffect(() => {
-    setOwnTitle(true);
-    return () => setOwnTitle(false);
-  }, [setOwnTitle]);
+    setHasOwnTitle(true);
+    return () => setHasOwnTitle(false);
+  }, [setHasOwnTitle]);
   return <Heading {...props} level={1} />;
 }

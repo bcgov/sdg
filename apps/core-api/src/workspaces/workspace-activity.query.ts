@@ -97,6 +97,25 @@ async function itemsOf(db: Database, keys: Key[]): Promise<ActivityItem[]> {
   });
 }
 
+/** Whether the workspace has an activity item on that side of `key`. */
+const hasBeyond = async (db: Database, workspaceId: string, key: Key, side: '<' | '>'): Promise<boolean> =>
+  (await readKeys(db, workspaceId, beyond(encode(key), side), 'desc', 1)).length > 0;
+
+/** The page of items newer than `after`; null when that reaches the newest, which the newest page answers. */
+async function readNewer(
+  db: Database,
+  workspaceId: string,
+  after: string,
+  limit: number,
+): Promise<ActivityPage | null> {
+  const newer = await readKeys(db, workspaceId, beyond(after, '>'), 'asc', limit + 1);
+  if (newer.length <= limit) return null;
+  const keys = newer.slice(0, limit).toReversed();
+  const oldest = keys.at(-1);
+  const older = oldest !== undefined && (await hasBeyond(db, workspaceId, oldest, '<')) ? encode(oldest) : null;
+  return { items: await itemsOf(db, keys), older, newer: keys[0] ? encode(keys[0]) : null };
+}
+
 /**
  * One page of the workspace's Activity, newest first, as `readRoleHistory` pages the role history: `before` reads
  * older items, `after` newer, and an `after` read that reaches the newest answers the newest page.
@@ -106,16 +125,8 @@ export async function readWorkspaceActivity(
   workspaceId: string,
   { limit, before, after }: ActivityQuery,
 ): Promise<ActivityPage> {
-  const exists = async (where: SQL) => (await readKeys(db, workspaceId, where, 'desc', 1)).length > 0;
-  if (after !== undefined) {
-    const newer = await readKeys(db, workspaceId, beyond(after, '>'), 'asc', limit + 1);
-    if (newer.length > limit) {
-      const keys = newer.slice(0, limit).toReversed();
-      const oldest = keys.at(-1);
-      const older = oldest !== undefined && (await exists(beyond(encode(oldest), '<'))) ? encode(oldest) : null;
-      return { items: await itemsOf(db, keys), older, newer: keys[0] ? encode(keys[0]) : null };
-    }
-  }
+  const newerPage = after === undefined ? null : await readNewer(db, workspaceId, after, limit);
+  if (newerPage) return newerPage;
   const page = await readKeys(
     db,
     workspaceId,
@@ -126,7 +137,7 @@ export async function readWorkspaceActivity(
   const keys = page.slice(0, limit);
   const newest = keys[0];
   if (newest === undefined) return { items: [], older: null, newer: null };
-  const newer = before !== undefined && (await exists(beyond(encode(newest), '>'))) ? encode(newest) : null;
+  const newer = before !== undefined && (await hasBeyond(db, workspaceId, newest, '>')) ? encode(newest) : null;
   const oldest = keys.at(-1);
   const older = page.length > limit && oldest !== undefined ? encode(oldest) : null;
   return { items: await itemsOf(db, keys), older, newer };

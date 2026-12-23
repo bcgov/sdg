@@ -89,6 +89,25 @@ async function pushPending(db: Database, client: AuthzClient, report: RepairRepo
   return true;
 }
 
+/** Applies each fix in turn: its outcome by `fixKey`, or null at the first OpenFGA failure. */
+async function applyFixes(
+  db: Database,
+  client: AuthzClient,
+  fixes: readonly Fix[],
+  policy: SyncPolicy,
+  summary: RepairSummary,
+): Promise<Map<string, RepairOutcome> | null> {
+  const outcomes = new Map<string, RepairOutcome>();
+  for (const fix of fixes) {
+    // oxlint-disable-next-line no-await-in-loop -- one lock at a time, as a change takes them.
+    const outcome = await apply(db, client, fix, policy);
+    outcomes.set(fixKey(fix), outcome);
+    if (outcome === 'unavailable') return null;
+    if (outcome === 'refused') summary.refused += 1;
+  }
+  return outcomes;
+}
+
 /** Step 3: compare, then fix the drift, holding removals back past the threshold unless forced. */
 async function fixDrift(
   db: Database,
@@ -104,14 +123,8 @@ async function fixDrift(
   const { summary } = report;
   summary.driftFound = drift.length;
   summary.removalsRefused = held ? removals : 0;
-  const outcomes = new Map<string, RepairOutcome>();
-  for (const fix of fixesOf(drift)) {
-    // oxlint-disable-next-line no-await-in-loop -- one lock at a time, as a change takes them.
-    const outcome = await apply(db, client, fix, { removals: !held });
-    outcomes.set(fixKey(fix), outcome);
-    if (outcome === 'unavailable') return false;
-    if (outcome === 'refused') summary.refused += 1;
-  }
+  const outcomes = await applyFixes(db, client, fixesOf(drift), { removals: !held }, summary);
+  if (outcomes === null) return false;
   for (const { fix, ...finding } of drift) {
     let outcome: RepairOutcome = fix ? (outcomes.get(fixKey(fix)) ?? 'skipped') : 'reported';
     if (held && fix && isRemoval({ ...finding, fix })) outcome = 'not-removed';

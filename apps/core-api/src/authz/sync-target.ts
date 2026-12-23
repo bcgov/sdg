@@ -62,6 +62,13 @@ const isEmpty = ({ writes = [], deletes = [] }: TupleChanges): boolean => writes
 const grantsConsoleAdmin = ({ writes = [] }: TupleChanges): boolean =>
   writes.some(({ relation, object }) => relation === ROLES['console-admin'].relation && object === 'console:sdg');
 
+/** What the policy lets through of the missing changes; `removalsHeld` when it kept deletes back. */
+function allowedChanges(missing: TupleChanges, policy: SyncPolicy): { changes: TupleChanges; removalsHeld: boolean } {
+  const removalsHeld = !policy.removals && (missing.deletes?.length ?? 0) > 0;
+  if (!removalsHeld) return { changes: missing, removalsHeld };
+  return { changes: missing.writes ? { writes: missing.writes } : {}, removalsHeld };
+}
+
 async function syncLocked(
   tx: Transaction,
   client: AuthzClient,
@@ -75,9 +82,7 @@ async function syncLocked(
   const push: PushTarget = { ...target, held: saved === 'absent' ? null : saved };
   const read = await client.read(readBackFilter(target));
   if (read.status !== 'ok') return { status: 'unavailable' };
-  const missing = missingChanges(read.tuples, currentTuples(push));
-  const removalsHeld = !policy.removals && (missing.deletes?.length ?? 0) > 0;
-  const changes: TupleChanges = removalsHeld ? (missing.writes ? { writes: missing.writes } : {}) : missing;
+  const { changes, removalsHeld } = allowedChanges(missingChanges(read.tuples, currentTuples(push)), policy);
   if (grantsConsoleAdmin(changes) && !(await consoleAdminGrantRecorded(tx, target.principalId))) {
     return { status: 'refused' };
   }

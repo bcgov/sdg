@@ -11,7 +11,7 @@ type LastAdminButtonProps = Omit<ButtonProps, 'isDisabled' | 'onPress' | 'aria-d
  * Leave or Remove for a workspace's only admin: off, with a tooltip saying why. It is `aria-disabled` and does nothing
  * when pressed, since a natively disabled button takes neither the pointer nor focus and could never show its tooltip.
  */
-export function LastAdminButton(props: LastAdminButtonProps) {
+export function LastAdminButton(props: Readonly<LastAdminButtonProps>) {
   return (
     <span className={styles.locked}>
       <TooltipTrigger delay={300}>
