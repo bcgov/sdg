@@ -118,7 +118,7 @@ test.describe('the service form', () => {
     await writeFirstHalf(page);
     await writeSecondHalf(page);
     await press(page, 'Save draft');
-    await expect(page.getByText(/^Saved at .* It has everything it needs to be published\.$/)).toBeVisible();
+    await expect(page.getByText(/^Saved at .* – it has everything it needs to be published\.$/)).toBeVisible();
     await expect(page.getByRole('heading', { level: 1, name: 'Edit Bike storage lockers' })).toBeVisible();
     expect(draft.saves).toEqual([
       {

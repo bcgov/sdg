@@ -12,8 +12,9 @@ import styles from './service-form.module.css';
 const time = new Intl.DateTimeFormat('en-CA', { timeStyle: 'short' });
 
 function savedText({ updatedAt, missing }: ServiceVersion): string {
-  const at = `Saved at ${time.format(new Date(updatedAt))}.`;
-  if (missing.length === 0) return `${at} It has everything it needs to be published.`;
+  // A dash, since the time already ends in a period ("12:08 p.m.").
+  const at = `Saved at ${time.format(new Date(updatedAt))} –`;
+  if (missing.length === 0) return `${at} it has everything it needs to be published.`;
   const sections = missing.length === 1 ? '1 section is' : `${missing.length} sections are`;
   return `${at} ${sections} still needed before it can be published.`;
 }

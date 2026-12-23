@@ -139,6 +139,19 @@ describe('what a refetch can do to typed text', () => {
     expect(typed).toHaveValue('Rent grants (mine)');
   });
 
+  it('Should say it saved, not that an earlier read of the workspace failed', async () => {
+    const { user, api, queryClient } = await openForm();
+    await user.type(nameField(), ' (mine)');
+    api.refuseNext('GET', `/api/v1/console/workspaces/${HOUSING.id}`, () => nestError(503, 'down'));
+    await act(async () => {
+      await queryClient.invalidateQueries();
+      await new Promise((resolve) => setTimeout(resolve, 20));
+    });
+    await save(user);
+    expect(await screen.findByText(/^Saved at/)).toBeInTheDocument();
+    expect(nameField()).toHaveValue('Rent grants (mine)');
+  });
+
   it('Should keep it when the service has been submitted for review meanwhile', async () => {
     const { user, api, queryClient } = await openForm();
     await user.type(nameField(), ' (mine)');
