@@ -71,8 +71,8 @@ name.
 | Console admin    | `console:sdg#admin`     | Government staff who run the console (platform admins)  | A console admin on the person's page (from Users), with a reason; an environment's first admin by `grant-admin`                           |
 | Console staff    | `console:sdg#staff`     | Every IDIR user who has signed in to the console        | core-api at each console sign-in, unless already held, with actor `system`; it lets them in only while `self_service` is enabled for them |
 | Portal user      | `portal:sdg#user`       | Every resident who has signed in since the role existed | core-api at the resident's first sign-in, with actor `system`                                                                             |
-| Workspace admin  | `workspace:<id>#admin`  | Members who manage a workspace                          | A console admin naming the first admin when creating the workspace; then the workspace's admins on its Members page                       |
-| Workspace editor | `workspace:<id>#editor` | Members who will edit the workspace's services          | The workspace's admins on its Members page                                                                                                |
+| Workspace admin  | `workspace:<id>#admin`  | Members who manage a workspace and publish its services | A console admin naming the first admin when creating the workspace; then the workspace's admins on its Members page                       |
+| Workspace editor | `workspace:<id>#editor` | Members who write the workspace's services              | The workspace's admins on its Members page                                                                                                |
 | Workspace viewer | `workspace:<id>#viewer` | Members who can open the workspace                      | As above (the default role when adding a member)                                                                                          |
 
 A person holds at most one role per workspace; admin includes editor and editor includes viewer. Console admins act as

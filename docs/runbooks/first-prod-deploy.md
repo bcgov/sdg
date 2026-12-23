@@ -85,6 +85,8 @@ The console is never behind maintenance mode, so PROD's setup is finished there 
    [table cutover](./openfga-cutover.md#table-cutover-sdg-809) steps 2 to 4 (`authz-copy`, `authz-reconcile`, the sync
    job), and leave `self_service` off until the team decides to open the console to staff.
 2. Set the feature flags for launch (Feature flags) and register the service accounts PROD needs (Service clients).
+   Then import the portal's services and publish at least one ([services import](./services-import.md)): the portal's
+   list is empty until then.
 3. Embedding sites can already load the header and footer from
    `https://sdg-prod.apps.gold.devops.gov.bc.ca/shared-ui/v1/loader.js`: `/shared-ui/*` is never behind maintenance mode.
 
