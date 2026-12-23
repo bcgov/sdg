@@ -18,12 +18,15 @@ import { checkReferences } from './service-content-rules.js';
 import { insertParts, readVersions, replaceParts } from './service-content.js';
 import type { ServiceContentBody } from './service-content.schemas.js';
 import { recordServiceEvent } from './service-events.js';
+import { readServiceHistory } from './service-history.query.js';
 import { listServices } from './service-list.query.js';
 import { findService, readConsoleService, readVersionView } from './service-views.js';
 import type {
   ConsoleService,
   CreateServiceBody,
   OpenVersion,
+  ServiceHistoryPage,
+  ServiceHistoryQuery,
   ServiceListQuery,
   ServicePage,
   ServiceVersionView,
@@ -44,7 +47,7 @@ async function insertDraft(
 }
 
 /**
- * A workspace's services and their drafts: list, read, create, delete, and start, save and discard a draft (R15, R19,
+ * A workspace's services and their drafts: list, read with their history, create, delete, and start, save and discard a draft (R15, R19,
  * R23). Every step but a save is recorded in the service's history in the same transaction.
  */
 @Injectable()
@@ -73,6 +76,12 @@ export class ServiceDraftsService {
     if (!service) throw noSuchService();
     if (!version) throw new NotFoundException('No such version');
     return version;
+  }
+
+  /** The service's steps, those taken in an earlier workspace included (R22, R26). */
+  async history(workspaceId: string, serviceId: string, query: ServiceHistoryQuery): Promise<ServiceHistoryPage> {
+    if (!(await findService(this.db, workspaceId, serviceId))) throw noSuchService();
+    return readServiceHistory(this.db, serviceId, query);
   }
 
   /** Creates a service with a draft that holds only its name. */

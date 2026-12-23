@@ -6,8 +6,8 @@ import { createWorkspace, setSelfService, signInStaff, WORKSPACES } from '../../
 import { hasNoData, send } from './support/callers.js';
 
 /**
- * Object-level authorization (SDG-767, BOLA/IDOR). Resident-facing routes take no object id: each answers for the
- * principal of the caller's own token. Resident B's id, sent every way a client could, must not get B's record for A.
+ * Object-level authorization (SDG-767, BOLA/IDOR). Resident-facing routes take no object id, except a published
+ * service's guide, which is the same for everyone: each answers for the principal of the caller's own token. Resident B's id, sent every way a client could, must not get B's record for A.
  * Workspace routes take the workspace's id: an admin of one workspace, sending it every way a client could, can neither
  * read nor change another, or a service that belongs to it. Organizations are shared: all console staff read them, only console admins change them. Every
  * other route that takes an id is a console-admin route, where an admin manages every object by design.
@@ -193,9 +193,16 @@ describe('Object-level authorization: a workspace admin acts only on their own w
       await send(t, 'GET', throughOwn, priya.token),
       await send(t, 'GET', `${throughOwn}?workspaceId=${parks}`, priya.token),
       await send(t, 'GET', `${throughOwn}/versions/${versionId}`, priya.token),
+      await send(t, 'GET', `${throughOwn}/history`, priya.token),
       await send(t, 'POST', `${throughOwn}/draft`, priya.token),
       await send(t, 'PUT', `${throughOwn}/draft`, priya.token, save),
       await send(t, 'DELETE', `${throughOwn}/draft?versionId=${versionId}&revision=${revision}`, priya.token),
+      await send(t, 'POST', `${throughOwn}/submit`, priya.token, { versionId, revision }),
+      await send(t, 'POST', `${throughOwn}/withdraw`, priya.token, { versionId, revision }),
+      await send(t, 'POST', `${throughOwn}/return`, priya.token, { versionId, revision, comment: 'Mine now' }),
+      await send(t, 'POST', `${throughOwn}/publish`, priya.token, { versionId, revision }),
+      await send(t, 'POST', `${throughOwn}/republish`, priya.token),
+      await send(t, 'POST', `${throughOwn}/unpublish`, priya.token),
       await send(t, 'DELETE', throughOwn, priya.token),
     ];
     expect(responses.map((res) => [res.status, res.body])).toEqual(

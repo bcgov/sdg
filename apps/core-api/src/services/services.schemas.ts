@@ -1,8 +1,15 @@
-import { SERVICE_SOURCE_TYPES, SERVICE_STATUSES, SERVICE_VERSION_STATES } from '@repo/database';
+import {
+  SERVICE_EVENT_ACTOR_KINDS,
+  SERVICE_EVENT_KINDS,
+  SERVICE_SOURCE_TYPES,
+  SERVICE_STATUSES,
+  SERVICE_VERSION_STATES,
+} from '@repo/database';
 import { z } from 'zod';
 
+import { enteredText } from '../common/entered-text.js';
 import { idSchema } from '../common/id-schema.js';
-import { numberedPageSchema, numberedQuerySchema } from '../common/list-query.js';
+import { cursorPageSchema, cursorQuerySchema, numberedPageSchema, numberedQuerySchema } from '../common/list-query.js';
 import { localizedTextSchema } from '../common/localized-text.js';
 import { requiredPropertySchema } from './service-completeness.js';
 import { serviceContentInputSchema, serviceContentSchema, serviceNameSchema } from './service-content.schemas.js';
@@ -33,6 +40,18 @@ export const saveDraftBodySchema = openVersionSchema.extend({
 
 /** `openVersionSchema` as a query, for DELETE …/draft. */
 export const openVersionQuerySchema = z.object({ versionId: idSchema, revision: z.coerce.number().int().positive() });
+
+const RETURN_COMMENT_MAX = 1000;
+
+/** POST …/return: the version in review, and what its workspace should change (R16). */
+export const returnBodySchema = openVersionSchema.extend({
+  comment: enteredText().trim().min(1).max(RETURN_COMMENT_MAX),
+});
+export type ReturnBody = z.output<typeof returnBodySchema>;
+
+/** POST …/move: the workspace to move the service to (R26). */
+export const moveServiceBodySchema = z.object({ workspaceId: idSchema });
+export type MoveServiceBody = z.output<typeof moveServiceBodySchema>;
 
 /**
  * GET …/services: search the name shown, filter by state (`published` includes one with an open draft, which the
@@ -96,3 +115,30 @@ export const consoleServiceSchema = z.object({
   published: serviceVersionSchema.nullable(),
 });
 export type ConsoleService = z.infer<typeof consoleServiceSchema>;
+
+/**
+ * One step in a service's history (R22). `author` is who last saved the version a `published` step published,
+ * `reason` a return's comment or an import's reason, and `before` and `after` the names of a move's workspaces.
+ */
+const serviceEventSchema = z.object({
+  id: z.int().positive(),
+  kind: z.enum(SERVICE_EVENT_KINDS),
+  at: z.iso.datetime(),
+  actor: z.object({
+    kind: z.enum(SERVICE_EVENT_ACTOR_KINDS),
+    id: z.uuid().nullable(),
+    name: z.string().nullable(),
+  }),
+  author: personSchema.nullable(),
+  reason: z.string().nullable(),
+  before: z.string().nullable(),
+  after: z.string().nullable(),
+  versionId: z.uuid().nullable(),
+});
+export type ServiceEventView = z.infer<typeof serviceEventSchema>;
+
+/** GET …/history: the service's steps, newest first. */
+export const serviceHistoryQuerySchema = cursorQuerySchema({});
+export type ServiceHistoryQuery = z.output<typeof serviceHistoryQuerySchema>;
+export const serviceHistoryPageSchema = cursorPageSchema(serviceEventSchema);
+export type ServiceHistoryPage = z.infer<typeof serviceHistoryPageSchema>;

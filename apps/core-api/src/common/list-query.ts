@@ -1,5 +1,7 @@
 import { z } from 'zod';
 
+import { enteredText } from './entered-text.js';
+
 /**
  * core-api's list convention (KTD1–KTD3). Numbered lists, for data with a knowable total, take `limit`, `offset`,
  * `q`, per-endpoint filters and `sort` with `order`, and answer `{ items, total, limit, offset }`. Cursor lists, for
@@ -48,8 +50,7 @@ export function numberedQuerySchema<const C extends string, F extends z.ZodRawSh
     .object({
       limit: limitSchema,
       offset: z.coerce.number().int().min(0).default(0),
-      q: z
-        .string()
+      q: enteredText()
         .trim()
         .transform((q) => q || undefined)
         .optional(),

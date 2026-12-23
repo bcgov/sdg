@@ -1,6 +1,7 @@
 import { FEATURE_FLAG_AUDIENCES, FEATURE_FLAG_EVENT_ACTIONS } from '@repo/database';
 import { z } from 'zod';
 
+import { enteredText } from '../common/entered-text.js';
 import { cursorPageSchema, cursorQuerySchema, numberedPageSchema, numberedQuerySchema } from '../common/list-query.js';
 import { personKindSchema } from '../principals/principals.schemas.js';
 
@@ -24,7 +25,7 @@ export const flagKeySchema = z
 export const flagKeyParam = { schema: flagKeySchema };
 
 /** Trimmed, at most 500 characters; an empty description is stored as null (KTD13). */
-const descriptionSchema = z.string().trim().max(500).nullable();
+const descriptionSchema = enteredText().trim().max(500).nullable();
 const rolloutPctSchema = z.int().min(0).max(100);
 const audienceSchema = z.enum(FEATURE_FLAG_AUDIENCES);
 

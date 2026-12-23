@@ -1,6 +1,7 @@
 import { ROLE_ASSIGNMENT_ACTIONS, ROLE_ASSIGNMENT_ACTOR_KINDS } from '@repo/database';
 import { z } from 'zod';
 
+import { enteredText } from '../common/entered-text.js';
 import { idSchema } from '../common/id-schema.js';
 import { cursorPageSchema, cursorQuerySchema, numberedPageSchema, numberedQuerySchema } from '../common/list-query.js';
 import { ROLE_NAMES } from './roles.js';
@@ -38,7 +39,7 @@ export const roleHistoryPageSchema = cursorPageSchema(roleEventSchema);
 export const ROLE_REASON_MAX = 500;
 
 /** PUT and DELETE /api/v1/console/admins/:principalId: why, trimmed, 1–500 characters. */
-export const roleChangeBodySchema = z.object({ reason: z.string().trim().min(1).max(ROLE_REASON_MAX) });
+export const roleChangeBodySchema = z.object({ reason: enteredText().trim().min(1).max(ROLE_REASON_MAX) });
 export type RoleChangeBody = z.infer<typeof roleChangeBodySchema>;
 
 /** A grant or revoke's answer: the history event when it changed something, else `changed: false`. */

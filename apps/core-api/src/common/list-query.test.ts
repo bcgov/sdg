@@ -24,6 +24,10 @@ describe('numberedQuerySchema (R12, KTD2)', () => {
     expect(numbered.parse({})).toEqual({ limit: 20, offset: 0, q: undefined, sort: 'key', order: 'asc' });
   });
 
+  it('Should refuse a search with a NUL character, which Postgres cannot compare', () => {
+    expect(numbered.safeParse({ q: 'a\0b' }).success).toBe(false);
+  });
+
   it('Should read query strings as numbers and keep per-endpoint filters', () => {
     expect(numbered.parse({ limit: '50', offset: '40', q: ' check ', enabled: 'false' })).toEqual({
       limit: 50,

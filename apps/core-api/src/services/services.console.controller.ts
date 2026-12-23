@@ -1,17 +1,4 @@
-import {
-  Body,
-  Controller,
-  Delete,
-  ForbiddenException,
-  Get,
-  HttpCode,
-  Inject,
-  Param,
-  Post,
-  Put,
-  Query,
-  UseGuards,
-} from '@nestjs/common';
+import { Body, Controller, Delete, Get, HttpCode, Inject, Param, Post, Put, Query, UseGuards } from '@nestjs/common';
 import {
   ApiBadRequestResponse,
   ApiBearerAuth,
@@ -29,9 +16,9 @@ import {
 import type { Caller } from '../auth/caller.js';
 import { CurrentCaller } from '../auth/current-caller.decorator.js';
 import { PrincipalsService } from '../principals/principals.service.js';
-import type { WorkspaceActor } from '../workspaces/workspace-events.js';
 import { WorkspaceEditGuard, WorkspaceViewGuard } from '../workspaces/workspace.guard.js';
 import { workspaceIdParam } from '../workspaces/workspaces.schemas.js';
+import { actorOf } from './service-actor.js';
 import { serviceContentInputSchema, type ServiceContentBody } from './service-content.schemas.js';
 import { ServiceDraftsService } from './service-drafts.service.js';
 import {
@@ -39,6 +26,8 @@ import {
   createServiceBodySchema,
   openVersionQuerySchema,
   saveDraftBodySchema,
+  serviceHistoryPageSchema,
+  serviceHistoryQuerySchema,
   serviceIdParam,
   serviceListQuerySchema,
   servicePageSchema,
@@ -47,6 +36,8 @@ import {
   type ConsoleService,
   type CreateServiceBody,
   type OpenVersion,
+  type ServiceHistoryPage,
+  type ServiceHistoryQuery,
   type ServiceListQuery,
   type ServicePage,
   type ServiceVersionView,
@@ -95,7 +86,7 @@ export class ServicesConsoleController {
     @Param('workspaceId', workspaceIdParam) workspaceId: string,
     @Body({ schema: createServiceBodySchema }) body: CreateServiceBody,
   ): Promise<ConsoleService> {
-    return this.drafts.create(workspaceId, body, await this.actorOf(caller));
+    return this.drafts.create(workspaceId, body, await actorOf(this.principals, caller));
   }
 
   @Get(':serviceId')
@@ -121,7 +112,7 @@ export class ServicesConsoleController {
     @Param('workspaceId', workspaceIdParam) workspaceId: string,
     @Param('serviceId', serviceIdParam) serviceId: string,
   ): Promise<void> {
-    await this.drafts.delete(workspaceId, serviceId, await this.actorOf(caller));
+    await this.drafts.delete(workspaceId, serviceId, await actorOf(this.principals, caller));
   }
 
   @Post(':serviceId/draft')
@@ -136,7 +127,7 @@ export class ServicesConsoleController {
     @Param('workspaceId', workspaceIdParam) workspaceId: string,
     @Param('serviceId', serviceIdParam) serviceId: string,
   ): Promise<ConsoleService> {
-    return this.drafts.startDraft(workspaceId, serviceId, await this.actorOf(caller));
+    return this.drafts.startDraft(workspaceId, serviceId, await actorOf(this.principals, caller));
   }
 
   @Put(':serviceId/draft')
@@ -157,7 +148,7 @@ export class ServicesConsoleController {
     @Body({ schema: saveDraftBodySchema }) at: OpenVersion,
     @Body('content', { schema: serviceContentInputSchema }) content: ServiceContentBody,
   ): Promise<ConsoleService> {
-    return this.drafts.saveDraft(workspaceId, serviceId, at, content, await this.actorOf(caller));
+    return this.drafts.saveDraft(workspaceId, serviceId, at, content, await actorOf(this.principals, caller));
   }
 
   @Delete(':serviceId/draft')
@@ -171,7 +162,19 @@ export class ServicesConsoleController {
     @Param('serviceId', serviceIdParam) serviceId: string,
     @Query({ schema: openVersionQuerySchema }) at: OpenVersion,
   ): Promise<ConsoleService> {
-    return this.drafts.discardDraft(workspaceId, serviceId, at, await this.actorOf(caller));
+    return this.drafts.discardDraft(workspaceId, serviceId, at, await actorOf(this.principals, caller));
+  }
+
+  @Get(':serviceId/history')
+  @UseGuards(WorkspaceViewGuard)
+  @ApiOkResponse({ description: 'The service’s steps, newest first', standardSchema: serviceHistoryPageSchema })
+  @ApiBadRequestResponse({ description: 'A limit outside 1–100, a malformed cursor, or both before and after' })
+  history(
+    @Param('workspaceId', workspaceIdParam) workspaceId: string,
+    @Param('serviceId', serviceIdParam) serviceId: string,
+    @Query({ schema: serviceHistoryQuerySchema }) query: ServiceHistoryQuery,
+  ): Promise<ServiceHistoryPage> {
+    return this.drafts.history(workspaceId, serviceId, query);
   }
 
   @Get(':serviceId/versions/:versionId')
@@ -183,12 +186,5 @@ export class ServicesConsoleController {
     @Param('versionId', versionIdParam) versionId: string,
   ): Promise<ServiceVersionView> {
     return this.drafts.version(workspaceId, serviceId, versionId);
-  }
-
-  /** The caller with a snapshot of their name; the guard has already found their principal. */
-  private async actorOf(caller: Caller): Promise<WorkspaceActor> {
-    const principal = await this.principals.findByIdentity(caller.user.issuer, caller.user.subject);
-    if (principal === undefined) throw new ForbiddenException('Sign in before changing services');
-    return { principalId: principal.id, name: principal.name };
   }
 }

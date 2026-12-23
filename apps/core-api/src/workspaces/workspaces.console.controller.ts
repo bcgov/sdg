@@ -165,6 +165,7 @@ export class WorkspacesConsoleController {
     standardSchema: workspaceSchema,
   })
   @ApiNotFoundResponse({ description: 'No such workspace' })
+  @ApiConflictResponse({ description: '`workspace-has-published-services`, with their ids and names as `services`' })
   async archive(
     @CurrentCaller() caller: Caller,
     @Param('workspaceId', workspaceIdParam) workspaceId: string,

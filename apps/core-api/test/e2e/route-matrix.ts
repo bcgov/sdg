@@ -34,6 +34,8 @@ const entry = (route: string, guard: Guard, frontDoors: readonly FrontDoor[]): M
 export const ROUTE_MATRIX: readonly MatrixEntry[] = [
   entry('GET /api/v1/shared/flags', 'OptionalShared', PERSON),
   entry('GET /api/v1/shared/hello-world', 'OptionalShared', PERSON),
+  entry('GET /api/v1/shared/services', 'OptionalShared', PERSON),
+  entry('GET /api/v1/shared/services/:serviceId', 'OptionalShared', PERSON),
   entry('GET /api/v1/shared/me', 'Shared', PERSON),
   entry('GET /api/v1/portal/profile', 'Portal', PORTAL),
   entry('GET /api/v1/console/feature-flags', 'Platform', CONSOLE),
@@ -70,6 +72,14 @@ export const ROUTE_MATRIX: readonly MatrixEntry[] = [
   entry('POST /api/v1/console/workspaces/:workspaceId/services/:serviceId/draft', 'WorkspaceEdit', CONSOLE),
   entry('PUT /api/v1/console/workspaces/:workspaceId/services/:serviceId/draft', 'WorkspaceEdit', CONSOLE),
   entry('DELETE /api/v1/console/workspaces/:workspaceId/services/:serviceId/draft', 'WorkspaceEdit', CONSOLE),
+  entry('POST /api/v1/console/workspaces/:workspaceId/services/:serviceId/submit', 'WorkspaceEdit', CONSOLE),
+  entry('POST /api/v1/console/workspaces/:workspaceId/services/:serviceId/withdraw', 'WorkspaceEdit', CONSOLE),
+  entry('POST /api/v1/console/workspaces/:workspaceId/services/:serviceId/return', 'WorkspaceManage', CONSOLE),
+  entry('POST /api/v1/console/workspaces/:workspaceId/services/:serviceId/publish', 'WorkspaceManage', CONSOLE),
+  entry('POST /api/v1/console/workspaces/:workspaceId/services/:serviceId/republish', 'WorkspaceManage', CONSOLE),
+  entry('POST /api/v1/console/workspaces/:workspaceId/services/:serviceId/unpublish', 'WorkspaceManage', CONSOLE),
+  entry('POST /api/v1/console/workspaces/:workspaceId/services/:serviceId/move', 'Platform', CONSOLE),
+  entry('GET /api/v1/console/workspaces/:workspaceId/services/:serviceId/history', 'WorkspaceView', CONSOLE),
   entry(
     'GET /api/v1/console/workspaces/:workspaceId/services/:serviceId/versions/:versionId',
     'WorkspaceView',

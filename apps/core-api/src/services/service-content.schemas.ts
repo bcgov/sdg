@@ -3,6 +3,7 @@ import { z } from 'zod';
 
 import { codedSchema, knownCode } from '../code-lists/code-list.js';
 import { CODE_LISTS } from '../code-lists/code-lists.js';
+import { enteredText } from '../common/entered-text.js';
 import { httpsUrl } from '../common/https-url.js';
 import { idSchema } from '../common/id-schema.js';
 import { DESCRIPTION_MAX, localizedText, localizedTextSchema, NAME_MAX, TEXT_MAX } from '../common/localized-text.js';
@@ -89,7 +90,7 @@ export const serviceContentInputSchema = z
     contactPoint: rows(
       z
         .object({
-          hasTelephone: optional(z.string().trim().min(1).max(TELEPHONE_MAX)),
+          hasTelephone: optional(enteredText().trim().min(1).max(TELEPHONE_MAX)),
           hasEmail: optional(z.string().trim().max(EMAIL_MAX).pipe(z.email())),
           contactPage: optional(httpsUrl),
           openingHours: text,

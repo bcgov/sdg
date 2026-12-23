@@ -8,16 +8,16 @@ import {
 import { z } from 'zod';
 
 import { roleEventSchema } from '../authz/authz.schemas.js';
+import { enteredText } from '../common/entered-text.js';
 import { idSchema } from '../common/id-schema.js';
 import { LIST_DEFAULT_LIMIT, LIST_MAX_LIMIT, numberedPageSchema, numberedQuerySchema } from '../common/list-query.js';
 
 export const WORKSPACE_NAME_MAX = 100;
 export const WORKSPACE_DESCRIPTION_MAX = 500;
 
-const nameSchema = z.string().trim().min(1).max(WORKSPACE_NAME_MAX);
+const nameSchema = enteredText().trim().min(1).max(WORKSPACE_NAME_MAX);
 /** Blank is no description. */
-const descriptionSchema = z
-  .string()
+const descriptionSchema = enteredText()
   .trim()
   .max(WORKSPACE_DESCRIPTION_MAX)
   .transform((value) => value || null)

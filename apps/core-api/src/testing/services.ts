@@ -120,3 +120,23 @@ export async function createOrganization(t: TestApp, name: string): Promise<stri
   if (!row) throw new Error(`Inserting ${name} returned nothing`);
   return row.id;
 }
+
+/** The steps of a service's lifecycle that act on its open version. */
+export type OpenVersionStep = 'submit' | 'withdraw' | 'return' | 'publish';
+
+/** Takes a step on the service's open version through the API as `token`; fails the test unless it worked. */
+export async function takeStep(
+  t: TestApp,
+  token: string,
+  service: ConsoleService,
+  step: OpenVersionStep,
+  extra: { comment?: string } = {},
+): Promise<ConsoleService> {
+  const res = await t
+    .http()
+    .post(servicesPath(service.workspaceId, `/${service.id}/${step}`))
+    .set('Authorization', `Bearer ${token}`)
+    .send({ ...openVersion(service), ...extra });
+  if (res.status !== 200) throw new Error(`Taking the step ${step}: ${res.status} ${JSON.stringify(res.body)}`);
+  return res.body;
+}

@@ -182,6 +182,8 @@ and path, in the same order.
 | :------------------------------------------------------------------------------------ | :-------------- | :---------------------- | :--: | :----: | :-------------: | :-----: | :---: | :-------: | :---: | :-: | :----: | :-----: | :-------: | :-------: | :------: | :------------: | :----------: |
 | `GET /api/v1/shared/flags`                                                            | OptionalShared  | Portal BFF, Console BFF |  ✅  |   ✅   |       401       |   403   |  ✅   |    403    |  ✅   | 403 |  403   |   ✅    |    ✅     |    ✅     |    ✅    |       ✅       |     403      |
 | `GET /api/v1/shared/hello-world`                                                      | OptionalShared  | Portal BFF, Console BFF |  ✅  |   ✅   |       401       |   403   |  ✅   |    403    |  ✅   | 403 |  403   |   ✅    |    ✅     |    ✅     |    ✅    |       ✅       |     403      |
+| `GET /api/v1/shared/services`                                                         | OptionalShared  | Portal BFF, Console BFF |  ✅  |   ✅   |       401       |   403   |  ✅   |    403    |  ✅   | 403 |  403   |   ✅    |    ✅     |    ✅     |    ✅    |       ✅       |     403      |
+| `GET /api/v1/shared/services/:serviceId`                                              | OptionalShared  | Portal BFF, Console BFF |  ✅  |   ✅   |       401       |   403   |  ✅   |    403    |  ✅   | 403 |  403   |   ✅    |    ✅     |    ✅     |    ✅    |       ✅       |     403      |
 | `GET /api/v1/shared/me`                                                               | Shared          | Portal BFF, Console BFF | 401  |   ✅   |       401       |   403   |  ✅   |    403    |  ✅   | 403 |  403   |   ✅    |    ✅     |    ✅     |    ✅    |       ✅       |     403      |
 | `GET /api/v1/portal/profile`                                                          | Portal          | Portal BFF              | 401  |   ✅   |       401       |   403   |  403  |    403    |  403  | 403 |  403   |   403   |    403    |    403    |   403    |      403       |     403      |
 | `GET /api/v1/console/feature-flags`                                                   | Platform        | Console BFF             | 401  |  403   |       403       |   403   |  403  |    403    |  ✅   | 403 |  403   |   403   |    403    |    403    |   403    |      403       |     403      |
@@ -218,6 +220,14 @@ and path, in the same order.
 | `POST /api/v1/console/workspaces/:workspaceId/services/:serviceId/draft`              | WorkspaceEdit   | Console BFF             | 401  |  403   |       403       |   403   |  403  |    403    |  ✅   | 403 |  403   |   403   |    403    |    ✅     |    ✅    |      403       |     403      |
 | `PUT /api/v1/console/workspaces/:workspaceId/services/:serviceId/draft`               | WorkspaceEdit   | Console BFF             | 401  |  403   |       403       |   403   |  403  |    403    |  ✅   | 403 |  403   |   403   |    403    |    ✅     |    ✅    |      403       |     403      |
 | `DELETE /api/v1/console/workspaces/:workspaceId/services/:serviceId/draft`            | WorkspaceEdit   | Console BFF             | 401  |  403   |       403       |   403   |  403  |    403    |  ✅   | 403 |  403   |   403   |    403    |    ✅     |    ✅    |      403       |     403      |
+| `POST /api/v1/console/workspaces/:workspaceId/services/:serviceId/submit`             | WorkspaceEdit   | Console BFF             | 401  |  403   |       403       |   403   |  403  |    403    |  ✅   | 403 |  403   |   403   |    403    |    ✅     |    ✅    |      403       |     403      |
+| `POST /api/v1/console/workspaces/:workspaceId/services/:serviceId/withdraw`           | WorkspaceEdit   | Console BFF             | 401  |  403   |       403       |   403   |  403  |    403    |  ✅   | 403 |  403   |   403   |    403    |    ✅     |    ✅    |      403       |     403      |
+| `POST /api/v1/console/workspaces/:workspaceId/services/:serviceId/return`             | WorkspaceManage | Console BFF             | 401  |  403   |       403       |   403   |  403  |    403    |  ✅   | 403 |  403   |   403   |    403    |    403    |    ✅    |      403       |     403      |
+| `POST /api/v1/console/workspaces/:workspaceId/services/:serviceId/publish`            | WorkspaceManage | Console BFF             | 401  |  403   |       403       |   403   |  403  |    403    |  ✅   | 403 |  403   |   403   |    403    |    403    |    ✅    |      403       |     403      |
+| `POST /api/v1/console/workspaces/:workspaceId/services/:serviceId/republish`          | WorkspaceManage | Console BFF             | 401  |  403   |       403       |   403   |  403  |    403    |  ✅   | 403 |  403   |   403   |    403    |    403    |    ✅    |      403       |     403      |
+| `POST /api/v1/console/workspaces/:workspaceId/services/:serviceId/unpublish`          | WorkspaceManage | Console BFF             | 401  |  403   |       403       |   403   |  403  |    403    |  ✅   | 403 |  403   |   403   |    403    |    403    |    ✅    |      403       |     403      |
+| `POST /api/v1/console/workspaces/:workspaceId/services/:serviceId/move`               | Platform        | Console BFF             | 401  |  403   |       403       |   403   |  403  |    403    |  ✅   | 403 |  403   |   403   |    403    |    403    |   403    |      403       |     403      |
+| `GET /api/v1/console/workspaces/:workspaceId/services/:serviceId/history`             | WorkspaceView   | Console BFF             | 401  |  403   |       403       |   403   |  403  |    403    |  ✅   | 403 |  403   |   403   |    ✅     |    ✅     |    ✅    |      403       |     403      |
 | `GET /api/v1/console/workspaces/:workspaceId/services/:serviceId/versions/:versionId` | WorkspaceView   | Console BFF             | 401  |  403   |       403       |   403   |  403  |    403    |  ✅   | 403 |  403   |   403   |    ✅     |    ✅     |    ✅    |      403       |     403      |
 | `POST /api/v1/console/workspaces/:workspaceId/members/leave`                          | WorkspaceView   | Console BFF             | 401  |  403   |       403       |   403   |  403  |    403    |  ✅   | 403 |  403   |   403   |    ✅     |    ✅     |    ✅    |      403       |     403      |
 | `GET /api/v1/console/dashboard`                                                       | Platform        | Console BFF             | 401  |  403   |       403       |   403   |  403  |    403    |  ✅   | 403 |  403   |   403   |    403    |    403    |   403    |      403       |     403      |
@@ -251,29 +261,33 @@ no longer edit or manage it (403 `workspace-role-insufficient`). The member rout
 memberships of the workspace in the path (`:principalId` names a member of it; leaving removes the caller's own), and their people
 search returns only people who have signed in to the console, never residents. The service routes find `:serviceId` only
 in the workspace of the path, and `:versionId` only on that service, so one from another workspace is a 404 like one
-that doesn't exist; naming a never-published service as a related one gets the same refusal as an unknown id. Console admins act as admin on every
+that doesn't exist; naming a never-published service as a related one gets the same refusal as an unknown id. Only
+console admins move a service, and only out of the workspace in the path into another active one. Console admins act as admin on every
 workspace, and read an archived one read-only. Workspace and principal ids are lowercased as they are parsed, so an
 id in another case names the same lock, rows and tuples. The other routes that take an object id (`:key`, `:principalId`,
 `:clientId`, and `:workspaceId` behind `Platform`) are console-admin routes, where console admins manage every object
 by design. Organizations (`:organizationId`) are shared by every workspace: all console staff read them, to name them on
 services, and only console admins change them. Resident-facing routes (`/api/v1/portal/*`, `/api/v1/shared/*`) take no
-object id: each answers for the caller's own principal, found from the token.
+object id: each answers for the caller's own principal, found from the token. The exception is
+`GET /api/v1/shared/services/:serviceId`, which answers everyone alike, signed in or not: it and the list of services
+send only the current version of services that are published now, never drafts, review state, comments, history or
+staff names, and a service that isn't published gets the same 404 as an id that doesn't exist.
 
 ### The BFFs (portal and console hosts)
 
 portal-api and console-api forward `/api/v<N>/<audience>/…` to core-api with the session's access token, and only their
 own audiences plus `shared` (`packages/bff-core/src/forward/bff-forward.controller.ts`, `packages/server-core/src/forwarding/`).
 
-| Request                                                | portal-api (portal host)                                                    | console-api (console host)                                                      |
-| :----------------------------------------------------- | :-------------------------------------------------------------------------- | :------------------------------------------------------------------------------ |
-| `/api/v1/portal/*`                                     | Forwarded; 401 without a session                                            | 404                                                                             |
-| `/api/v1/console/*`                                    | 404                                                                         | Forwarded; 401 without a session                                                |
-| `/api/v1/shared/*`                                     | Forwarded; `flags` and `hello-world` GETs also anonymously                  | Forwarded; 401 without a session                                                |
-| `/api/v1/gateway/*`, `/api/internal/*`, any other path | 404 (never forwarded)                                                       | 404                                                                             |
-| `GET /api/auth/login`, `/callback`                     | Open (starts and finishes sign-in; 503 when portal user can't be confirmed) | Open; a sign-in without console admin is refused, 503 when OpenFGA can't answer |
-| `GET /api/auth/me`                                     | 401 without a session                                                       | as portal                                                                       |
-| `POST /api/auth/logout`, `/keep-alive`                 | 403 without the app's `Origin`; keep-alive 401 without a session            | as portal                                                                       |
-| Any non-GET, non-HEAD request                          | 403 without the app's own `Origin`                                          | as portal                                                                       |
+| Request                                                | portal-api (portal host)                                                                                             | console-api (console host)                                                      |
+| :----------------------------------------------------- | :------------------------------------------------------------------------------------------------------------------- | :------------------------------------------------------------------------------ |
+| `/api/v1/portal/*`                                     | Forwarded; 401 without a session                                                                                     | 404                                                                             |
+| `/api/v1/console/*`                                    | 404                                                                                                                  | Forwarded; 401 without a session                                                |
+| `/api/v1/shared/*`                                     | Forwarded; `flags` and `hello-world` GETs also anonymously; `services` GETs always without a token, signed in or not | Forwarded; 401 without a session                                                |
+| `/api/v1/gateway/*`, `/api/internal/*`, any other path | 404 (never forwarded)                                                                                                | 404                                                                             |
+| `GET /api/auth/login`, `/callback`                     | Open (starts and finishes sign-in; 503 when portal user can't be confirmed)                                          | Open; a sign-in without console admin is refused, 503 when OpenFGA can't answer |
+| `GET /api/auth/me`                                     | 401 without a session                                                                                                | as portal                                                                       |
+| `POST /api/auth/logout`, `/keep-alive`                 | 403 without the app's `Origin`; keep-alive 401 without a session                                                     | as portal                                                                       |
+| Any non-GET, non-HEAD request                          | 403 without the app's own `Origin`                                                                                   | as portal                                                                       |
 
 A 401 from core-api to a forwarded call ends the BFF session, since the BFF sent a token it believed valid.
 

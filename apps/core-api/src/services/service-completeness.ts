@@ -1,3 +1,4 @@
+import { BadRequestException } from '@nestjs/common';
 import type { ServiceAnswer } from '@repo/database';
 import { z } from 'zod';
 
@@ -32,4 +33,17 @@ export function missingProperties({ version, parts }: Pick<StoredVersion, 'versi
     hasCost: answered(version.costAnswer, parts.costs),
   };
   return REQUIRED_PROPERTIES.filter((property) => !filled[property]);
+}
+
+/** Refuses a version that isn't complete, naming what is missing (R8, KTD11). */
+export function requireComplete(stored: Pick<StoredVersion, 'version' | 'parts'>): void {
+  const missing = missingProperties(stored);
+  if (missing.length === 0) return;
+  throw new BadRequestException({
+    statusCode: 400,
+    error: 'Bad Request',
+    message: 'This service is missing some of what it needs to be published',
+    reason: 'service-incomplete',
+    missing,
+  });
 }

@@ -12,10 +12,13 @@ import type { ConsoleService, OpenVersion } from './services.schemas.js';
 
 /** The 409 reasons of a refused change to a service. */
 const SERVICE_CONFLICTS = {
+  'destination-archived': 'That workspace is archived, so the service can’t move there',
   'draft-changed': 'This draft has changed since you opened it',
   'draft-exists': 'This service already has a draft',
+  'not-publishable': 'This service has no published version to put back on the portal',
   'only-draft': 'This service has never been published, so delete it instead of its draft',
   'service-in-review': 'This service is in review; withdraw it to change it',
+  'service-not-in-review': 'This service isn’t in review',
   'service-was-published': 'A service that has been published can’t be deleted',
 } as const;
 
@@ -27,15 +30,20 @@ export const noSuchService = () => new NotFoundException('No such service');
 
 /**
  * Runs a change under the workspace's lock, which archiving also takes, after checking there that the workspace is
- * still active (KTD10).
+ * still active (KTD10). A move passes both workspaces as `locked`; their locks are taken in id order, so that two
+ * opposite moves can't each wait for the other.
  */
 export function changeInWorkspace<T>(
   db: Database,
   workspaceId: string,
   change: (tx: Transaction) => Promise<T>,
+  locked: readonly string[] = [workspaceId],
 ): Promise<T> {
   return db.transaction(async (tx) => {
-    await lockRoleChange(tx, workspaceLockKey(workspaceId));
+    for (const id of locked.toSorted()) {
+      // oxlint-disable-next-line no-await-in-loop -- each lock is taken before waiting for the next.
+      await lockRoleChange(tx, workspaceLockKey(id));
+    }
     const [workspace] = await tx
       .select({ status: workspaces.status })
       .from(workspaces)
@@ -49,17 +57,19 @@ export function changeInWorkspace<T>(
 /**
  * Changes one of the workspace's services under the lock, and answers it as it is then. Reading it back before the
  * lock is released keeps the next person's save out of the answer: its revision would let the caller overwrite that save.
+ * A change that finds nothing to do answers `unchanged`, which leaves the time of the last change as it was.
  */
 export function changeService(
   db: Database,
   workspaceId: string,
   serviceId: string,
-  change: (tx: Transaction, service: Service) => Promise<void>,
+  change: (tx: Transaction, service: Service) => Promise<void | 'unchanged'>,
+  locked?: readonly string[],
 ): Promise<ConsoleService> {
-  return changeInWorkspace(db, workspaceId, async (tx) => {
+  const changeAndRead = async (tx: Transaction) => {
     const service = await findService(tx, workspaceId, serviceId);
     if (!service) throw noSuchService();
-    await change(tx, service);
+    if ((await change(tx, service)) === 'unchanged') return readConsoleService(tx, service);
     const [changed] = await tx
       .update(services)
       .set({ updatedAt: new Date() })
@@ -67,7 +77,8 @@ export function changeService(
       .returning();
     if (!changed) throw new Error(`The service ${serviceId} is gone`);
     return readConsoleService(tx, changed);
-  });
+  };
+  return changeInWorkspace(db, workspaceId, changeAndRead, locked);
 }
 
 /** The service's draft or submitted version, if it has one. */
@@ -94,5 +105,12 @@ export async function requireOpenVersion(
 export async function requireDraft(tx: Transaction, serviceId: string, at: OpenVersion): Promise<StoredVersion> {
   const open = await requireOpenVersion(tx, serviceId, at);
   if (open.version.state === 'in_review') throw conflict('service-in-review');
+  return open;
+}
+
+/** `requireOpenVersion`, refusing one that isn't waiting for review (R16, R18). */
+export async function requireInReview(tx: Transaction, serviceId: string, at: OpenVersion): Promise<StoredVersion> {
+  const open = await requireOpenVersion(tx, serviceId, at);
+  if (open.version.state !== 'in_review') throw conflict('service-not-in-review');
   return open;
 }

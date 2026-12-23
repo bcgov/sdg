@@ -9,6 +9,7 @@ import { lockRoleChange, type Transaction } from '../authz/role-locks.js';
 import { pushWorkspace, workspaceLockKey } from '../authz/sync-workspace.js';
 import { isUniqueViolation } from '../common/unique-violation.js';
 import { InjectDatabase, type Database } from '../database/database.module.js';
+import { publishedInWorkspace } from '../services/published-services.query.js';
 import { editChanges, recordWorkspaceEvents, type WorkspaceActor } from './workspace-events.js';
 import { listWorkspaces, readView } from './workspace-views.js';
 import { refuse } from './workspace.guard.js';
@@ -39,6 +40,16 @@ const nameTaken = () =>
 export type CreateResult =
   | { outcome: 'created'; workspace: WorkspaceView; grant: RoleChangeResult }
   | { outcome: 'refused'; grant: RoleChangeResult };
+
+/** 409 naming the services to unpublish or move before the workspace can be archived (R25). */
+const hasPublishedServices = (published: { id: string; name: string }[]) =>
+  new ConflictException({
+    statusCode: 409,
+    error: 'Conflict',
+    message: 'Unpublish or move this workspace’s published services before archiving it',
+    reason: 'workspace-has-published-services',
+    services: published,
+  });
 
 const NAME_INDEX = 'workspaces_name_lower_key';
 
@@ -132,13 +143,18 @@ export class WorkspacesService {
 
   /**
    * Archives or restores the workspace: saves its status `sync = pending` with its event, then pushes the
-   * `archived` tuple. Asking for the status it already has records nothing, but still pushes a pending one.
+   * `archived` tuple. Asking for the status it already has records nothing, but still pushes a pending one. A
+   * workspace with published services can't be archived; publishing takes the same lock, so none can slip in (R25).
    */
   async setStatus(workspaceId: string, status: WorkspaceStatus, actor: WorkspaceActor): Promise<WorkspaceView> {
     await this.db.transaction(async (tx) => {
       await lockRoleChange(tx, workspaceLockKey(workspaceId));
       const current = await this.lockedRow(tx, workspaceId);
       if (current.status === status) return;
+      if (status === 'archived') {
+        const published = await publishedInWorkspace(tx, workspaceId);
+        if (published.length > 0) throw hasPublishedServices(published);
+      }
       await tx.update(workspaces).set({ status, sync: 'pending' }).where(eq(workspaces.id, workspaceId));
       const kind = status === 'archived' ? 'archived' : 'restored';
       await recordWorkspaceEvents(tx, workspaceId, actor, [{ kind, before: current.status, after: status }]);

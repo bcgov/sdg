@@ -2,6 +2,7 @@ import { z } from 'zod';
 
 import { codedSchema, currentCode, knownCode } from '../code-lists/code-list.js';
 import { CODE_LISTS } from '../code-lists/code-lists.js';
+import { enteredText } from '../common/entered-text.js';
 import { httpsUrl } from '../common/https-url.js';
 import { idSchema } from '../common/id-schema.js';
 import { numberedPageSchema, numberedQuerySchema } from '../common/list-query.js';
@@ -14,7 +15,7 @@ const ALTERNATIVE_NAMES_MAX = 15;
 const nameSchema = localizedText(NAME_MAX);
 
 const contactPointSchema = z.object({
-  telephone: z.string().trim().min(1).max(TEXT_MAX).nullable().optional(),
+  telephone: enteredText().trim().min(1).max(TEXT_MAX).nullable().optional(),
   email: z.string().trim().max(TEXT_MAX).pipe(z.email()).nullable().optional(),
   contactPage: httpsUrl.nullable().optional(),
 });

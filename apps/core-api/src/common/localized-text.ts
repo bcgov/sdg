@@ -1,5 +1,7 @@
 import { z } from 'zod';
 
+import { enteredText } from './entered-text.js';
+
 /** Limits for text and web addresses that staff enter (KTD8). */
 export const NAME_MAX = 150;
 export const DESCRIPTION_MAX = 5000;
@@ -11,7 +13,7 @@ export const TEXT_MAX = 500;
  */
 export const localizedText = (max: number) =>
   z.strictObject(
-    { en: z.string('Enter the text in English').trim().min(1, 'Enter the text in English').max(max) },
+    { en: enteredText('Enter the text in English').trim().min(1, 'Enter the text in English').max(max) },
     { error: ({ code }) => (code === 'unrecognized_keys' ? 'Only English text can be saved for now' : undefined) },
   );
 

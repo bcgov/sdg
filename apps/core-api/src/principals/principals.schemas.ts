@@ -2,6 +2,7 @@ import { FEATURE_FLAG_AUDIENCES } from '@repo/database';
 import { z } from 'zod';
 
 import { roleNameSchema } from '../authz/authz.schemas.js';
+import { enteredText } from '../common/entered-text.js';
 import { numberedPageSchema, numberedQuerySchema } from '../common/list-query.js';
 
 /** POST /internal/principals/login: the principal, and the profile the BFF keeps in its session for /api/auth/me. */
@@ -28,7 +29,7 @@ export const PEOPLE_SEARCH_LIMIT = 20;
 
 /** POST /api/v1/console/people/search: a partial name or email, and the flag audience to search within (KTD9). */
 export const peopleSearchSchema = z.object({
-  query: z.string().trim().min(2),
+  query: enteredText().trim().min(2),
   audience: z.enum(FEATURE_FLAG_AUDIENCES),
 });
 export type PeopleSearch = z.infer<typeof peopleSearchSchema>;

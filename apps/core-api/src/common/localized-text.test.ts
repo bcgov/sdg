@@ -17,6 +17,10 @@ describe('localizedText (R12, KTD3)', () => {
     expect(messagesFor(value)).toEqual(['en: Enter the text in English']);
   });
 
+  it('Should refuse a NUL character, which Postgres cannot store', () => {
+    expect(messagesFor({ en: 'a\0b' })).toEqual(['en: Remove the NUL character']);
+  });
+
   it('Should refuse any other language for now', () => {
     expect(messagesFor({ en: 'Health', fr: 'Santé' })).toEqual([': Only English text can be saved for now']);
   });

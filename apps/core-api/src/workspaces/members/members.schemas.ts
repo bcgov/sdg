@@ -1,6 +1,7 @@
 import { WORKSPACE_ROLES } from '@repo/database';
 import { z } from 'zod';
 
+import { enteredText } from '../../common/entered-text.js';
 import { idSchema } from '../../common/id-schema.js';
 import { numberedPageSchema, numberedQuerySchema } from '../../common/list-query.js';
 
@@ -50,7 +51,7 @@ export const memberChangeSchema = z.object({ changed: z.boolean(), member: membe
 export type MemberChange = z.infer<typeof memberChangeSchema>;
 
 /** POST …/members/people: a partial name or email, in the body to keep it out of request logs. */
-export const memberPeopleSearchSchema = z.object({ query: z.string().trim().min(2) });
+export const memberPeopleSearchSchema = z.object({ query: enteredText().trim().min(2) });
 export type MemberPeopleSearch = z.output<typeof memberPeopleSearchSchema>;
 
 /** People who signed in to the console, never residents; `member` when already in the workspace. */

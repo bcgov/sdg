@@ -4,6 +4,7 @@ import { toCoded, type CodeList } from '../code-lists/code-list.js';
 import { CODE_LISTS } from '../code-lists/code-lists.js';
 import type { NewServiceParts, StoredVersion } from './service-content.js';
 import type { ServiceContent, ServiceContentBody } from './service-content.schemas.js';
+import type { ServiceGuide } from './services.shared.schemas.js';
 
 /** The list behind each property that holds codes. */
 export const CONCEPT_LISTS: Readonly<Record<ServiceConceptProperty, CodeList>> = {
@@ -69,6 +70,37 @@ export function toServiceContent({ version, parts }: Pick<StoredVersion, 'versio
         hasCost: version.costAnswer,
       },
     },
+  };
+}
+
+/**
+ * A published version as residents get it: each property named here, so that nothing added for staff reaches the portal
+ * by itself, and only the related services they can open (R30).
+ */
+export function toServiceGuide(stored: StoredVersion): ServiceGuide {
+  const content = toServiceContent(stored);
+  return {
+    id: stored.version.serviceId,
+    name: content.name,
+    description: content.description,
+    hasCompetentAuthority: content.hasCompetentAuthority.map(({ id, prefLabel, homepage }) => ({
+      id,
+      prefLabel,
+      homepage,
+    })),
+    addressee: content.addressee,
+    spatial: content.spatial,
+    isGroupedBy: content.isGroupedBy,
+    hasChannel: content.hasChannel,
+    holdsRequirement: content.holdsRequirement,
+    hasInputType: content.hasInputType,
+    hasCost: content.hasCost,
+    processingTime: content.processingTime,
+    produces: content.produces,
+    contactPoint: content.contactPoint,
+    hasLegalResource: content.hasLegalResource,
+    relatedService: content.relatedService.filter(({ available }) => available).map(({ id, name }) => ({ id, name })),
+    sdg: content.sdg,
   };
 }
 
