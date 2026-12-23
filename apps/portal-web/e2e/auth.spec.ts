@@ -1,6 +1,8 @@
 import { expect, type Page } from '@playwright/test';
 import { test } from '@repo/playwright-config';
 
+import { mockServices } from './mock-services';
+
 const user = { id: 'p-1', name: 'Ada Lovelace', email: 'ada@example.com' };
 
 /**
@@ -122,6 +124,7 @@ test.describe('portal-web auth', () => {
   });
 
   test('shows a retry when sign-in failed because the service is unavailable', async ({ page }) => {
+    await mockServices(page);
     await mockCurrentUser(page, () => false);
     await page.goto('/?authError=unavailable');
 

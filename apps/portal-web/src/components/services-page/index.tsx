@@ -1,10 +1,9 @@
 import { useNavigate } from '@tanstack/react-router';
 import { useCallback } from 'react';
 
-import { SERVICES } from '../../api/services';
 import { useCurrentUser } from '../../auth/use-current-user';
 import { ServiceSearch } from '../service-search';
-import { AllServicesResults, type ServicesTab, ServicesTabs } from './results';
+import { AllServices, type ServicesTab, ServicesTabs } from './results';
 import { StillLooking } from './still-looking';
 
 import styles from './services-page.module.css';
@@ -31,22 +30,7 @@ export function ServicesPage({ query, page = 1, tab }: Readonly<ServicesPageProp
     if (query) void navigate({ to: '/services', search: {} });
   }, [navigate, query]);
 
-  const handlePageChange = useCallback(
-    (nextPage: number) => {
-      void navigate({
-        to: '/services',
-        search: {
-          q: query || undefined,
-          page: nextPage > 1 ? nextPage : undefined,
-        },
-      });
-    },
-    [navigate, query],
-  );
-
-  const allServices = (
-    <AllServicesResults query={query} page={page} onPageChange={handlePageChange} services={SERVICES} />
-  );
+  const allServices = <AllServices query={query} page={page} />;
 
   return (
     <div className={styles['primary']}>

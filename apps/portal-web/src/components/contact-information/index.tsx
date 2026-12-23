@@ -2,6 +2,7 @@ import { Link } from '@repo/design-system/components/link';
 import { faAt, faFax, faPhone, faTty, faVideo, FontAwesomeIcon, type IconDefinition } from '@repo/design-system/icons';
 
 import { SupplementaryBlock } from '../supplementary-block';
+import { contactHref } from './contact-href';
 
 import styles from './contact-information.module.css';
 
@@ -36,11 +37,6 @@ const ICONS: Record<ContactType, IconDefinition> = {
   tdd: faTty,
 };
 
-/** A `tel:` link for a number (digits and a leading +), a `mailto:` link for an address. */
-function hrefFor(type: ContactType, value: string): string {
-  return type === 'email' ? `mailto:${value}` : `tel:${value.replace(/[^\d+]/g, '')}`;
-}
-
 /** A "Contact information" panel: an optional description, then each way to get in touch with its icon. */
 export function ContactInformation({ description, items }: Readonly<ContactInformationProps>) {
   return (
@@ -63,7 +59,7 @@ export function ContactInformation({ description, items }: Readonly<ContactInfor
                 {item.description.map(({ label, value }) => (
                   <li key={`${label ?? ''}:${value}`} className={styles['entry']}>
                     {label !== undefined && <span>{label}</span>}
-                    <Link href={hrefFor(item.type, value)}>{value}</Link>
+                    <Link href={contactHref(item.type === 'email' ? 'email' : 'phone', value)}>{value}</Link>
                   </li>
                 ))}
               </ul>

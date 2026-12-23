@@ -1,0 +1,118 @@
+/* The blocks under the page header, 48px apart as on the Help page. */
+.sections {
+  display: flex;
+  flex-direction: column;
+  gap: var(--layout-margin-xxxlarge);
+  color: var(--typography-color-primary);
+  font: var(--typography-regular-body);
+  overflow-wrap: anywhere;
+}
+
+/* 16px from a title to its content; (0,1,1) outranks the Section's own 24px gap. */
+.sections section {
+  gap: var(--layout-margin-medium);
+}
+
+.sections p {
+  margin: 0;
+}
+
+.loading {
+  color: var(--typography-color-secondary);
+  font: var(--typography-regular-body);
+}
+
+.organizations {
+  overflow-wrap: anywhere;
+}
+
+/* The design system's links set their own (16px) type; in this line they match the 18px text around them. */
+.organizations a[href] {
+  display: inline;
+  font: inherit;
+}
+
+.labels {
+  display: flex;
+  flex-direction: column;
+  gap: var(--layout-margin-xsmall);
+  margin: 0;
+  padding-inline-start: var(--layout-padding-large);
+}
+
+.rows {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.row {
+  display: flex;
+  flex-direction: column;
+  gap: var(--layout-margin-xsmall);
+}
+
+.row + .row {
+  margin-block-start: var(--layout-margin-medium);
+  padding-block-start: var(--layout-padding-medium);
+  border-block-start: var(--layout-border-width-small) solid var(--surface-color-border-default);
+}
+
+.rowTitle {
+  font: var(--typography-bold-body);
+}
+
+.note {
+  color: var(--typography-color-secondary);
+  font: var(--typography-regular-small-body);
+}
+
+.channels {
+  display: flex;
+  flex-direction: column;
+  gap: var(--layout-margin-medium);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.channel {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: var(--layout-margin-medium);
+  padding: var(--layout-padding-large);
+  border: var(--layout-border-width-small) solid var(--surface-color-border-default);
+  border-radius: var(--layout-border-radius-medium);
+}
+
+.channelType {
+  margin: 0;
+  font: var(--typography-bold-large-body);
+}
+
+/* A button-styled link reads as a button, so no underline in any state. */
+.channel > a,
+.channel > a:hover,
+.channel > a:focus-visible {
+  text-decoration: none;
+}
+
+/* A long label wraps with room around it; the attribute selector outranks BCDS's fixed button height. */
+.channel > a[href] {
+  height: auto;
+  min-height: 40px;
+  padding-block: var(--layout-padding-xsmall);
+}
+
+.contacts {
+  display: flex;
+  flex-direction: column;
+  gap: var(--layout-margin-medium);
+}
+
+@media (max-width: 768px) {
+  .channel {
+    padding: var(--layout-padding-medium);
+  }
+}

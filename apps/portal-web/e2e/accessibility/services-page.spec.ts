@@ -2,11 +2,11 @@ import { AxeBuilder } from '@axe-core/playwright';
 import { expect, type Page } from '@playwright/test';
 import { test } from '@repo/playwright-config';
 
-import { SERVICES, SERVICES_PAGE_SIZE } from '../../src/api/services';
+import { SERVICES, mockServices } from '../mock-services';
 import { AXE_TAGS, FOOTER_LINKS, NAV_LINKS, tabThrough } from '../setup/utils-accessibility';
 import { BREAKPOINTS, ZOOM_LEVELS } from '../setup/utils-layout';
 
-const FIRST_PAGE_SERVICES = SERVICES.slice(0, SERVICES_PAGE_SIZE);
+const FIRST_PAGE_SERVICES = SERVICES.slice(0, 12);
 
 async function expectNavigation(
   page: Page,
@@ -28,10 +28,9 @@ async function expectNavigation(
     main.getByRole('button', { name: 'Search', exact: true }),
   ];
 
-  const serviceCardControls = FIRST_PAGE_SERVICES.flatMap((service) => {
-    const title = main.getByRole('link', { name: `${service.name} (opens in a new tab)`, exact: true });
-    return service.links.apply ? [title, main.getByRole('link', { name: `Apply: ${service.name}` })] : [title];
-  });
+  const serviceCardControls = FIRST_PAGE_SERVICES.map(({ name }) =>
+    main.getByRole('link', { name: name.en, exact: true }),
+  );
 
   const paginationControls = [
     main.getByRole('button', { name: '1' }),
@@ -76,13 +75,17 @@ async function expectNavigation(
     await page.setViewportSize(viewport);
     await page.goto(url);
     await expect(header.getByRole('link', { name: 'Log In' })).toBeVisible();
+    await expect(main.getByRole('article')).toHaveCount(12);
     await expectPageTabOrder();
   }, Promise.resolve());
 }
 
+test.beforeEach(({ page }) => mockServices(page));
+
 test.describe('Services Page Accessibility Testing', () => {
   test('Should have no axe violations on services page', async ({ page, clientURL }) => {
     await page.goto(`${clientURL}/services`);
+    await expect(page.getByRole('main').getByRole('article')).toHaveCount(12);
     const results = await new AxeBuilder({ page }).withTags(AXE_TAGS).analyze();
     expect(results.violations).toEqual([]);
   });

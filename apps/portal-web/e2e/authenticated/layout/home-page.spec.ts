@@ -1,6 +1,7 @@
 import { expect } from '@playwright/test';
 import { test } from '@repo/playwright-config';
 
+import { mockServices } from '../../mock-services';
 import {
   VIEWPORTS,
   resolveCssColor,
@@ -9,6 +10,8 @@ import {
   measureLayout,
   measureHome,
 } from '../../setup/utils-layout';
+
+test.beforeEach(({ page }) => mockServices(page));
 
 test.describe('Home Page Layout Testing Suite', () => {
   test.describe('Home Page Layout', () => {
@@ -39,7 +42,7 @@ test.describe('Home Page Layout Testing Suite', () => {
     }) => {
       await page.setViewportSize({ width: 1280, height: 900 });
       await page.goto('/');
-      await expect(page.getByRole('region', { name: 'Find a service' })).toBeVisible();
+      await expect(page.getByRole('region', { name: 'Find a service' }).getByRole('article')).toHaveCount(6);
       let m = await measureHome(page);
       expect(m.cards).toHaveLength(6);
       expect(new Set(m.cards.map((c) => Math.round(c.top))).size).toBe(2);
@@ -175,7 +178,7 @@ test.describe('Home Page Layout Testing Suite', () => {
       await page.setViewportSize({ width: 1280, height: 800 });
       await page.goto('/');
       const containerServices = page.getByRole('region', { name: 'Find a service' });
-      await expect(containerServices).toBeVisible();
+      await expect(containerServices.getByRole('article')).toHaveCount(6);
 
       const expectedBarBg = await resolveCssColor(page, '--theme-primary-gold');
       const expectedCardBg = await resolveCssColor(page, '--surface-color-background-white');
@@ -202,7 +205,7 @@ test.describe('Home Page Layout Testing Suite', () => {
       await page.setViewportSize({ width: 1280, height: 800 });
       await page.goto('/');
       const containerServices = page.getByRole('region', { name: 'Find a service' });
-      await expect(containerServices).toBeVisible();
+      await expect(containerServices.getByRole('article')).toHaveCount(6);
 
       const typography = await measureTypography(containerServices, { h2: 'h2', description: 'p' });
       const h2 = typography.children['h2']!;
@@ -226,7 +229,7 @@ test.describe('Home Page Layout Testing Suite', () => {
         await page.setViewportSize(viewport);
         await page.goto('/');
         const containerServices = page.getByRole('region', { name: 'Find a service' });
-        await expect(containerServices).toBeVisible();
+        await expect(containerServices.getByRole('article')).toHaveCount(6);
 
         const layout = await measureLayout(containerServices, {
           childSelectors: { h2: 'h2', description: 'p', cta: 'div:has(> article) + div a' },

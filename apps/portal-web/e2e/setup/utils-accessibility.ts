@@ -113,6 +113,8 @@ export async function expectTabOrder(
     await page.setViewportSize(viewport);
     await page.goto(url);
     await expect(authReadyLocator).toBeVisible();
+    // Home's service cards, which are tab stops, load after the page.
+    await expect(page.getByText('Loading services…')).toHaveCount(0);
     if (mainControls[0]) await expect(mainControls[0]).toBeVisible();
     await expectPageTabOrder();
   }, Promise.resolve());

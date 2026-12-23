@@ -1,12 +1,12 @@
-import { Button } from '@repo/design-system/components/button';
-import { InlineAlert } from '@repo/design-system/components/inline-alert';
 import { Tab, TabList, TabPanel, Tabs } from '@repo/design-system/components/tabs';
 import { faMagnifyingGlass, FontAwesomeIcon } from '@repo/design-system/icons';
+import { useQuery } from '@tanstack/react-query';
 import { useNavigate } from '@tanstack/react-router';
-import { type ReactNode, useCallback, useMemo } from 'react';
+import { type ReactNode, useCallback } from 'react';
 
-import { filterServices, paginateServices, type PublishedService } from '../../api/services';
+import { SERVICES_PAGE_SIZE, type ServiceList, servicesQueryOptions } from '../../api/services';
 import { ServiceCard } from '../service-card';
+import { NoServices, ServicesError, ServicesLoading } from '../services-state';
 import { ServicesPagination } from './pagination';
 
 import styles from './services-page.module.css';
@@ -33,100 +33,69 @@ function PlaceholderCards({ count, testId }: Readonly<PlaceholderCardsProps>) {
   );
 }
 
-export interface AllServicesResultsProps {
-  query?: string;
-  page?: number;
-  onPageChange?: (page: number) => void;
-  services?: readonly PublishedService[];
-  isLoading?: boolean;
-  error?: unknown;
-  onRetry?: () => void;
+interface ServiceCardsProps {
+  list: ServiceList;
+  onPageChange: (page: number) => void;
 }
 
-/**
- * Every service: evaluates error, loading, empty (search vs empty catalogue), and paginated card grid in strict order.
- */
-export function AllServicesResults({
-  query,
-  page = 1,
-  onPageChange,
-  services,
-  isLoading = false,
-  error,
-  onRetry,
-}: Readonly<AllServicesResultsProps>) {
-  const retryButton = useMemo(
-    () => (
-      <Button variant="secondary" size="small" onPress={onRetry}>
-        Try again
-      </Button>
-    ),
-    [onRetry],
-  );
-
-  if (error) {
-    return (
-      <div className={styles['results']}>
-        <InlineAlert
-          variant="danger"
-          role="alert"
-          title="Could not load services"
-          description="Services couldn't be loaded right now. Try again in a moment."
-          buttons={retryButton}
-        />
-      </div>
-    );
-  }
-
-  if (isLoading && (!services || services.length === 0)) {
-    return (
-      <div className={styles['results']}>
-        <output className={styles['statusMessage']}>Loading services…</output>
-      </div>
-    );
-  }
-
-  const trimmedQuery = query?.trim() ?? '';
-  const filtered = filterServices(services ?? [], trimmedQuery);
-  const { items, total, page: clampedPage, pageCount, start, end } = paginateServices(filtered, page);
-
-  if (total === 0) {
-    return (
-      <div className={styles['results']}>
-        <div className={styles['emptyState']}>
-          {trimmedQuery ? (
-            <>
-              {EMPTY_SEARCH_ICON}
-              <h2 className={styles['emptyTitle']}>No Results</h2>
-              <p className={styles['emptyDescription']}>
-                We couldn&apos;t find any services which match your search term. Modify your search term and try again.
-              </p>
-            </>
-          ) : (
-            <p className={styles['statusMessage']}>No services are published yet.</p>
-          )}
-        </div>
-      </div>
-    );
-  }
-
-  const summary = `Showing results ${start} - ${end} of ${total} ${total === 1 ? 'service' : 'services'}`;
-
+/** One page of cards and its pagination, which shows the page the API answered rather than the one the URL asks for. */
+function ServiceCards({ list, onPageChange }: Readonly<ServiceCardsProps>) {
+  const { items, total, limit, offset } = list;
+  const summary = `Showing results ${offset + 1} - ${offset + items.length} of ${total} ${total === 1 ? 'service' : 'services'}`;
   return (
-    <div className={styles['results']}>
+    <>
       <div className={styles['cards']} data-testid="service-cards">
         {items.map((service) => (
           <ServiceCard key={service.id} service={service} />
         ))}
       </div>
       <ServicesPagination
-        pageCount={pageCount}
-        currentPage={clampedPage}
+        pageCount={Math.ceil(total / limit)}
+        currentPage={offset / limit + 1}
         onPageChange={onPageChange}
         summary={summary}
       />
+    </>
+  );
+}
+
+function NoResults() {
+  return (
+    <div className={styles['emptyState']}>
+      {EMPTY_SEARCH_ICON}
+      <h2 className={styles['emptyTitle']}>No Results</h2>
+      <p className={styles['emptyDescription']}>
+        We couldn&apos;t find any services which match your search term. Modify your search term and try again.
+      </p>
     </div>
   );
+}
+
+interface AllServicesProps {
+  query?: string;
+  /** 1-based. */
+  page: number;
+}
+
+/** The published services that match the search, a page at a time. The last results stay up while others load. */
+export function AllServices({ query, page }: Readonly<AllServicesProps>) {
+  const navigate = useNavigate();
+  const { data, error, isPlaceholderData, refetch } = useQuery(
+    servicesQueryOptions({ page, pageSize: SERVICES_PAGE_SIZE, q: query }),
+  );
+  const retry = useCallback(() => void refetch(), [refetch]);
+  const goToPage = useCallback(
+    (next: number) => void navigate({ to: '/services', search: { q: query, page: next > 1 ? next : undefined } }),
+    [navigate, query],
+  );
+
+  let content: ReactNode;
+  if (data && data.total > 0) content = <ServiceCards list={data} onPageChange={goToPage} />;
+  // An empty list kept from another search says nothing about this one.
+  else if (data && !isPlaceholderData) content = query ? <NoResults /> : <NoServices />;
+  else if (error) content = <ServicesError error={error} query={query} onRetry={retry} />;
+  else content = <ServicesLoading />;
+  return <div className={styles['results']}>{content}</div>;
 }
 
 /** The resident's bookmarked services, in the same layout. Placeholders only: bookmarking isn't built yet. */

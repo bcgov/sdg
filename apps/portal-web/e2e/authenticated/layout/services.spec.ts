@@ -1,7 +1,10 @@
 import { expect } from '@playwright/test';
 import { test } from '@repo/playwright-config';
 
+import { mockServices } from '../../mock-services';
 import { measureLayout, measureStyles, measureTypography, resolveCssColor, VIEWPORTS } from '../../setup/utils-layout';
+
+test.beforeEach(({ page }) => mockServices(page));
 
 test.describe('Services Page Layout Testing Suite', () => {
   test.describe('Services Page Layout', () => {

@@ -28,6 +28,7 @@ import { Route as DevSectionRouteImport } from './routes/dev/section'
 import { Route as DevStatRouteImport } from './routes/dev/stat'
 import { Route as DevTabsRouteImport } from './routes/dev/tabs'
 import { Route as DevTextFieldRouteImport } from './routes/dev/text-field'
+import { Route as ServicesServiceIdRouteImport } from './routes/services_.$serviceId'
 import { Route as AuthenticatedServicesBookmarksRouteImport } from './routes/_authenticated/services.bookmarks'
 
 const IndexRoute = IndexRouteImport.update({
@@ -124,6 +125,11 @@ const DevTextFieldRoute = DevTextFieldRouteImport.update({
   path: '/text-field',
   getParentRoute: () => DevRouteRoute,
 } as any)
+const ServicesServiceIdRoute = ServicesServiceIdRouteImport.update({
+  id: '/services_/$serviceId',
+  path: '/services/$serviceId',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const AuthenticatedServicesBookmarksRoute =
   AuthenticatedServicesBookmarksRouteImport.update({
     id: '/services/bookmarks',
@@ -149,6 +155,7 @@ export interface FileRoutesByFullPath {
   '/dev/stat': typeof DevStatRoute
   '/dev/tabs': typeof DevTabsRoute
   '/dev/text-field': typeof DevTextFieldRoute
+  '/services/$serviceId': typeof ServicesServiceIdRoute
   '/dev/': typeof DevIndexRoute
   '/services/bookmarks': typeof AuthenticatedServicesBookmarksRoute
 }
@@ -169,6 +176,7 @@ export interface FileRoutesByTo {
   '/dev/stat': typeof DevStatRoute
   '/dev/tabs': typeof DevTabsRoute
   '/dev/text-field': typeof DevTextFieldRoute
+  '/services/$serviceId': typeof ServicesServiceIdRoute
   '/dev': typeof DevIndexRoute
   '/services/bookmarks': typeof AuthenticatedServicesBookmarksRoute
 }
@@ -192,6 +200,7 @@ export interface FileRoutesById {
   '/dev/stat': typeof DevStatRoute
   '/dev/tabs': typeof DevTabsRoute
   '/dev/text-field': typeof DevTextFieldRoute
+  '/services_/$serviceId': typeof ServicesServiceIdRoute
   '/dev/': typeof DevIndexRoute
   '/_authenticated/services/bookmarks': typeof AuthenticatedServicesBookmarksRoute
 }
@@ -215,6 +224,7 @@ export interface FileRouteTypes {
     | '/dev/stat'
     | '/dev/tabs'
     | '/dev/text-field'
+    | '/services/$serviceId'
     | '/dev/'
     | '/services/bookmarks'
   fileRoutesByTo: FileRoutesByTo
@@ -235,6 +245,7 @@ export interface FileRouteTypes {
     | '/dev/stat'
     | '/dev/tabs'
     | '/dev/text-field'
+    | '/services/$serviceId'
     | '/dev'
     | '/services/bookmarks'
   id:
@@ -257,6 +268,7 @@ export interface FileRouteTypes {
     | '/dev/stat'
     | '/dev/tabs'
     | '/dev/text-field'
+    | '/services_/$serviceId'
     | '/dev/'
     | '/_authenticated/services/bookmarks'
   fileRoutesById: FileRoutesById
@@ -268,6 +280,7 @@ export interface RootRouteChildren {
   ContactUsRoute: typeof ContactUsRoute
   HelpRoute: typeof HelpRoute
   ServicesRoute: typeof ServicesRoute
+  ServicesServiceIdRoute: typeof ServicesServiceIdRoute
 }
 
 declare module '@tanstack/react-router' {
@@ -405,6 +418,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof DevTextFieldRouteImport
       parentRoute: typeof DevRouteRoute
     }
+    '/services_/$serviceId': {
+      id: '/services_/$serviceId'
+      path: '/services/$serviceId'
+      fullPath: '/services/$serviceId'
+      preLoaderRoute: typeof ServicesServiceIdRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/_authenticated/services/bookmarks': {
       id: '/_authenticated/services/bookmarks'
       path: '/services/bookmarks'
@@ -470,6 +490,7 @@ const rootRouteChildren: RootRouteChildren = {
   ContactUsRoute: ContactUsRoute,
   HelpRoute: HelpRoute,
   ServicesRoute: ServicesRoute,
+  ServicesServiceIdRoute: ServicesServiceIdRoute,
 }
 export const routeTree = rootRouteImport
   ._addFileChildren(rootRouteChildren)

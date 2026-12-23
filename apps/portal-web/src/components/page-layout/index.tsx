@@ -8,7 +8,7 @@ interface PageLayoutProps {
   /** The page's h1. */
   title: string;
   /** A line under the title, above the rule. */
-  subtitle?: string;
+  subtitle?: ReactNode;
   children?: ReactNode;
 }
 

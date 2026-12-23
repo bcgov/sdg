@@ -1,0 +1,10 @@
+.message {
+  margin: 0;
+  color: var(--typography-color-secondary);
+  font: var(--typography-regular-body);
+}
+
+.empty {
+  padding: var(--layout-margin-xlarge) var(--layout-padding-medium);
+  text-align: center;
+}

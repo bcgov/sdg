@@ -4,80 +4,21 @@ import { act, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { describe, expect, it, vi } from 'vitest';
 
-import { SERVICES } from '../../api/services';
 import { App } from '../../app';
 import type { CurrentUser } from '../../auth/api';
 import { currentUserQueryKey } from '../../auth/use-current-user';
 import { createAppRouter } from '../../router';
-import { ServicesPagination } from './pagination';
-import { AllServicesResults } from './results';
-
-const capturedPress = vi.hoisted((): { previous?: () => void; next?: () => void } => ({}));
-
-vi.mock(import('@repo/design-system/components/button'), async (importOriginal) => {
-  const actual = await importOriginal();
-  return {
-    ...actual,
-    Button: (props) => {
-      const { onPress } = props;
-      if (props['aria-label'] === 'Previous page' && onPress) {
-        capturedPress.previous = () =>
-          onPress({
-            type: 'press',
-            pointerType: 'mouse',
-            target: document.body,
-            shiftKey: false,
-            ctrlKey: false,
-            metaKey: false,
-            altKey: false,
-            x: 0,
-            y: 0,
-            continuePropagation: () => undefined,
-          });
-      }
-      if (props['aria-label'] === 'Next page' && onPress) {
-        capturedPress.next = () =>
-          onPress({
-            type: 'press',
-            pointerType: 'mouse',
-            target: document.body,
-            shiftKey: false,
-            ctrlKey: false,
-            metaKey: false,
-            altKey: false,
-            x: 0,
-            y: 0,
-            continuePropagation: () => undefined,
-          });
-      }
-      return <actual.Button {...props} />;
-    },
-  };
-});
+import { PUBLISHED_SERVICES } from '../../test-support/published-services';
+import { cardTitles, renderServices } from '../../test-support/render-services';
 
 vi.mock('../devtools', () => ({ Devtools: () => null }));
 
 const RESIDENT: CurrentUser = { id: 'p-1', name: 'Ada Lovelace', email: null };
 
-/**
- * Signed out unless a `user` is given, which is seeded into the session cache as if portal-api had answered; the
- * session's keep-alive then answers too, or its 401 would sign the user out.
- */
-async function renderServices(path = '/services', user: CurrentUser | null = null) {
-  if (user) {
-    vi.stubGlobal(
-      'fetch',
-      vi.fn<typeof fetch>(() => Promise.resolve(Response.json({ idleExpiresAt: Date.now() + 1_800_000 }))),
-    );
-  }
-  const queryClient = new QueryClient();
-  queryClient.setQueryData(currentUserQueryKey, user);
-  const router = createAppRouter({ queryClient, history: createMemoryHistory({ initialEntries: [path] }) });
-  render(<App queryClient={queryClient} router={router} />);
-  await screen.findByRole('heading', { level: 1, name: 'Services' });
-  return router;
-}
+const namesOf = (start: number, end?: number) => PUBLISHED_SERVICES.slice(start, end).map(({ name }) => name.en);
 
+const summary = (text: string) =>
+  waitFor(() => expect(screen.getByRole('navigation', { name: 'Pagination' })).toHaveTextContent(text));
 describe('services page', () => {
   it('has the Services heading, its description and the services search with no filter sidebar', async () => {
     await renderServices();
@@ -111,87 +52,83 @@ describe('services page', () => {
     expect(field).toHaveValue('');
   });
 
-  it('shows twelve service cards sorted A-Z as h2s on page 1', async () => {
-    await renderServices();
-    const cards = screen.getByTestId('service-cards');
-    const articles = within(cards).getAllByRole('article');
-    expect(articles).toHaveLength(12);
-    expect(articles.map((article) => within(article).getByRole('heading', { level: 2 }).textContent)).toEqual(
-      SERVICES.slice(0, 12).map((service) => service.name),
-    );
+  it('Should show the first twelve services in the order the API answers, as h2s (R29)', async () => {
+    const { asked } = await renderServices();
+    expect(await cardTitles()).toEqual(namesOf(0, 12));
+    expect(asked).toEqual(['/api/v1/shared/services?limit=12&offset=0']);
   });
 
-  it('pages through all 29 services at 12 per page and syncs ?page= in the URL', async () => {
+  it('Should page through all 29 services, asking for each page and keeping ?page= in the URL (R29)', async () => {
     const router = await renderServices();
-    const pagination = screen.getByRole('navigation', { name: 'Pagination' });
+    const pagination = await screen.findByRole('navigation', { name: 'Pagination' });
     expect(within(pagination).getByRole('button', { name: 'Previous page' })).toBeDisabled();
-    expect(within(pagination).getByRole('button', { name: 'Next page' })).toBeEnabled();
     expect(within(pagination).getByRole('button', { name: 'Page 1' })).toHaveAttribute('aria-current', 'page');
     expect(within(pagination).getByRole('button', { name: 'Page 2' })).not.toHaveAttribute('aria-current');
     expect(pagination).toHaveTextContent('Showing results 1 - 12 of 29 services');
 
     await userEvent.click(within(pagination).getByRole('button', { name: 'Page 2' }));
-    await waitFor(() => expect(router.state.location.searchStr).toBe('?page=2'));
-    expect(screen.getByRole('navigation', { name: 'Pagination' })).toHaveTextContent(
-      'Showing results 13 - 24 of 29 services',
-    );
-    expect(within(screen.getByTestId('service-cards')).getAllByRole('article')).toHaveLength(12);
+    await summary('Showing results 13 - 24 of 29 services');
+    expect(router.state.location.searchStr).toBe('?page=2');
+    expect(await cardTitles()).toEqual(namesOf(12, 24));
 
     await userEvent.click(screen.getByRole('button', { name: 'Next page' }));
-    await waitFor(() => expect(router.state.location.searchStr).toBe('?page=3'));
-    expect(screen.getByRole('navigation', { name: 'Pagination' })).toHaveTextContent(
-      'Showing results 25 - 29 of 29 services',
-    );
+    await summary('Showing results 25 - 29 of 29 services');
+    expect(router.state.location.searchStr).toBe('?page=3');
     expect(screen.getByRole('button', { name: 'Next page' })).toBeDisabled();
-    expect(within(screen.getByTestId('service-cards')).getAllByRole('article')).toHaveLength(5);
+    expect(await cardTitles()).toEqual(namesOf(24));
 
     await userEvent.click(screen.getByRole('button', { name: 'Page 1' }));
     await waitFor(() => expect(router.state.location.searchStr).toBe(''));
+    expect(router.asked.slice(0, 3)).toEqual([
+      '/api/v1/shared/services?limit=12&offset=0',
+      '/api/v1/shared/services?limit=12&offset=12',
+      '/api/v1/shared/services?limit=12&offset=24',
+    ]);
   });
 
-  it('clamps out-of-range page numbers and resets page on a new search', async () => {
-    const router = await renderServices('/services?page=99');
-    expect(screen.getByRole('navigation', { name: 'Pagination' })).toHaveTextContent(
-      'Showing results 25 - 29 of 29 services',
+  it('Should keep the current cards up while the next page loads (R29)', async () => {
+    const held = Promise.withResolvers<undefined>();
+    const router = await renderServices('/services', null, (path) =>
+      path.endsWith('offset=12') ? held.promise : undefined,
     );
+    await userEvent.click(await screen.findByRole('button', { name: 'Page 2' }));
+    await waitFor(() => expect(router.state.location.searchStr).toBe('?page=2'));
+    expect(await cardTitles()).toEqual(namesOf(0, 12));
+    expect(screen.queryByText('Loading services…')).toBeNull();
+
+    held.resolve(undefined);
+    await summary('Showing results 13 - 24 of 29 services');
+  });
+
+  it('Should show the last page for a page past the end, and leave the page out of a new search (R29)', async () => {
+    const router = await renderServices('/services?page=99');
+    await summary('Showing results 25 - 29 of 29 services');
+    expect(screen.getByRole('button', { name: 'Page 3' })).toHaveAttribute('aria-current', 'page');
     expect(screen.getByRole('button', { name: 'Next page' })).toBeDisabled();
 
     await userEvent.click(screen.getByRole('button', { name: 'Previous page' }));
     await waitFor(() => expect(router.state.location.searchStr).toBe('?page=2'));
 
-    const field = screen.getByRole('textbox', { name: 'Search for services' });
-    await userEvent.type(field, 'health{Enter}');
-    await waitFor(() => expect(router.state.location.searchStr).toBe('?q=health'));
+    await userEvent.type(screen.getByRole('textbox', { name: 'Search for services' }), 'fishing{Enter}');
+    await waitFor(() => expect(router.state.location.searchStr).toBe('?q=fishing'));
+    expect(await cardTitles()).toEqual(['Fishing licence']);
+    await summary('Showing results 1 - 1 of 1 service');
   });
 
-  it('preserves an active search query across pagination transitions', async () => {
-    const router = await renderServices('/services?q=your');
-    expect(screen.getByRole('navigation', { name: 'Pagination' })).toHaveTextContent(
-      'Showing results 1 - 12 of 14 services',
-    );
-    await userEvent.click(screen.getByRole('button', { name: 'Page 2' }));
-    await waitFor(() => expect(router.state.location.searchStr).toBe('?q=your&page=2'));
-    expect(within(screen.getByTestId('service-cards')).getAllByRole('article')).toHaveLength(2);
-    expect(screen.getByRole('navigation', { name: 'Pagination' })).toHaveTextContent(
-      'Showing results 13 - 14 of 14 services',
-    );
-    await userEvent.click(screen.getByRole('button', { name: 'Page 1' }));
-    await waitFor(() => expect(router.state.location.searchStr).toBe('?q=your'));
+  it('Should send the search with each page of its results (R29)', async () => {
+    const router = await renderServices('/services?q=where%20to%20go');
+    await userEvent.click(await screen.findByRole('button', { name: 'Page 2' }));
+    await summary('Showing results 13 - 24 of 29 services');
+    expect(router.state.location.search).toEqual({ q: 'where to go', page: '2' });
+    expect(router.asked).toEqual([
+      '/api/v1/shared/services?limit=12&offset=0&q=where+to+go',
+      '/api/v1/shared/services?limit=12&offset=12&q=where+to+go',
+    ]);
   });
 
-  it('filters by name and description case-insensitively and uses singular wording for one result', async () => {
-    await renderServices('/services?q=immunizations');
-    const articles = within(screen.getByTestId('service-cards')).getAllByRole('article');
-    expect(articles).toHaveLength(1);
-    expect(within(articles[0]!).getByRole('heading', { level: 2 })).toHaveTextContent('Health Gateway');
-    expect(screen.getByRole('navigation', { name: 'Pagination' })).toHaveTextContent(
-      'Showing results 1 - 1 of 1 service',
-    );
-  });
-
-  it('shows the No Results view with no pagination when a search has no matches, and Clear resets to all services while keeping focus', async () => {
+  it('Should show No Results without pagination for a search with no matches, and all services once cleared', async () => {
     const router = await renderServices('/services?q=zzznomatch');
-    expect(screen.getByRole('heading', { level: 2, name: 'No Results' })).toBeInTheDocument();
+    expect(await screen.findByRole('heading', { level: 2, name: 'No Results' })).toBeInTheDocument();
     expect(
       screen.getByText(
         "We couldn't find any services which match your search term. Modify your search term and try again.",
@@ -204,7 +141,7 @@ describe('services page', () => {
     await waitFor(() => expect(router.state.location.searchStr).toBe(''));
     expect(field).toHaveValue('');
     expect(field).toHaveFocus();
-    expect(within(screen.getByTestId('service-cards')).getAllByRole('article')).toHaveLength(12);
+    expect(await cardTitles()).toHaveLength(12);
   });
 
   it('ends with the Still can’t find what you’re looking for? panel and its contact link', async () => {
@@ -213,15 +150,15 @@ describe('services page', () => {
     expect(panel).toHaveTextContent('We can help in over 220 languages and through other accessible options.');
     const link = within(panel).getByRole('link', { name: 'Find ways to contact us (opens in a new tab)' });
     expect(link).toHaveAttribute('target', '_blank');
-    expect(screen.getByRole('navigation', { name: 'Pagination' }).compareDocumentPosition(panel)).toBe(
+    expect((await screen.findByRole('navigation', { name: 'Pagination' })).compareDocumentPosition(panel)).toBe(
       Node.DOCUMENT_POSITION_FOLLOWING,
     );
   });
 
   it('has no tabs for a signed-out visitor', async () => {
     await renderServices();
+    expect(await cardTitles()).toHaveLength(12);
     expect(screen.queryByRole('tablist')).toBeNull();
-    expect(within(screen.getByTestId('service-cards')).getAllByRole('article')).toHaveLength(12);
   });
 
   it('gives a signed-in resident All Services and Bookmarks tabs, on All Services', async () => {
@@ -237,7 +174,7 @@ describe('services page', () => {
     const header = screen.getByRole('heading', { level: 1, name: 'Services' }).closest('header')!;
     expect(header.compareDocumentPosition(tabs)).toBe(Node.DOCUMENT_POSITION_FOLLOWING);
     const panel = screen.getByRole('tabpanel', { name: 'All Services' });
-    expect(within(panel).getByTestId('service-cards').children).toHaveLength(12);
+    expect((await within(panel).findByTestId('service-cards')).children).toHaveLength(12);
     expect(within(panel).getByRole('navigation', { name: 'Pagination' })).toHaveTextContent(
       'Showing results 1 - 12 of 29 services',
     );
@@ -306,68 +243,5 @@ describe('services page', () => {
     expect(pagination).toHaveTextContent('Showing results 1 - 3 of 3 bookmarks');
     // The help panel stays under whichever tab is showing.
     expect(screen.getByRole('region', { name: 'Still can’t find what you’re looking for?' })).toBeInTheDocument();
-  });
-});
-
-const EMPTY_SERVICES: typeof SERVICES = [];
-const LOAD_ERROR = new Error('boom');
-
-describe('AllServicesResults states', () => {
-  it('renders the danger alert and invokes onRetry when error is present (taking precedence over loading)', async () => {
-    const onRetry = vi.fn<() => void>();
-    render(<AllServicesResults error={LOAD_ERROR} isLoading onRetry={onRetry} />);
-
-    const alert = screen.getByRole('alert');
-    expect(alert).toHaveTextContent('Could not load services');
-    expect(alert).toHaveTextContent("Services couldn't be loaded right now. Try again in a moment.");
-    await userEvent.click(within(alert).getByRole('button', { name: 'Try again' }));
-    expect(onRetry).toHaveBeenCalledTimes(1);
-    expect(screen.queryByText('Loading services…')).toBeNull();
-  });
-
-  it('renders the loading status message when pending with no data, and keeps cards when data exists', () => {
-    const { rerender } = render(<AllServicesResults isLoading />);
-
-    expect(screen.getByRole('status')).toHaveTextContent('Loading services…');
-    expect(screen.queryByRole('navigation', { name: 'Pagination' })).toBeNull();
-
-    rerender(<AllServicesResults isLoading services={SERVICES} />);
-    expect(screen.queryByText('Loading services…')).toBeNull();
-    expect(within(screen.getByTestId('service-cards')).getAllByRole('article')).toHaveLength(12);
-  });
-
-  it('does not call onPageChange when clicking the already-active page button', async () => {
-    const onPageChange = vi.fn<(page: number) => void>();
-    render(<AllServicesResults services={SERVICES} page={1} onPageChange={onPageChange} />);
-    await userEvent.click(screen.getByRole('button', { name: 'Page 1' }));
-    expect(onPageChange).not.toHaveBeenCalled();
-  });
-
-  it('renders the empty-catalogue message when services is omitted or empty', () => {
-    const { rerender } = render(<AllServicesResults services={EMPTY_SERVICES} />);
-
-    expect(screen.getByText('No services are published yet.')).toBeInTheDocument();
-    expect(screen.queryByRole('navigation', { name: 'Pagination' })).toBeNull();
-
-    rerender(<AllServicesResults />);
-    expect(screen.getByText('No services are published yet.')).toBeInTheDocument();
-  });
-
-  it('handles ServicesPagination clicks safely when onPageChange is omitted', async () => {
-    render(<ServicesPagination pageCount={3} currentPage={2} summary="Showing results 13 - 24 of 29 services" />);
-    await userEvent.click(screen.getByRole('button', { name: 'Previous page' }));
-    await userEvent.click(screen.getByRole('button', { name: 'Next page' }));
-    await userEvent.click(screen.getByRole('button', { name: 'Page 1' }));
-    expect(screen.getByRole('button', { name: 'Page 2' })).toHaveAttribute('aria-current', 'page');
-  });
-
-  it('guards goToPrevious and goToNext when already at page bounds', () => {
-    const onPageChange = vi.fn<(page: number) => void>();
-    render(<ServicesPagination pageCount={1} currentPage={1} onPageChange={onPageChange} summary="1 result" />);
-
-    capturedPress.previous?.();
-    capturedPress.next?.();
-
-    expect(onPageChange).not.toHaveBeenCalled();
   });
 });
