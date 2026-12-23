@@ -88,6 +88,29 @@ export interface ServiceContent {
   };
 }
 
+/** The sections whose rows count only when their answer is `listed`. */
+export type AnsweredSection = keyof ServiceContent['sdg']['answers'];
+
+/** A draft's whole content as a save sends it: codes and ids where a response has labels and names. */
+export interface ServiceContentInput {
+  readonly name: LocalizedText;
+  readonly description: LocalizedText | null;
+  readonly hasCompetentAuthority: readonly string[];
+  readonly addressee: readonly string[];
+  readonly hasChannel: readonly (Omit<ServiceChannel, 'type'> & { readonly type: string })[];
+  readonly holdsRequirement: readonly (Omit<ServiceRequirement, 'type'> & { readonly type: string })[];
+  readonly hasInputType: readonly (Omit<ServiceDocument, 'type'> & { readonly type: string | null })[];
+  readonly hasCost: readonly ServiceCost[];
+  readonly processingTime: string | null;
+  readonly produces: readonly (Omit<ServiceOutput, 'type'> & { readonly type: string })[];
+  readonly contactPoint: readonly ServiceContact[];
+  readonly spatial: readonly string[];
+  readonly hasLegalResource: readonly ServiceLegalResource[];
+  readonly isGroupedBy: readonly string[];
+  readonly relatedService: readonly string[];
+  readonly sdg: ServiceContent['sdg'];
+}
+
 const isListOf = (value: unknown, isItem: (item: unknown) => boolean) => Array.isArray(value) && value.every(isItem);
 
 const isAnswer = (value: unknown) => oneOf(['listed', 'none', 'depends', null], value);

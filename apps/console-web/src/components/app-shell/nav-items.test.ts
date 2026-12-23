@@ -61,9 +61,9 @@ describe('the shell navigation (KTD20)', () => {
 
   it('fills a parent crumb inside a workspace with the page’s own, and drops it on a page in none', () => {
     const members = { label: 'Members', to: '/w/$workspaceId/members' } as const;
-    const target = parentTarget(members, WORKSPACE);
+    const target = parentTarget(members, { workspaceId: WORKSPACE });
     expect(target && hrefOf(target)).toBe(`/w/${WORKSPACE}/members`);
-    expect(parentTarget(members, undefined)).toBeNull();
-    expect(parentTarget({ label: 'Users', to: '/users' }, undefined)).toEqual({ label: 'Users', to: '/users' });
+    expect(parentTarget(members, {})).toBeNull();
+    expect(parentTarget({ label: 'Users', to: '/users' }, {})).toEqual({ label: 'Users', to: '/users' });
   });
 });

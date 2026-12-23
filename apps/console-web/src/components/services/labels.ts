@@ -55,12 +55,17 @@ const EVENT_TEXT: Readonly<Record<Exclude<ServiceEvent['kind'], 'returned' | 'mo
 /** What a step in the history says happened. */
 export function eventText({ kind, reason, before, after }: ServiceEvent): string {
   if (kind === 'returned') return reason ? `Returned: “${reason}”` : 'Returned';
+  if (kind === 'imported' && reason) return `Imported: ${reason}`;
   if (kind === 'moved') return `Moved from ${before ?? 'another workspace'} to ${after ?? 'another workspace'}`;
   return EVENT_TEXT[kind];
 }
 
+/** The units a processing time is shown and entered in, by Intl's names. */
+export const DURATION_UNITS = ['minute', 'hour', 'day', 'week', 'month', 'year'] as const;
+export type DurationUnit = (typeof DURATION_UNITS)[number];
+
 /** Each unit an ISO 8601 duration here can have: a time's follow a `T`, so `PT5M` is minutes and `P5M` months. */
-const DURATION_UNITS: Readonly<Record<string, string>> = {
+const ISO_UNITS: Readonly<Record<string, DurationUnit>> = {
   TM: 'minute',
   TH: 'hour',
   D: 'day',
@@ -68,14 +73,21 @@ const DURATION_UNITS: Readonly<Record<string, string>> = {
   Y: 'year',
 };
 
-/** A processing time in words, e.g. "10 days"; whole weeks, which are saved as days, read as weeks. */
-export function durationText(duration: string): string {
+/** A saved processing time's number and unit; whole weeks, which are saved as days, are weeks. */
+export function durationParts(duration: string): { count: number; unit: DurationUnit } | null {
   const [, time = '', digits = '', letter = ''] = /^P(T?)(\d+)([DMYH])$/.exec(duration) ?? [];
-  const unit = DURATION_UNITS[time + letter];
-  if (!unit) return duration;
+  const unit = ISO_UNITS[time + letter];
+  if (!unit) return null;
   const count = Number(digits);
-  const [value, shown] = unit === 'day' && count % 7 === 0 ? [count / 7, 'week'] : [count, unit];
-  return new Intl.NumberFormat('en-CA', { style: 'unit', unit: shown, unitDisplay: 'long' }).format(value);
+  return unit === 'day' && count % 7 === 0 ? { count: count / 7, unit: 'week' } : { count, unit };
+}
+
+/** A processing time in words, e.g. "10 days". */
+export function durationText(duration: string): string {
+  const parts = durationParts(duration);
+  if (!parts) return duration;
+  const { count, unit } = parts;
+  return new Intl.NumberFormat('en-CA', { style: 'unit', unit, unitDisplay: 'long' }).format(count);
 }
 
 const dollars = new Intl.NumberFormat('en-CA', { style: 'currency', currency: 'CAD' });

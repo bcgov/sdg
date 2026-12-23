@@ -57,6 +57,13 @@ describe('a service’s History (R22)', () => {
     ]);
   });
 
+  it('says why a service was imported', async () => {
+    const api = housingServices('viewer', [service(ID, HOUSING.id, { published: SECOND })]);
+    recordStep(api, ID, 'imported', { reason: 'SDG-12: the portal’s former services' });
+    renderAt(`${AT}?tab=history`);
+    expect((await rows())[0]?.[0]).toBe('Imported: SDG-12: the portal’s former services');
+  });
+
   it('opens an earlier published version, read only, and leads back to the service', async () => {
     const user = userEvent.setup();
     withHistory();

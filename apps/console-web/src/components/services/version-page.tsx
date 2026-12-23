@@ -6,7 +6,7 @@ import { apiErrorKind } from '../../api/http';
 import { textOf } from '../../api/localized';
 import { type ServiceVersion, serviceVersionQueryOptions } from '../../api/services';
 import { dateTime } from '../feature-flags/labels';
-import { Link } from '../link';
+import { Link, TO_PARENT } from '../link';
 import { DetailHeading } from '../page-header';
 import { loadFailureNotice, NoticeAlert } from '../service-clients/notice';
 import { Guide, LastSaved } from './guide';
@@ -29,6 +29,7 @@ function BackToService({ workspaceId, serviceId }: Readonly<Omit<VersionPageProp
       to="/w/$workspaceId/services/$serviceId"
       params={params}
       search={HISTORY_SEARCH}
+      activeOptions={TO_PARENT}
       isButton
       buttonVariant="secondary"
       size="small"

@@ -85,22 +85,31 @@ const warning = (title: string, description: string): CommandFailure => ({
   notice: { variant: 'warning', title, description },
 });
 
-/** The failure to show, or null when the app has already left the page (a 401 or an ejecting 403). */
-export function commandFailure(error: unknown, name: string, retry: () => void): CommandFailure | null {
-  const { reason, missing, reasons = [] } = error instanceof ApiError ? error : {};
-  if (reason === 'service-incomplete' && missing) return { kind: 'incomplete', missing };
-  if (reason === 'draft-changed') {
-    return warning(
+/** What each of core-api's 409 reasons means here, for the service `name`. */
+const CONFLICTS: Readonly<Record<string, (name: string) => CommandFailure>> = {
+  'draft-changed': (name) =>
+    warning(
       `Someone changed ${name}`,
       'Nothing was done. This page now shows the latest version: read it before you try again.',
-    );
-  }
-  if (reason === 'draft-exists') {
-    return warning('There is already a draft', 'Someone else started one. This page now shows it.');
-  }
-  if (reason === 'destination-archived') {
-    return warning(`${name} was not moved`, 'That workspace has been archived. Choose another one.');
-  }
+    ),
+  'draft-exists': () => warning('There is already a draft', 'Someone else started one. This page now shows it.'),
+  'service-not-in-review': (name) =>
+    warning(
+      `${name} is no longer in review`,
+      'Someone already withdrew or returned it. This page now shows the latest version.',
+    ),
+  'not-publishable': (name) =>
+    warning(`${name} has no published version`, 'It was never published, so there is nothing to publish again.'),
+  'destination-archived': (name) =>
+    warning(`${name} was not moved`, 'That workspace has been archived. Choose another one.'),
+};
+
+/** The failure to show, or null when the app has already left the page (a 401 or an ejecting 403). */
+export function commandFailure(error: unknown, name: string, retry: () => void): CommandFailure | null {
+  const { reason = '', missing, reasons = [] } = error instanceof ApiError ? error : {};
+  if (reason === 'service-incomplete' && missing) return { kind: 'incomplete', missing };
+  const conflict = CONFLICTS[reason];
+  if (conflict) return conflict(name);
   const kind = apiErrorKind(error);
   if (kind === 'conflict' || kind === 'invalid') return warning(`${name} was not changed`, reasons.join(' '));
   const notice = changeFailure(error, name, retry);

@@ -1,12 +1,20 @@
-import { Text } from '@repo/design-system/components/text';
 import { createFileRoute } from '@tanstack/react-router';
 
-/** Where the service form goes; until it is built, only the address the service pages link to. */
+import { ServiceFormPage } from '../../components/service-form/service-form-page';
+
 export const Route = createFileRoute('/_app/w/$workspaceId/services_/$serviceId_/edit')({
-  staticData: { title: 'Edit service', parents: [{ label: 'Services', to: '/w/$workspaceId/services' }] },
-  component: ServiceEdit,
+  staticData: {
+    title: 'Edit',
+    isDetail: true,
+    parents: [
+      { label: 'Services', to: '/w/$workspaceId/services' },
+      { label: 'Service', to: '/w/$workspaceId/services/$serviceId' },
+    ],
+  },
+  component: ServiceEditRoute,
 });
 
-function ServiceEdit() {
-  return <Text elementType="p">The service form is not built yet.</Text>;
+function ServiceEditRoute() {
+  const { workspaceId, serviceId } = Route.useParams();
+  return <ServiceFormPage key={serviceId} workspaceId={workspaceId} serviceId={serviceId} />;
 }

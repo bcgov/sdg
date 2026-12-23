@@ -48,3 +48,9 @@ html:root {
 .bcds-react-aria-Select .bcds-react-aria-Select--Button.bcds-react-aria-Select--Button {
   padding-block: var(--layout-padding-xsmall);
 }
+
+/* A link that looks like a button lines up with the buttons beside it: the browser underlines it and puts its border outside its height. */
+a.bcds-react-aria-Button {
+  box-sizing: border-box;
+  text-decoration: none;
+}

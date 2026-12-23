@@ -1,6 +1,9 @@
 import type { LocalizedText } from '../api/localized';
+import type { ServiceContentInput } from '../api/service-content';
 import type { ConsoleService, ServiceEvent, ServiceEventKind, ServiceVersion } from '../api/services';
 import type { Workspace } from '../api/workspaces';
+import type { OrganizationState } from './fake-organizations';
+import { saveDraft } from './fake-service-drafts';
 import { emptyContent, rowOf, service, version } from './service-fixtures';
 
 const PATH = /^\/api\/v1\/console\/workspaces\/([^/]+)\/services(?:\/([^/]+))?(?:\/([^/]+))?(?:\/([^/]+))?$/;
@@ -8,7 +11,7 @@ const T0 = Date.parse('2026-12-10T17:00:00.000Z');
 /** The signed-in caller, who takes every step (fake-console-api.ts's ADMIN). */
 const CALLER = { id: '0b6f8d0e-5c43-4a8e-9a43-2f1a3d9e7c11', name: 'Ada Lovelace' };
 
-export interface ServiceState {
+export interface ServiceState extends OrganizationState {
   services: ConsoleService[];
   /** Each service's steps, oldest first, and its superseded versions, by service id. */
   serviceEvents: Record<string, ServiceEvent[]>;
@@ -18,6 +21,7 @@ export interface ServiceState {
 
 /** What the page's own requests send; core-api checks them itself. */
 interface Body {
+  readonly content?: ServiceContentInput;
   readonly name?: LocalizedText;
   readonly versionId?: string;
   readonly revision?: number;
@@ -167,6 +171,7 @@ export function servicesRoute(state: ServiceState, method: string, url: URL, bod
     return openStep(state, found, 'discard', at);
   }
   if (method === 'DELETE') return remove(state, found);
+  if (method === 'PUT' && action === 'draft') return saveDraft(state, found, fields);
   if (method === 'POST' && action) return takeStep(state, found, action, fields);
   if (action === 'history') return history(state, serviceId, query);
   if (action === 'versions') {

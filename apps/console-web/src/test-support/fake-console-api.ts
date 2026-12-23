@@ -8,6 +8,7 @@ import type { ConsoleService, ServiceEvent, ServiceVersion } from '../api/servic
 import type { MyWorkspaces, Workspace } from '../api/workspaces';
 import { type FakePerson, membersRoute, type MemberState, workspaceEditRoute } from './fake-members';
 import { CODE_LISTS_FIXTURE, type OrganizationState, organizationsRoute } from './fake-organizations';
+import { publishedServicesRoute } from './fake-service-drafts';
 import { servicesRoute, type ServiceState } from './fake-services';
 import { workspaceRoute, type WorkspaceState } from './fake-workspaces';
 
@@ -158,7 +159,7 @@ export class FakeConsoleApi implements WorkspaceState, MemberState, Organization
     if (shared) return shared;
     const organization = organizationsRoute(this, method, url, body);
     if (organization) return organization;
-    const service = servicesRoute(this, method, url, body);
+    const service = publishedServicesRoute(this, url) ?? servicesRoute(this, method, url, body);
     if (service) return service;
     const workspace =
       membersRoute(this, method, url, body) ??
@@ -175,6 +176,9 @@ export class FakeConsoleApi implements WorkspaceState, MemberState, Organization
   private authRoute(method: string, pathname: string): Response | undefined {
     if (pathname === '/api/auth/me') {
       return this.signedIn ? Response.json(ADMIN) : nestError(401, 'Unauthorized');
+    }
+    if (pathname === '/api/auth/keep-alive' && method === 'POST') {
+      return this.signedIn ? Response.json({ idleExpiresAt: null }) : nestError(401, 'Unauthorized');
     }
     if (pathname === '/api/auth/logout' && method === 'POST') {
       this.signedIn = false;

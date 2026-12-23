@@ -2,7 +2,7 @@ import { useLocation, useMatches, useParams } from '@tanstack/react-router';
 
 import { hrefOf, type NavTarget, parentTarget } from './nav-items';
 import { SidebarLink } from './sidebar-nav';
-import { usePageTitle } from './use-page-title';
+import { usePageTitle, useServiceName } from './use-page-title';
 import { useShellState } from './use-shell-state';
 
 import styles from './top-bar.module.css';
@@ -49,9 +49,13 @@ function CrumbLink({ crumb }: Readonly<{ crumb: NavTarget }>) {
 export function Breadcrumb() {
   const root = useRootCrumb();
   const pageParents = useMatches({ select: (matches) => matches.at(-1)?.staticData.parents });
-  const { workspaceId } = useParams({ strict: false });
+  const params = useParams({ strict: false });
+  const serviceName = useServiceName();
   const title = usePageTitle();
-  const declared = (pageParents ?? []).map((parent) => parentTarget(parent, workspaceId));
+  const declared = (pageParents ?? []).map((parent) => {
+    const isService = parent.to === '/w/$workspaceId/services/$serviceId';
+    return parentTarget(isService && serviceName ? { ...parent, label: serviceName } : parent, params);
+  });
   const parents = [root, ...declared].filter((crumb) => crumb !== null);
   return (
     <nav aria-label="Breadcrumb" className={styles.breadcrumb}>

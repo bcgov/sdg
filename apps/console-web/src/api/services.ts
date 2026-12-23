@@ -2,7 +2,7 @@ import { queryOptions } from '@tanstack/react-query';
 
 import { apiRequest } from './http';
 import { isLocalizedText, type LocalizedText } from './localized';
-import { isServiceContent, type ServiceContent } from './service-content';
+import { isServiceContent, type ServiceContent, type ServiceContentInput } from './service-content';
 import {
   expectShape,
   isCount,
@@ -222,6 +222,12 @@ export async function fetchServiceHistory(workspaceId: string, serviceId: string
 
 export async function deleteService(workspaceId: string, serviceId: string): Promise<void> {
   await apiRequest(servicePath(workspaceId, serviceId), { method: 'DELETE' });
+}
+
+/** Replaces the draft's whole content; the answer's `open` has the revision the next save names. */
+export async function saveDraft(workspaceId: string, serviceId: string, at: VersionRef, content: ServiceContentInput) {
+  const path = `${servicePath(workspaceId, serviceId)}/draft`;
+  return expectShape(await apiRequest(path, { method: 'PUT', body: { ...at, content } }), isService);
 }
 
 export async function discardDraft(workspaceId: string, serviceId: string, { versionId, revision }: VersionRef) {

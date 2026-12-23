@@ -46,16 +46,23 @@ export interface WorkspaceNavItem {
 /** A console destination: one of the signed-in pages. */
 export type NavItem = PageNavItem | WorkspaceNavItem;
 
+/** A service's own page, which the pages about it are under. */
+interface ServiceTarget {
+  readonly label: string;
+  readonly to: '/w/$workspaceId/services/$serviceId';
+  readonly params: { readonly workspaceId: string; readonly serviceId: string };
+}
+
 /** Where an item goes, without its icon: all a link such as a breadcrumb's needs. */
-export type NavTarget = Omit<PageNavItem, 'icon'> | Omit<WorkspaceNavItem, 'icon'>;
+export type NavTarget = Omit<PageNavItem, 'icon'> | Omit<WorkspaceNavItem, 'icon'> | ServiceTarget;
 
 /**
  * A crumb a route declares above its page (`staticData.parents`). One inside a workspace names only the path: the
- * breadcrumb fills in the workspace the page is in.
+ * breadcrumb fills in the workspace the page is in, and the service with its name.
  */
 export interface ParentCrumb {
   readonly label: string;
-  readonly to: NavItem['to'];
+  readonly to: NavTarget['to'];
 }
 
 /** A page under Settings, which the Settings page lists with its description. */
@@ -154,13 +161,25 @@ export function navFor(state: NavMode): ShellNav {
 
 /** The item's path with its workspace filled in: unique among the items shown, so it keys lists and the palette. */
 export function hrefOf(item: NavTarget): string {
-  return 'params' in item ? item.to.replace('$workspaceId', item.params.workspaceId) : item.to;
+  if (!('params' in item)) return item.to;
+  const path = item.to.replace('$workspaceId', item.params.workspaceId);
+  return 'serviceId' in item.params ? path.replace('$serviceId', item.params.serviceId) : path;
 }
 
-const isWorkspacePath = (to: NavItem['to']): to is WorkspaceNavItem['to'] => to.startsWith('/w/$workspaceId/');
+const isWorkspacePath = (to: Exclude<NavTarget['to'], ServiceTarget['to']>): to is WorkspaceNavItem['to'] =>
+  to.startsWith('/w/$workspaceId/');
+
+/** The page a declared parent crumb is on, as far as its address says. */
+interface CrumbParams {
+  readonly workspaceId?: string;
+  readonly serviceId?: string;
+}
 
 /** Where a declared parent crumb goes; null for one inside a workspace on a page that is in none. */
-export function parentTarget({ label, to }: ParentCrumb, workspaceId: string | undefined): NavTarget | null {
+export function parentTarget({ label, to }: ParentCrumb, { workspaceId, serviceId }: CrumbParams): NavTarget | null {
+  if (to === '/w/$workspaceId/services/$serviceId') {
+    return workspaceId && serviceId ? { label, to, params: { workspaceId, serviceId } } : null;
+  }
   if (!isWorkspacePath(to)) return { label, to };
   return workspaceId === undefined ? null : { label, to, params: { workspaceId } };
 }

@@ -1,0 +1,293 @@
+.layout {
+  display: grid;
+  grid-template-columns: 13rem minmax(0, 48rem);
+  gap: var(--layout-margin-xlarge);
+  align-items: start;
+}
+
+.sectionList {
+  position: sticky;
+  inset-block-start: var(--layout-margin-large);
+  max-height: calc(100dvh - 2 * var(--layout-margin-large));
+  overflow-y: auto;
+}
+
+.sectionList ul {
+  display: flex;
+  flex-direction: column;
+  gap: var(--layout-margin-small);
+  margin: 0;
+  padding: var(--layout-padding-xsmall);
+  list-style: none;
+}
+
+/* Not enough room for both beside the shell's sidebar: the form's own headings do. */
+@media (width < 64rem) {
+  .layout {
+    grid-template-columns: minmax(0, 48rem);
+  }
+
+  .sectionList {
+    display: none;
+  }
+}
+
+.form {
+  display: flex;
+  flex-direction: column;
+  gap: var(--layout-margin-large);
+  min-width: 0;
+}
+
+.formLink {
+  border-radius: var(--layout-border-radius-small);
+  color: var(--typography-color-link);
+  font: var(--typography-regular-small-body);
+}
+
+.formLink:focus-visible {
+  outline: solid var(--layout-border-width-medium) var(--surface-color-border-active);
+  outline-offset: var(--layout-margin-hair);
+}
+
+.section {
+  display: flex;
+  flex-direction: column;
+  gap: var(--layout-margin-medium);
+  scroll-margin-block-start: var(--layout-margin-medium);
+  padding-block-start: var(--layout-padding-large);
+  border-block-start: var(--layout-border-width-small) solid var(--surface-color-border-default);
+}
+
+/* Where a link to a section lands; the ring stays clear of the fields. */
+.section:focus-visible,
+.row:focus-visible,
+.summary:focus-visible {
+  outline: solid var(--layout-border-width-medium) var(--surface-color-border-active);
+  outline-offset: var(--layout-margin-xsmall);
+}
+
+.section:first-of-type {
+  padding-block-start: 0;
+  border-block-start: 0;
+}
+
+.section:focus:not(:focus-visible) {
+  outline: none;
+}
+
+.sectionHeader {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--layout-margin-xsmall) var(--layout-margin-small);
+  align-items: baseline;
+}
+
+/* The heading's level is its place in the page; its size is the design's. The id outranks bcgov's own font. */
+.sectionHeader h2[id] {
+  font: var(--typography-bold-h4);
+}
+
+.required,
+.hint {
+  margin: 0;
+  color: var(--typography-color-secondary);
+  font: var(--typography-regular-small-body);
+}
+
+.sectionHeader + .hint {
+  margin-block-start: calc(-1 * var(--layout-margin-small));
+}
+
+.error {
+  margin: 0;
+  color: var(--typography-color-danger);
+  font: var(--typography-regular-small-body);
+}
+
+/* A field scrolled to by keyboard or an error link stays clear of the save bar over the page's end. */
+.section :is(input, textarea, button) {
+  scroll-margin-block: 2rem 7rem;
+}
+
+.field,
+.tall,
+.search {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+
+.tall textarea {
+  min-height: 12rem;
+}
+
+.search {
+  gap: var(--layout-margin-small);
+}
+
+.checkboxes :global(.bcds-react-aria-CheckboxGroup--options) {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 16rem), 1fr));
+}
+
+.rows,
+.addedList,
+.results {
+  display: flex;
+  flex-direction: column;
+  gap: var(--layout-margin-medium);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.row {
+  min-width: 0;
+  margin: 0;
+  padding: var(--layout-padding-medium);
+  border: var(--layout-border-width-small) solid var(--surface-color-border-default);
+  border-radius: var(--layout-border-radius-large);
+}
+
+.rowHeader {
+  display: flex;
+  gap: var(--layout-margin-small);
+  align-items: center;
+  justify-content: space-between;
+}
+
+.rowName {
+  color: var(--typography-color-primary);
+  font: var(--typography-bold-small-body);
+}
+
+/* Short fields side by side, where they fit. */
+.fields {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 14rem), 1fr));
+  gap: var(--layout-margin-medium);
+  align-items: start;
+}
+
+.wide {
+  grid-column: 1 / -1;
+}
+
+.add {
+  display: flex;
+}
+
+.addedList,
+.results {
+  gap: var(--layout-margin-xsmall);
+}
+
+.added {
+  display: flex;
+  gap: var(--layout-margin-small);
+  align-items: center;
+  justify-content: space-between;
+  padding: var(--layout-padding-xsmall) var(--layout-padding-small) var(--layout-padding-xsmall) 0.75rem;
+  border: var(--layout-border-width-small) solid var(--surface-color-border-default);
+  border-radius: var(--layout-border-radius-large);
+  color: var(--typography-color-primary);
+  font: var(--typography-regular-small-body);
+  overflow-wrap: anywhere;
+}
+
+.results {
+  max-height: 18rem;
+  overflow-y: auto;
+  scroll-margin-block-end: 7rem;
+  padding: var(--layout-padding-xsmall);
+  border: var(--layout-border-width-small) solid var(--surface-color-border-default);
+  border-radius: var(--layout-border-radius-large);
+}
+
+/* A result is one full-width button; the attribute outranks bcgov's button sizes. */
+.results button[type] {
+  justify-content: space-between;
+  width: 100%;
+  padding-block: var(--layout-padding-xsmall);
+  text-align: start;
+}
+
+.resultName {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.resultAdd {
+  color: var(--typography-color-link);
+  font: var(--typography-bold-small-body);
+}
+
+.needed {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--layout-margin-xsmall) var(--layout-margin-small);
+  color: var(--typography-color-primary);
+  font: var(--typography-regular-small-body);
+}
+
+.needed p,
+.needed ul {
+  margin: 0;
+}
+
+.needed ul {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--layout-margin-xsmall) var(--layout-margin-medium);
+  padding: 0;
+  list-style: none;
+}
+
+/* An alert's own content, laid out as bcgov's title and description are. */
+.alert {
+  display: flex;
+  flex-direction: column;
+  gap: var(--layout-margin-small);
+  align-items: flex-start;
+  color: var(--typography-color-primary);
+  font: var(--typography-regular-small-body);
+}
+
+.alert p,
+.alert ul {
+  margin: 0;
+}
+
+.alert strong {
+  font: var(--typography-bold-body);
+}
+
+/* Save stays in reach at the bottom of the window, over whatever part of the form is in view. */
+.saveBar {
+  position: sticky;
+  inset-block-end: 0;
+  z-index: 1;
+  display: flex;
+  flex-direction: column;
+  gap: var(--layout-margin-small);
+  padding-block: var(--layout-padding-medium);
+  border-block-start: var(--layout-border-width-small) solid var(--surface-color-border-default);
+  background: var(--surface-color-background-white);
+}
+
+.saveRow {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--layout-margin-small) var(--layout-margin-medium);
+  align-items: center;
+}
+
+.visuallyHidden {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}

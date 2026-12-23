@@ -1,5 +1,5 @@
 import { useQuery } from '@tanstack/react-query';
-import { useMatches } from '@tanstack/react-router';
+import { useMatches, useParams } from '@tanstack/react-router';
 
 import { textOf } from '../../api/localized';
 import { organizationQueryOptions } from '../../api/organizations';
@@ -9,6 +9,14 @@ import { personQueryOptions } from '../role-history/use-role-history';
 import { currentVersion } from '../services/labels';
 
 const FALLBACK_TITLE = 'SDG Console';
+
+/** The name of the service in the address, once its page has loaded it. */
+export function useServiceName(): string | undefined {
+  const { workspaceId = '', serviceId = '' } = useParams({ strict: false });
+  const { data } = useQuery({ ...serviceQueryOptions(workspaceId, serviceId), enabled: false });
+  const shown = data && currentVersion(data);
+  return shown ? textOf(shown.content.name) : undefined;
+}
 
 /**
  * The name of the one thing a detail page shows. A workspace's, an organization's, a service's and a person's come from
@@ -28,7 +36,7 @@ function useDetailName(): string | undefined {
   const { workspaceId = '', serviceId = '', versionId = '' } = params;
   const workspace = useQuery({ ...workspaceQueryOptions(workspaceId), enabled: false });
   const organization = useQuery({ ...organizationQueryOptions(params.organizationId ?? ''), enabled: false });
-  const service = useQuery({ ...serviceQueryOptions(workspaceId, serviceId), enabled: false });
+  const serviceName = useServiceName();
   const version = useQuery({ ...serviceVersionQueryOptions(workspaceId, serviceId, versionId), enabled: false });
   const person = useQuery({ ...personQueryOptions(params.principalId ?? ''), enabled: false });
   switch (match?.routeId) {
@@ -36,10 +44,8 @@ function useDetailName(): string | undefined {
       return workspace.data?.name;
     case '/_app/organizations/$organizationId':
       return organization.data && textOf(organization.data.prefLabel);
-    case '/_app/w/$workspaceId/services_/$serviceId': {
-      const shown = service.data && currentVersion(service.data);
-      return shown ? textOf(shown.content.name) : undefined;
-    }
+    case '/_app/w/$workspaceId/services_/$serviceId':
+      return serviceName;
     case '/_app/w/$workspaceId/services_/$serviceId_/versions/$versionId':
       return version.data && textOf(version.data.content.name);
     case '/_app/people/$principalId':

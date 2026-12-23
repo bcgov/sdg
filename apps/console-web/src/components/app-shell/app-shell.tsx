@@ -1,6 +1,7 @@
 import { Outlet, useMatches, useRouter } from '@tanstack/react-router';
 import { type MouseEvent, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 
+import { useHasUnsavedWork } from '../../auth/unsaved-work';
 import { useCurrentUser } from '../../auth/use-current-user';
 import { PageHeader, PageHeaderProvider } from '../page-header';
 import { AccountMenu } from './account-menu';
@@ -127,17 +128,19 @@ function ShellLayout() {
 /**
  * The `_app` guard let a signed-in administrator in; when the current user later turns null (a /api/auth/me refetch
  * answered 401, e.g. on window focus after an idle tab), the session has ended. Pages that make no API calls never
- * see a 401 of their own, so the shell sends them to the sign-in card the way useRefusalRedirects does for one.
+ * see a 401 of their own, so the shell sends them to the sign-in card the way useRefusalRedirects does for one. A page
+ * with unsaved work stays until that is saved or dropped.
  */
 function useSessionEndedRedirect(): void {
   const { data: user } = useCurrentUser();
   const router = useRouter();
+  const held = useHasUnsavedWork();
   useEffect(() => {
     // A 401 from an API call has already been sent to the card by useRefusalRedirects; keep its returnTo.
     const { pathname, href } = router.state.location;
-    if (user !== null || pathname === '/login') return;
+    if (user !== null || held || pathname === '/login') return;
     void router.navigate({ to: '/login', search: { session: 'ended', returnTo: href } });
-  }, [user, router]);
+  }, [user, held, router]);
 }
 
 export function AppShell() {

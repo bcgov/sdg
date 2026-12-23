@@ -2,25 +2,16 @@ import { Button } from '@repo/design-system/components/button';
 import { Text } from '@repo/design-system/components/text';
 import { TextField } from '@repo/design-system/components/text-field';
 import { useQuery } from '@tanstack/react-query';
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useState } from 'react';
 
 import { type MemberCandidate, type MemberCandidates, memberKeys, searchMemberCandidates } from '../../api/members';
-import { MIN_QUERY_LENGTH, SEARCH_DEBOUNCE_MS } from '../feature-flags/use-people-finder';
+import { MIN_QUERY_LENGTH, SEARCH_DEBOUNCE_MS, useDebouncedValue } from '../feature-flags/use-people-finder';
 import { loadFailureNotice, NoticeAlert } from '../service-clients/notice';
 
 import styles from './workspace.module.css';
 
 export const SIGN_IN_FIRST =
   'No one who has signed in to the console matches. A person must sign in to the console once before they can be added.';
-
-function useDebouncedValue<T>(value: T, delayMs: number): T {
-  const [debounced, setDebounced] = useState(value);
-  useEffect(() => {
-    const timer = setTimeout(() => setDebounced(value), delayMs);
-    return () => clearTimeout(timer);
-  }, [value, delayMs]);
-  return debounced;
-}
 
 function CandidateButton({
   person,
