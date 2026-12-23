@@ -27,6 +27,10 @@ import {
   type Principal,
   type ServiceClient,
   type ServiceClientEvent,
+  organizations,
+  serviceEvents,
+  services,
+  serviceVersions,
 } from './index.js';
 
 // The client and drizzle-kit both use `casing: 'snake_case'`, so DB names are derived from the TS keys.
@@ -41,7 +45,7 @@ const indexColumns = (index: Index | undefined): string[] =>
   });
 
 describe('database schema', () => {
-  it('Should put every table, the feature-flag, role and workspace tables included, in the core schema', () => {
+  it('Should put every table, the feature-flag, role, workspace and service tables included, in the core schema', () => {
     const tables = [
       principals,
       identities,
@@ -55,6 +59,10 @@ describe('database schema', () => {
       workspaceMembers,
       workspaceEvents,
       authzCutover,
+      organizations,
+      services,
+      serviceVersions,
+      serviceEvents,
     ];
     expect(tables.map((table) => `${getTableConfig(table).schema}.${getTableConfig(table).name}`)).toEqual([
       'core.principals',
@@ -67,6 +75,7 @@ describe('database schema', () => {
       ...['principal_roles', 'workspaces', 'workspace_members', 'workspace_events', 'authz_cutover'].map(
         (name) => `core.${name}`,
       ),
+      ...['organizations', 'services', 'service_versions', 'service_events'].map((name) => `core.${name}`),
     ]);
   });
 
