@@ -40,7 +40,8 @@ export function changeInWorkspace<T>(
   locked: readonly string[] = [workspaceId],
 ): Promise<T> {
   return db.transaction(async (tx) => {
-    for (const id of locked.toSorted()) {
+    // By code unit, not locale, so that every process takes them in the same order.
+    for (const id of locked.toSorted((a, b) => (a < b ? -1 : 1))) {
       // oxlint-disable-next-line no-await-in-loop -- each lock is taken before waiting for the next.
       await lockRoleChange(tx, workspaceLockKey(id));
     }

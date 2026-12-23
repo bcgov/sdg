@@ -153,9 +153,15 @@ function takeStep(state: ServiceState, found: ConsoleService, name: string, body
 function remove(state: ServiceState, found: ConsoleService, { versionId, revision }: VersionRef): Response {
   if (!found.deletable) return serviceRefusal(409, 'service-was-published');
   const { open } = found;
-  if (!open || open.id !== versionId || open.revision !== revision) return serviceRefusal(409, 'draft-changed');
+  if (open?.id !== versionId || open.revision !== revision) return serviceRefusal(409, 'draft-changed');
   state.services = state.services.filter(({ id }) => id !== found.id);
   return new Response(null, { status: 204 });
+}
+
+function oneVersion(state: ServiceState, { id, open, published }: ConsoleService, versionId?: string): Response {
+  const versions = [open, published, ...(state.earlierVersions[id] ?? [])];
+  const wanted = versions.find((item) => item?.id === versionId);
+  return wanted ? Response.json(wanted) : notFound();
 }
 
 /** core-api's workspace service routes over `state`; undefined for anyone else's path. */
@@ -175,10 +181,6 @@ export function servicesRoute(state: ServiceState, method: string, url: URL, bod
   if (method === 'PUT' && action === 'draft') return saveDraft(state, found, fields);
   if (method === 'POST' && action) return takeStep(state, found, action, fields);
   if (action === 'history') return history(state, serviceId, query);
-  if (action === 'versions') {
-    const versions = [found.open, found.published, ...(state.earlierVersions[serviceId] ?? [])];
-    const wanted = versions.find((item) => item?.id === versionId);
-    return wanted ? Response.json(wanted) : notFound();
-  }
+  if (action === 'versions') return oneVersion(state, found, versionId);
   return action ? undefined : Response.json(found);
 }

@@ -23,7 +23,7 @@ const coded = (entries: readonly ListEntry[], id: string) => {
 
 const list = (entries: readonly ListEntry[], ids: readonly string[]) => ids.map((id) => coded(entries, id));
 const typed = <Row extends { type: string }>(entries: readonly ListEntry[], rows: readonly Row[]) =>
-  rows.map((row) => Object.assign({}, row, { type: coded(entries, row.type) }));
+  rows.map((row) => ({ ...row, type: coded(entries, row.type) }));
 
 /** The content sent as core-api answers it: codes with their labels, organizations and services with their names. */
 function answered(state: DraftState, content: ServiceContentInput, before: ServiceContent): ServiceContent {

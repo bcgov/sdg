@@ -112,13 +112,13 @@ export function ServiceForm({ service, start }: Readonly<ServiceFormProps>) {
   const { values, errors, version, hasChanges, save, change } = draft;
   const edits = useFormEdits(change);
   const leaving = useUnsavedChanges(hasChanges);
-  const [said, announce] = useState('');
+  const [said, setSaid] = useState('');
   useEditingKeepAlive();
   useSectionInAddress();
   const { choices } = start;
   const saved: ServiceContent = version.content;
   const form = useMemo(
-    () => ({ serviceId: service.id, values, errors, choices, saved, edits, announce }),
+    () => ({ serviceId: service.id, values, errors, choices, saved, edits, announce: setSaid }),
     [service.id, values, errors, choices, saved, edits],
   );
   const submit = useCallback(

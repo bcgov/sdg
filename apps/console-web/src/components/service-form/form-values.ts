@@ -104,6 +104,12 @@ export const blankRow = (section: RowSection): FormRow => ({ ...BLANK[section], 
 const ids = (values: readonly { readonly id: string }[]) => values.map(({ id }) => id);
 const typed = (text: LocalizedText | null) => (text ? textOf(text) : '');
 
+/** An amount as someone would type it: "30" or "12.50". */
+function amountText(value: number | null): string {
+  if (value === null) return '';
+  return value.toFixed(Number.isInteger(value) ? 0 : 2);
+}
+
 function rowsOf(content: ServiceContent): FormRows {
   return {
     hasChannel: content.hasChannel.map(({ type, sdg, description, openingHours }) => ({
@@ -126,7 +132,7 @@ function rowsOf(content: ServiceContent): FormRows {
     })),
     hasCost: content.hasCost.map(({ hasValue, description }) => ({
       key: newKey(),
-      amount: hasValue === null ? '' : hasValue.toFixed(Number.isInteger(hasValue) ? 0 : 2),
+      amount: amountText(hasValue),
       description: typed(description),
     })),
     produces: content.produces.map(({ type, name, description }) => ({
@@ -216,7 +222,8 @@ export function processingTimeOf({
   const count = processingCount.trim();
   if (count === '') return null;
   const [prefix, suffix] = DESIGNATORS[processingUnit];
-  const number = /^\d+$/.test(count) ? Number(count) * (processingUnit === 'week' ? 7 : 1) : count;
+  const multiple = processingUnit === 'week' ? 7 : 1;
+  const number = /^\d+$/.test(count) ? Number(count) * multiple : count;
   return `${prefix}${number}${suffix}`;
 }
 

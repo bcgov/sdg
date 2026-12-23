@@ -4,5 +4,6 @@
  */
 export function contactHref(type: 'email' | 'phone', value: string): string {
   if (type === 'email') return `mailto:${value}`;
-  return `tel:${value.replace(/\s*(?:ext|x|#).*$/i, '').replace(/[^\d+]/g, '')}`;
+  const [number = ''] = value.split(/ext|x|#/i, 1);
+  return `tel:${number.replaceAll(/[^\d+]/g, '')}`;
 }

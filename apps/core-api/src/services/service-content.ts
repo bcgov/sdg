@@ -71,7 +71,10 @@ export interface StoredVersion {
 
 /** A part's rows for the version being selected, in order, as one JSON array. */
 function partRows<T>(table: PartTable, fields: Record<string, AnyColumn | SQL>, joins: SQL = sql``): SQL<T[]> {
-  const pairs = Object.entries(fields).map(([key, value]) => sql`${sql.raw(`'${key}'`)}, ${value}`);
+  const pairs = Object.entries(fields).map(([key, value]) => {
+    const name = sql.raw(`'${key}'`);
+    return sql`${name}, ${value}`;
+  });
   return sql<T[]>`(
     select coalesce(jsonb_agg(jsonb_build_object(${sql.join(pairs, sql`, `)}) order by ${table.position}), '[]'::jsonb)
     from ${table} ${joins} where ${table.versionId} = ${serviceVersions.id})`;

@@ -14,6 +14,10 @@ const withRows = (
   update: (rows: readonly FormRow[]) => readonly FormRow[],
 ): FormValues => ({ ...values, [section]: update(values[section]) });
 
+const withField = (rows: readonly FormRow[], key: string, patch: Partial<FormRow>) =>
+  rows.map((row) => (row.key === key ? { ...row, ...patch } : row));
+const withoutRow = (rows: readonly FormRow[], key: string) => rows.filter((row) => row.key !== key);
+
 /** The ways a form changes. Each clears the errors it may have corrected. */
 export function useFormEdits(change: Change) {
   return useMemo(
@@ -26,10 +30,7 @@ export function useFormEdits(change: Change) {
         ),
       setRow: (section: RowSection, key: string, field: RowField, value: string) =>
         change(
-          (values) =>
-            withRows(values, section, (rows) =>
-              rows.map((row) => (row.key === key ? { ...row, [field]: value } : row)),
-            ),
+          (values) => withRows(values, section, (rows) => withField(rows, key, { [field]: value })),
           (id) => id === section || id === fieldId(section, key, field),
         ),
       addRow: (section: RowSection) =>
@@ -39,7 +40,7 @@ export function useFormEdits(change: Change) {
         ),
       removeRow: (section: RowSection, key: string) =>
         change(
-          (values) => withRows(values, section, (rows) => rows.filter((row) => row.key !== key)),
+          (values) => withRows(values, section, (rows) => withoutRow(rows, key)),
           (id) => id === section || id.startsWith(`${section}.${key}.`),
         ),
     }),

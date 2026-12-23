@@ -15,10 +15,7 @@ export interface PageSection {
 
 function SectionLink({ section, isCurrent }: Readonly<{ section: PageSection; isCurrent: boolean }>) {
   const { id, title, icon } = section;
-  const iconLeft = useMemo(
-    () => <FontAwesomeIcon icon={icon} className={styles['icon']} fixedWidth aria-hidden="true" />,
-    [icon],
-  );
+  const iconLeft = useMemo(() => <FontAwesomeIcon icon={icon} className={styles['icon']} aria-hidden="true" />, [icon]);
   return (
     <li className={styles['item']} data-current={isCurrent || undefined}>
       <Link href={`#${id}`} iconLeft={iconLeft} isUnstyled aria-current={isCurrent ? 'location' : undefined}>
